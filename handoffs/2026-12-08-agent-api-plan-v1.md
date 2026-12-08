@@ -4,7 +4,7 @@ Date: 2026-12-08
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 PR: none yet (docs-only plan; a PR is opened only when the maintainer asks)
-Status: awaiting maintainer decisions Q1–Q6 before any implementation
+Status: Q1–Q6 decided 2026-12-08; plan revised to r2 (in-process CLI, GUI-free build); open N1 (data source) and N2 (result keeping); implementation queued in Next per Q1
 
 ## Summary
 
@@ -64,6 +64,46 @@ Docs-only change: no build or test suite was run, because no code, schema or fix
 changed. Files changed: `docs/plans/agent-api-plan-v1.md` (new), this handoff (new),
 and `tasks.md` (AGENT-API-0 added to In Progress, AGENT-API-1..6 added to Backlog,
 a P16 row note).
+
+## Update 2026-12-08: maintainer decisions and plan r2
+
+Decisions (plan §6.1):
+
+| # | Decision |
+| --- | --- |
+| Q1 | No queue jump. AGENT-API-1..7 are queued in `tasks.md` Next behind P13c-4b-2c-5b-1 and do not preempt In Progress P13c work. |
+| Q2 | Delegated to the executor, with "relatively precise and reliable results" as the goal. Decision: hide the `full` segment and Test-range candles (B1/B2), keep agent output at Train/Validation evidence, and leave the one-time Test reveal to P13 (B9). Reason: only a holdout that the search never saw gives an unbiased out-of-sample estimate. |
+| Q3 | Agents may write, within B5/B6. |
+| Q4 | Every agent evaluation counts as a trial (B4). |
+| Q5 | CLI first. |
+| Q6 | No control endpoint from desktop-embedded mode. |
+
+The maintainer also said there is no long-running service: agents must take the repository
+into their own environment and produce results there. Plan r2 therefore:
+
+- runs the CLI **in-process** against a `--data-dir` workspace, holding the lease only for one
+  command, as the existing `fetch` subcommand already does;
+- adds a reproducibility record (B8), because agent workspaces are ephemeral (F8);
+- makes the GUI-free build a blocking prerequisite (F6), now slice AGENT-API-1.
+
+Spike evidence (scratch copy under the session scratchpad, nothing committed): with `tauri`,
+`tauri-build` and `tauri-plugin-single-instance` optional behind a default `desktop` feature,
+a `#[cfg(feature = "desktop")]` guard in `build.rs` and `required-features` on the desktop bin,
+`cargo build --locked --no-default-features --bin alpha-factor-forge-service` succeeded in 46 s
+(cold cache) on this Linux container without webkit2gtk. It compiled 72 crates, none from
+`tauri`/`wry`/webkit/gtk, with zero warnings and no `Cargo.lock` change. The resulting binary ran
+`run` → `status` → `stop` on a fresh `--data-dir`: it created and migrated the workspace at
+epoch 1 and drained cleanly. The default-feature dependency tree still resolves the three Tauri
+crates; a full desktop build needs webkit and is left to AGENT-API-1 CI.
+
+Network evidence: this container's proxy refuses `data.binance.vision`, `api.binance.com`,
+`www.twse.com.tw` and `api.finmindtrade.com` (CONNECT 403). The repository holds only four days
+of Binance hourly bars (P07 fixtures), so agent research data needs decision N1.
+
+New open decisions (plan §6.2): N1, where agent research data comes from (recommended: allow
+the market hosts in the agent environment and use `market.fetch`, with dataset-hash pinning).
+N2, where agent results are kept (recommended: commit the small B8 reproducibility records and
+never the SQLite file).
 
 ## Resolution (added when acted on)
 
