@@ -22,6 +22,8 @@
 
 #[cfg(test)]
 mod boundary_tests;
+// AGENT-API-2: the in-process agent command line (`commands`, `call`).
+pub mod agent_cli;
 pub mod commands;
 // P04b: the desktop's connect mode and host-mode switches.
 pub mod connect;

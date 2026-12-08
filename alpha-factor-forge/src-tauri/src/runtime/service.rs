@@ -89,11 +89,20 @@ USAGE:
                                       --from <YYYY-MM-DD> --to <YYYY-MM-DD>
                                       [--no-rest] [--cost-profile <version>]
                                       [--json] [--data-dir <dir>]
+  alpha-factor-forge-service commands [--json]
+  alpha-factor-forge-service call     <command> [--data-dir <dir>]
+                                      [--payload <json> | --payload-file <path>]
+                                      [--request-id <id>]
   alpha-factor-forge-service --help
 
   run     Own the workspace and serve the loopback control API until stopped.
   stop    Ask the running service to drain and exit; waits until it has.
   status  Print the published endpoint and whether it answers.
+  commands  The agent command catalog (docs/agent-api.md); --json for the
+          machine-readable form with JSON Schemas.
+  call    Run one catalog command in this process: own the workspace, run
+          it, wait for a started run to stop, release. One JSON document on
+          stdout; exit 0 ok, 1 refused, 2 owned elsewhere, 3 schema too new.
   fetch   Retrieve one instrument's range from its exchange, record what came
           back, and report the coverage. Owns the workspace while it runs, so
           it is refused (exit 2) while a service holds it.
@@ -135,7 +144,65 @@ pub enum Cli {
     Status { data_dir: Option<PathBuf> },
     /// P07: one bounded retrieval, then release the workspace.
     Fetch { data_dir: Option<PathBuf>, options: FetchOptions, json: bool },
+    /// AGENT-API-2: print the agent command catalog.
+    Commands { json: bool },
+    /// AGENT-API-2: run one catalog command in this process.
+    Call(CallArgs),
     Help,
+}
+
+/// `call <command> [--data-dir <dir>] [--payload <json> | --payload-file <path>] [--request-id <id>]`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CallArgs {
+    pub command: String,
+    pub data_dir: Option<PathBuf>,
+    pub payload: CallPayload,
+    pub request_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CallPayload {
+    Default,
+    Inline(String),
+    File(PathBuf),
+}
+
+fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
+    let mut command: Option<String> = None;
+    let mut data_dir = None;
+    let mut payload = CallPayload::Default;
+    let mut request_id = None;
+    let mut index = 0;
+    while index < args.len() {
+        let arg = args[index].as_ref();
+        index += 1;
+        let (flag, inline) = match arg.split_once('=') {
+            Some((flag, value)) if flag.starts_with("--") => (flag, Some(value.to_string())),
+            _ => (arg, None),
+        };
+        let mut value = |name: &str| -> Result<String, String> {
+            if let Some(value) = inline.clone() {
+                return Ok(value);
+            }
+            let value = args.get(index).ok_or_else(|| format!("{name} needs a value"))?;
+            index += 1;
+            Ok(value.as_ref().to_string())
+        };
+        match flag {
+            "--help" | "-h" => return Ok(Cli::Help),
+            "--data-dir" => data_dir = Some(PathBuf::from(value("--data-dir")?)),
+            "--request-id" => request_id = Some(value("--request-id")?),
+            "--payload" | "--payload-file" if payload != CallPayload::Default => {
+                return Err("give either --payload or --payload-file, once".into())
+            }
+            "--payload" => payload = CallPayload::Inline(value("--payload")?),
+            "--payload-file" => payload = CallPayload::File(PathBuf::from(value("--payload-file")?)),
+            _ if command.is_none() && !arg.starts_with('-') => command = Some(arg.to_string()),
+            _ => return Err(format!("unexpected argument: {arg}")),
+        }
+    }
+    let command = command.ok_or("call needs a command name (see `commands`)")?;
+    Ok(Cli::Call(CallArgs { command, data_dir, payload, request_id }))
 }
 
 /// `[subcommand] [--data-dir <dir> | --data-dir=<dir>] | --help`, plus the
@@ -153,6 +220,16 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
         return crate::market::tw_etf_ingest::parse_args(&args[1..]).map(Cli::FetchTwEtf);
     }
     if args.len() == 1 && args[0].as_ref() == "tiingo-status" { return Ok(Cli::TiingoStatus); }
+    if args.first().is_some_and(|a| a.as_ref() == "call") {
+        return parse_call_args(&args[1..]);
+    }
+    if args.first().is_some_and(|a| a.as_ref() == "commands") {
+        return match args.get(1).map(|a| a.as_ref()) {
+            None => Ok(Cli::Commands { json: false }),
+            Some("--json") if args.len() == 2 => Ok(Cli::Commands { json: true }),
+            Some(other) => Err(format!("unexpected argument: {other}")),
+        };
+    }
     let args: Vec<&str> = args.iter().map(AsRef::as_ref).collect();
     let mut subcommand: Option<&str> = None;
     let mut data_dir: Option<PathBuf> = None;
@@ -573,6 +650,17 @@ pub fn main(args: Vec<String>) -> i32 {
             println!("{USAGE}");
             Ok(EXIT_OK)
         }
+        Cli::Commands { json } => {
+            if json {
+                println!("{}", serde_json::to_string_pretty(&super::agent_cli::catalog_json()).unwrap_or_default());
+            } else {
+                for entry in super::agent_cli::catalog() {
+                    println!("{:<20} {:<13} {}", entry.name, entry.kind.as_str(), entry.summary);
+                }
+            }
+            Ok(EXIT_OK)
+        }
+        Cli::Call(call) => run_call(call),
         Cli::Run { data_dir } => resolve_data_dir(data_dir).and_then(|dir| run(&dir, RunOptions::default()).map(|()| EXIT_OK)),
         Cli::Stop { data_dir } => resolve_data_dir(data_dir).and_then(|dir| match stop(&dir, STOP_TIMEOUT)? {
             StopOutcome::Stopped => {
@@ -622,6 +710,50 @@ pub fn main(args: Vec<String>) -> i32 {
             error.exit_code()
         }
     }
+}
+
+/// `call`: read the payload, resolve the workspace, run one command, print
+/// exactly one JSON document. Usage problems exit 64 with a JSON error too.
+fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
+    let usage = |message: String| {
+        println!("{}", serde_json::json!({ "error": { "code": "Validation", "message": message, "retryable": false } }));
+        Ok(EXIT_USAGE)
+    };
+    let text = match &call.payload {
+        CallPayload::Default => "{}".to_string(),
+        CallPayload::Inline(text) => text.clone(),
+        CallPayload::File(path) => match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) => return usage(format!("cannot read --payload-file {}: {error}", path.display())),
+        },
+    };
+    let payload: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(payload) => payload,
+        Err(error) => return usage(format!("payload is not valid JSON: {error}")),
+    };
+    let dir = match super::agent_cli::resolve(call.data_dir) {
+        Some(dir) => dir,
+        None => return usage("cannot resolve the workspace directory; pass --data-dir".into()),
+    };
+    if let Err(error) = std::fs::create_dir_all(&dir) {
+        return usage(format!("cannot create {}: {error}", dir.display()));
+    }
+    let output = match super::agent_cli::call(&dir, &call.command, payload, call.request_id, &mut std::io::stderr()) {
+        Ok(output) => output,
+        // The workspace could not be owned: still one JSON document.
+        Err(error) => {
+            let error = ServiceError::from(error);
+            let (code, message, retryable) = match &error {
+                ServiceError::NotOwner(message) => ("NotOwner", message.clone(), true),
+                ServiceError::SchemaTooNew(message) => ("Validation", message.clone(), false),
+                ServiceError::Other(message) => ("Validation", message.clone(), false),
+            };
+            println!("{}", serde_json::json!({ "error": { "code": code, "message": message, "retryable": retryable } }));
+            return Ok(error.exit_code());
+        }
+    };
+    println!("{}", serde_json::to_string_pretty(&output.document).unwrap_or_default());
+    Ok(output.exit_code)
 }
 
 #[cfg(test)]
