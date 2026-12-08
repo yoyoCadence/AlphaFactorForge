@@ -4,7 +4,7 @@ Date: 2026-12-08
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 PR: none yet (docs-only plan; a PR is opened only when the maintainer asks)
-Status: Q1–Q6 decided 2026-12-08; plan revised to r2 (in-process CLI, GUI-free build); open N1 (data source) and N2 (result keeping); implementation queued in Next per Q1
+Status: resolved 2026-12-08: all decisions recorded (plan r3); AGENT-API-0 Done; implementation AGENT-API-1..7 queued in Next behind P13c-4b-2c-5b-1
 
 ## Summary
 
@@ -107,4 +107,28 @@ never the SQLite file).
 
 ## Resolution (added when acted on)
 
-<pending>
+2026-12-08, maintainer answers:
+
+- Q1 clarified: AGENT-API waits only for P13c-4b-2c-5b-1. P13c children added later queue
+  behind AGENT-API-1..7.
+- N1 = (a): allow the market hosts in the agent environment. Required: `data.binance.vision`,
+  `api.finmindtrade.com` and `www.twse.com.tw` (TW ETF ingest stops without a dataset when the
+  TWSE month quotes cannot be retrieved or reconciled, `market/tw_etf_ingest.rs`). Optional:
+  `api.binance.com` (REST for days not yet archived). The network change is proposed only when
+  AGENT-API-3 starts, and the maintainer approves it then.
+- N2 = (a): agents commit the B8 reproducibility records (never the SQLite file or raw candles)
+  to one fixed repository directory and open a PR. The directory, file naming and JSON shape
+  are frozen in AGENT-API-5-design.
+
+Facts found while recording N1, now in the plan:
+
+- F9: the Tiingo token reader is Windows-only (`market/tiingo_credentials.rs` returns
+  `credential_platform_unsupported` elsewhere), so US ETF data is out of scope for Linux agent
+  environments in v1.
+- Existing download flows need operator confirmations, for example the TW ETF settings flag
+  `corporate_actions_confirmed` and registering a crypto instrument before `fetch`. Agents must
+  not make these confirmations themselves; the maintainer provides and commits those settings.
+  AGENT-API-3 fixes where they come from and how they are checked.
+
+Board: AGENT-API-0 moved to Done in `tasks.md`; AGENT-API-1..7 sit in Next behind
+P13c-4b-2c-5b-1. Next step: AGENT-API-1 (GUI-free build) once P13c-4b-2c-5b-1 is delivered.

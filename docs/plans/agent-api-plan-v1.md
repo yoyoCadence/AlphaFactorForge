@@ -11,6 +11,7 @@
 | --- | --- | --- |
 | r1 | 2026-12-08 | 初版提案：以常駐 service 的 loopback API 為執行者，CLI／MCP 為 adapter。 |
 | r2 | 2026-12-08 | 維護者裁決 Q1–Q6（第 6 節），並補充新需求：**沒有常駐 service；agent 要把 repo 帶到自己的環境直接跑出結果**。執行者改為**程序內（in-process）CLI**，新增「無 GUI 依賴建置」為第一段前置工作（含可行性 spike 結果，第 1.3 節），新增資料取得與結果保存兩個待決事項（第 6.2 節）。 |
+| r3 | 2026-12-08 | 維護者裁決 N1＝(a)、N2＝(a)，並釐清 Q1：只排在 P13c-4b-2c-5b-1 之後，之後新增的 P13c 子任務不得排到 AGENT-API 前面。補上 N1 需要的主機清單與 Tiingo 在 Linux 不可用的限制（F9）。規劃階段（AGENT-API-0）完成。 |
 
 ---
 
@@ -61,6 +62,9 @@
   `www.twse.com.tw`、`api.finmindtrade.com` 全部被 proxy 以 403 拒絕。repo 內只有 4 天的 Binance 小時線（P07 測試 fixture），不足以做研究。
 - **F8　（r2 新增）agent 的工作區是暫時的。** 容器會被回收，SQLite 與 trial 計數也跟著消失。
   結果若要可信，必須留下**可重現**的紀錄（資料 hash、策略 hash、引擎版本、設定、該工作區的評估次數），而不是只留一個數字。
+- **F9　（r3 新增）Tiingo 只能在 Windows 使用。** `market/tiingo_credentials.rs` 只從 Windows Credential Manager 讀 token，
+  其他平台回 `credential_platform_unsupported`。因此 Linux agent 環境在 v1 只能取得 crypto（Binance）與台股 ETF（FinMind／TWSE）資料；
+  美股 ETF 需要另案設計非 Windows 的憑證來源（例如由環境的網路層注入 token），不在 v1 範圍。
 
 ### 1.3 可行性 spike：無 GUI 套件建置（r2，未提交任何程式）
 
@@ -173,7 +177,7 @@ Test 揭露（B9）、AI 生成（P15 未完成）、視窗／pop-out 命令、�
 | `dataset.candles` | R | `get_candles`，分頁、截斷 | B2 | 3 |
 | `dataset.splitPlan` | R（純計算） | `discovery_core::split` | B2 | 3 |
 | `market.instrument.list`、`market.snapshot.list` | R | `campaign_commands.rs` | — | 3 |
-| `market.fetch` | W／LR（需網路） | 既有 `fetch` 子命令的流程 | — | 3（依 N1 裁決） |
+| `market.fetch` | W／LR（需網路，N1） | 既有 `fetch`、`fetch-tw-etf` 子命令的流程（Tiingo 除外，F9） | — | 3 |
 | `strategy.validate` | R（純計算） | `discovery_core::dsl::validate_strategy_dsl`＋params 規則 | B6 | 4 |
 | `strategy.save` | W | `save_strategy` | B6 | 4 |
 | `strategy.list`、`strategy.get` | R | `get_strategies`、`prepare_saved_strategy` | — | 4 |
@@ -188,14 +192,14 @@ Test 揭露（B9）、AI 生成（P15 未完成）、視窗／pop-out 命令、�
 
 ## 4. 分段實作（每段一個 PR，前一段 merge 後才開下一段）
 
-Q1 裁決：**不插隊**。AGENT-API-1 排在 `tasks.md` Next 既有項目之後，不搶 In Progress 的 P13c 工作。
+Q1 裁決：**不插隊**。AGENT-API-1 排在 `tasks.md` Next 的 P13c-4b-2c-5b-1 之後，不搶 In Progress 的 P13c 工作；維護者釐清：之後才新增的 P13c 子任務不得排到 AGENT-API 前面。
 
 | Slice | 內容 | 風險 | 主要驗收 |
 | --- | --- | --- | --- |
 | **AGENT-API-0** | 本文件、tasks.md、handoff（docs only） | 低 | 維護者完成第 6 節裁決 |
 | **AGENT-API-1** | 無 GUI 建置：`tauri` 系列依賴改為預設 `desktop` feature；`build.rs` 條件化；桌面 bin `required-features`；CI 新增一個不裝 webkit 的 Linux job 建置 service binary | 中（建置設定屬高風險區） | 預設 feature 下桌面建置、`cargo test`、native smoke 全部不變；`--no-default-features` 在乾淨 Linux 建得起來；`Cargo.lock` 不變 |
 | **AGENT-API-2** | 程序內 `commands`／`call`；目錄＋既有 10 個命令的 JSON Schema、`system.info`、`commands.list`；long-running 前景等待；`docs/agent-api.md`＋drift 測試；真實 binary smoke（沿用 `tests/service_smoke.rs` 模式） | 低-中 | agent 只讀 `docs/agent-api.md` 就能建置、建立工作區、跑一次 discovery 並讀結果 |
-| **AGENT-API-3** | 資料進來：`dataset.import`／`list`／`candles`／`splitPlan`、market 唯讀命令、（依 N1）`market.fetch` | 中（資訊邊界、持久化） | K 線截斷在 exact／+1 邊界正確；匯入品質檢查與 dataset hash 與桌面一致 |
+| **AGENT-API-3** | 資料進來：`dataset.import`／`list`／`candles`／`splitPlan`、market 唯讀命令、`market.fetch`（N1：crypto 與台股 ETF） | 中（資訊邊界、持久化） | K 線截斷在 exact／+1 邊界正確；匯入品質檢查與 dataset hash 與桌面一致 |
 | **AGENT-API-4** | 策略：`strategy.validate`／`save`／`list`／`get` | 中 | 冪等重送；B6 拒絕 `code`／非 candidate；與 TS 參考 parity |
 | **AGENT-API-5-design** | `evaluation.run` 契約：trial 計數單位、單一候選 runner 重用、可重現紀錄（B8）形狀 | 高 | 契約凍結（不寫程式） |
 | **AGENT-API-5** | `evaluation.run`＋結果／驗證紀錄查詢 | 高 | B1／B3／B4／B5／B7／B8 全部有測試；同輸入重跑逐位元相同 |
@@ -226,7 +230,7 @@ $AFF call validation.list --data-dir ./ws --payload '{"strategyId":1}'
 
 | # | 問題 | 裁決 |
 | --- | --- | --- |
-| Q1 | 是否插隊在進行中的 P13c-4b-2c-5b 之前 | **不插隊**；排在 Next 既有項目之後 |
+| Q1 | 是否插隊在進行中的 P13c-4b-2c-5b 之前 | **不插隊**；只排在 P13c-4b-2c-5b-1 之後（之後新增的 P13c 子任務排在 AGENT-API 後面） |
 | Q2 | `full` segment 與 Test 區間 K 線是否對 agent 隱藏 | 維護者授權以「相對精準可靠的結果」為目標自行決定 → **隱藏**（第 2.4 節理由、B1／B2／B9） |
 | Q3 | agent 是否可寫入 | **可**，受 B5／B6 限制 |
 | Q4 | 每次 agent 評估是否計入 trial | **要**（B4） |
@@ -234,12 +238,27 @@ $AFF call validation.list --data-dir ./ws --payload '{"strategyId":1}'
 | Q6 | desktop-embedded 是否發佈端點 | **不要** |
 | 補充 | 執行環境 | 維護者沒有常駐 service；agent 要在自己的環境直接跑出結果 → 本 r2 修訂 |
 
-### 6.2 r2 新增待決事項
+### 6.2 r2 新增事項（r3：已裁決）
 
 | # | 問題 | 選項 | 建議 |
 | --- | --- | --- | --- |
 | N1 | agent 環境的研究資料從哪裡來（F7） | (a) 在 agent 雲端環境的網路設定允許 `data.binance.vision`（以及需要時的 `api.binance.com`、`www.twse.com.tw`、`api.finmindtrade.com`），由 `market.fetch` 下載；(b) 把整理好的資料集提交進 repo；(c) 每次任務由維護者提供資料檔 | **(a)**：Binance 每日封存檔不可變且附官方 checksum，搭配 dataset hash 可完全重現；(b) 有授權（尤其 Tiingo 禁止再散布）與 repo 體積問題；(c) 最安全但最不自動 |
 | N2 | 暫時工作區的結果保存在哪裡（F8） | (a) agent 把 B8 可重現紀錄（小型 JSON，不含 SQLite）提交到 repo 的固定目錄並開 PR；(b) 只回報在對話中；(c) 未來做工作區匯出／匯入到桌面 | **(a)**：有版本紀錄、可審查、可重跑驗證；(c) 列為後續，可與 trial ledger transfer 契約整合 |
+
+**維護者裁決（2026-12-08）**：N1＝**(a)**，N2＝**(a)**。
+
+- N1 落實：agent 雲端環境的網路設定需允許下列主機（環境的 Network access 設定，Allowed domains）：
+
+  | 主機 | 用途 | 必要性 |
+  | --- | --- | --- |
+  | `data.binance.vision` | Binance 每日／每月封存檔與 CHECKSUM | crypto 必要 |
+  | `api.binance.com` | 尚未封存的最近幾天（REST）；`--no-rest` 可不用 | 選用 |
+  | `api.finmindtrade.com` | 台股 ETF 價格 | 台股 ETF 必要 |
+  | `www.twse.com.tw` | TWSE 官方月報價，與 FinMind 逐日對帳（只作比對證據，不補缺值；取得或對帳失敗即不建立資料集） | 台股 ETF 必要 |
+
+  不需要時不放寬；`api.tiingo.com` 在 v1 不列入（F9）。網路設定在 AGENT-API-3 開工時才提出變更，屆時由維護者在核准卡片上確認。
+- N1 限制：既有下載流程需要維護者的確認與設定（例如台股 ETF settings 的 `corporate_actions_confirmed`，以及 crypto 下載前必須先完成的 instrument 註冊）。agent 不得自行做這些確認；需要的 settings 由維護者提供並提交，AGENT-API-3 設計時明訂來源與檢查方式。
+- N2 落實：B8 可重現紀錄（不含 SQLite 與原始 K 線）提交到 repo 內一個固定目錄並開 PR；目錄名稱、檔名規則與 JSON 形狀在 AGENT-API-5-design 凍結。
 
 ---
 
