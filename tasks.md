@@ -395,6 +395,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## In Progress
 
+- [ ] **AGENT-API-0 - Agent API plan (docs only, awaiting maintainer decisions)** (2026-12-08): direct user request to let agents call research functions through an API instead of driving the UI or reading the source. Plan extends P16: one executor (the existing `research-command-v1` dispatcher in the Rust service), a machine-readable command catalog, and two thin adapters (`call` CLI first, MCP stdio second). Records the information-boundary findings (Test hiding is UI-only today; the visible `full` segment includes the Test range; agent iterations must count as trials). No code, schema or runtime change. Implementation slices AGENT-API-1..6 stay in Backlog until the maintainer answers Q1-Q6. [Plan](docs/plans/agent-api-plan-v1.md), [handoff](handoffs/2026-12-08-agent-api-plan-v1.md).
+
 - [ ] **P13c-4b-2c-5b-design-1 - Original trial registry capture contract**: bounded first child of5b-design, freeze the actual-ledger-handle read-only12-table trial projection, structural limits, immutable producer/schema catalog and independent finite controls before capture code. No current binding/admission/custody claim or runtime/schema/registry/candle writes. [Handoff](handoffs/2026-11-02-p13c4b2c5b1-trial-capture-contract-v1.md). Promoted Next to In Progress2026-11-02; contract/data only, parent consumer design remains open.
 
 - [ ] **P13c-4b-2c-5b-design - Bounded original trial consumer contract**: after verified5a original-producer conformance delivery, refine the single bounded original trial/lineage projection API, complete original batch membership and joint preparation/work/output model. Preserve the sealed market/lineage/warmup reservations and one-preparation guarantees. Explicitly resolve required original registry capture/custody and authenticated-count inputs without caller-created parts/caps/count authority, receipts or unsupported historical-kind exemptions. Documentation/data only before consumer code; no RegisteredSource or current-owner fence. [Original contract](docs/plans/research-original-trial-projections-v1.md#5-required-conformance-and-later-source-boundary). Started2026-11-02 after verified #244 (`394dd10`); first child freezes missing raw registry capture, then capture implementation/controls precede final coupled consumer/work refinement. Parent stays open. [Handoff](handoffs/2026-11-02-p13c4b2c5b1-trial-capture-contract-v1.md).
@@ -462,6 +464,14 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 - **P09 authenticated external acceptance** (2026-09-21): implementation/local verification Done (below), but live Tiingo download, free entitlement and payment coverage still require the operator's token in Windows Credential Manager. User intends to register; native status currently `credential_missing`. Re-run the documented bounded range after setup and append evidence to the P09 handoff.
 
 ## Backlog
+
+- [ ] **AGENT-API-1..6 - Agent-callable research API (extends P16)** (2026-12-08): one PR per slice, each opened after the previous merges, starting only after the AGENT-API-0 decisions Q1-Q6. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
+  1. [ ] **AGENT-API-1** - command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands, `system.info`, `commands.list`, `commands`/`call` service subcommands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
+  2. [ ] **AGENT-API-2** - read-only queries (datasets, candles, strategies, results, validation records, research history, market, campaigns) with server-side boundary rules B1/B2/B7.
+  3. [ ] **AGENT-API-3** - `strategy.validate`, `dataset.splitPlan` (pure computation, parity with the TS reference).
+  4. [ ] **AGENT-API-4** - `strategy.save` (params/dsl only, lifecycle candidate) and `dataset.import`, idempotent by requestId.
+  5. [ ] **AGENT-API-5-design** then **AGENT-API-5** - `evaluation.run` contract (trial accounting unit, single-candidate runner reuse), then implementation.
+  6. [ ] **AGENT-API-6** (= P16) - MCP stdio adapter generated from the catalog; may move right after AGENT-API-2 if the maintainer prefers MCP first.
 
 
 
@@ -625,7 +635,7 @@ The maintainer-approved implementation plan sequences the ABC specifications (pl
 | P13 | One-time Validation/Test reveal registry — also owns (2026-09-23 decision) confirmation-batch freezing, atomic alpha reservation/consumption, and crash/retry recovery using the P12e contracts. Maintainer decisions 2026-10-01 ([`research-alpha-allocation-v1`](docs/research-alpha-allocation-v1.md) §9.1): confirm with the allocated alpha share and re-run P12a before reveal; deduplicate replayed reservations but stop a family on conflicting reservations of one confirmation number, keeping the evidence; per-family budgets with no overall guarantee | P12 | ABC-07 | **In Progress** — P13a merged #181; P13b design merged #182; P13b-1 merged #183; P13b-2a merged #184; P13b-2b merged #185; P13c design merged #187; P13c-1 merged #188; P13c-2 merged #189; P13c-3 design merged #190; P13c-3a-1a merged #191; P13c-3a-1b merged #192; P13c-3a-2a merged #193; P13c-3a-2b merged #194; P13c-3b-1a merged #195; P13c-3b-1b-1 merged #196; P13c-3b-1b-2 design merged #197; P13c-3b-1b-2a-1 merged #198; P13c-3b-1b-2a-2 merged #199; P13c-3b-1b-2b-1 merged #200; 2b-2 actual context/strict IO/restoration implemented and verified (delivery PR records final-head CI/merge); 3b-1b-3 whole-graph binding observation/adoption Next, later slices Backlog; production activation awaits policy and mediation acceptance |
 | P14 | Engine archive & workspace backup/restore | P03, P05, P13 | ABC-09, ABC-11 | Backlog |
 | P15 | Codex subscription adapter — **AI unattended mode blocked until isolation is proven** (registry §2) | P00, P11, P12 | ABC-14, Phase C | Backlog |
-| P16 | VS Code MCP adapter | P04, P05, P12 | new | Backlog |
+| P16 | VS Code MCP adapter | P04, P05, P12 | new | Backlog — scope extended 2026-12-08 by the agent API plan (catalog + `call` CLI + MCP, AGENT-API-0..6; [plan](docs/plans/agent-api-plan-v1.md)) |
 | P17 | Persistent research scheduler | P07, P12, P13, P15 | ABC-13 | Backlog |
 | P18 | Shared fill/accounting kernel | P08, P11 | ABC-08 | Backlog |
 | P19 | Single-account paper | P14, P18 | ABC-10 | Backlog |
