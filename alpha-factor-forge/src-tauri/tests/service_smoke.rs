@@ -240,6 +240,23 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
     assert_eq!(missing["requestId"], "smoke-cancel");
     let (code, usage) = run(&["call", "discovery.progress", "--payload", "{not json"]);
     assert_eq!((code, usage["error"]["code"].as_str()), (Some(64), Some("Validation")), "{usage}");
+    // Argument errors also print one JSON document (no --data-dir appended
+    // here: the missing value must be the parse failure itself).
+    for args in [&["call", "discovery.progress", "--payload"][..], &["call", "x", "--payload", "{}", "--payload-file", "f"]] {
+        let output = Command::new(SERVICE).args(args).output().unwrap();
+        assert_eq!(output.status.code(), Some(64), "{args:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
+        assert_eq!(document["error"]["code"], "Validation", "{args:?}");
+    }
+    // The catalog never resolves or creates a workspace, even an unusable one.
+    let unusable = dir.join("blocked");
+    std::fs::write(&unusable, b"a file, not a directory").unwrap();
+    let nested = unusable.join("workspace");
+    let output = Command::new(SERVICE).args(["call", "commands.list", "--data-dir"]).arg(&nested).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stdout));
+    let listed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(listed["result"]["catalogVersion"], "command-catalog-v1");
+    assert!(!nested.exists());
 
     // While a service owns the workspace, `call` is refused with exit 2.
     let child = service(&["run"], &dir).spawn().expect("spawn the service binary");

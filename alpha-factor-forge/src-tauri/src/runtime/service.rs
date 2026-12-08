@@ -619,6 +619,11 @@ pub fn main(args: Vec<String>) -> i32 {
     let cli = match parse_args(&args) {
         Ok(cli) => cli,
         Err(message) => {
+            // `call` promises one JSON document on stdout for every exit,
+            // argument errors included (docs/agent-api.md).
+            if args.first().is_some_and(|arg| arg == "call") {
+                println!("{}", serde_json::json!({ "error": { "code": "Validation", "message": message, "retryable": false } }));
+            }
             eprintln!("{message}\n\n{USAGE}");
             return EXIT_USAGE;
         }
@@ -731,6 +736,15 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
         Ok(payload) => payload,
         Err(error) => return usage(format!("payload is not valid JSON: {error}")),
     };
+    // Catalog-scoped commands need no workspace: never resolve or create one.
+    let catalog_only = super::agent_cli::find(&call.command)
+        .is_some_and(|entry| entry.scope == super::agent_cli::Scope::Catalog);
+    if catalog_only {
+        let output = super::agent_cli::call(Path::new(""), &call.command, payload, None, &mut std::io::stderr())
+            .map_err(ServiceError::from)?;
+        println!("{}", serde_json::to_string_pretty(&output.document).unwrap_or_default());
+        return Ok(output.exit_code);
+    }
     let dir = match super::agent_cli::resolve(call.data_dir) {
         Some(dir) => dir,
         None => return usage("cannot resolve the workspace directory; pass --data-dir".into()),
