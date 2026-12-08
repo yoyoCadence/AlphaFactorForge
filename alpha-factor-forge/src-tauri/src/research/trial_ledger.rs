@@ -36,6 +36,9 @@ mod confirmation;
 mod transfer;
 #[path = "trial_ledger_preflight.rs"]
 mod preflight;
+// P13c-4b-2c-5b-1 private research capture; no command or runtime re-export.
+#[path = "trial_ledger_capture.rs"]
+mod capture;
 #[cfg(test)]
 #[path = "trial_ledger_projection_controls.rs"]
 pub(crate) mod projection_controls;

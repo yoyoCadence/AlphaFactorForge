@@ -20,7 +20,7 @@ thread_local! {
 }
 
 #[cfg(test)]
-pub(super) fn owned_copy_count() -> usize {
+pub(in crate::research) fn owned_copy_count() -> usize {
     OWNED_COPIES.with(std::cell::Cell::get)
 }
 
@@ -30,7 +30,7 @@ fn invalid() -> AppError {
 
 /// Owns checked original bytes. Syntax validity grants no domain permission.
 #[derive(Clone, Eq, PartialEq)]
-pub(super) struct OriginalJson {
+pub(in crate::research) struct OriginalJson {
     bytes: Vec<u8>,
     nodes: usize,
 }
@@ -40,7 +40,10 @@ impl OriginalJson {
         Self::parse_with_node_limit(raw, MAX_NODES)
     }
 
-    pub(super) fn parse_with_node_limit(raw: &[u8], remaining_nodes: usize) -> AppResult<Self> {
+    pub(in crate::research) fn parse_with_node_limit(
+        raw: &[u8],
+        remaining_nodes: usize,
+    ) -> AppResult<Self> {
         let node_limit = remaining_nodes.min(MAX_NODES);
         if raw.len() > MAX_BYTES || node_limit == 0 {
             return Err(invalid());
@@ -58,11 +61,11 @@ impl OriginalJson {
         })
     }
 
-    pub(super) fn as_bytes(&self) -> &[u8] {
+    pub(in crate::research) fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
-    pub(super) fn node_count(&self) -> usize {
+    pub(in crate::research) fn node_count(&self) -> usize {
         self.nodes
     }
 }
