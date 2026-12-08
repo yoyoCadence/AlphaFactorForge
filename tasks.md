@@ -6,6 +6,13 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-1 GUI-free headless service build locally verified** (2026-12-08; baseline #247 `d92f0e5`):
+  - **Change.** `tauri`, `tauri-build` and the single-instance plugin are optional behind a default `desktop` feature. `build.rs` is gated and the desktop bin has `required-features`. `Cargo.lock` is unchanged.
+  - **Headless build.** `cargo build --locked --no-default-features --bin alpha-factor-forge-service` takes 48.6 s and compiles 0 Tauri/WebKit/GTK crates. The real service smoke passes 2/2 without the feature.
+  - **Default features.** 1183 Rust tests pass (1 ignored) and Clippy shows only the five old warnings, both unchanged.
+  - **CI and docs.** A new `headless-service` CI job proves the absence of WebView/GTK packages, then builds and runs the smoke. AGENTS.md gains the GUI-free command.
+  - **Status.** Delivery pending. [Handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md).
+
 - **P13c-4b-2c-5b-1 original trial registry rows capture locally verified** (2026-12-08; baseline #246 `6c70a89`):
   - **Capture method.** `TrialLedger::capture_original_trial_rows` is a private zero-argument method on the actual handle. It refuses a caller's active transaction without ending it and runs one owned DEFERRED snapshot.
   - **Gates.** A main-qualified table_list/table_xinfo/index gate checks 12 tables and 56 columns. A global R pass with remaining+1 probes precedes every copy, then the seven known migrations are checked.
@@ -330,8 +337,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Next
 
-- [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, now locally verified in In Progress, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
-  1. [ ] **AGENT-API-1** - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
+- [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
+  1. [ ] **AGENT-API-1** (in progress 2026-12-08, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
   2. [ ] **AGENT-API-2** - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
   3. [ ] **AGENT-API-3** - data in: `dataset.import`/`list`/`candles`/`splitPlan`, market read commands, `market.fetch` for crypto and TW ETF (N1: the maintainer allows the market hosts when this slice starts; settings needing operator confirmation come from the maintainer, never from the agent); boundary rule B2.
   4. [ ] **AGENT-API-4** - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
@@ -413,8 +420,6 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   6. [x] **APP-STARTUP-ERROR-001 (P2)** — done 2026-10-14 on `fix/startup-error-dialog` (visible startup failure report; see Done). All six quick fixes are complete.
 
 ## In Progress
-
-- [ ] **P13c-4b-2c-5b-1 - Bounded original trial registry rows capture** (promoted Next to In Progress 2026-12-08): implemented and locally verified, with the capture method, 17 controls, 1183 Rust tests (1 ignored) and the five old Clippy warnings only (see Current Snapshot). The delivery PR records final-head CI and merge. Parent 5b-design remains open. [Handoff](handoffs/2026-12-08-p13c4b2c5b1-trial-capture-v1.md).
 
 - [ ] **P13c-4b-2c-5b-design - Bounded original trial consumer contract**: after verified5a original-producer conformance delivery, refine the single bounded original trial/lineage projection API, complete original batch membership and joint preparation/work/output model. Preserve the sealed market/lineage/warmup reservations and one-preparation guarantees. Explicitly resolve required original registry capture/custody and authenticated-count inputs without caller-created parts/caps/count authority, receipts or unsupported historical-kind exemptions. Documentation/data only before consumer code; no RegisteredSource or current-owner fence. [Original contract](docs/plans/research-original-trial-projections-v1.md#5-required-conformance-and-later-source-boundary). Started2026-11-02 after verified #244 (`394dd10`); first child freezes missing raw registry capture, then capture implementation/controls precede final coupled consumer/work refinement. Parent stays open. [Handoff](handoffs/2026-11-02-p13c4b2c5b1-trial-capture-contract-v1.md).
 
@@ -774,6 +779,13 @@ These were named inside the UI port entry and must not be buried by closing it. 
 - [ ] Full closed-loop AI automation. (Specification: ABC-14.)
 
 ## Done
+
+- [x] **P13c-4b-2c-5b-1 - Bounded original trial registry rows capture** (2026-12-08): delivered [#247](https://github.com/yoyoCadence/AlphaFactorForge/pull/247), head `4298941`/base `6c70a89`/merge `d92f0e5`. Workflow 48062455159 ran six exact-head jobs, all successful; the Windows `cargo-check` lane ran all 17 new controls. The automated Codex review had no findings.
+  - **Capture.** `TrialLedger::capture_original_trial_rows` is private, takes zero arguments and runs one owned DEFERRED snapshot on the actual handle. A main-qualified 12-table/56-column gate and a global R pass precede guarded B/J-charged reads through the unchanged `OriginalJson` carrier.
+  - **Controls.** All 22 producer recipes equal an independent SQL read, and an actual second writer is pinned out of the snapshot. The 8 syntax and 16 exact/+1 boundary controls pass, and 9 behavioural mutants were caught.
+  - **Results.** 1183 Rust tests locally (1 ignored).
+  - **Boundaries.** No verifier, current, admission or source claim, and no runtime caller. Parent 5b-design stays open.
+  - [Handoff](handoffs/2026-12-08-p13c4b2c5b1-trial-capture-v1.md).
 
 - [x] **P13c-4b-2c-5b-design-1 - Original trial registry capture contract** (2026-11-02): delivered [#245](https://github.com/yoyoCadence/AlphaFactorForge/pull/245), head `d59c3d6`/base `394dd10`/merge `b446a8b`, merged 2026-11-02. Workflow 41453436137 ran six exact-head jobs (typecheck/test/build/cargo-check/e2e/native-smoke), all successful. Frozen catalog 107230 LF bytes, SHA-256 `985d4ed5`. Receipt recorded 2026-12-08 by the capture implementation slice. [Contract](docs/plans/research-original-trial-registry-capture-v1.md), [handoff](handoffs/2026-11-02-p13c4b2c5b1-trial-capture-contract-v1.md).
 

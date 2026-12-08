@@ -4,7 +4,7 @@ Date: 2026-12-08
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `6c70a89` (#246; trial code identical to #245 `b446a8b`)
-Status: locally verified; delivery PR records CI and merge
+Status: resolved: delivered by #247 (merge `d92f0e5`) on 2026-12-08
 
 ## Summary
 
@@ -193,4 +193,13 @@ consumer's joint work contract, parent 5b-design) queues behind them.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#247](https://github.com/yoyoCadence/AlphaFactorForge/pull/247):
+
+- head `4298941`, base `6c70a89`, normal merge `d92f0e5` on 2026-12-08, at the expected
+  head SHA;
+- workflow 48062455159 ran all six exact-head jobs successfully (typecheck, test, build,
+  cargo-check, e2e and native-smoke). The Windows `cargo-check` lane ran the 17 new
+  controls alongside the full Rust suite;
+- the automated Codex review reported no findings.
+
+The board receipt was recorded by AGENT-API-1.
