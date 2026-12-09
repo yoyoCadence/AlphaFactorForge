@@ -22,12 +22,13 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 
 - `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.
 - Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.
-- Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Mutating commands also return `requestId`; repeating a call with the same `--request-id` replays the first outcome instead of acting twice.
+- Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.
 - Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.
 - Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.
 
 ## Boundary rules
 
+- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`. Agents cannot tune the gate.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
 
@@ -37,6 +38,10 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 | --- | --- | --- |
 | `commands.list` | read | This catalog: every command with its kind, JSON Schemas, errors and boundary rules. Needs no workspace. |
 | `system.info` | read | Identity of the opened workspace and the protocol versions this build speaks. |
+| `dataset.list` | read | Every dataset in the workspace with its content hash and the agent-visible prefix (B2). |
+| `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. |
+| `dataset.splitPlan` | read | The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results). |
+| `dataset.candles` | read | A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2). |
 | `ownership.read` | read | The workspace ownership row (epoch, holder, heartbeat) and workspace id. |
 | `events.read` | read | One page of the committed research event ledger after a cursor (research-event-v1). |
 | `discovery.active` | read | The active discovery run's progress snapshot, or null when none is active. |
@@ -50,7 +55,7 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 
 ### `commands.list`
 
-This catalog: every command with its kind, JSON Schemas, errors and boundary rules. Needs no workspace. Kind: read. Errors: Validation.
+This catalog: every command with its kind, JSON Schemas, errors and boundary rules. Needs no workspace. Kind: read. Idempotency: none. Errors: Validation.
 
 Input schema:
 
@@ -92,7 +97,7 @@ alpha-factor-forge-service call commands.list --data-dir ./workspace --payload '
 
 ### `system.info`
 
-Identity of the opened workspace and the protocol versions this build speaks. Kind: read. Errors: Validation.
+Identity of the opened workspace and the protocol versions this build speaks. Kind: read. Idempotency: none. Errors: Validation.
 
 Input schema:
 
@@ -156,9 +161,365 @@ Example:
 alpha-factor-forge-service call system.info --data-dir ./workspace --payload '{}'
 ```
 
+### `dataset.list`
+
+Every dataset in the workspace with its content hash and the agent-visible prefix (B2). Kind: read. Idempotency: none. Errors: Busy. Boundary: B2.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {},
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasets": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "agentVisibleBars": {
+            "type": "integer"
+          },
+          "candleCount": {
+            "type": "integer"
+          },
+          "datasetHash": {
+            "type": "string"
+          },
+          "datasetId": {
+            "type": "integer"
+          },
+          "endTime": {
+            "type": "integer"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "integer"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "datasetId",
+          "exchange",
+          "symbol",
+          "interval",
+          "source",
+          "startTime",
+          "endTime",
+          "candleCount",
+          "datasetHash",
+          "agentVisibleBars"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "datasets"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call dataset.list --data-dir ./workspace --payload '{}'
+```
+
+### `dataset.import`
+
+Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. Kind: mutating. Idempotency: content. Errors: Validation, Busy. Boundary: B2.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "candles": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "close": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          },
+          "timestamp": {
+            "type": "integer"
+          },
+          "volume": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "timestamp",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "dataset": {
+      "additionalProperties": false,
+      "properties": {
+        "exchange": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "interval": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "symbol": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "exchange",
+        "symbol",
+        "interval",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "dataset",
+    "candles"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "agentVisibleBars": {
+      "type": "integer"
+    },
+    "candleCount": {
+      "type": "integer"
+    },
+    "datasetHash": {
+      "type": "string"
+    },
+    "datasetId": {
+      "type": "integer"
+    },
+    "endTime": {
+      "type": "integer"
+    },
+    "exchange": {
+      "type": "string"
+    },
+    "interval": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "startTime": {
+      "type": "integer"
+    },
+    "symbol": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "datasetId",
+    "exchange",
+    "symbol",
+    "interval",
+    "source",
+    "startTime",
+    "endTime",
+    "candleCount",
+    "datasetHash",
+    "agentVisibleBars"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call dataset.import --data-dir ./workspace --payload '{"candles":[{"close":1.0,"high":1.0,"low":1.0,"open":1.0,"timestamp":1704067200000,"volume":1.0}],"dataset":{"exchange":"binance","interval":"1h","source":"agent-file","symbol":"BTCUSDT"}}'
+```
+
+### `dataset.splitPlan`
+
+The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results). Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B2.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "embargoBars": {
+      "default": 0,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "datasetId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "agentVisibleBars": {
+      "type": "integer"
+    },
+    "plan": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "plan",
+    "agentVisibleBars"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call dataset.splitPlan --data-dir ./workspace --payload '{"datasetId":1,"embargoBars":0}'
+```
+
+### `dataset.candles`
+
+A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2). Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B2.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "from": {
+      "default": 0,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "limit": {
+      "default": 5000,
+      "maximum": 5000,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "datasetId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "agentVisibleBars": {
+      "type": "integer"
+    },
+    "candles": {
+      "type": "array"
+    },
+    "from": {
+      "type": "integer"
+    },
+    "nextFrom": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "totalBars": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "candles",
+    "from",
+    "nextFrom",
+    "agentVisibleBars",
+    "totalBars"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call dataset.candles --data-dir ./workspace --payload '{"datasetId":1,"from":0,"limit":500}'
+```
+
 ### `ownership.read`
 
-The workspace ownership row (epoch, holder, heartbeat) and workspace id. Kind: read. Errors: Validation, Busy.
+The workspace ownership row (epoch, holder, heartbeat) and workspace id. Kind: read. Idempotency: none. Errors: Validation, Busy.
 
 Input schema:
 
@@ -203,7 +564,7 @@ alpha-factor-forge-service call ownership.read --data-dir ./workspace --payload 
 
 ### `events.read`
 
-One page of the committed research event ledger after a cursor (research-event-v1). Kind: read. Errors: Validation, Busy.
+One page of the committed research event ledger after a cursor (research-event-v1). Kind: read. Idempotency: none. Errors: Validation, Busy.
 
 Input schema:
 
@@ -267,7 +628,7 @@ alpha-factor-forge-service call events.read --data-dir ./workspace --payload '{"
 
 ### `discovery.active`
 
-The active discovery run's progress snapshot, or null when none is active. Kind: read. Errors: Busy.
+The active discovery run's progress snapshot, or null when none is active. Kind: read. Idempotency: none. Errors: Busy.
 
 Input schema:
 
@@ -313,7 +674,7 @@ alpha-factor-forge-service call discovery.active --data-dir ./workspace --payloa
 
 ### `discovery.progress`
 
-One run's progress snapshot by id. Kind: read. Errors: Validation, NotFound, Busy.
+One run's progress snapshot by id. Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy.
 
 Input schema:
 
@@ -366,7 +727,7 @@ alpha-factor-forge-service call discovery.progress --data-dir ./workspace --payl
 
 ### `discovery.start`
 
-Start a discovery run from a discovery config; waits in the foreground until the run stops. Kind: long-running. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner. Boundary: B5.
+Start a discovery run from a discovery config; waits in the foreground until the run stops. Kind: long-running. Idempotency: requestId. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner. Boundary: B5.
 
 Input schema:
 
@@ -403,7 +764,7 @@ alpha-factor-forge-service call discovery.start --data-dir ./workspace --payload
 
 ### `discovery.pause`
 
-Pause a run at its next checkpoint. Kind: mutating. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner.
+Pause a run at its next checkpoint. Kind: mutating. Idempotency: requestId. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner.
 
 Input schema:
 
@@ -449,7 +810,7 @@ alpha-factor-forge-service call discovery.pause --data-dir ./workspace --payload
 
 ### `discovery.resume`
 
-Resume a paused run; waits in the foreground until it stops again. Kind: long-running. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner.
+Resume a paused run; waits in the foreground until it stops again. Kind: long-running. Idempotency: requestId. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner.
 
 Input schema:
 
@@ -495,7 +856,7 @@ alpha-factor-forge-service call discovery.resume --data-dir ./workspace --payloa
 
 ### `discovery.cancel`
 
-Cancel a run; completed results are kept. Kind: mutating. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner.
+Cancel a run; completed results are kept. Kind: mutating. Idempotency: requestId. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner.
 
 Input schema:
 
@@ -541,7 +902,7 @@ alpha-factor-forge-service call discovery.cancel --data-dir ./workspace --payloa
 
 ### `campaign.freeze`
 
-Validate and store a research campaign declaration; returns its content id. Kind: mutating. Errors: Validation, DuplicateRequest, Busy, NotOwner, StaleOwner.
+Validate and store a research campaign declaration; returns its content id. Kind: mutating. Idempotency: requestId. Errors: Validation, DuplicateRequest, Busy, NotOwner, StaleOwner.
 
 Input schema:
 
@@ -586,7 +947,7 @@ alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload
 
 ### `campaign.start`
 
-Start discovery for one instrument of a frozen campaign; waits in the foreground until the run stops. Kind: long-running. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner. Boundary: B5.
+Start discovery for one instrument of a frozen campaign; waits in the foreground until the run stops. Kind: long-running. Idempotency: requestId. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner. Boundary: B5.
 
 Input schema:
 

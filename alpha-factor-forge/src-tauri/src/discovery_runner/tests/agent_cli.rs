@@ -211,3 +211,158 @@ fn a_workspace_owned_elsewhere_is_refused_before_any_dispatch() {
         "service"
     );
 }
+
+fn import_payload(candles: &[Candle]) -> Value {
+    json!({
+        "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-test" },
+        "candles": candles,
+    })
+}
+
+#[test]
+fn an_agent_imports_a_dataset_reads_only_its_visible_prefix_and_runs_discovery_on_it() {
+    let (_guard, dir, _, _) = workspace_with_dataset();
+    let candles = alternating_candles(240, 1_600_000_000_000);
+    let imported = ok(&dir, "dataset.import", import_payload(&candles));
+    let id = imported["datasetId"].as_i64().unwrap();
+    let hash = imported["datasetHash"].as_str().unwrap().to_owned();
+    assert_eq!(imported["candleCount"], 240);
+    assert_eq!(
+        imported["agentVisibleBars"], 192,
+        "240 bars: Test is the last 48"
+    );
+    // Content idempotency: the same content is the same dataset.
+    let mut shuffled = candles.clone();
+    shuffled.reverse();
+    let again = ok(&dir, "dataset.import", import_payload(&shuffled));
+    assert_eq!(
+        (again["datasetId"].as_i64(), again["datasetHash"].as_str()),
+        (Some(id), Some(hash.as_str()))
+    );
+    let mut changed = candles.clone();
+    changed[7].close += 1.0;
+    let other = ok(&dir, "dataset.import", import_payload(&changed));
+    assert_ne!(other["datasetHash"], json!(hash));
+    let listed = ok(&dir, "dataset.list", json!({}));
+    assert!(listed["datasets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["datasetId"] == id && d["datasetHash"] == json!(hash)));
+
+    // B2 boundary: exactly the 192 bars before any possible Test bar.
+    let all = ok(&dir, "dataset.candles", json!({ "datasetId": id }));
+    let page = all["candles"].as_array().unwrap();
+    assert_eq!(
+        (
+            page.len(),
+            all["nextFrom"].is_null(),
+            all["totalBars"].as_i64()
+        ),
+        (192, true, Some(240))
+    );
+    for (index, candle) in page.iter().enumerate() {
+        assert_eq!(
+            candle["timestamp"], candles[index].timestamp,
+            "bar {index} in timestamp order"
+        );
+    }
+    let last = ok(
+        &dir,
+        "dataset.candles",
+        json!({ "datasetId": id, "from": 191, "limit": 5 }),
+    );
+    assert_eq!(
+        last["candles"].as_array().unwrap().len(),
+        1,
+        "the last visible bar (exact)"
+    );
+    let beyond = ok(
+        &dir,
+        "dataset.candles",
+        json!({ "datasetId": id, "from": 192 }),
+    );
+    assert!(
+        beyond["candles"].as_array().unwrap().is_empty(),
+        "the first Test-capable bar (+1) is never returned"
+    );
+    let paged = ok(
+        &dir,
+        "dataset.candles",
+        json!({ "datasetId": id, "from": 0, "limit": 100 }),
+    );
+    assert_eq!(paged["nextFrom"], 100);
+    let plan = ok(
+        &dir,
+        "dataset.splitPlan",
+        json!({ "datasetId": id, "embargoBars": 10 }),
+    );
+    assert!(plan["plan"]["test"]["from"].as_i64().unwrap() >= 192);
+    assert_eq!(plan["agentVisibleBars"], 192);
+
+    // The agent's own dataset feeds discovery through the same command line.
+    let (run, _) = call(&dir, "discovery.start", runner_config(id, &hash, 1), None);
+    assert_eq!(run.exit_code, EXIT_OK, "{}", run.document);
+    assert_eq!(run.document["finalRun"]["status"], "completed");
+}
+
+#[test]
+fn invalid_imports_and_reads_are_refused_without_writes() {
+    let (_guard, dir, _, _) = workspace_with_dataset();
+    let before = ok(&dir, "dataset.list", json!({}))["datasets"]
+        .as_array()
+        .unwrap()
+        .len();
+    let candles = alternating_candles(20, 1_600_000_000_000);
+    let mut duplicate = candles.clone();
+    duplicate[3].timestamp = duplicate[2].timestamp;
+    let mut bad_bar = candles.clone();
+    bad_bar[4].high = bad_bar[4].low - 1.0;
+    for (case, payload) in [
+        ("empty", import_payload(&[])),
+        ("duplicate timestamp", import_payload(&duplicate)),
+        ("quality rule", import_payload(&bad_bar)),
+        (
+            "unknown key",
+            json!({ "dataset": { "exchange": "b", "symbol": "s", "interval": "1h", "source": "x" }, "candles": candles, "datasetHash": "forged" }),
+        ),
+        (
+            "missing metadata",
+            json!({ "dataset": { "exchange": "b" }, "candles": candles }),
+        ),
+        (
+            "blank exchange",
+            json!({ "dataset": { "exchange": "", "symbol": "s", "interval": "1h", "source": "x" }, "candles": candles }),
+        ),
+    ] {
+        let (output, _) = call(&dir, "dataset.import", payload, None);
+        assert_eq!(
+            output.exit_code, EXIT_REFUSED,
+            "{case}: {}",
+            output.document
+        );
+    }
+    assert_eq!(
+        ok(&dir, "dataset.list", json!({}))["datasets"]
+            .as_array()
+            .unwrap()
+            .len(),
+        before
+    );
+    let (missing, _) = call(
+        &dir,
+        "dataset.candles",
+        json!({ "datasetId": 99_999 }),
+        None,
+    );
+    assert_eq!(missing.document["error"]["code"], "NotFound");
+    for payload in [
+        json!({ "datasetId": 1, "limit": 0 }),
+        json!({ "datasetId": 1, "limit": 5001 }),
+        json!({ "datasetId": 0 }),
+        json!({ "datasetId": 1, "to": 9 }),
+    ] {
+        let (output, _) = call(&dir, "dataset.candles", payload.clone(), None);
+        assert_eq!(output.document["error"]["code"], "Validation", "{payload}");
+    }
+}

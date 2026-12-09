@@ -34,6 +34,7 @@ use serde_json::{json, Value};
 use alpha_factor_forge::discovery_core::config::parse_discovery_config;
 use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
 use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
+use alpha_factor_forge::discovery_core::split::plan_validation_split;
 
 use super::commands::{
     CommandError, Dispatcher, ErrorCode, InFlightRequests, COMMAND_PROTOCOL_VERSION,
@@ -41,6 +42,7 @@ use super::commands::{
 };
 use super::control_api::random_hex;
 use super::open_workspace_with;
+use crate::db::repositories::{self, Candle, Dataset};
 use crate::db::{
     self,
     ownership::{HolderKind, HEARTBEAT_PERIOD},
@@ -59,6 +61,8 @@ pub const EXIT_REFUSED: i32 = 1;
 const WAIT_POLL: Duration = Duration::from_millis(500);
 /// Core count used only to resolve a config for the B5 comparison.
 const PROFILE_PARSE_CORES: f64 = 65_536.0;
+/// The most candles one `dataset.candles` page returns.
+pub const MAX_CANDLE_PAGE: i64 = 5000;
 
 // ---------- catalog ----------
 
@@ -122,6 +126,44 @@ fn object(properties: Value, required: &[&str]) -> Value {
         "required": required,
         "additionalProperties": false,
     })
+}
+
+fn dataset_schema() -> Value {
+    object(
+        json!({
+            "datasetId": { "type": "integer" },
+            "exchange": { "type": "string" },
+            "symbol": { "type": "string" },
+            "interval": { "type": "string" },
+            "source": { "type": "string" },
+            "startTime": { "type": "integer" },
+            "endTime": { "type": "integer" },
+            "candleCount": { "type": "integer" },
+            "datasetHash": { "type": "string" },
+            "agentVisibleBars": { "type": "integer" },
+        }),
+        &[
+            "datasetId",
+            "exchange",
+            "symbol",
+            "interval",
+            "source",
+            "startTime",
+            "endTime",
+            "candleCount",
+            "datasetHash",
+            "agentVisibleBars",
+        ],
+    )
+}
+
+/// How a repeated call behaves.
+pub fn idempotency(entry: &Entry) -> &'static str {
+    match (entry.kind, entry.scope) {
+        (Kind::Read, _) => "none",
+        (_, Scope::Dispatcher) => "requestId",
+        _ => "content",
+    }
 }
 
 fn run_id_input() -> Value {
@@ -192,6 +234,106 @@ pub fn catalog() -> Vec<Entry> {
             errors: &["Validation"],
             boundary: &[],
             example_payload: json!({}),
+        },
+        Entry {
+            name: "dataset.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Every dataset in the workspace with its content hash and the agent-visible prefix (B2).",
+            input_schema: object(json!({}), &[]),
+            output_schema: object(json!({ "datasets": { "type": "array", "items": dataset_schema() } }), &["datasets"]),
+            errors: &["Busy"],
+            boundary: &["B2"],
+            example_payload: json!({}),
+        },
+        Entry {
+            name: "dataset.import",
+            kind: Kind::Mutating,
+            scope: Scope::Host,
+            summary: "Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content.",
+            input_schema: object(
+                json!({
+                    "dataset": object(
+                        json!({
+                            "exchange": { "type": "string", "minLength": 1 },
+                            "symbol": { "type": "string", "minLength": 1 },
+                            "interval": { "type": "string", "minLength": 1 },
+                            "source": { "type": "string" },
+                        }),
+                        &["exchange", "symbol", "interval", "source"],
+                    ),
+                    "candles": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": object(
+                            json!({
+                                "timestamp": { "type": "integer" },
+                                "open": { "type": "number" },
+                                "high": { "type": "number" },
+                                "low": { "type": "number" },
+                                "close": { "type": "number" },
+                                "volume": { "type": "number" },
+                            }),
+                            &["timestamp", "open", "high", "low", "close", "volume"],
+                        ),
+                    },
+                }),
+                &["dataset", "candles"],
+            ),
+            output_schema: dataset_schema(),
+            errors: &["Validation", "Busy"],
+            boundary: &["B2"],
+            example_payload: json!({
+                "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-file" },
+                "candles": [{ "timestamp": 1_704_067_200_000_i64, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0 }],
+            }),
+        },
+        Entry {
+            name: "dataset.splitPlan",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results).",
+            input_schema: object(
+                json!({
+                    "datasetId": { "type": "integer", "minimum": 1 },
+                    "embargoBars": { "type": "integer", "minimum": 0, "default": 0 },
+                }),
+                &["datasetId"],
+            ),
+            output_schema: object(
+                json!({ "plan": { "type": "object" }, "agentVisibleBars": { "type": "integer" } }),
+                &["plan", "agentVisibleBars"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B2"],
+            example_payload: json!({ "datasetId": 1, "embargoBars": 0 }),
+        },
+        Entry {
+            name: "dataset.candles",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2).",
+            input_schema: object(
+                json!({
+                    "datasetId": { "type": "integer", "minimum": 1 },
+                    "from": { "type": "integer", "minimum": 0, "default": 0 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MAX_CANDLE_PAGE, "default": MAX_CANDLE_PAGE },
+                }),
+                &["datasetId"],
+            ),
+            output_schema: object(
+                json!({
+                    "candles": { "type": "array" },
+                    "from": { "type": "integer" },
+                    "nextFrom": { "type": ["integer", "null"] },
+                    "agentVisibleBars": { "type": "integer" },
+                    "totalBars": { "type": "integer" },
+                }),
+                &["candles", "from", "nextFrom", "agentVisibleBars", "totalBars"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B2"],
+            example_payload: json!({ "datasetId": 1, "from": 0, "limit": 500 }),
         },
         Entry {
             name: "ownership.read",
@@ -346,6 +488,7 @@ pub fn catalog_json() -> Value {
                 "name": e.name,
                 "kind": e.kind.as_str(),
                 "scope": e.scope.as_str(),
+                "idempotency": idempotency(&e),
                 "summary": e.summary,
                 "inputSchema": e.input_schema,
                 "outputSchema": e.output_schema,
@@ -498,6 +641,22 @@ pub fn call(
         wake.clone(),
         Arc::new(InFlightRequests::default()),
     );
+    if entry.scope == Scope::Host && command != "system.info" {
+        let result = {
+            let mut conn = workspace
+                .db
+                .lock()
+                .map_err(|_| crate::error::AppError::Other("db lock poisoned".into()))?;
+            host_command(&mut conn, command, &payload)
+        };
+        return Ok(match result {
+            Ok(result) => CallOutput {
+                document: json!({ "result": result }),
+                exit_code: EXIT_OK,
+            },
+            Err(error) => refused(error, None),
+        });
+    }
     if entry.scope == Scope::Host {
         let info = json!({
             "workspaceId": workspace.workspace_id,
@@ -599,6 +758,189 @@ pub fn resolve(data_dir: Option<PathBuf>) -> Option<PathBuf> {
     data_dir.or_else(super::service::default_data_dir)
 }
 
+// ---------- dataset commands (B2) ----------
+
+/// B2: the bars an agent may read. Test always ends the series and its start
+/// never moves earlier as the embargo grows, so the Test range at embargo 0
+/// starts earliest; everything before it is never Test under any embargo.
+/// Fewer than five bars cannot be split at all and expose nothing.
+pub fn agent_visible_bars(total_bars: i64) -> i64 {
+    plan_validation_split(total_bars, 0).map_or(0, |plan| plan.test.from)
+}
+
+fn validation(message: impl Into<String>) -> CommandError {
+    CommandError::new(ErrorCode::Validation, message, false)
+}
+
+fn positive_id(payload: &Value, key: &str) -> Result<i64, CommandError> {
+    payload
+        .get(key)
+        .and_then(Value::as_i64)
+        .filter(|id| *id > 0)
+        .ok_or_else(|| validation(format!("payload.{key} must be a positive integer")))
+}
+
+fn optional_integer(
+    payload: &Value,
+    key: &str,
+    default: i64,
+    min: i64,
+    max: i64,
+) -> Result<i64, CommandError> {
+    match payload.get(key) {
+        None | Some(Value::Null) => Ok(default),
+        Some(value) => value
+            .as_i64()
+            .filter(|n| (min..=max).contains(n))
+            .ok_or_else(|| {
+                validation(format!(
+                    "payload.{key} must be an integer in [{min}, {max}]"
+                ))
+            }),
+    }
+}
+
+fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
+    match payload.as_object() {
+        Some(object) => match object.keys().find(|key| !keys.contains(&key.as_str())) {
+            Some(key) => Err(validation(format!("unknown payload key: {key}"))),
+            None => Ok(()),
+        },
+        None => Err(validation("payload must be a JSON object")),
+    }
+}
+
+fn dataset_json(dataset: &Dataset) -> Value {
+    json!({
+        "datasetId": dataset.id,
+        "exchange": dataset.exchange,
+        "symbol": dataset.symbol,
+        "interval": dataset.interval,
+        "source": dataset.source,
+        "startTime": dataset.start_time,
+        "endTime": dataset.end_time,
+        "candleCount": dataset.candle_count,
+        "datasetHash": dataset.dataset_hash,
+        "agentVisibleBars": agent_visible_bars(dataset.candle_count),
+    })
+}
+
+fn find_dataset(conn: &rusqlite::Connection, dataset_id: i64) -> Result<Dataset, CommandError> {
+    repositories::list_datasets(conn)
+        .map_err(CommandError::from)?
+        .into_iter()
+        .find(|dataset| dataset.id == Some(dataset_id))
+        .ok_or_else(|| {
+            CommandError::new(
+                ErrorCode::NotFound,
+                format!("dataset {dataset_id} not found"),
+                false,
+            )
+        })
+}
+
+fn host_command(
+    conn: &mut rusqlite::Connection,
+    command: &str,
+    payload: &Value,
+) -> Result<Value, CommandError> {
+    match command {
+        "dataset.list" => {
+            only_keys(payload, &[])?;
+            let datasets = repositories::list_datasets(conn).map_err(CommandError::from)?;
+            Ok(json!({ "datasets": datasets.iter().map(dataset_json).collect::<Vec<_>>() }))
+        }
+        "dataset.import" => {
+            only_keys(payload, &["dataset", "candles"])?;
+            let meta = payload
+                .get("dataset")
+                .ok_or_else(|| validation("payload.dataset is required"))?;
+            only_keys(meta, &["exchange", "symbol", "interval", "source"])?;
+            let text = |key: &str| {
+                meta.get(key)
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .ok_or_else(|| validation(format!("payload.dataset.{key} must be a string")))
+            };
+            let candles: Vec<Candle> =
+                serde_json::from_value(payload.get("candles").cloned().unwrap_or(Value::Null))
+                    .map_err(|error| validation(format!("payload.candles: {error}")))?;
+            let normalized =
+                crate::identity::normalize_dataset_candles(&candles).map_err(CommandError::from)?;
+            let first = normalized.first().map(|c| c.timestamp).unwrap_or_default();
+            let last = normalized.last().map(|c| c.timestamp).unwrap_or_default();
+            let mut dataset = Dataset {
+                id: None,
+                exchange: text("exchange")?,
+                symbol: text("symbol")?,
+                interval: text("interval")?,
+                start_time: first,
+                end_time: last,
+                candle_count: normalized.len() as i64,
+                source: text("source")?,
+                dataset_hash: String::new(),
+            };
+            dataset.dataset_hash = crate::identity::dataset_content_hash(&dataset, &normalized)
+                .map_err(CommandError::from)?;
+            let id = repositories::import_dataset_with_candles(conn, &dataset, &normalized)
+                .map_err(CommandError::from)?;
+            dataset.id = Some(id);
+            Ok(dataset_json(&dataset))
+        }
+        "dataset.splitPlan" => {
+            only_keys(payload, &["datasetId", "embargoBars"])?;
+            let dataset = find_dataset(conn, positive_id(payload, "datasetId")?)?;
+            let embargo = optional_integer(payload, "embargoBars", 0, 0, dataset.candle_count)?;
+            let plan = plan_validation_split(dataset.candle_count, embargo)
+                .map_err(|error| validation(error.0))?;
+            Ok(
+                json!({ "plan": plan, "agentVisibleBars": agent_visible_bars(dataset.candle_count) }),
+            )
+        }
+        "dataset.candles" => {
+            only_keys(payload, &["datasetId", "from", "limit"])?;
+            let dataset = find_dataset(conn, positive_id(payload, "datasetId")?)?;
+            let visible = agent_visible_bars(dataset.candle_count);
+            let from = optional_integer(payload, "from", 0, 0, i64::MAX)?;
+            let limit = optional_integer(payload, "limit", MAX_CANDLE_PAGE, 1, MAX_CANDLE_PAGE)?;
+            let take = (visible - from).clamp(0, limit);
+            let candles = if take == 0 {
+                Vec::new()
+            } else {
+                let mut statement = conn
+                    .prepare(
+                        "SELECT timestamp, open, high, low, close, volume FROM candles
+                          WHERE dataset_id = ?1 ORDER BY timestamp LIMIT ?2 OFFSET ?3",
+                    )
+                    .map_err(|error| CommandError::from(crate::error::AppError::from(error)))?;
+                let rows = statement
+                    .query_map(rusqlite::params![dataset.id, take, from], |row| {
+                        Ok(json!({
+                            "timestamp": row.get::<_, i64>(0)?,
+                            "open": row.get::<_, f64>(1)?,
+                            "high": row.get::<_, f64>(2)?,
+                            "low": row.get::<_, f64>(3)?,
+                            "close": row.get::<_, f64>(4)?,
+                            "volume": row.get::<_, f64>(5)?,
+                        }))
+                    })
+                    .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+                    .map_err(|error| CommandError::from(crate::error::AppError::from(error)))?;
+                rows
+            };
+            let next = from + take;
+            Ok(json!({
+                "candles": candles,
+                "from": from,
+                "nextFrom": if take > 0 && next < visible { json!(next) } else { Value::Null },
+                "agentVisibleBars": visible,
+                "totalBars": dataset.candle_count,
+            }))
+        }
+        other => Err(validation(format!("{other} is not a workspace command"))),
+    }
+}
+
 // ---------- docs/agent-api.md ----------
 
 /// The complete agent API document. `docs/agent-api.md` must equal this
@@ -621,10 +963,11 @@ pub fn render_markdown() -> String {
     out.push_str("- `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). ");
     out.push_str("Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.\n");
     out.push_str("- Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.\n");
-    out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Mutating commands also return `requestId`; repeating a call with the same `--request-id` replays the first outcome instead of acting twice.\n");
+    out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.\n");
     out.push_str("- Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.\n");
     out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n\n");
     out.push_str("## Boundary rules\n\n");
+    out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`. Agents cannot tune the gate.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
     out.push_str("## Commands\n\n| Command | Kind | Summary |\n| --- | --- | --- |\n");
@@ -639,9 +982,10 @@ pub fn render_markdown() -> String {
     for e in catalog() {
         out.push_str(&format!("\n### `{}`\n\n", e.name));
         out.push_str(&format!(
-            "{} Kind: {}. Errors: {}.",
+            "{} Kind: {}. Idempotency: {}. Errors: {}.",
             e.summary,
             e.kind.as_str(),
+            idempotency(&e),
             e.errors.join(", ")
         ));
         if !e.boundary.is_empty() {
@@ -734,6 +1078,48 @@ mod tests {
             assert!(entry.example_payload.is_object(), "{}", entry.name);
         }
         assert_eq!(catalog_json()["catalogVersion"], CATALOG_VERSION);
+    }
+
+    #[test]
+    fn the_test_start_never_moves_earlier_as_the_embargo_grows() {
+        // B2's premise, exhaustively for small series: the embargo-0 Test start
+        // is the earliest Test bar under every embargo, so the prefix before it
+        // is never Test.
+        for total in 0..5 {
+            assert_eq!(agent_visible_bars(total), 0, "{total} bars cannot be split");
+        }
+        for total in 5..=400_i64 {
+            let visible = agent_visible_bars(total);
+            assert_eq!(visible, plan_validation_split(total, 0).unwrap().test.from);
+            for embargo in 0..=(total - 5) / 2 {
+                let plan = plan_validation_split(total, embargo).unwrap();
+                assert!(plan.test.from >= visible, "total {total} embargo {embargo}");
+                assert_eq!(plan.test.to, total - 1, "Test always ends the series");
+            }
+        }
+    }
+
+    #[test]
+    fn host_writes_are_content_idempotent_and_reads_have_none() {
+        let entries = catalog();
+        let of = |name: &str| idempotency(entries.iter().find(|e| e.name == name).unwrap());
+        assert_eq!(of("dataset.import"), "content");
+        assert_eq!(of("discovery.start"), "requestId");
+        assert_eq!(of("dataset.candles"), "none");
+        let b2: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.boundary.contains(&"B2"))
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(
+            b2,
+            [
+                "dataset.list",
+                "dataset.import",
+                "dataset.splitPlan",
+                "dataset.candles"
+            ]
+        );
     }
 
     #[test]

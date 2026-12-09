@@ -4,7 +4,7 @@ Date: 2026-12-08
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Plan: [`docs/plans/agent-api-plan-v1.md`](../docs/plans/agent-api-plan-v1.md) §2, §4 (AGENT-API-2)
-Status: locally verified; delivery PR records CI and merge
+Status: resolved: delivered by #249 (merge `17218eb`) on 2026-12-09
 
 ## Summary
 
@@ -125,4 +125,17 @@ maintainer-supplied operator settings (N1).
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249):
+
+- head `0c33e71`, base `e37fa15`, normal merge `17218eb` on 2026-12-09, at the expected
+  head SHA;
+- workflow 48068574249 ran all seven exact-head jobs successfully.
+
+The automated Codex review of the first head (`167cb68`) found two real contract gaps,
+both fixed in `0c33e71` with failing-then-passing real-binary smoke coverage, and both
+threads were resolved:
+
+- argument-parsing errors printed no JSON on stdout;
+- `call commands.list` resolved and created a workspace directory.
+
+The board receipt was recorded by AGENT-API-3a.

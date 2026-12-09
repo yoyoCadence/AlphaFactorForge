@@ -6,6 +6,14 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-3a agent dataset commands locally verified** (2026-12-09; baseline #249 `17218eb`):
+  - **Commands.** `dataset.import`, `dataset.list`, `dataset.splitPlan` and `dataset.candles` are available through `call`.
+  - **Import.** The content hash is computed by the repository's own identity code, and the unchanged verified, quality-checked import is content-idempotent.
+  - **B2.** Candles are readable only before the embargo-0 Test start. A property test covers 5..400 bars and every legal embargo; exact/+1 page boundaries pass.
+  - **End to end.** An agent-imported dataset runs through `discovery.start` to completion.
+  - **Catalog.** Each command now declares its idempotency: requestId, content or none.
+  - **Status.** AGENT-API-3 is split: 3b (market reads and fetch) is blocked on maintainer N1 input. Delivery pending. [Handoff](handoffs/2026-12-09-agent-api-3a-datasets-v1.md).
+
 - **AGENT-API-2 in-process agent command line locally verified** (2026-12-08; baseline #248 `e37fa15`):
   - **Commands.** `alpha-factor-forge-service commands [--json]` prints `command-catalog-v1`: 12 commands with kind, closed JSON Schemas, errors and boundary rules. `call <command> --data-dir <ws>` owns the workspace in-process, dispatches one envelope through the shared `Dispatcher` and releases it.
   - **Behaviour.** Long-running starts wait in the foreground until the run stops and its coordinator exits. Repeating a request id replays the first outcome. Agent-profile B5 refuses non-default gate/score configs. Fixed exit codes come with one JSON document on every exit.
@@ -346,8 +354,10 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
-  2. [ ] **AGENT-API-2** (in progress 2026-12-08, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
-  3. [ ] **AGENT-API-3** - data in: `dataset.import`/`list`/`candles`/`splitPlan`, market read commands, `market.fetch` for crypto and TW ETF (N1: the maintainer allows the market hosts when this slice starts; settings needing operator confirmation come from the maintainer, never from the agent); boundary rule B2.
+  2. [x] **AGENT-API-2** (done 2026-12-09: [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249), head `0c33e71`/merge `17218eb`, workflow 48068574249 ran seven exact-head jobs, all successful; both automated-review findings (JSON output on argument errors, catalog never touching a workspace) were fixed in the PR and resolved; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
+  3. [ ] **AGENT-API-3** (split 2026-12-09):
+     - [ ] **AGENT-API-3a** (in progress 2026-12-09, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-09-agent-api-3a-datasets-v1.md)) - `dataset.import`/`list`/`splitPlan`/`candles` with boundary rule B2.
+     - [ ] **AGENT-API-3b** (**blocked on maintainer input**) - market read commands and `market.fetch` for crypto and TW ETF. It needs (1) the N1 market hosts allowed in the agent environment and (2) maintainer-committed operator settings (TW ETF `corporate_actions_confirmed`, crypto listing registration), which an agent must not write itself. While blocked, AGENT-API-4 proceeds; 3b resumes as soon as the inputs exist.
   4. [ ] **AGENT-API-4** - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
   5. [ ] **AGENT-API-5-design** then **AGENT-API-5** - `evaluation.run` (trial accounting unit, single-candidate runner reuse, reproducibility record B8) plus result/validation queries (B1/B7); reproducibility records committed to a fixed repo directory frozen in the design (N2).
   6. [ ] **AGENT-API-6** - research history, campaign read commands, `report.build`.
