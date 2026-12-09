@@ -258,6 +258,20 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
     assert_eq!(listed["result"]["catalogVersion"], "command-catalog-v1");
     assert!(!nested.exists());
 
+    // AGENT-API-3a: import from a payload file, then read only the B2 prefix.
+    let candles: Vec<Value> = (0..10)
+        .map(|i| json!({ "timestamp": 1_600_000_000_000_i64 + i * 3_600_000, "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.5, "volume": 1.0 }))
+        .collect();
+    let payload_file = dir.with_extension("payload.json");
+    std::fs::write(&payload_file, json!({ "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "smoke" }, "candles": candles }).to_string()).unwrap();
+    let (code, imported) = run(&["call", "dataset.import", "--payload-file", payload_file.to_str().unwrap()]);
+    std::fs::remove_file(&payload_file).unwrap();
+    assert_eq!(code, Some(0), "{imported}");
+    assert_eq!(imported["result"]["agentVisibleBars"], 8, "10 bars: the last 2 can be Test");
+    let id = imported["result"]["datasetId"].as_i64().unwrap();
+    let (code, read) = run(&["call", "dataset.candles", "--payload", &json!({ "datasetId": id }).to_string()]);
+    assert_eq!((code, read["result"]["candles"].as_array().map(Vec::len)), (Some(0), Some(8)), "{read}");
+
     // While a service owns the workspace, `call` is refused with exit 2.
     let child = service(&["run"], &dir).spawn().expect("spawn the service binary");
     let _spawned = Spawned { child };
