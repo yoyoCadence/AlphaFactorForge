@@ -679,10 +679,21 @@ fn terminal(status: &str) -> bool {
 pub fn call(
     data_dir: &Path,
     command: &str,
-    payload: Value,
+    payload_text: &str,
     request_id: Option<String>,
     progress: &mut dyn Write,
 ) -> Result<CallOutput, crate::error::AppError> {
+    // The text is kept: strategy definitions must read every number from the
+    // caller's own token with the rounded policy, not from a lossy re-parse.
+    let payload: Value = match serde_json::from_str(payload_text) {
+        Ok(payload) => payload,
+        Err(error) => {
+            return Ok(refused(
+                validation(format!("payload is not valid JSON: {error}")),
+                None,
+            ))
+        }
+    };
     let Some(entry) = find(command) else {
         return Ok(refused(
             CommandError::new(
@@ -733,7 +744,7 @@ pub fn call(
                 .db
                 .lock()
                 .map_err(|_| crate::error::AppError::Other("db lock poisoned".into()))?;
-            host_command(&mut conn, command, &payload)
+            host_command(&mut conn, command, &payload, payload_text)
         };
         return Ok(match result {
             Ok(result) => CallOutput {
@@ -929,6 +940,7 @@ fn host_command(
     conn: &mut rusqlite::Connection,
     command: &str,
     payload: &Value,
+    payload_text: &str,
 ) -> Result<Value, CommandError> {
     match command {
         "dataset.list" => {
@@ -1028,7 +1040,10 @@ fn host_command(
             let strategy = payload
                 .get("strategy")
                 .ok_or_else(|| validation("payload.strategy is required"))?;
-            Ok(validate_strategy(strategy))
+            Ok(validate_strategy(
+                strategy,
+                &raw_member(payload_text, "strategy")?,
+            ))
         }
         "strategy.save" => {
             only_keys(payload, &["name", "strategy"])?;
@@ -1046,7 +1061,8 @@ fn host_command(
             let strategy = payload
                 .get("strategy")
                 .ok_or_else(|| validation("payload.strategy is required"))?;
-            let checked = validate_strategy(strategy);
+            let raw = raw_member(payload_text, "strategy")?;
+            let checked = validate_strategy(strategy, &raw);
             if checked["mode"] != "params" {
                 return Err(validation(
                     "agent profile (B6): only params strategies can be saved",
@@ -1058,7 +1074,7 @@ fn host_command(
                     checked["errors"]
                 )));
             }
-            let (definition_json, hash) = params_definition(strategy)?;
+            let (definition_json, hash) = params_definition(&raw)?;
             let existing = repositories::list_strategies(conn)
                 .map_err(CommandError::from)?
                 .into_iter()
@@ -1123,12 +1139,36 @@ fn host_command(
 
 // ---------- strategy commands (B6) ----------
 
+/// One member of the payload object, as the caller's exact JSON text.
+fn raw_member(payload_text: &str, key: &str) -> Result<String, CommandError> {
+    let members: std::collections::BTreeMap<String, Box<serde_json::value::RawValue>> =
+        serde_json::from_str(payload_text).map_err(|error| validation(error.to_string()))?;
+    members
+        .get(key)
+        .map(|raw| raw.get().to_owned())
+        .ok_or_else(|| validation(format!("payload.{key} is required")))
+}
+
 /// The engine's own admission rules; never an error, so an agent can iterate.
-fn validate_strategy(strategy: &Value) -> Value {
+/// `raw` is the strategy's own JSON text: a params strategy is checked as the
+/// definition the library would store, numbers read with the rounded policy.
+fn validate_strategy(strategy: &Value, raw: &str) -> Value {
     let mode = strategy.get("mode").and_then(Value::as_str);
     let checked = match mode {
-        Some("params") => validate_params_strategy(strategy)
-            .map(|()| params_definition(strategy).ok().map(|(_, hash)| hash)),
+        Some("params") => match marked_definition(raw) {
+            Ok((text, mut definition)) => {
+                if let Some(object) = definition.as_object_mut() {
+                    object.remove("definitionVersion");
+                    object.remove("numericPolicy");
+                }
+                validate_params_strategy(&definition).and_then(|()| {
+                    strategy_hash(&text)
+                        .map(Some)
+                        .map_err(|error| ConfigError(error.message))
+                })
+            }
+            Err(error) => Err(ConfigError(error.message)),
+        },
         Some("dsl") => validate_dsl_strategy(strategy).map(|()| None),
         Some(other) => Err(ConfigError(format!(
             "strategy.mode {other} is not available to agents (B6: params or dsl only)"
@@ -1143,17 +1183,39 @@ fn validate_strategy(strategy: &Value) -> Value {
     }
 }
 
-/// The library definition document (the desktop's manual-strategy-definition
-/// markers plus the strategy) and its strategy-v2 identity.
-fn params_definition(strategy: &Value) -> Result<(String, String), CommandError> {
-    let mut document = strategy
-        .as_object()
-        .cloned()
-        .ok_or_else(|| validation("payload.strategy must be an object"))?;
-    document.insert("definitionVersion".into(), json!(MANUAL_DEFINITION_VERSION));
-    document.insert("numericPolicy".into(), json!(ROUNDED_NUMERIC_POLICY));
-    let text = serde_json::to_string(&Value::Object(document))
-        .map_err(|error| validation(error.to_string()))?;
+/// The library definition document: the caller's own strategy JSON text with
+/// the desktop's manual-definition markers inserted in front, so every number
+/// keeps its original token and is read with the rounded policy (never through
+/// serde_json's default, not-always-correctly-rounded float parse). A strategy
+/// that carries its own markers is refused: the rounded parser rejects the
+/// duplicate key, or the header rejects a different policy.
+fn marked_definition(raw_strategy: &str) -> Result<(String, Value), CommandError> {
+    let inner = raw_strategy
+        .trim()
+        .strip_prefix('{')
+        .and_then(|text| text.strip_suffix('}'))
+        .ok_or_else(|| validation("payload.strategy must be a JSON object"))?;
+    let markers = format!(
+        "\"definitionVersion\":\"{MANUAL_DEFINITION_VERSION}\",\"numericPolicy\":\"{ROUNDED_NUMERIC_POLICY}\""
+    );
+    let text = if inner.trim().is_empty() {
+        format!("{{{markers}}}")
+    } else {
+        format!("{{{markers},{inner}}}")
+    };
+    let (policy, definition) = crate::identity::manual_definition::parse_definition_json(&text)
+        .map_err(CommandError::from)?;
+    if policy != crate::identity::manual_definition::DefinitionPolicy::Rounded {
+        return Err(validation(
+            "strategy must not declare its own numeric policy",
+        ));
+    }
+    Ok((text, definition))
+}
+
+/// The marked definition text and its strategy-v2 identity.
+fn params_definition(raw_strategy: &str) -> Result<(String, String), CommandError> {
+    let (text, _) = marked_definition(raw_strategy)?;
     let hash = strategy_hash(&text)?;
     Ok((text, hash))
 }
@@ -1399,7 +1461,7 @@ mod tests {
             let mut strategy = base.clone();
             strategy["feePct"] = fee;
             strategy["slipPct"] = slip;
-            let (text, hash) = params_definition(&strategy).unwrap();
+            let (text, hash) = params_definition(&strategy.to_string()).unwrap();
             assert_eq!(
                 hash,
                 crate::identity::strategy_hash_from_definition_json(&text).unwrap(),
@@ -1408,7 +1470,7 @@ mod tests {
         }
         let mut missing = base.clone();
         missing.as_object_mut().unwrap().remove("slipPct");
-        assert!(params_definition(&missing).is_err());
+        assert!(params_definition(&missing.to_string()).is_err());
     }
 
     #[test]

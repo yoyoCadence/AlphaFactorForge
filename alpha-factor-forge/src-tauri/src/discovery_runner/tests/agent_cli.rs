@@ -48,7 +48,7 @@ fn call(
     let output = agent_cli::call(
         dir,
         command,
-        payload,
+        &payload.to_string(),
         request_id.map(str::to_owned),
         &mut progress,
     )
@@ -200,7 +200,7 @@ fn a_workspace_owned_elsewhere_is_refused_before_any_dispatch() {
     )
     .unwrap();
     let mut progress = Vec::new();
-    let result = agent_cli::call(&dir, "ownership.read", json!({}), None, &mut progress);
+    let result = agent_cli::call(&dir, "ownership.read", "{}", None, &mut progress);
     assert!(
         matches!(result, Err(AppError::NotOwner(_))),
         "the desktop keeps the workspace"
@@ -533,4 +533,66 @@ fn an_agent_save_never_relabels_a_persons_identical_strategy() {
         (stored["name"].as_str(), stored["source"].as_str()),
         (Some("my hand-built strategy"), Some("manual"))
     );
+}
+
+/// Review finding on #251: serde_json's default float parse is not always
+/// correctly rounded, so a strategy re-serialized from it could store a
+/// neighbouring binary64 and get a different identity than the desktop's.
+#[test]
+fn strategy_numbers_keep_the_callers_tokens_under_the_rounded_policy() {
+    const LITERAL: &str = "0.0036944444444444438";
+    let correctly_rounded: f64 = LITERAL.parse().unwrap();
+    let default_parse: f64 = serde_json::from_str(LITERAL).unwrap();
+    assert_ne!(
+        correctly_rounded.to_bits(),
+        default_parse.to_bits(),
+        "premise: the default parse differs for this token"
+    );
+
+    let (_guard, dir, _, _) = workspace_with_dataset();
+    let mut strategy = params_strategy();
+    strategy["feePct"] = json!("__FEE__");
+    let strategy_text = strategy.to_string().replace("\"__FEE__\"", LITERAL);
+    let payload = format!(r#"{{"name":"token test","strategy":{strategy_text}}}"#);
+    let mut progress = Vec::new();
+    let saved = agent_cli::call(&dir, "strategy.save", &payload, None, &mut progress).unwrap();
+    assert_eq!(saved.exit_code, EXIT_OK, "{}", saved.document);
+    let id = saved.document["result"]["strategyId"].as_i64().unwrap();
+
+    // The identity the desktop computes for the same document text.
+    let inner = strategy_text.trim().strip_prefix('{').unwrap();
+    let document = format!(
+        r#"{{"definitionVersion":"manual-strategy-definition-v1","numericPolicy":"json-f64-roundtrip-v1",{inner}"#
+    );
+    assert_eq!(
+        saved.document["result"]["strategyHash"],
+        json!(crate::identity::strategy_hash_from_definition_json(&document).unwrap())
+    );
+    let validated = agent_cli::call(
+        &dir,
+        "strategy.validate",
+        &format!(r#"{{"strategy":{strategy_text}}}"#),
+        None,
+        &mut progress,
+    )
+    .unwrap();
+    assert_eq!(
+        validated.document["result"]["strategyHash"],
+        saved.document["result"]["strategyHash"]
+    );
+    // The stored definition reads back as the correctly rounded value.
+    let conn = crate::db::open_at(&dir.join(crate::db::DB_FILE_NAME)).unwrap();
+    let row = repositories::get_strategy_by_id(&conn, id).unwrap();
+    let (_, definition) = crate::identity::verified_strategy_definition(&row).unwrap();
+    assert_eq!(
+        definition["feePct"].as_f64().unwrap().to_bits(),
+        correctly_rounded.to_bits()
+    );
+    // A strategy that declares its own policy markers is refused.
+    let marked = format!(
+        r#"{{"name":"x","strategy":{{"numericPolicy":"serde-json-default-v1",{}}}"#,
+        strategy_text.trim().strip_prefix('{').unwrap()
+    );
+    let refused = agent_cli::call(&dir, "strategy.save", &marked, None, &mut progress).unwrap();
+    assert_eq!(refused.exit_code, EXIT_REFUSED, "{}", refused.document);
 }

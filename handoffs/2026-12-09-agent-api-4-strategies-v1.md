@@ -77,6 +77,40 @@ or to touch a person's rows:
   - **Untouched files.** `Cargo.lock` and `identity.rs` are unchanged, and the new code is
     rustfmt-clean.
 
+## Review finding fixed before merge (automated Codex review of `1e4dcda`)
+
+The first version read agent payloads with `serde_json`'s default float parse, then
+re-serialized the strategy before adding the definition markers. That default parse is not
+always correctly rounded, which is the reason this repository has the
+`json-f64-roundtrip-v1` policy and the `numeric-json-*` fixtures. For a value such as
+`feePct: 0.0036944444444444438`:
+
+- the stored definition held a neighbouring binary64;
+- its identity differed from the desktop's for the same JSON;
+- content idempotency against a person's identical strategy silently broke.
+
+The fix:
+
+- `agent_cli::call` now takes the caller's exact payload text.
+- The strategy commands extract the strategy's original JSON text (`RawValue`) and insert
+  the two markers in front of it as text.
+- The definition is then read with the repository's rounded parser
+  (`manual_definition::parse_definition_json`), so every number keeps the caller's own
+  token. The stored `original_definition_json` is that text.
+- A strategy that declares its own markers is refused: the rounded parser rejects the
+  duplicate key, or the header rejects a different policy.
+
+Regression test `strategy_numbers_keep_the_callers_tokens_under_the_rounded_policy`:
+
+- It first asserts the premise, that the default parse of that literal differs from the
+  correctly rounded value.
+- It then proves that the agent identity equals the desktop document's identity, that
+  `strategy.validate` agrees, and that the stored value reads back correctly rounded.
+- A self-declared policy is refused.
+
+A mutant that reintroduces the lossy re-serialization fails this test; the file was
+restored byte-for-byte.
+
 ## Next
 
 AGENT-API-5-design freezes the `evaluation.run` contract: trial accounting unit,
