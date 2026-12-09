@@ -4,7 +4,7 @@ Date: 2026-12-09
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Plan: [`docs/plans/agent-api-plan-v1.md`](../docs/plans/agent-api-plan-v1.md) §2.4 (B6), §3, §4 (AGENT-API-4)
-Status: locally verified; delivery PR records CI and merge
+Status: resolved: delivered by #251 (merge `a46b258`) on 2026-12-09
 
 ## Summary
 
@@ -120,4 +120,12 @@ inputs.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#251](https://github.com/yoyoCadence/AlphaFactorForge/pull/251):
+
+- head `743c4b2`, normal merge `a46b258` on 2026-12-09, at the expected head SHA;
+- workflow 48249599951 ran all seven exact-head jobs successfully.
+
+The automated Codex review's single finding (number tokens under the rounded policy) was
+fixed in `743c4b2` with a regression test and a mutant, and the thread was resolved. The
+local full suite before the final push passed 1200, with 1 ignored. The board receipt was
+recorded by AGENT-API-5-design.
