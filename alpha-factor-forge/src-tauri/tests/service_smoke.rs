@@ -206,3 +206,65 @@ fn usage_errors_and_help_have_their_exit_codes() {
     assert_eq!(bad.status.code(), Some(64));
     assert!(String::from_utf8_lossy(&bad.stderr).contains("unexpected argument"));
 }
+
+/// AGENT-API-2: the real binary's agent command line. `commands --json` needs
+/// no workspace; each `call` prints exactly one JSON document and exits with
+/// the fixed code: 0 ok, 1 refused, 2 owned elsewhere, 64 usage.
+#[test]
+fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
+    let catalog = Command::new(SERVICE).args(["commands", "--json"]).output().unwrap();
+    assert_eq!(catalog.status.code(), Some(0));
+    let catalog: Value = serde_json::from_slice(&catalog.stdout).expect("one JSON document");
+    assert_eq!(catalog["catalogVersion"], "command-catalog-v1");
+    let names: Vec<&str> = catalog["commands"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
+    for name in ["commands.list", "system.info", "discovery.start", "events.read", "campaign.start"] {
+        assert!(names.contains(&name), "{name}");
+    }
+
+    let workspace = Workspace(fresh_dir("agent-call"));
+    let dir = workspace.0.clone();
+    let run = |args: &[&str]| {
+        let output = service(args, &dir).output().unwrap();
+        let document: Value = serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|e| panic!("{args:?}: stdout is not one JSON document ({e}): {}", String::from_utf8_lossy(&output.stdout)));
+        (output.status.code(), document)
+    };
+    let (code, info) = run(&["call", "system.info"]);
+    assert_eq!(code, Some(0), "{info}");
+    assert_eq!(info["result"]["holderKind"], "service");
+    let (code, ownership) = run(&["call", "ownership.read"]);
+    assert_eq!(code, Some(0), "{ownership}");
+    assert_eq!(ownership["result"]["workspaceId"], info["result"]["workspaceId"]);
+    let (code, missing) = run(&["call", "discovery.cancel", "--payload", r#"{"runId":99}"#, "--request-id", "smoke-cancel"]);
+    assert_eq!((code, missing["error"]["code"].as_str()), (Some(1), Some("NotFound")), "{missing}");
+    assert_eq!(missing["requestId"], "smoke-cancel");
+    let (code, usage) = run(&["call", "discovery.progress", "--payload", "{not json"]);
+    assert_eq!((code, usage["error"]["code"].as_str()), (Some(64), Some("Validation")), "{usage}");
+    // Argument errors also print one JSON document (no --data-dir appended
+    // here: the missing value must be the parse failure itself).
+    for args in [&["call", "discovery.progress", "--payload"][..], &["call", "x", "--payload", "{}", "--payload-file", "f"]] {
+        let output = Command::new(SERVICE).args(args).output().unwrap();
+        assert_eq!(output.status.code(), Some(64), "{args:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
+        assert_eq!(document["error"]["code"], "Validation", "{args:?}");
+    }
+    // The catalog never resolves or creates a workspace, even an unusable one.
+    let unusable = dir.join("blocked");
+    std::fs::write(&unusable, b"a file, not a directory").unwrap();
+    let nested = unusable.join("workspace");
+    let output = Command::new(SERVICE).args(["call", "commands.list", "--data-dir"]).arg(&nested).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stdout));
+    let listed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(listed["result"]["catalogVersion"], "command-catalog-v1");
+    assert!(!nested.exists());
+
+    // While a service owns the workspace, `call` is refused with exit 2.
+    let child = service(&["run"], &dir).spawn().expect("spawn the service binary");
+    let _spawned = Spawned { child };
+    wait_for_manifest(&dir);
+    let held = service(&["call", "ownership.read"], &dir).output().unwrap();
+    assert_eq!(held.status.code(), Some(2), "{}", String::from_utf8_lossy(&held.stderr));
+    let held: Value = serde_json::from_slice(&held.stdout).expect("one JSON document even when refused");
+    assert_eq!((held["error"]["code"].as_str(), held["error"]["retryable"].as_bool()), (Some("NotOwner"), Some(true)));
+    assert_eq!(service(&["stop"], &dir).output().unwrap().status.code(), Some(0));
+}

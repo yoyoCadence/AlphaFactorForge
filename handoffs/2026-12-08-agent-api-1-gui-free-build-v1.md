@@ -4,7 +4,7 @@ Date: 2026-12-08
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Plan: [`docs/plans/agent-api-plan-v1.md`](../docs/plans/agent-api-plan-v1.md) §1.3, §4 (AGENT-API-1)
-Status: locally verified; delivery PR records CI and merge
+Status: resolved: delivered by #248 (merge `e37fa15`) on 2026-12-08
 
 ## Summary
 
@@ -80,4 +80,13 @@ test, and a real-binary smoke.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248):
+
+- head `9b317d4`, base `d92f0e5`, normal merge `e37fa15` on 2026-12-08, at the expected
+  head SHA;
+- workflow 48065261948 ran all seven exact-head jobs successfully: the six existing ones
+  and the new `headless-service`. The Windows `native-smoke` built and ran the desktop
+  through the Tauri CLI with the default `desktop` feature;
+- the automated Codex review reported no findings.
+
+The board receipt was recorded by AGENT-API-2.

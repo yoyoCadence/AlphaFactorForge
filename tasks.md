@@ -6,6 +6,13 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-2 in-process agent command line locally verified** (2026-12-08; baseline #248 `e37fa15`):
+  - **Commands.** `alpha-factor-forge-service commands [--json]` prints `command-catalog-v1`: 12 commands with kind, closed JSON Schemas, errors and boundary rules. `call <command> --data-dir <ws>` owns the workspace in-process, dispatches one envelope through the shared `Dispatcher` and releases it.
+  - **Behaviour.** Long-running starts wait in the foreground until the run stops and its coordinator exits. Repeating a request id replays the first outcome. Agent-profile B5 refuses non-default gate/score configs. Fixed exit codes come with one JSON document on every exit.
+  - **Docs.** `docs/agent-api.md` is generated from the catalog and has a drift test.
+  - **Results.** 1192 Rust tests pass (1 ignored), Clippy shows only the five old warnings, and the headless build and smoke pass 3/3. The dispatcher whitelist, the loopback API, the desktop and the frontend are unchanged.
+  - **Status.** Delivery pending. [Handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md).
+
 - **AGENT-API-1 GUI-free headless service build locally verified** (2026-12-08; baseline #247 `d92f0e5`):
   - **Change.** `tauri`, `tauri-build` and the single-instance plugin are optional behind a default `desktop` feature. `build.rs` is gated and the desktop bin has `required-features`. `Cargo.lock` is unchanged.
   - **Headless build.** `cargo build --locked --no-default-features --bin alpha-factor-forge-service` takes 48.6 s and compiles 0 Tauri/WebKit/GTK crates. The real service smoke passes 2/2 without the feature.
@@ -338,8 +345,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 ## Next
 
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
-  1. [ ] **AGENT-API-1** (in progress 2026-12-08, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
-  2. [ ] **AGENT-API-2** - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
+  1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
+  2. [ ] **AGENT-API-2** (in progress 2026-12-08, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
   3. [ ] **AGENT-API-3** - data in: `dataset.import`/`list`/`candles`/`splitPlan`, market read commands, `market.fetch` for crypto and TW ETF (N1: the maintainer allows the market hosts when this slice starts; settings needing operator confirmation come from the maintainer, never from the agent); boundary rule B2.
   4. [ ] **AGENT-API-4** - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
   5. [ ] **AGENT-API-5-design** then **AGENT-API-5** - `evaluation.run` (trial accounting unit, single-candidate runner reuse, reproducibility record B8) plus result/validation queries (B1/B7); reproducibility records committed to a fixed repo directory frozen in the design (N2).
