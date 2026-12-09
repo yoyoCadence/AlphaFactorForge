@@ -6,6 +6,11 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-4 agent strategy commands locally verified** (2026-12-09; baseline #250 `c83b367`):
+  - **Commands.** `strategy.validate` checks params and DSL envelopes with the engine's own parser rules. `strategy.save` is params-only and stores agent candidates (source ai, lifecycle candidate) idempotently by content, never renaming or relabelling a person's identical row. `strategy.list`/`get` read the library.
+  - **Identity.** The strategy hash is mirrored outside the frozen `identity.rs` source pin, with a parity test, and every save is re-verified by the original.
+  - **Status.** Delivery pending. [Handoff](handoffs/2026-12-09-agent-api-4-strategies-v1.md).
+
 - **AGENT-API-3a agent dataset commands locally verified** (2026-12-09; baseline #249 `17218eb`):
   - **Commands.** `dataset.import`, `dataset.list`, `dataset.splitPlan` and `dataset.candles` are available through `call`.
   - **Import.** The content hash is computed by the repository's own identity code, and the unchanged verified, quality-checked import is content-idempotent.
@@ -356,9 +361,9 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
   2. [x] **AGENT-API-2** (done 2026-12-09: [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249), head `0c33e71`/merge `17218eb`, workflow 48068574249 ran seven exact-head jobs, all successful; both automated-review findings (JSON output on argument errors, catalog never touching a workspace) were fixed in the PR and resolved; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
   3. [ ] **AGENT-API-3** (split 2026-12-09):
-     - [ ] **AGENT-API-3a** (in progress 2026-12-09, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-09-agent-api-3a-datasets-v1.md)) - `dataset.import`/`list`/`splitPlan`/`candles` with boundary rule B2.
+     - [x] **AGENT-API-3a** (done 2026-12-09: [#250](https://github.com/yoyoCadence/AlphaFactorForge/pull/250), head `36ce6d0`/merge `c83b367`, workflow 48211198561 ran seven exact-head jobs, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-09-agent-api-3a-datasets-v1.md)) - `dataset.import`/`list`/`splitPlan`/`candles` with boundary rule B2.
      - [ ] **AGENT-API-3b** (**blocked on maintainer input**) - market read commands and `market.fetch` for crypto and TW ETF. It needs (1) the N1 market hosts allowed in the agent environment and (2) maintainer-committed operator settings (TW ETF `corporate_actions_confirmed`, crypto listing registration), which an agent must not write itself. While blocked, AGENT-API-4 proceeds; 3b resumes as soon as the inputs exist.
-  4. [ ] **AGENT-API-4** - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
+  4. [ ] **AGENT-API-4** (in progress 2026-12-09, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-09-agent-api-4-strategies-v1.md)) - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
   5. [ ] **AGENT-API-5-design** then **AGENT-API-5** - `evaluation.run` (trial accounting unit, single-candidate runner reuse, reproducibility record B8) plus result/validation queries (B1/B7); reproducibility records committed to a fixed repo directory frozen in the design (N2).
   6. [ ] **AGENT-API-6** - research history, campaign read commands, `report.build`.
   7. [ ] **AGENT-API-7** (= P16) - MCP stdio adapter generated from the catalog.

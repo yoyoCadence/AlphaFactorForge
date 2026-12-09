@@ -4,7 +4,7 @@ Date: 2026-12-09
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Plan: [`docs/plans/agent-api-plan-v1.md`](../docs/plans/agent-api-plan-v1.md) §2.4 (B2), §3, §4 (AGENT-API-3)
-Status: locally verified; delivery PR records CI and merge
+Status: resolved: delivered by #250 (merge `c83b367`) on 2026-12-09
 
 ## Summary
 
@@ -91,4 +91,10 @@ supplies the N1 host allowance and the operator settings files.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#250](https://github.com/yoyoCadence/AlphaFactorForge/pull/250):
+
+- head `36ce6d0`, normal merge `c83b367` on 2026-12-09, at the expected head SHA;
+- workflow 48211198561 ran all seven exact-head jobs successfully;
+- the automated Codex review reported no findings.
+
+The board receipt was recorded by AGENT-API-4.

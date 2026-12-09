@@ -29,6 +29,7 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 ## Boundary rules
 
 - **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
+- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, and an identical existing strategy is never renamed or relabelled.
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`. Agents cannot tune the gate.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
 
@@ -42,6 +43,10 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 | `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. |
 | `dataset.splitPlan` | read | The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results). |
 | `dataset.candles` | read | A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2). |
+| `strategy.validate` | read | Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. |
+| `strategy.save` | mutating | Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged. |
+| `strategy.list` | read | Every library strategy's id, name, type, source, lifecycle and identity (no definitions). |
+| `strategy.get` | read | One library strategy with its verified definition. |
 | `ownership.read` | read | The workspace ownership row (epoch, holder, heartbeat) and workspace id. |
 | `events.read` | read | One page of the committed research event ledger after a cursor (research-event-v1). |
 | `discovery.active` | read | The active discovery run's progress snapshot, or null when none is active. |
@@ -515,6 +520,245 @@ Example:
 
 ```bash
 alpha-factor-forge-service call dataset.candles --data-dir ./workspace --payload '{"datasetId":1,"from":0,"limit":500}'
+```
+
+### `strategy.validate`
+
+Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. Kind: read. Idempotency: none. Errors: Validation. Boundary: B6.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "strategy": {
+      "description": "A params strategy (docs/strategy-dsl-contract.md for DSL envelopes)",
+      "type": "object"
+    }
+  },
+  "required": [
+    "strategy"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "errors": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mode": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "strategyHash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "valid": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "valid",
+    "mode",
+    "errors",
+    "strategyHash"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call strategy.validate --data-dir ./workspace --payload '{"strategy":{"...":"the 25 params-strategy keys","mode":"params"}}'
+```
+
+### `strategy.save`
+
+Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged. Kind: mutating. Idempotency: content. Errors: Validation, Busy. Boundary: B6.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "strategy": {
+      "description": "A params strategy (mode params); code, blocks and DSL are refused (B6)",
+      "type": "object"
+    }
+  },
+  "required": [
+    "name",
+    "strategy"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "created": {
+      "type": "boolean"
+    },
+    "strategyHash": {
+      "type": "string"
+    },
+    "strategyId": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "strategyId",
+    "strategyHash",
+    "created"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload '{"name":"agent candidate 1","strategy":{"...":"the 25 params-strategy keys","mode":"params"}}'
+```
+
+### `strategy.list`
+
+Every library strategy's id, name, type, source, lifecycle and identity (no definitions). Kind: read. Idempotency: none. Errors: Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {},
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "strategies": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "strategies"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call strategy.list --data-dir ./workspace --payload '{}'
+```
+
+### `strategy.get`
+
+One library strategy with its verified definition. Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "strategyId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "strategyId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "definition": {
+      "type": "object"
+    },
+    "lifecycle": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "parentStrategyId": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "strategyHash": {
+      "type": "string"
+    },
+    "strategyId": {
+      "type": "integer"
+    },
+    "type": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "strategyId",
+    "name",
+    "type",
+    "source",
+    "lifecycle",
+    "strategyHash",
+    "parentStrategyId",
+    "definition"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call strategy.get --data-dir ./workspace --payload '{"strategyId":1}'
 ```
 
 ### `ownership.read`

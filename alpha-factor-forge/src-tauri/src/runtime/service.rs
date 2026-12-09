@@ -732,15 +732,15 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
             Err(error) => return usage(format!("cannot read --payload-file {}: {error}", path.display())),
         },
     };
-    let payload: serde_json::Value = match serde_json::from_str(&text) {
-        Ok(payload) => payload,
-        Err(error) => return usage(format!("payload is not valid JSON: {error}")),
-    };
+    // Validated here for the usage exit; `call` keeps the exact text.
+    if let Err(error) = serde_json::from_str::<serde_json::Value>(&text) {
+        return usage(format!("payload is not valid JSON: {error}"));
+    }
     // Catalog-scoped commands need no workspace: never resolve or create one.
     let catalog_only = super::agent_cli::find(&call.command)
         .is_some_and(|entry| entry.scope == super::agent_cli::Scope::Catalog);
     if catalog_only {
-        let output = super::agent_cli::call(Path::new(""), &call.command, payload, None, &mut std::io::stderr())
+        let output = super::agent_cli::call(Path::new(""), &call.command, &text, None, &mut std::io::stderr())
             .map_err(ServiceError::from)?;
         println!("{}", serde_json::to_string_pretty(&output.document).unwrap_or_default());
         return Ok(output.exit_code);
@@ -752,7 +752,7 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
     if let Err(error) = std::fs::create_dir_all(&dir) {
         return usage(format!("cannot create {}: {error}", dir.display()));
     }
-    let output = match super::agent_cli::call(&dir, &call.command, payload, call.request_id, &mut std::io::stderr()) {
+    let output = match super::agent_cli::call(&dir, &call.command, &text, call.request_id, &mut std::io::stderr()) {
         Ok(output) => output,
         // The workspace could not be owned: still one JSON document.
         Err(error) => {
