@@ -674,6 +674,17 @@ fn parse_params_strategy(value: &Value, path: &str) -> Result<Value, ConfigError
     Ok(value.clone())
 }
 
+/// AGENT-API-4: the discovery parser's own params-strategy rules, standalone,
+/// so an agent's strategy is admitted by the engine that will run it.
+pub fn validate_params_strategy(value: &Value) -> Result<(), ConfigError> {
+    parse_params_strategy(value, "strategy").map(|_| ())
+}
+
+/// AGENT-API-4: the fixed DSL candidate envelope rules, standalone.
+pub fn validate_dsl_strategy(value: &Value) -> Result<(), ConfigError> {
+    parse_dsl_strategy(value, "strategy").map(|_| ())
+}
+
 /// P11 fixed DSL candidate envelope. Risk, costs, sizing, and execution stay
 /// outside the expression tree so they cannot be proposed as DSL parameters
 /// or discovery axes.

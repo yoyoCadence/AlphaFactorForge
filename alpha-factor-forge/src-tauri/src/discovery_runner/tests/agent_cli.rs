@@ -366,3 +366,171 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
         assert_eq!(output.document["error"]["code"], "Validation", "{payload}");
     }
 }
+
+fn params_strategy() -> Value {
+    runner_config(1, "unused", 1)["bases"][0]["strategy"].clone()
+}
+
+#[test]
+fn strategies_are_validated_by_the_engine_and_saved_as_agent_candidates_only() {
+    let (_guard, dir, _, _) = workspace_with_dataset();
+    let strategy = params_strategy();
+
+    let valid = ok(&dir, "strategy.validate", json!({ "strategy": strategy }));
+    assert_eq!(
+        (valid["valid"].as_bool(), valid["mode"].as_str()),
+        (Some(true), Some("params"))
+    );
+    let hash = valid["strategyHash"].as_str().unwrap().to_owned();
+    let dsl = dsl_runner_config(1, "unused")["bases"][0]["strategy"].clone();
+    let dsl_checked = ok(&dir, "strategy.validate", json!({ "strategy": dsl }));
+    assert_eq!(
+        (
+            dsl_checked["valid"].as_bool(),
+            dsl_checked["strategyHash"].is_null()
+        ),
+        (Some(true), true)
+    );
+    let mut broken = strategy.clone();
+    broken["fastMA"] = json!(0);
+    let invalid = ok(&dir, "strategy.validate", json!({ "strategy": broken }));
+    assert_eq!(invalid["valid"], false);
+    assert!(
+        invalid["errors"][0].as_str().unwrap().contains("fastMA"),
+        "{invalid}"
+    );
+    let mut code = strategy.clone();
+    code["mode"] = json!("code");
+    let refused_mode = ok(
+        &dir,
+        "strategy.validate",
+        json!({ "strategy": code.clone() }),
+    );
+    assert!(
+        refused_mode["errors"][0].as_str().unwrap().contains("B6"),
+        "{refused_mode}"
+    );
+
+    // Save: a new agent candidate, then content idempotency without renaming.
+    let saved = ok(
+        &dir,
+        "strategy.save",
+        json!({ "name": "agent candidate", "strategy": strategy }),
+    );
+    assert_eq!(
+        (saved["created"].as_bool(), saved["strategyHash"].as_str()),
+        (Some(true), Some(hash.as_str()))
+    );
+    let id = saved["strategyId"].as_i64().unwrap();
+    let again = ok(
+        &dir,
+        "strategy.save",
+        json!({ "name": "renamed", "strategy": strategy }),
+    );
+    assert_eq!(
+        (again["created"].as_bool(), again["strategyId"].as_i64()),
+        (Some(false), Some(id))
+    );
+    let stored = ok(&dir, "strategy.get", json!({ "strategyId": id }));
+    assert_eq!(
+        (
+            stored["name"].as_str(),
+            stored["source"].as_str(),
+            stored["lifecycle"].as_str(),
+            stored["type"].as_str()
+        ),
+        (
+            Some("agent candidate"),
+            Some("ai"),
+            Some("candidate"),
+            Some("params")
+        )
+    );
+    assert_eq!(stored["definition"]["fastMA"], strategy["fastMA"]);
+    assert_eq!(
+        stored["definition"]["numericPolicy"],
+        "json-f64-roundtrip-v1"
+    );
+    let listed = ok(&dir, "strategy.list", json!({}));
+    assert!(listed["strategies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["strategyId"] == id && s["strategyHash"] == json!(hash)));
+
+    // B6 refusals write nothing.
+    let count = listed["strategies"].as_array().unwrap().len();
+    for (case, payload) in [
+        ("code mode", json!({ "name": "x", "strategy": code })),
+        ("dsl library save", json!({ "name": "x", "strategy": dsl })),
+        ("invalid params", json!({ "name": "x", "strategy": broken })),
+        ("blank name", json!({ "name": "  ", "strategy": strategy })),
+        (
+            "unknown key",
+            json!({ "name": "x", "strategy": strategy, "lifecycle": "validated" }),
+        ),
+    ] {
+        let (output, _) = call(&dir, "strategy.save", payload, None);
+        assert_eq!(
+            output.exit_code, EXIT_REFUSED,
+            "{case}: {}",
+            output.document
+        );
+    }
+    assert_eq!(
+        ok(&dir, "strategy.list", json!({}))["strategies"]
+            .as_array()
+            .unwrap()
+            .len(),
+        count
+    );
+    let (missing, _) = call(&dir, "strategy.get", json!({ "strategyId": 99_999 }), None);
+    assert_eq!(missing.document["error"]["code"], "NotFound");
+}
+
+#[test]
+fn an_agent_save_never_relabels_a_persons_identical_strategy() {
+    let (_guard, dir, _, _) = workspace_with_dataset();
+    let strategy = params_strategy();
+    let mut document = strategy.as_object().unwrap().clone();
+    document.insert(
+        "definitionVersion".into(),
+        json!("manual-strategy-definition-v1"),
+    );
+    document.insert("numericPolicy".into(), json!("json-f64-roundtrip-v1"));
+    let text = serde_json::to_string(&Value::Object(document)).unwrap();
+    let human_id = {
+        let conn = crate::db::open_at(&dir.join(crate::db::DB_FILE_NAME)).unwrap();
+        repositories::insert_verified_strategy(
+            &conn,
+            &crate::db::repositories::StrategyDef {
+                id: None,
+                name: "my hand-built strategy".into(),
+                kind: "params".into(),
+                dsl_json: None,
+                original_definition_json: text.clone(),
+                param_schema_json: None,
+                source: "manual".into(),
+                ai_prompt_hash: None,
+                strategy_hash: crate::identity::strategy_hash_from_definition_json(&text).unwrap(),
+                lifecycle: "candidate".into(),
+                parent_strategy_id: None,
+            },
+        )
+        .unwrap()
+    };
+    let saved = ok(
+        &dir,
+        "strategy.save",
+        json!({ "name": "agent copy", "strategy": strategy }),
+    );
+    assert_eq!(
+        (saved["created"].as_bool(), saved["strategyId"].as_i64()),
+        (Some(false), Some(human_id))
+    );
+    let stored = ok(&dir, "strategy.get", json!({ "strategyId": human_id }));
+    assert_eq!(
+        (stored["name"].as_str(), stored["source"].as_str()),
+        (Some("my hand-built strategy"), Some("manual"))
+    );
+}

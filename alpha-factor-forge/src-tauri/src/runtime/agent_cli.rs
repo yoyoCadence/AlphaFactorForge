@@ -32,6 +32,9 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use alpha_factor_forge::discovery_core::config::parse_discovery_config;
+use alpha_factor_forge::discovery_core::config::{
+    validate_dsl_strategy, validate_params_strategy, ConfigError,
+};
 use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
 use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
 use alpha_factor_forge::discovery_core::split::plan_validation_split;
@@ -42,12 +45,13 @@ use super::commands::{
 };
 use super::control_api::random_hex;
 use super::open_workspace_with;
-use crate::db::repositories::{self, Candle, Dataset};
+use crate::db::repositories::{self, Candle, Dataset, StrategyDef};
 use crate::db::{
     self,
     ownership::{HolderKind, HEARTBEAT_PERIOD},
 };
 use crate::discovery_runner::{DiscoveryEvent, DiscoveryEventSink};
+use crate::identity::manual_definition::{MANUAL_DEFINITION_VERSION, ROUNDED_NUMERIC_POLICY};
 
 pub const CATALOG_VERSION: &str = "command-catalog-v1";
 /// Where the rendered catalog lives, relative to the repository root.
@@ -61,6 +65,8 @@ pub const EXIT_REFUSED: i32 = 1;
 const WAIT_POLL: Duration = Duration::from_millis(500);
 /// Core count used only to resolve a config for the B5 comparison.
 const PROFILE_PARSE_CORES: f64 = 65_536.0;
+/// The longest agent strategy name (UTF-8 characters).
+pub const MAX_STRATEGY_NAME: i64 = 200;
 /// The most candles one `dataset.candles` page returns.
 pub const MAX_CANDLE_PAGE: i64 = 5000;
 
@@ -334,6 +340,86 @@ pub fn catalog() -> Vec<Entry> {
             errors: &["Validation", "NotFound", "Busy"],
             boundary: &["B2"],
             example_payload: json!({ "datasetId": 1, "from": 0, "limit": 500 }),
+        },
+        Entry {
+            name: "strategy.validate",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it.",
+            input_schema: object(
+                json!({ "strategy": { "type": "object", "description": "A params strategy (docs/strategy-dsl-contract.md for DSL envelopes)" } }),
+                &["strategy"],
+            ),
+            output_schema: object(
+                json!({
+                    "valid": { "type": "boolean" },
+                    "mode": { "type": ["string", "null"] },
+                    "errors": { "type": "array", "items": { "type": "string" } },
+                    "strategyHash": { "type": ["string", "null"] },
+                }),
+                &["valid", "mode", "errors", "strategyHash"],
+            ),
+            errors: &["Validation"],
+            boundary: &["B6"],
+            example_payload: json!({ "strategy": { "mode": "params", "...": "the 25 params-strategy keys" } }),
+        },
+        Entry {
+            name: "strategy.save",
+            kind: Kind::Mutating,
+            scope: Scope::Host,
+            summary: "Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged.",
+            input_schema: object(
+                json!({
+                    "name": { "type": "string", "minLength": 1, "maxLength": MAX_STRATEGY_NAME },
+                    "strategy": { "type": "object", "description": "A params strategy (mode params); code, blocks and DSL are refused (B6)" },
+                }),
+                &["name", "strategy"],
+            ),
+            output_schema: object(
+                json!({
+                    "strategyId": { "type": "integer" },
+                    "strategyHash": { "type": "string" },
+                    "created": { "type": "boolean" },
+                }),
+                &["strategyId", "strategyHash", "created"],
+            ),
+            errors: &["Validation", "Busy"],
+            boundary: &["B6"],
+            example_payload: json!({ "name": "agent candidate 1", "strategy": { "mode": "params", "...": "the 25 params-strategy keys" } }),
+        },
+        Entry {
+            name: "strategy.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Every library strategy's id, name, type, source, lifecycle and identity (no definitions).",
+            input_schema: object(json!({}), &[]),
+            output_schema: object(json!({ "strategies": { "type": "array" } }), &["strategies"]),
+            errors: &["Busy"],
+            boundary: &[],
+            example_payload: json!({}),
+        },
+        Entry {
+            name: "strategy.get",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "One library strategy with its verified definition.",
+            input_schema: object(json!({ "strategyId": { "type": "integer", "minimum": 1 } }), &["strategyId"]),
+            output_schema: object(
+                json!({
+                    "strategyId": { "type": "integer" },
+                    "name": { "type": "string" },
+                    "type": { "type": "string" },
+                    "source": { "type": "string" },
+                    "lifecycle": { "type": "string" },
+                    "strategyHash": { "type": "string" },
+                    "parentStrategyId": { "type": ["integer", "null"] },
+                    "definition": { "type": "object" },
+                }),
+                &["strategyId", "name", "type", "source", "lifecycle", "strategyHash", "parentStrategyId", "definition"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &[],
+            example_payload: json!({ "strategyId": 1 }),
         },
         Entry {
             name: "ownership.read",
@@ -937,8 +1023,176 @@ fn host_command(
                 "totalBars": dataset.candle_count,
             }))
         }
+        "strategy.validate" => {
+            only_keys(payload, &["strategy"])?;
+            let strategy = payload
+                .get("strategy")
+                .ok_or_else(|| validation("payload.strategy is required"))?;
+            Ok(validate_strategy(strategy))
+        }
+        "strategy.save" => {
+            only_keys(payload, &["name", "strategy"])?;
+            let name = payload
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|name| {
+                    !name.trim().is_empty() && name.chars().count() as i64 <= MAX_STRATEGY_NAME
+                })
+                .ok_or_else(|| {
+                    validation(format!(
+                        "payload.name must be 1..{MAX_STRATEGY_NAME} characters"
+                    ))
+                })?;
+            let strategy = payload
+                .get("strategy")
+                .ok_or_else(|| validation("payload.strategy is required"))?;
+            let checked = validate_strategy(strategy);
+            if checked["mode"] != "params" {
+                return Err(validation(
+                    "agent profile (B6): only params strategies can be saved",
+                ));
+            }
+            if checked["valid"] != true {
+                return Err(validation(format!(
+                    "strategy is invalid: {}",
+                    checked["errors"]
+                )));
+            }
+            let (definition_json, hash) = params_definition(strategy)?;
+            let existing = repositories::list_strategies(conn)
+                .map_err(CommandError::from)?
+                .into_iter()
+                .find(|row| row.strategy_hash == hash);
+            if let Some(existing) = existing {
+                // Never rename or relabel an existing row (it may be a person's).
+                return Ok(
+                    json!({ "strategyId": existing.id, "strategyHash": hash, "created": false }),
+                );
+            }
+            let row = StrategyDef {
+                id: None,
+                name: name.to_owned(),
+                kind: "params".into(),
+                dsl_json: None,
+                original_definition_json: definition_json,
+                param_schema_json: None,
+                source: "ai".into(),
+                ai_prompt_hash: None,
+                strategy_hash: hash.clone(),
+                lifecycle: "candidate".into(),
+                parent_strategy_id: None,
+            };
+            let id =
+                repositories::insert_verified_strategy(conn, &row).map_err(CommandError::from)?;
+            Ok(json!({ "strategyId": id, "strategyHash": hash, "created": true }))
+        }
+        "strategy.list" => {
+            only_keys(payload, &[])?;
+            let rows = repositories::list_strategies(conn).map_err(CommandError::from)?;
+            Ok(json!({
+                "strategies": rows.iter().map(|row| json!({
+                    "strategyId": row.id,
+                    "name": row.name,
+                    "type": row.kind,
+                    "source": row.source,
+                    "lifecycle": row.lifecycle,
+                    "strategyHash": row.strategy_hash,
+                })).collect::<Vec<_>>(),
+            }))
+        }
+        "strategy.get" => {
+            only_keys(payload, &["strategyId"])?;
+            let id = positive_id(payload, "strategyId")?;
+            let row = repositories::get_strategy_by_id(conn, id).map_err(CommandError::from)?;
+            let (_, definition) =
+                crate::identity::verified_strategy_definition(&row).map_err(CommandError::from)?;
+            Ok(json!({
+                "strategyId": row.id,
+                "name": row.name,
+                "type": row.kind,
+                "source": row.source,
+                "lifecycle": row.lifecycle,
+                "strategyHash": row.strategy_hash,
+                "parentStrategyId": row.parent_strategy_id,
+                "definition": definition,
+            }))
+        }
         other => Err(validation(format!("{other} is not a workspace command"))),
     }
+}
+
+// ---------- strategy commands (B6) ----------
+
+/// The engine's own admission rules; never an error, so an agent can iterate.
+fn validate_strategy(strategy: &Value) -> Value {
+    let mode = strategy.get("mode").and_then(Value::as_str);
+    let checked = match mode {
+        Some("params") => validate_params_strategy(strategy)
+            .map(|()| params_definition(strategy).ok().map(|(_, hash)| hash)),
+        Some("dsl") => validate_dsl_strategy(strategy).map(|()| None),
+        Some(other) => Err(ConfigError(format!(
+            "strategy.mode {other} is not available to agents (B6: params or dsl only)"
+        ))),
+        None => Err(ConfigError("strategy.mode must be a string".into())),
+    };
+    match checked {
+        Ok(hash) => json!({ "valid": true, "mode": mode, "errors": [], "strategyHash": hash }),
+        Err(error) => {
+            json!({ "valid": false, "mode": mode, "errors": [error.0], "strategyHash": null })
+        }
+    }
+}
+
+/// The library definition document (the desktop's manual-strategy-definition
+/// markers plus the strategy) and its strategy-v2 identity.
+fn params_definition(strategy: &Value) -> Result<(String, String), CommandError> {
+    let mut document = strategy
+        .as_object()
+        .cloned()
+        .ok_or_else(|| validation("payload.strategy must be an object"))?;
+    document.insert("definitionVersion".into(), json!(MANUAL_DEFINITION_VERSION));
+    document.insert("numericPolicy".into(), json!(ROUNDED_NUMERIC_POLICY));
+    let text = serde_json::to_string(&Value::Object(document))
+        .map_err(|error| validation(error.to_string()))?;
+    let hash = strategy_hash(&text)?;
+    Ok((text, hash))
+}
+
+/// The strategy-v2 identity, composed from `identity`'s public pieces
+/// (definition parser, canonical encoder, version). `src/identity.rs` is a
+/// frozen source pin of the market conformance fixtures and must not change,
+/// so its private composition is mirrored here; a parity test compares the
+/// two, and `insert_verified_strategy` re-verifies every save with the
+/// original, so a divergence could only ever refuse, never store.
+fn strategy_hash(definition_json: &str) -> Result<String, CommandError> {
+    use sha2::{Digest, Sha256};
+    let (_, definition) =
+        crate::identity::manual_definition::parse_definition_json(definition_json)
+            .map_err(CommandError::from)?;
+    let object = definition
+        .as_object()
+        .ok_or_else(|| validation("strategy definition must be a JSON object"))?;
+    let numeric = |key: &str| {
+        object
+            .get(key)
+            .filter(|value| value.as_f64().is_some_and(f64::is_finite))
+            .cloned()
+            .ok_or_else(|| validation(format!("strategy {key} must be a finite number")))
+    };
+    let payload = json!({
+        "definition": definition,
+        "execModel": { "feePct": numeric("feePct")?, "slippagePct": numeric("slipPct")? },
+    });
+    let encoded = crate::identity::canonical_bytes(&payload).map_err(CommandError::from)?;
+    let mut hasher = Sha256::new();
+    hasher.update(crate::identity::STRATEGY_HASH_VERSION.as_bytes());
+    hasher.update([0]);
+    hasher.update(&encoded);
+    Ok(format!(
+        "{}:{}",
+        crate::identity::STRATEGY_HASH_VERSION,
+        hex::encode(hasher.finalize())
+    ))
 }
 
 // ---------- docs/agent-api.md ----------
@@ -968,6 +1222,7 @@ pub fn render_markdown() -> String {
     out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n\n");
     out.push_str("## Boundary rules\n\n");
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
+    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, and an identical existing strategy is never renamed or relabelled.\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`. Agents cannot tune the gate.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
     out.push_str("## Commands\n\n| Command | Kind | Summary |\n| --- | --- | --- |\n");
@@ -1106,6 +1361,13 @@ mod tests {
         assert_eq!(of("dataset.import"), "content");
         assert_eq!(of("discovery.start"), "requestId");
         assert_eq!(of("dataset.candles"), "none");
+        assert_eq!(of("strategy.save"), "content");
+        let b6: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.boundary.contains(&"B6"))
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(b6, ["strategy.validate", "strategy.save"]);
         let b2: Vec<&str> = entries
             .iter()
             .filter(|e| e.boundary.contains(&"B2"))
@@ -1120,6 +1382,33 @@ mod tests {
                 "dataset.candles"
             ]
         );
+    }
+
+    #[test]
+    fn the_mirrored_strategy_identity_equals_the_frozen_original() {
+        let base: Value = serde_json::from_str(
+            r#"{"mode":"params","fastMA":10,"slowMA":30,"feePct":0.05,"slipPct":0.02,"x":[1,2.5,-0.0,1e-7]}"#,
+        )
+        .unwrap();
+        for (fee, slip) in [
+            (json!(0.05), json!(0.02)),
+            (json!(0), json!(0)),
+            (json!(1e-9), json!(100)),
+            (json!(0.1), json!(0.30000000000000004)),
+        ] {
+            let mut strategy = base.clone();
+            strategy["feePct"] = fee;
+            strategy["slipPct"] = slip;
+            let (text, hash) = params_definition(&strategy).unwrap();
+            assert_eq!(
+                hash,
+                crate::identity::strategy_hash_from_definition_json(&text).unwrap(),
+                "{text}"
+            );
+        }
+        let mut missing = base.clone();
+        missing.as_object_mut().unwrap().remove("slipPct");
+        assert!(params_definition(&missing).is_err());
     }
 
     #[test]
