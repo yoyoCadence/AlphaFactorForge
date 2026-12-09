@@ -39,6 +39,18 @@ It never returns Test or `full` results.
   field.
 - **E6.** The score's data-mining penalty is per run.
 
+## Amendment before merge (`9d002ed`)
+
+While preparing AGENT-API-5, a second verification pass found that the first draft read
+the outcome as "the latest validation record for (candidate strategy, dataset)". A
+replay, or a later evaluation of the same candidate with a different seed, would then read
+another run's result.
+
+The contract now uses the run's own research attempt: `research_attempts.discovery_run_id`,
+whose `outcome.recordId` names exactly the record that run wrote. That attempt also links
+an immutable candidate-result artifact. A replay-after-reevaluation acceptance criterion
+was added. Backtest summaries are overwritten projections and are explicitly not used.
+
 ## Decisions for the maintainer to know (contract §5)
 
 - **R1.** Cross-run agent iterations are counted and reported (`datasetTrialCount`), but
