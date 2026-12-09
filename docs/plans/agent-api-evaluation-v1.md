@@ -21,7 +21,7 @@ Train／Validation 證據、gate、score、這次評估在 trial ledger 中的�
 | E1 | **單一候選的 discovery 就是一次評估。** `discovery.start` 搭配 `axes: []` 只列舉一個候選，走完整 per-candidate pipeline（split、embargo、benchmarks、random entry、gate、score），並寫入 validation record。AGENT-API-3a 的測試已用 agent 匯入的 dataset 跑完這條路徑。 | `discovery_runner/execution.rs`；`discovery_runner/tests/agent_cli.rs` |
 | E2 | **計數已內建。** 每個 run 在執行前把所有候選登記成一個 trial batch（`TrialKind::Variant`），帶 dataset hash、split hash、seeds 與 engine fingerprint。沒有 instrument 的 dataset（例如 agent 匯入的）屬於 unknown family：照樣記錄，但永遠不會被 admission 使用。 | `discovery_runner/mod.rs` `register_batch` |
 | E3 | **兩種 identity。** runner 把候選以「不含 definition 標記」的原始 strategy 存成自己的列（`source` 為 `sweep`／`traditional`），所以評估時的 strategy hash 與 agent 策略庫列（含 `manual-strategy-definition-v1` 標記）的 hash **不同**，即使參數完全相同。 | `discovery_runner/mod.rs` `candidate_strategy_def`；`discovery_core/enumerate.rs` |
-| E4 | **結果連結。** `discovery_jobs(discovery_run_id → strategy_id)` 指向候選列；`validation_records(strategy_id, dataset_id)` 存 gate／score 與 `record_json`（只有 Train／Validation 指標，計畫區間不含 Test 結果）。 | `migrations/0001_init.sql`、`0002_validation_records.sql` |
+| E4 | **結果連結。** 每個 run 的每個候選都有一筆 research attempt（`research_attempts.discovery_run_id`），其 `outcome.recordId` 指向**該 run 寫入的那一筆** validation record，另有不可變的 candidate-result artifact。`validation_records(strategy_id, dataset_id)` 只附加、不覆寫，存 gate／score 與 `record_json`（只有 Train／Validation 指標，計畫區間不含 Test 結果）。backtest summaries 則是會被後續 run 覆寫的「最新投影」，不能拿來代表某一個 run。 | `migrations/0007_research_history.sql`、`0002_validation_records.sql`；`research/history.rs` `list_attempts`；`discovery_runner/tests/history.rs` |
 | E5 | **桌面的 config 建構方式。** `buildDiscoveryConfig` 的欄位：單一 base（strategy 深拷貝）、`benchmarkCosts` 取自 strategy 的 fee／slip、凍結的 gate／score 預設、`startEquity` 10000、`randomEntry.runs` 200、`caps.candidates` 256、`maxConcurrency: null`、呼叫端給的 `rootSeed` 與 `holdingAllowanceBars`。 | `src/services/discoveryRunConfig.ts` |
 | E6 | **Score 的 data-mining penalty 只看單一 run**（`dataMining` 使用 `testedCombinations` N，由 runner 從該 run 的列舉推導），不含跨 run 的 ledger 計數。 | `docs/score-contract.md`（dataMining 列）；`docs/discovery-config-contract.md`（SCORE-001 Resolution） |
 | E7 | **runner validation record 的頂層 key 是固定的**：`version`、`contracts`、`strategyId`、`strategyHash`、`datasetId`、`datasetHash`、`embargo`、`splitPlan`（只有區間）、`trainMetrics`、`validationMetrics`、`benchmark`、`gate`、`gatePassed`、`score`、`testedCombinations`（data-mining 的 N，不是 Test 資料）。 | `discovery_runner/execution.rs` `build_validation_record` |
@@ -86,7 +86,7 @@ Config 先以 runner 自己的 `parse_discovery_config` 解析，失敗時回 `V
 }
 ```
 
-- `outcome` 從 E4 的連結讀取：`discovery_jobs` → 候選 `strategy_id` → 該 `(strategy_id, dataset_id)` 最新的 validation record。`train`／`validation` 原樣取自 `record_json` 的 `trainMetrics`／`validationMetrics`。**不回傳任何 `test`、`full` 或 Test 區間的數值（B1）。**
+- `outcome` 從 E4 的**逐 run 連結**讀取：本 run 唯一的 research attempt → `outcome.recordId` → 那一筆 validation record。**不使用「該策略與資料集最新的一筆」**，否則重送，或同一候選之後用不同 seed 的評估，會讀到別的 run 的結果。`train`／`validation` 原樣取自該 record 的 `trainMetrics`／`validationMetrics`。**不回傳任何 `test`、`full` 或 Test 區間的數值（B1）。**
 - `score` 依 D3 不變式，gate 未通過時為 `null`。
 - `status` 不是 `completed` 時（例如被中斷而 paused），回傳 `outcome: null`，且不產生 record。
 - `trials.datasetTrialCount`：這個工作區所綁定的 registry 中，`dataset_hash` 等於本 dataset 的 effective trial events 數量，**包含本次**。`eventIds` 是本次 run 登記的 event（E2）。
@@ -147,7 +147,7 @@ B7 的實作規則是**允許清單，不是字串比對**：`record_json` 的�
 
 ## 6. AGENT-API-5 驗收條件
 
-1. `evaluation.run` 以 agent 匯入的 dataset 與 agent 存的 params 策略完成。輸出符合 §2.3，`outcome` 與 validation record 的列逐欄相等，不含任何 test／full 數值。
+1. `evaluation.run` 以 agent 匯入的 dataset 與 agent 存的 params 策略完成。輸出符合 §2.3，`outcome` 與**本 run attempt 的 `recordId` 所指**的 validation record 逐欄相等，不含任何 test／full 數值。同一個候選再用不同 `rootSeed` 評估之後，以第一個 `requestId` 重送，仍回放第一個 run 自己的 outcome。
 2. 決定性：在兩個不同的工作區分別匯入同樣內容的資料並存同一個策略，各跑一次，得到相同的 `outcomeDigest` 與相同的 `inputs`（除了不屬於 digest 的 `trials`）。
 3. 計數：同一個 dataset 連續兩次評估（不同的 `requestId`），`datasetTrialCount` 遞增；同一個 `requestId` 重送時回放，計數不變。
 4. B5／B6：輸入中出現 gate／score／runs／equity／caps 這類 key 時拒絕；非 params 策略拒絕。被拒絕時不寫入任何東西（沒有 run、沒有 trial event）。
