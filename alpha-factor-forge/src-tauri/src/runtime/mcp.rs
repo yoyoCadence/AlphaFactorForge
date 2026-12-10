@@ -49,6 +49,11 @@ fn takes_request_id(entry: &agent_cli::Entry) -> bool {
     agent_cli::idempotency(entry) == "requestId"
 }
 
+/// MCP `idempotentHint`: repeating identical arguments has no further effect.
+fn idempotent_by_arguments(entry: &agent_cli::Entry) -> bool {
+    entry.kind == Kind::Read || agent_cli::idempotency(entry) == "content"
+}
+
 /// One tool per catalog command (M3, M4, M10).
 pub fn tools() -> Vec<Value> {
     agent_cli::catalog()
@@ -94,7 +99,11 @@ pub fn tools() -> Vec<Value> {
                 "inputSchema": schema,
                 "annotations": {
                     "readOnlyHint": entry.kind == Kind::Read,
-                    "idempotentHint": agent_cli::idempotency(entry) != "none" || entry.kind == Kind::Read,
+                    // MCP: identical arguments repeat with no further effect.
+                    // True for reads and content-idempotent writes; a
+                    // `requestId` command repeats only with the same, optional,
+                    // id, so identical arguments without one act again.
+                    "idempotentHint": idempotent_by_arguments(entry),
                     "destructiveHint": false,
                     "openWorldHint": false,
                 },
@@ -373,6 +382,14 @@ mod tests {
                 entry.kind == Kind::Read
             );
             assert_eq!(tool["annotations"]["destructiveHint"], false);
+            // A `requestId` command without its optional id acts again on
+            // identical arguments, so it must not claim idempotency.
+            assert_eq!(
+                tool["annotations"]["idempotentHint"],
+                entry.kind == Kind::Read || agent_cli::idempotency(entry) == "content",
+                "{}",
+                entry.name
+            );
             // M4: the catalog never uses the key the adapter adds.
             assert!(entry.input_schema["properties"]
                 .get(REQUEST_ID_ARGUMENT)
@@ -386,6 +403,15 @@ mod tests {
             command_of("dataset.import").is_none(),
             "only tool names resolve"
         );
+        let hint = |name: &str| {
+            tools.iter().find(|t| t["name"] == name).unwrap()["annotations"]["idempotentHint"]
+                .clone()
+        };
+        assert_eq!(hint("evaluation_run"), false);
+        assert_eq!(hint("discovery_cancel"), false);
+        assert_eq!(hint("dataset_import"), true);
+        assert_eq!(hint("strategy_save"), true);
+        assert_eq!(hint("result_list"), true);
     }
 
     #[test]

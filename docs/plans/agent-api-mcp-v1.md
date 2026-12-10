@@ -28,7 +28,7 @@
 | M7 | JSON-RPC error 只用於協定層：`-32700` 解析失敗、`-32600` 無效請求（包含 batch 陣列）、`-32601` 方法不存在、`-32602` 未知的 tool 或參數格式錯誤。通知（沒有 `id` 的訊息）不回應。 | JSON-RPC 2.0；`2025-06-18` 已移除 batching。 |
 | M8 | 方法：`initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`。支援的協定版本為 `2025-06-18`、`2025-03-26`、`2024-11-05`：client 要求的版本有支援就照用，否則回應最新的支援版本。只宣告 `tools` 能力。 | 版本協商依 MCP 規範。 |
 | M9 | `serverInfo.name` = `alpha-factor-forge`；建議的 client 設定名稱 `alphafactorforge`。**不是** `memory`。 | 計畫 §2.3。 |
-| M10 | Tool `annotations`：`readOnlyHint`（read 類命令）、`idempotentHint`（`requestId` 或 `content` 冪等的命令）、`destructiveHint: false`、`openWorldHint: false`。 | 讓 client 決定是否需要確認。沒有任何命令會刪除資料或連網。 |
+| M10 | Tool `annotations`：`readOnlyHint`（read 類命令）、`idempotentHint`（read 類命令與 `content` 冪等的命令；**`requestId` 命令為 `false`**）、`destructiveHint: false`、`openWorldHint: false`。 | 讓 client 決定是否需要確認。沒有任何命令會刪除資料或連網。MCP 的 `idempotentHint` 指「以相同參數重複呼叫不會有額外效果」。`requestId` 是選填的，相同參數但沒帶 id 時會再執行一次（2026-12-10 修正，見 #256 的 review）。 |
 | M11 | 不提供檔案路徑：`evaluation_run` 的紀錄放在結果裡，由 agent 自己寫入 `research-runs/agent/`。`--record-out` 沒有 MCP 對應。 | B8／「API 內不收檔案路徑」。 |
 | M12 | 進度：long-running 命令的進度行寫 stderr，不送 `notifications/progress`（v1）。 | 最小可用；要送進度通知需要另外約定。 |
 | M13 | 不提交 `.mcp.json`：`docs/agent-api.md` 提供設定範例，因為 binary 要先建置才存在。 | 若提交了，在 binary 還沒建好的工作階段，每次啟動都會出現一個啟動失敗的 server。 |
