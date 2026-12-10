@@ -65,6 +65,15 @@ pub fn parse_definition_json(text: &str) -> AppResult<(DefinitionPolicy, Value)>
     Ok((policy, value))
 }
 
+/// Any JSON document read with correctly rounded binary64 numbers (the
+/// rounded policy's reader, without the definition markers). AGENT-API-6b:
+/// the agent command line reads stored runner documents (result artifacts,
+/// `record_json`) through this so the numbers it returns are exactly the ones
+/// the engine wrote; it is a read path only and changes no stored IO.
+pub fn parse_json_rounded(text: &str) -> AppResult<Value> {
+    parse_rounded(text, 0)
+}
+
 struct RawObject(Vec<(String, Box<RawValue>)>);
 
 impl<'de> Deserialize<'de> for RawObject {

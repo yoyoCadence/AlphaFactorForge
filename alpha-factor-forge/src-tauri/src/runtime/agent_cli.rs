@@ -590,6 +590,33 @@ pub fn catalog() -> Vec<Entry> {
             example_payload: json!({ "limit": 20 }),
         },
         Entry {
+            name: "report.build",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "A train or validation report of one completed attempt, built from its immutable result document: JSON (agent-report-v1) or a trades CSV. Deterministic, with no export time or workspace serials; returned as text, nothing is written.",
+            input_schema: object(
+                json!({
+                    "attemptId": { "type": "integer", "minimum": 1 },
+                    "segment": { "type": "string", "enum": ["train", "validation"] },
+                    "format": { "type": "string", "enum": ["json", "csv"], "default": "json" },
+                }),
+                &["attemptId", "segment"],
+            ),
+            output_schema: object(
+                json!({
+                    "attemptId": { "type": "integer" },
+                    "segment": { "type": "string" },
+                    "format": { "type": "string" },
+                    "reportVersion": { "const": AGENT_REPORT_VERSION },
+                    "text": { "type": "string", "description": "The report: pretty JSON or CSV, LF line endings, trailing newline." },
+                }),
+                &["attemptId", "segment", "format", "reportVersion", "text"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B1", "B7", "B8"],
+            example_payload: json!({ "attemptId": 1, "segment": "validation", "format": "csv" }),
+        },
+        Entry {
             name: "campaign.list",
             kind: Kind::Read,
             scope: Scope::Host,
@@ -1527,24 +1554,14 @@ fn host_command(
                 })?;
             let hypothesis =
                 get_hypothesis(conn, attempt.hypothesis_id).map_err(CommandError::from)?;
-            let (result, result_error) = match (&attempt.result_artifact, artifacts) {
-                (None, _) => (Value::Null, Value::Null),
-                (Some(_), None) => (
-                    Value::Null,
-                    json!("this workspace keeps no result artifacts"),
-                ),
-                (Some(stored), Some(store)) => match store.read(&stored.reference) {
-                    Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
-                        Ok(document) => {
-                            check_artifact_keys(attempt_id, &document)?;
-                            (document, Value::Null)
-                        }
-                        Err(error) => (
-                            Value::Null,
-                            json!(format!("artifact is not valid JSON: {error}")),
-                        ),
-                    },
-                    Err(error) => (Value::Null, json!(error.to_string())),
+            let (result, result_error) = match &attempt.result_artifact {
+                None => (Value::Null, Value::Null),
+                Some(stored) => match read_artifact(artifacts, &stored.reference) {
+                    Ok(document) => {
+                        check_artifact_keys(attempt_id, &document)?;
+                        (document, Value::Null)
+                    }
+                    Err(error) => (Value::Null, json!(error)),
                 },
             };
             Ok(json!({
@@ -1566,6 +1583,54 @@ fn host_command(
             )?;
             let hypotheses = list_hypotheses(conn, limit as usize).map_err(CommandError::from)?;
             Ok(json!({ "hypotheses": hypotheses }))
+        }
+        "report.build" => {
+            use crate::research::history::get_attempt;
+            only_keys(payload, &["attemptId", "segment", "format"])?;
+            let attempt_id = positive_id(payload, "attemptId")?;
+            let segment = match payload.get("segment").and_then(Value::as_str) {
+                Some(segment @ ("train" | "validation")) => segment,
+                Some(other) => {
+                    return Err(validation(format!(
+                        "segment {other:?} is not available: reports cover train or validation only (B1)"
+                    )))
+                }
+                None => return Err(validation("payload.segment must be \"train\" or \"validation\"")),
+            };
+            let format = match payload.get("format") {
+                None | Some(Value::Null) => "json",
+                Some(Value::String(format)) if format == "json" || format == "csv" => {
+                    format.as_str()
+                }
+                Some(_) => return Err(validation("payload.format must be \"json\" or \"csv\"")),
+            };
+            let attempt = get_attempt(conn, attempt_id)
+                .map_err(CommandError::from)?
+                .ok_or_else(|| {
+                    CommandError::new(
+                        ErrorCode::NotFound,
+                        format!("attempt {attempt_id} not found"),
+                        false,
+                    )
+                })?;
+            attempt_json(&attempt)?;
+            let stored = attempt.result_artifact.as_ref().ok_or_else(|| {
+                validation(format!(
+                    "attempt {attempt_id} has no result document (status {})",
+                    serde_json::to_value(attempt.status).unwrap_or(Value::Null)
+                ))
+            })?;
+            let document = read_artifact(artifacts, &stored.reference)
+                .map_err(|error| validation(format!("attempt {attempt_id}: {error}")))?;
+            check_artifact_keys(attempt_id, &document)?;
+            let text = report_text(conn, &document, segment, format)?;
+            Ok(json!({
+                "attemptId": attempt_id,
+                "segment": segment,
+                "format": format,
+                "reportVersion": AGENT_REPORT_VERSION,
+                "text": text,
+            }))
         }
         "campaign.list" => {
             only_keys(payload, &[])?;
@@ -1709,6 +1774,17 @@ fn strategy_hash(definition_json: &str) -> Result<String, CommandError> {
         crate::identity::STRATEGY_HASH_VERSION,
         hex::encode(hasher.finalize())
     ))
+}
+
+// ---------- stored documents ----------
+
+/// A JSON document the engine stored (validation `record_json`, result
+/// artifacts), read with correctly rounded binary64 numbers. serde_json's
+/// default float parse is not always correctly rounded, so a value read with
+/// it can differ from the stored one by an ulp; every number an agent reads
+/// from a stored document goes through this reader instead.
+pub fn parse_stored_json(text: &str) -> Result<Value, String> {
+    crate::identity::manual_definition::parse_json_rounded(text).map_err(|error| error.to_string())
 }
 
 // ---------- evaluation and result commands (AGENT-API-5) ----------
@@ -1858,7 +1934,7 @@ fn stored_validation_record(
             false,
         )
     })?;
-    stored.record = serde_json::from_str(&text).map_err(|error| {
+    stored.record = parse_stored_json(&text).map_err(|error| {
         validation(format!(
             "validation record {record_id} is not valid JSON: {error}"
         ))
@@ -2376,7 +2452,7 @@ pub fn check_artifact_keys(attempt_id: i64, document: &Value) -> Result<(), Comm
             "attempt {attempt_id} result record has no record_json text"
         ))
     })?;
-    let record: Value = serde_json::from_str(text).map_err(|error| {
+    let record: Value = parse_stored_json(text).map_err(|error| {
         validation(format!(
             "attempt {attempt_id} result record_json is not valid JSON: {error}"
         ))
@@ -2449,6 +2525,178 @@ fn campaign_preview(
     Ok(json!({ "campaignId": frozen.campaign_id(), "instruments": instruments }))
 }
 
+// ---------- reports (AGENT-API-6b) ----------
+
+pub const AGENT_REPORT_VERSION: &str = "agent-report-v1";
+const REPORT_APP: &str = "AlphaFactorForge";
+/// The desktop's trades CSV columns (`src/services/reportExport.ts`) without
+/// `bars`, which stored trades do not carry, plus the exit `reason`.
+pub const REPORT_CSV_COLUMNS: [&str; 10] = [
+    "entry_time",
+    "entry_time_iso",
+    "exit_time",
+    "exit_time_iso",
+    "side",
+    "entry_price",
+    "exit_price",
+    "pnl",
+    "pnl_pct",
+    "reason",
+];
+
+/// An attempt's result document, or why it cannot be read (missing or
+/// altered file, invalid JSON, no artifact store).
+fn read_artifact(
+    artifacts: Option<&crate::research::artifacts::ArtifactStore>,
+    reference: &crate::research::artifacts::ArtifactRef,
+) -> Result<Value, String> {
+    let store = artifacts.ok_or("this workspace keeps no result artifacts")?;
+    let bytes = store.read(reference).map_err(|error| error.to_string())?;
+    let text =
+        std::str::from_utf8(&bytes).map_err(|error| format!("artifact is not UTF-8: {error}"))?;
+    parse_stored_json(text).map_err(|error| format!("artifact is not valid JSON: {error}"))
+}
+
+/// `Date.prototype.toISOString` for a millisecond UTC timestamp.
+pub fn iso_millis(ms: i64) -> Option<String> {
+    use chrono::TimeZone;
+    chrono::Utc
+        .timestamp_millis_opt(ms)
+        .single()
+        .map(|time| time.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
+}
+
+/// RFC-4180-style: quote a cell only when it holds a comma, quote or newline.
+fn csv_cell(text: &str) -> String {
+    if text.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_owned()
+    }
+}
+
+/// A JSON scalar as one CSV cell: numbers in their JSON form, strings as
+/// they are, null as empty.
+fn csv_value(value: &Value) -> String {
+    match value {
+        Value::Null => String::new(),
+        Value::String(text) => csv_cell(text),
+        other => csv_cell(&other.to_string()),
+    }
+}
+
+/// The report text for one segment of a checked result document. Nothing in
+/// it depends on the workspace (no ids, paths or times), so the same
+/// evaluation in two workspaces gives byte-identical reports (B8).
+fn report_text(
+    conn: &rusqlite::Connection,
+    document: &Value,
+    segment: &str,
+    format: &str,
+) -> Result<String, CommandError> {
+    let malformed = |what: &str| validation(format!("result document has no valid {what}"));
+    let record: Value = document["record"]["record_json"]
+        .as_str()
+        .and_then(|text| parse_stored_json(text).ok())
+        .ok_or_else(|| malformed("record"))?;
+    let metrics = &record[if segment == "train" {
+        "trainMetrics"
+    } else {
+        "validationMetrics"
+    }];
+    if !metrics["values"].is_object() || !metrics["nonFinite"].is_object() {
+        return Err(malformed("segment metrics"));
+    }
+    let summary = &document[segment]["summary"];
+    let trades = document[segment]["trades"]
+        .as_array()
+        .ok_or_else(|| malformed("trades"))?;
+    let dataset_id = document["dataset"]["id"]
+        .as_i64()
+        .ok_or_else(|| malformed("dataset"))?;
+    let dataset = find_dataset(conn, dataset_id)?;
+    if document["dataset"]["hash"] != dataset.dataset_hash.as_str() {
+        return Err(validation(format!(
+            "dataset {dataset_id} no longer has the content this result was computed on"
+        )));
+    }
+    let time = |value: &Value| {
+        value
+            .as_i64()
+            .and_then(iso_millis)
+            .map_or(Value::Null, Value::from)
+    };
+    let trades: Vec<Value> = trades
+        .iter()
+        .map(|trade| {
+            json!({
+                "entryTime": trade["entry_time"],
+                "exitTime": trade["exit_time"],
+                "side": trade["side"],
+                "entryPrice": trade["entry_price"],
+                "exitPrice": trade["exit_price"],
+                "pnl": trade["pnl"],
+                "pnlPct": trade["pnl_pct"],
+                "reason": trade["reason"],
+            })
+        })
+        .collect();
+    let mut text = if format == "csv" {
+        let mut lines = vec![REPORT_CSV_COLUMNS.join(",")];
+        for trade in &trades {
+            lines.push(
+                [
+                    csv_value(&trade["entryTime"]),
+                    csv_value(&time(&trade["entryTime"])),
+                    csv_value(&trade["exitTime"]),
+                    csv_value(&time(&trade["exitTime"])),
+                    csv_value(&trade["side"]),
+                    csv_value(&trade["entryPrice"]),
+                    csv_value(&trade["exitPrice"]),
+                    csv_value(&trade["pnl"]),
+                    csv_value(&trade["pnlPct"]),
+                    csv_value(&trade["reason"]),
+                ]
+                .join(","),
+            );
+        }
+        lines.join("\n")
+    } else {
+        let report = json!({
+            "app": REPORT_APP,
+            "reportVersion": AGENT_REPORT_VERSION,
+            "segment": segment,
+            "strategy": {
+                "hash": document["strategy"]["hash"],
+                "definition": document["strategy"]["definition"],
+            },
+            "dataset": {
+                "hash": dataset.dataset_hash,
+                "exchange": dataset.exchange,
+                "symbol": dataset.symbol,
+                "interval": dataset.interval,
+            },
+            "range": {
+                "startTime": summary["start_time"],
+                "startTimeIso": time(&summary["start_time"]),
+                "endTime": summary["end_time"],
+                "endTimeIso": time(&summary["end_time"]),
+            },
+            "metrics": metrics["values"],
+            "metricsNonFinite": metrics["nonFinite"],
+            "tradeCount": trades.len(),
+            "trades": trades,
+            "assessment": {
+                "gatePassed": document["digest"]["gatePassed"],
+                "score": document["digest"]["score"],
+            },
+        });
+        serde_json::to_string_pretty(&report).map_err(|error| validation(error.to_string()))?
+    };
+    text.push('\n');
+    Ok(text)
+}
+
 // ---------- docs/agent-api.md ----------
 
 /// The complete agent API document. `docs/agent-api.md` must equal this
@@ -2488,7 +2736,7 @@ pub fn render_markdown() -> String {
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
     out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.\n");
     out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
-    out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times.\n");
+    out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
     out.push_str("## Commands\n\n| Command | Kind | Summary |\n| --- | --- | --- |\n");
     for e in catalog() {
@@ -2594,7 +2842,8 @@ mod tests {
                 "result.list",
                 "result.get",
                 "research.attempt.list",
-                "research.attempt.get"
+                "research.attempt.get",
+                "report.build"
             ]
         );
         let b7: Vec<&str> = entries
@@ -2602,7 +2851,16 @@ mod tests {
             .filter(|e| e.boundary.contains(&"B7"))
             .map(|e| e.name)
             .collect();
-        assert_eq!(b7, ["validation.get", "research.attempt.get"]);
+        assert_eq!(
+            b7,
+            ["validation.get", "research.attempt.get", "report.build"]
+        );
+        let b8: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.boundary.contains(&"B8"))
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(b8, ["evaluation.run", "report.build"]);
         let reads_only: Vec<&str> = entries
             .iter()
             .filter(|e| e.name.starts_with("research.") || e.name.starts_with("result."))
@@ -2802,6 +3060,57 @@ mod tests {
         ] {
             assert!(parse_args(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn stored_documents_are_read_with_correctly_rounded_numbers() {
+        let token = "0.0036944444444444438";
+        let exact: f64 = token.parse().unwrap();
+        let default: Value = serde_json::from_str(&format!("[{token}]")).unwrap();
+        assert_ne!(
+            default[0].as_f64().unwrap(),
+            exact,
+            "premise: serde_json's default parse is an ulp off for this token"
+        );
+        let stored =
+            parse_stored_json(&format!("{{\"v\":[{token}],\"n\":3,\"s\":\"x\"}}")).unwrap();
+        assert_eq!(stored["v"][0].as_f64().unwrap(), exact);
+        assert_eq!(stored["n"], json!(3), "integers stay integers");
+        assert_eq!(stored["s"], "x");
+        assert!(
+            parse_stored_json("{\"a\":1,\"a\":2}").is_err(),
+            "duplicate keys refused"
+        );
+    }
+
+    #[test]
+    fn report_times_and_cells_match_the_desktop_formatters() {
+        // `Date.prototype.toISOString` values.
+        assert_eq!(iso_millis(0).unwrap(), "1970-01-01T00:00:00.000Z");
+        assert_eq!(
+            iso_millis(1_600_000_000_000).unwrap(),
+            "2020-09-13T12:26:40.000Z"
+        );
+        assert_eq!(
+            iso_millis(1_600_000_000_123).unwrap(),
+            "2020-09-13T12:26:40.123Z"
+        );
+        assert_eq!(iso_millis(-1).unwrap(), "1969-12-31T23:59:59.999Z");
+        assert_eq!(
+            iso_millis(951_782_400_000).unwrap(),
+            "2000-02-29T00:00:00.000Z"
+        );
+        // reportExport.ts `csvCell`: quote only on comma, quote or newline.
+        assert_eq!(csv_cell("signal"), "signal");
+        assert_eq!(csv_cell("a,b"), "\"a,b\"");
+        assert_eq!(csv_cell("say \"x\""), "\"say \"\"x\"\"\"");
+        assert_eq!(csv_cell("a\nb"), "\"a\nb\"");
+        assert_eq!(csv_value(&Value::Null), "");
+        assert_eq!(
+            csv_value(&json!(0.30000000000000004)),
+            "0.30000000000000004"
+        );
+        assert_eq!(csv_value(&json!(42)), "42");
     }
 
     #[test]

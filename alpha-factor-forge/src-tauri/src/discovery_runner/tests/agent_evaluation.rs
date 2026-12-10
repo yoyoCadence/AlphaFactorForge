@@ -382,7 +382,7 @@ fn the_same_inputs_in_two_workspaces_give_the_same_record_and_digest() {
     );
     let text = cli::record_file_text(&a_record);
     assert!(text.ends_with("}\n") && !text.contains('\r'));
-    assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), a_record);
+    assert_eq!(cli::parse_stored_json(&text).unwrap(), a_record);
 }
 
 #[test]

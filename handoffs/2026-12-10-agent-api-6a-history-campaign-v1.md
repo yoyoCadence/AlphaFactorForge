@@ -4,7 +4,7 @@ Date: 2026-12-10
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Plan: [`docs/plans/agent-api-plan-v1.md`](../docs/plans/agent-api-plan-v1.md) §3 (slice-6 rows plus slice 5's `result.get`), §4 (AGENT-API-6)
-Status: locally verified; the delivery PR records CI and merge
+Status: resolved: delivered by #254 (merge `f78b240`) on 2026-12-10
 
 ## Summary
 
@@ -129,4 +129,13 @@ shape is decided in that slice. After that comes AGENT-API-7 (MCP stdio adapter)
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#254](https://github.com/yoyoCadence/AlphaFactorForge/pull/254):
+
+- head `440dea8`, normal merge `f78b240` on 2026-12-10, at the expected head SHA;
+- workflow 48483230947 ran all seven exact-head jobs successfully;
+- the automated Codex review of `440dea8` completed with no findings.
+
+AGENT-API-6b records this receipt on the board
+([handoff](2026-12-10-agent-api-6b-report-v1.md)). That slice also moves every stored-JSON
+read in the agent command line, including `research.attempt.get`, to correctly rounded
+parsing.
