@@ -4,7 +4,7 @@ Date: 2026-12-09
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Contract: [`docs/plans/agent-api-evaluation-v1.md`](../docs/plans/agent-api-evaluation-v1.md)
-Status: contract frozen locally (docs only); delivery PR records CI and merge
+Status: resolved: delivered by #252 (merge `b6fe487`) on 2026-12-09
 
 ## Summary
 
@@ -71,4 +71,13 @@ AGENT-API-5 implements the contract, with the acceptance criteria in §6.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#252](https://github.com/yoyoCadence/AlphaFactorForge/pull/252):
+
+- head `a147031`, normal merge `b6fe487` on 2026-12-09, at the expected head SHA;
+- workflow 48252199718 ran all seven exact-head jobs successfully.
+
+The automated Codex review could not run because the reviewer's usage limit was reached,
+so the PR had no review findings. The amendment made before merge (`9d002ed`), which takes
+the outcome from the run's own research attempt rather than the latest record, is part of
+the delivered contract. AGENT-API-5 implements it
+([handoff](2026-12-10-agent-api-5-evaluation-v1.md)) and records this receipt on the board.

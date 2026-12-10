@@ -11,7 +11,7 @@ use crate::error::AppError;
 use crate::runtime::agent_cli::{self, CallOutput, EXIT_OK, EXIT_REFUSED};
 use crate::runtime::open_workspace;
 
-struct TempDir(PathBuf);
+pub(super) struct TempDir(PathBuf);
 impl Drop for TempDir {
     fn drop(&mut self) {
         if self.0.exists() {
@@ -24,7 +24,7 @@ impl Drop for TempDir {
     }
 }
 
-fn workspace_with_dataset() -> (TempDir, PathBuf, i64, String) {
+pub(super) fn workspace_with_dataset() -> (TempDir, PathBuf, i64, String) {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     let dir = std::env::temp_dir().join(format!("aff-agent-cli-test-{}-{n}", std::process::id()));
@@ -38,7 +38,7 @@ fn workspace_with_dataset() -> (TempDir, PathBuf, i64, String) {
     (guard, dir, dataset_id, dataset_hash)
 }
 
-fn call(
+pub(super) fn call(
     dir: &std::path::Path,
     command: &str,
     payload: Value,
@@ -56,7 +56,7 @@ fn call(
     (output, String::from_utf8(progress).unwrap())
 }
 
-fn ok(dir: &std::path::Path, command: &str, payload: Value) -> Value {
+pub(super) fn ok(dir: &std::path::Path, command: &str, payload: Value) -> Value {
     let (output, _) = call(dir, command, payload, None);
     assert_eq!(output.exit_code, EXIT_OK, "{command}: {}", output.document);
     output.document["result"].clone()
@@ -212,7 +212,7 @@ fn a_workspace_owned_elsewhere_is_refused_before_any_dispatch() {
     );
 }
 
-fn import_payload(candles: &[Candle]) -> Value {
+pub(super) fn import_payload(candles: &[Candle]) -> Value {
     json!({
         "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-test" },
         "candles": candles,
@@ -367,7 +367,7 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
     }
 }
 
-fn params_strategy() -> Value {
+pub(super) fn params_strategy() -> Value {
     runner_config(1, "unused", 1)["bases"][0]["strategy"].clone()
 }
 

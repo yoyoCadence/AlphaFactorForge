@@ -17,7 +17,7 @@ The binary is `target/debug/alpha-factor-forge-service` (`.exe` on Windows).
 
 ```bash
 alpha-factor-forge-service commands --json
-alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<json>' | --payload-file <file>] [--request-id <id>]
+alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<json>' | --payload-file <file>] [--request-id <id>] [--record-out <file>]
 ```
 
 - `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.
@@ -25,12 +25,21 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 - Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.
 - Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.
 - Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.
+- `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.
+
+## Evaluate a strategy
+
+1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so repeated evaluations of one dataset are visible only through this count.
 
 ## Boundary rules
 
+- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, and `result.list` filters the `test` and `full` segments out in the database query.
 - **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
-- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, and an identical existing strategy is never renamed or relabelled.
-- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`. Agents cannot tune the gate.
+- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).
+- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
+- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.
+- **B7**: `validation.get` returns a record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole record is refused.
+- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
 
 ## Commands
@@ -47,6 +56,10 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 | `strategy.save` | mutating | Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged. |
 | `strategy.list` | read | Every library strategy's id, name, type, source, lifecycle and identity (no definitions). |
 | `strategy.get` | read | One library strategy with its verified definition. |
+| `evaluation.run` | long-running | Evaluate one library params strategy on one dataset under the frozen agent profile (single-candidate discovery, default Gate/Score, 200 Random Entry runs); waits in the foreground and returns Train/Validation evidence, the trial count and a reproducibility record. |
+| `validation.list` | read | Validation records (append-only Train/Validation assessments), newest first, without their documents. |
+| `validation.get` | read | One validation record with its document; refused whole if the document carries any key outside the Train/Validation allowlist (B7). |
+| `result.list` | read | Latest backtest summaries for the train and validation segments only; test and full rows are never returned. |
 | `ownership.read` | read | The workspace ownership row (epoch, holder, heartbeat) and workspace id. |
 | `events.read` | read | One page of the committed research event ledger after a cursor (research-event-v1). |
 | `discovery.active` | read | The active discovery run's progress snapshot, or null when none is active. |
@@ -759,6 +772,288 @@ Example:
 
 ```bash
 alpha-factor-forge-service call strategy.get --data-dir ./workspace --payload '{"strategyId":1}'
+```
+
+### `evaluation.run`
+
+Evaluate one library params strategy on one dataset under the frozen agent profile (single-candidate discovery, default Gate/Score, 200 Random Entry runs); waits in the foreground and returns Train/Validation evidence, the trial count and a reproducibility record. Kind: long-running. Idempotency: requestId. Errors: Validation, NotFound, DuplicateRequest, Busy, NotOwner, StaleOwner. Boundary: B1, B4, B5, B6, B8.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "holdingAllowanceBars": {
+      "default": 0,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "rootSeed": {
+      "description": "Default: derived from the strategy and dataset identities (agent-evaluation-seed-v1).",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "strategyId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "strategyId",
+    "datasetId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "dataset": {
+      "type": "object"
+    },
+    "evaluatedStrategy": {
+      "type": "object"
+    },
+    "outcome": {
+      "description": "gatePassed, score (null when the gate fails), validationRecordId, train, validation; null unless completed. Never Test or full-range values.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "record": {
+      "description": "agent-evaluation-record-v1 (docs/plans/agent-api-evaluation-v1.md §3); null unless completed.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "runId": {
+      "type": "integer"
+    },
+    "sourceStrategy": {
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "failed",
+        "cancelled",
+        "paused"
+      ],
+      "type": "string"
+    },
+    "trials": {
+      "description": "datasetTrialCount (effective trials on this dataset in the bound registry, this one included) and this run's eventIds.",
+      "type": "object"
+    }
+  },
+  "required": [
+    "runId",
+    "status",
+    "dataset",
+    "sourceStrategy",
+    "evaluatedStrategy",
+    "outcome",
+    "trials",
+    "record"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload '{"datasetId":1,"strategyId":1}'
+```
+
+### `validation.list`
+
+Validation records (append-only Train/Validation assessments), newest first, without their documents. Kind: read. Idempotency: none. Errors: Validation, Busy. Boundary: B1.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "strategyId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "records": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "records"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call validation.list --data-dir ./workspace --payload '{"limit":20,"strategyId":2}'
+```
+
+### `validation.get`
+
+One validation record with its document; refused whole if the document carries any key outside the Train/Validation allowlist (B7). Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B1, B7.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "validationRecordId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "validationRecordId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "createdAt": {
+      "type": "string"
+    },
+    "datasetId": {
+      "type": "integer"
+    },
+    "gatePassed": {
+      "type": "boolean"
+    },
+    "record": {
+      "type": "object"
+    },
+    "score": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "strategyId": {
+      "type": "integer"
+    },
+    "validationRecordId": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "validationRecordId",
+    "strategyId",
+    "datasetId",
+    "gatePassed",
+    "score",
+    "createdAt",
+    "record"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call validation.get --data-dir ./workspace --payload '{"validationRecordId":1}'
+```
+
+### `result.list`
+
+Latest backtest summaries for the train and validation segments only; test and full rows are never returned. Kind: read. Idempotency: none. Errors: Validation, Busy. Boundary: B1.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "strategyId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "summaries": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "summaries"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call result.list --data-dir ./workspace --payload '{"datasetId":1,"strategyId":2}'
 ```
 
 ### `ownership.read`

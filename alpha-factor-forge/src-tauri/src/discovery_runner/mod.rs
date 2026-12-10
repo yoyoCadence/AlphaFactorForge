@@ -503,6 +503,12 @@ impl DiscoveryRunner {
         self.artifact_store.as_deref()
     }
 
+    /// The registry this runner registers trials into (read-only use:
+    /// AGENT-API-5 reports per-dataset counts from it).
+    pub fn trial_ledger(&self) -> Option<&TrialLedger> {
+        self.trial_ledger.as_deref()
+    }
+
     pub fn with_trial_ledger(mut self, ledger: Arc<TrialLedger>, workspace_id: &str) -> Self {
         self.trial_ledger = Some(ledger);
         self.workspace_id = Some(workspace_id.into());

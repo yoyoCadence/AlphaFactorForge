@@ -282,3 +282,84 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
     assert_eq!((held["error"]["code"].as_str(), held["error"]["retryable"].as_bool()), (Some("NotOwner"), Some(true)));
     assert_eq!(service(&["stop"], &dir).output().unwrap().status.code(), Some(0));
 }
+
+/// AGENT-API-5: the real binary evaluates an agent's strategy on an agent's
+/// dataset and `--record-out` writes `result.record` byte-for-byte as pretty
+/// JSON with LF endings, creating the record's directories.
+#[test]
+fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
+    let workspace = Workspace(fresh_dir("agent-evaluation"));
+    let dir = workspace.0.clone();
+    let run = |args: &[&str]| {
+        let output = service(args, &dir).output().unwrap();
+        let document: Value = serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|e| panic!("{args:?}: stdout is not one JSON document ({e}): {}", String::from_utf8_lossy(&output.stdout)));
+        (output.status.code(), document, String::from_utf8_lossy(&output.stderr).into_owned())
+    };
+    let candles: Vec<Value> = (0..240_i64)
+        .map(|i| {
+            let close = if i % 2 == 0 { 110.0 } else { 90.0 };
+            json!({ "timestamp": 1_600_000_000_000_i64 + i * 86_400_000, "open": close, "high": close + 1.0, "low": close - 1.0, "close": close, "volume": 1_000.0 })
+        })
+        .collect();
+    let payload_file = dir.with_extension("candles.json");
+    std::fs::write(&payload_file, json!({ "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1d", "source": "smoke" }, "candles": candles }).to_string()).unwrap();
+    let (code, imported, _) = run(&["call", "dataset.import", "--payload-file", payload_file.to_str().unwrap()]);
+    std::fs::remove_file(&payload_file).unwrap();
+    assert_eq!(code, Some(0), "{imported}");
+    let dataset_id = imported["result"]["datasetId"].as_i64().unwrap();
+
+    let fixture: Value = serde_json::from_str(include_str!("../../fixtures/rs-core/runner-config-v1.json")).unwrap();
+    let mut strategy = fixture["enumerationCases"][0]["input"]["bases"][0]["strategy"].clone();
+    for (key, value) in [("fastMA", 1), ("slowMA", 3), ("emaPeriod", 2), ("rsiPeriod", 2), ("macdFast", 1), ("macdSlow", 2), ("macdSignal", 1), ("bbPeriod", 2)] {
+        strategy[key] = json!(value);
+    }
+    let (code, saved, _) = run(&["call", "strategy.save", "--payload", &json!({ "name": "smoke", "strategy": strategy }).to_string()]);
+    assert_eq!(code, Some(0), "{saved}");
+    let strategy_id = saved["result"]["strategyId"].as_i64().unwrap();
+
+    let record_path = dir.with_extension("records").join("research-runs/agent/x/record.json");
+    let payload = json!({ "strategyId": strategy_id, "datasetId": dataset_id }).to_string();
+    let (code, evaluated, progress) = run(&[
+        "call", "evaluation.run", "--payload", &payload, "--request-id", "smoke-eval",
+        "--record-out", record_path.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(0), "{evaluated}\n{progress}");
+    assert_eq!(evaluated["requestId"], "smoke-eval");
+    let result = &evaluated["result"];
+    assert_eq!(result["status"], "completed", "{progress}");
+    assert!(progress.contains("completed"), "{progress}");
+    assert_eq!(result["trials"]["datasetTrialCount"], 1);
+    let record = &result["record"];
+    assert_eq!(record["recordVersion"], "agent-evaluation-record-v1");
+    let written = std::fs::read(&record_path).expect("--record-out wrote the record");
+    let expected = format!("{}\n", serde_json::to_string_pretty(record).unwrap());
+    assert_eq!(String::from_utf8(written).unwrap(), expected, "byte-identical, LF, trailing newline");
+
+    // A replay by request id answers with the same run and rewrites the same bytes.
+    std::fs::remove_file(&record_path).unwrap();
+    let (code, replayed, _) = run(&[
+        "call", "evaluation.run", "--payload", &payload, "--request-id", "smoke-eval",
+        "--record-out", record_path.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(0), "{replayed}");
+    assert_eq!(replayed["result"]["runId"], result["runId"]);
+    assert_eq!(std::fs::read_to_string(&record_path).unwrap(), expected);
+    std::fs::remove_dir_all(dir.with_extension("records")).unwrap();
+
+    // The query commands answer over the same workspace.
+    let (code, listed, _) = run(&["call", "result.list", "--payload", &json!({ "datasetId": dataset_id }).to_string()]);
+    assert_eq!(code, Some(0), "{listed}");
+    let segments: Vec<&str> = listed["result"]["summaries"].as_array().unwrap().iter().map(|row| row["segment"].as_str().unwrap()).collect();
+    assert!(!segments.is_empty() && segments.iter().all(|segment| ["train", "validation"].contains(segment)), "{segments:?}");
+    let record_id = result["outcome"]["validationRecordId"].as_i64().unwrap();
+    let (code, fetched, _) = run(&["call", "validation.get", "--payload", &json!({ "validationRecordId": record_id }).to_string()]);
+    assert_eq!(code, Some(0), "{fetched}");
+    assert_eq!(fetched["result"]["record"]["validationMetrics"], result["outcome"]["validation"]);
+
+    // --record-out belongs to evaluation.run only: a usage error, as JSON.
+    let output = service(&["call", "result.list", "--record-out", "r.json"], &dir).output().unwrap();
+    assert_eq!(output.status.code(), Some(64));
+    let document: Value = serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
+    assert_eq!(document["error"]["code"], "Validation");
+}

@@ -44,7 +44,7 @@ use super::commands::{
     EVENT_PROTOCOL_VERSION,
 };
 use super::control_api::random_hex;
-use super::open_workspace_with;
+use super::{open_workspace_with, Workspace};
 use crate::db::repositories::{self, Candle, Dataset, StrategyDef};
 use crate::db::{
     self,
@@ -69,6 +69,9 @@ const PROFILE_PARSE_CORES: f64 = 65_536.0;
 pub const MAX_STRATEGY_NAME: i64 = 200;
 /// The most candles one `dataset.candles` page returns.
 pub const MAX_CANDLE_PAGE: i64 = 5000;
+/// The most rows one `validation.list` / `result.list` page returns.
+pub const MAX_RESULT_PAGE: i64 = 200;
+pub const DEFAULT_RESULT_PAGE: i64 = 50;
 
 // ---------- catalog ----------
 
@@ -167,7 +170,7 @@ fn dataset_schema() -> Value {
 pub fn idempotency(entry: &Entry) -> &'static str {
     match (entry.kind, entry.scope) {
         (Kind::Read, _) => "none",
-        (_, Scope::Dispatcher) => "requestId",
+        (Kind::LongRunning, _) | (_, Scope::Dispatcher) => "requestId",
         _ => "content",
     }
 }
@@ -420,6 +423,98 @@ pub fn catalog() -> Vec<Entry> {
             errors: &["Validation", "NotFound", "Busy"],
             boundary: &[],
             example_payload: json!({ "strategyId": 1 }),
+        },
+        Entry {
+            name: "evaluation.run",
+            kind: Kind::LongRunning,
+            scope: Scope::Host,
+            summary: "Evaluate one library params strategy on one dataset under the frozen agent profile (single-candidate discovery, default Gate/Score, 200 Random Entry runs); waits in the foreground and returns Train/Validation evidence, the trial count and a reproducibility record.",
+            input_schema: object(
+                json!({
+                    "strategyId": { "type": "integer", "minimum": 1 },
+                    "datasetId": { "type": "integer", "minimum": 1 },
+                    "rootSeed": { "type": "integer", "minimum": 0, "maximum": u32::MAX, "description": "Default: derived from the strategy and dataset identities (agent-evaluation-seed-v1)." },
+                    "holdingAllowanceBars": { "type": "integer", "minimum": 0, "default": 0 },
+                }),
+                &["strategyId", "datasetId"],
+            ),
+            output_schema: object(
+                json!({
+                    "runId": { "type": "integer" },
+                    "status": { "type": "string", "enum": ["completed", "failed", "cancelled", "paused"] },
+                    "dataset": { "type": "object" },
+                    "sourceStrategy": { "type": "object" },
+                    "evaluatedStrategy": { "type": "object" },
+                    "outcome": { "type": ["object", "null"], "description": "gatePassed, score (null when the gate fails), validationRecordId, train, validation; null unless completed. Never Test or full-range values." },
+                    "trials": { "type": "object", "description": "datasetTrialCount (effective trials on this dataset in the bound registry, this one included) and this run's eventIds." },
+                    "record": { "type": ["object", "null"], "description": "agent-evaluation-record-v1 (docs/plans/agent-api-evaluation-v1.md §3); null unless completed." },
+                }),
+                &["runId", "status", "dataset", "sourceStrategy", "evaluatedStrategy", "outcome", "trials", "record"],
+            ),
+            errors: &["Validation", "NotFound", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
+            boundary: &["B1", "B4", "B5", "B6", "B8"],
+            example_payload: json!({ "strategyId": 1, "datasetId": 1 }),
+        },
+        Entry {
+            name: "validation.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Validation records (append-only Train/Validation assessments), newest first, without their documents.",
+            input_schema: object(
+                json!({
+                    "strategyId": { "type": "integer", "minimum": 1 },
+                    "datasetId": { "type": "integer", "minimum": 1 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MAX_RESULT_PAGE, "default": DEFAULT_RESULT_PAGE },
+                }),
+                &[],
+            ),
+            output_schema: object(json!({ "records": { "type": "array" } }), &["records"]),
+            errors: &["Validation", "Busy"],
+            boundary: &["B1"],
+            example_payload: json!({ "strategyId": 2, "limit": 20 }),
+        },
+        Entry {
+            name: "validation.get",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "One validation record with its document; refused whole if the document carries any key outside the Train/Validation allowlist (B7).",
+            input_schema: object(
+                json!({ "validationRecordId": { "type": "integer", "minimum": 1 } }),
+                &["validationRecordId"],
+            ),
+            output_schema: object(
+                json!({
+                    "validationRecordId": { "type": "integer" },
+                    "strategyId": { "type": "integer" },
+                    "datasetId": { "type": "integer" },
+                    "gatePassed": { "type": "boolean" },
+                    "score": { "type": ["number", "null"] },
+                    "createdAt": { "type": "string" },
+                    "record": { "type": "object" },
+                }),
+                &["validationRecordId", "strategyId", "datasetId", "gatePassed", "score", "createdAt", "record"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B1", "B7"],
+            example_payload: json!({ "validationRecordId": 1 }),
+        },
+        Entry {
+            name: "result.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Latest backtest summaries for the train and validation segments only; test and full rows are never returned.",
+            input_schema: object(
+                json!({
+                    "strategyId": { "type": "integer", "minimum": 1 },
+                    "datasetId": { "type": "integer", "minimum": 1 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MAX_RESULT_PAGE, "default": DEFAULT_RESULT_PAGE },
+                }),
+                &[],
+            ),
+            output_schema: object(json!({ "summaries": { "type": "array" } }), &["summaries"]),
+            errors: &["Validation", "Busy"],
+            boundary: &["B1"],
+            example_payload: json!({ "strategyId": 2, "datasetId": 1 }),
         },
         Entry {
             name: "ownership.read",
@@ -738,6 +833,16 @@ pub fn call(
         wake.clone(),
         Arc::new(InFlightRequests::default()),
     );
+    if command == EVALUATION_RUN {
+        return evaluation_run(
+            &workspace,
+            &dispatcher,
+            &wake,
+            &payload,
+            request_id,
+            progress,
+        );
+    }
     if entry.scope == Scope::Host && command != "system.info" {
         let result = {
             let mut conn = workspace
@@ -776,16 +881,12 @@ pub fn call(
         None => random_hex(16)
             .map_err(|error| crate::error::AppError::Other(format!("os randomness: {error}")))?,
     };
-    let envelope = |command: &str, payload: Value, request_id: &str| {
-        json!({
-            "protocolVersion": COMMAND_PROTOCOL_VERSION,
-            "workspaceId": workspace.workspace_id,
-            "requestId": request_id,
-            "command": command,
-            "payload": payload,
-        })
-    };
-    let result = match dispatcher.dispatch(envelope(command, payload, &request_id)) {
+    let result = match dispatcher.dispatch(command_envelope(
+        &workspace.workspace_id,
+        command,
+        payload,
+        &request_id,
+    )) {
         Ok(result) => result,
         Err(error) => {
             return Ok(refused(
@@ -800,46 +901,10 @@ pub fn call(
     }
     if entry.kind == Kind::LongRunning {
         let run_id = document["result"]["runId"].as_i64().unwrap_or(0);
-        let mut seen = 0;
-        let mut last_line = String::new();
-        let finished = loop {
-            let snapshot = match dispatcher.dispatch(envelope(
-                "discovery.progress",
-                json!({ "runId": run_id }),
-                "progress",
-            )) {
-                Ok(snapshot) => snapshot,
-                Err(error) => return Ok(refused(error, Some(request_id.as_str()))),
-            };
-            let status = snapshot["run"]["status"].as_str().unwrap_or("").to_owned();
-            let line = format!("run {run_id}: {status} {}", snapshot["run"]["counts"]);
-            if line != last_line {
-                let _ = writeln!(progress, "{line}");
-                last_line = line;
-            }
-            // A terminal status is committed before the run's coordinator
-            // exits; release only once it is gone, as the service's drain does.
-            let coordinator_alive = workspace
-                .discovery
-                .active_coordinator_run_ids()
-                .map(|ids| ids.contains(&run_id))
-                .unwrap_or(true);
-            if terminal(&status) && !coordinator_alive {
-                break snapshot["run"].clone();
-            }
-            if workspace.ownership.lost() {
-                return Ok(refused(
-                    CommandError::new(
-                        ErrorCode::StaleOwner,
-                        "workspace ownership was lost while waiting",
-                        false,
-                    ),
-                    Some(request_id.as_str()),
-                ));
-            }
-            seen = wake.wait(seen);
-        };
-        document["finalRun"] = finished;
+        match wait_for_run(&workspace, &dispatcher, &wake, run_id, progress) {
+            Ok(finished) => document["finalRun"] = finished,
+            Err(error) => return Ok(refused(error, Some(request_id.as_str()))),
+        }
     }
     drop(dispatcher);
     drop(workspace);
@@ -847,6 +912,62 @@ pub fn call(
         document,
         exit_code: EXIT_OK,
     })
+}
+
+fn command_envelope(workspace_id: &str, command: &str, payload: Value, request_id: &str) -> Value {
+    json!({
+        "protocolVersion": COMMAND_PROTOCOL_VERSION,
+        "workspaceId": workspace_id,
+        "requestId": request_id,
+        "command": command,
+        "payload": payload,
+    })
+}
+
+/// The foreground wait of a long-running command: progress lines go to
+/// `progress`, and the final snapshot is returned once the run is terminal
+/// and its coordinator has exited.
+fn wait_for_run(
+    workspace: &Workspace,
+    dispatcher: &Dispatcher,
+    wake: &WakeSink,
+    run_id: i64,
+    progress: &mut dyn Write,
+) -> Result<Value, CommandError> {
+    let mut seen = 0;
+    let mut last_line = String::new();
+    loop {
+        let snapshot = dispatcher.dispatch(command_envelope(
+            &workspace.workspace_id,
+            "discovery.progress",
+            json!({ "runId": run_id }),
+            "progress",
+        ))?;
+        let status = snapshot["run"]["status"].as_str().unwrap_or("").to_owned();
+        let line = format!("run {run_id}: {status} {}", snapshot["run"]["counts"]);
+        if line != last_line {
+            let _ = writeln!(progress, "{line}");
+            last_line = line;
+        }
+        // A terminal status is committed before the run's coordinator
+        // exits; release only once it is gone, as the service's drain does.
+        let coordinator_alive = workspace
+            .discovery
+            .active_coordinator_run_ids()
+            .map(|ids| ids.contains(&run_id))
+            .unwrap_or(true);
+        if terminal(&status) && !coordinator_alive {
+            return Ok(snapshot["run"].clone());
+        }
+        if workspace.ownership.lost() {
+            return Err(CommandError::new(
+                ErrorCode::StaleOwner,
+                "workspace ownership was lost while waiting",
+                false,
+            ));
+        }
+        seen = wake.wait(seen);
+    }
 }
 
 /// The data directory `call` uses when `--data-dir` is absent: the same
@@ -1133,6 +1254,91 @@ fn host_command(
                 "definition": definition,
             }))
         }
+        "validation.list" => {
+            only_keys(payload, &["strategyId", "datasetId", "limit"])?;
+            let (strategy_id, dataset_id, limit) = result_filter(payload)?;
+            let mut statement = conn
+                .prepare(
+                    "SELECT id, strategy_id, dataset_id, gate_passed, score, created_at
+                       FROM validation_records
+                      WHERE (?1 IS NULL OR strategy_id = ?1) AND (?2 IS NULL OR dataset_id = ?2)
+                      ORDER BY id DESC LIMIT ?3",
+                )
+                .map_err(sql_error)?;
+            let records = statement
+                .query_map(rusqlite::params![strategy_id, dataset_id, limit], |row| {
+                    Ok(json!({
+                        "validationRecordId": row.get::<_, i64>(0)?,
+                        "strategyId": row.get::<_, i64>(1)?,
+                        "datasetId": row.get::<_, i64>(2)?,
+                        "gatePassed": row.get::<_, bool>(3)?,
+                        "score": row.get::<_, Option<f64>>(4)?,
+                        "createdAt": row.get::<_, String>(5)?,
+                    }))
+                })
+                .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+                .map_err(sql_error)?;
+            Ok(json!({ "records": records }))
+        }
+        "validation.get" => {
+            only_keys(payload, &["validationRecordId"])?;
+            let row = stored_validation_record(conn, positive_id(payload, "validationRecordId")?)?;
+            Ok(json!({
+                "validationRecordId": row.id,
+                "strategyId": row.strategy_id,
+                "datasetId": row.dataset_id,
+                "gatePassed": row.gate_passed,
+                "score": row.score,
+                "createdAt": row.created_at,
+                "record": row.record,
+            }))
+        }
+        "result.list" => {
+            only_keys(payload, &["strategyId", "datasetId", "limit"])?;
+            let (strategy_id, dataset_id, limit) = result_filter(payload)?;
+            // B1: the Test and full segments are filtered here, in SQL; they
+            // never leave the database through this command.
+            let mut statement = conn
+                .prepare(
+                    "SELECT id, strategy_id, dataset_id, segment, start_time, end_time,
+                            net_return, cagr, max_drawdown, sharpe, sortino, calmar, win_rate,
+                            trade_count, profit_factor, avg_trade_return, median_trade_return,
+                            exposure, turnover, largest_win, largest_loss, consecutive_losses,
+                            gate_passed, score, created_at
+                       FROM backtest_summary
+                      WHERE segment IN ('train', 'validation')
+                        AND (?1 IS NULL OR strategy_id = ?1) AND (?2 IS NULL OR dataset_id = ?2)
+                      ORDER BY id DESC LIMIT ?3",
+                )
+                .map_err(sql_error)?;
+            let summaries = statement
+                .query_map(rusqlite::params![strategy_id, dataset_id, limit], |row| {
+                    let mut metrics = serde_json::Map::new();
+                    for (index, key) in SUMMARY_METRICS.iter().enumerate() {
+                        let value = if matches!(*key, "tradeCount" | "consecutiveLosses") {
+                            json!(row.get::<_, Option<i64>>(6 + index)?)
+                        } else {
+                            json!(row.get::<_, Option<f64>>(6 + index)?)
+                        };
+                        metrics.insert((*key).to_owned(), value);
+                    }
+                    Ok(json!({
+                        "summaryId": row.get::<_, i64>(0)?,
+                        "strategyId": row.get::<_, i64>(1)?,
+                        "datasetId": row.get::<_, i64>(2)?,
+                        "segment": row.get::<_, String>(3)?,
+                        "startTime": row.get::<_, i64>(4)?,
+                        "endTime": row.get::<_, i64>(5)?,
+                        "metrics": metrics,
+                        "gatePassed": row.get::<_, Option<bool>>(22)?,
+                        "score": row.get::<_, Option<f64>>(23)?,
+                        "createdAt": row.get::<_, String>(24)?,
+                    }))
+                })
+                .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+                .map_err(sql_error)?;
+            Ok(json!({ "summaries": summaries }))
+        }
         other => Err(validation(format!("{other} is not a workspace command"))),
     }
 }
@@ -1257,6 +1463,529 @@ fn strategy_hash(definition_json: &str) -> Result<String, CommandError> {
     ))
 }
 
+// ---------- evaluation and result commands (AGENT-API-5) ----------
+//
+// Contract: docs/plans/agent-api-evaluation-v1.md (`agent-evaluation-v1`).
+
+pub const EVALUATION_RUN: &str = "evaluation.run";
+pub const EVALUATION_RECORD_VERSION: &str = "agent-evaluation-record-v1";
+pub const EVALUATION_SEED_VERSION: &str = "agent-evaluation-seed-v1";
+/// The single base preset's id in every evaluation config (§2.2).
+pub const EVALUATION_BASE_ID: &str = "agent-evaluation";
+/// The desktop's `DISCOVERY_DEFAULT_START_EQUITY` (E5).
+const EVALUATION_START_EQUITY: i64 = 10_000;
+const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+/// §2.1: every other key is a frozen part of the profile (B5).
+const EVALUATION_KEYS: [&str; 4] = ["strategyId", "datasetId", "rootSeed", "holdingAllowanceBars"];
+
+/// B7: the only top-level keys a validation record document may carry (E7;
+/// the runner and the desktop both write `validation-record-v2` with exactly
+/// these). Anything else refuses the whole record; nothing is filtered.
+pub const VALIDATION_RECORD_KEYS: [&str; 15] = [
+    "version",
+    "contracts",
+    "strategyId",
+    "strategyHash",
+    "datasetId",
+    "datasetHash",
+    "embargo",
+    "splitPlan",
+    "trainMetrics",
+    "validationMetrics",
+    "benchmark",
+    "gate",
+    "gatePassed",
+    "score",
+    "testedCombinations",
+];
+
+/// `backtest_summary` metric columns 6..=21, as `result.list` names them.
+const SUMMARY_METRICS: [&str; 16] = [
+    "netReturn",
+    "cagr",
+    "maxDrawdown",
+    "sharpe",
+    "sortino",
+    "calmar",
+    "winRate",
+    "tradeCount",
+    "profitFactor",
+    "avgTradeReturn",
+    "medianTradeReturn",
+    "exposure",
+    "turnover",
+    "largestWin",
+    "largestLoss",
+    "consecutiveLosses",
+];
+
+fn sql_error(error: rusqlite::Error) -> CommandError {
+    CommandError::from(crate::error::AppError::from(error))
+}
+
+fn optional_id(payload: &Value, key: &str) -> Result<Option<i64>, CommandError> {
+    match payload.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => positive_id(payload, key).map(Some),
+    }
+}
+
+/// `{ strategyId?, datasetId?, limit }` of the two list commands.
+fn result_filter(payload: &Value) -> Result<(Option<i64>, Option<i64>, i64), CommandError> {
+    Ok((
+        optional_id(payload, "strategyId")?,
+        optional_id(payload, "datasetId")?,
+        optional_integer(payload, "limit", DEFAULT_RESULT_PAGE, 1, MAX_RESULT_PAGE)?,
+    ))
+}
+
+/// B7, fail-closed: every top-level key must be on the allowlist.
+pub fn check_record_keys(record_id: i64, record: &Value) -> Result<(), CommandError> {
+    let object = record.as_object().ok_or_else(|| {
+        validation(format!(
+            "validation record {record_id} is not a JSON object"
+        ))
+    })?;
+    match object
+        .keys()
+        .find(|key| !VALIDATION_RECORD_KEYS.contains(&key.as_str()))
+    {
+        Some(key) => Err(validation(format!(
+            "validation record {record_id} carries {key:?}, outside the Train/Validation allowlist (B7); the record is refused whole"
+        ))),
+        None => Ok(()),
+    }
+}
+
+struct StoredRecord {
+    id: i64,
+    strategy_id: i64,
+    dataset_id: i64,
+    gate_passed: bool,
+    score: Option<f64>,
+    created_at: String,
+    discovery_run_id: Option<i64>,
+    record: Value,
+}
+
+/// One validation record whose document passed B7.
+fn stored_validation_record(
+    conn: &rusqlite::Connection,
+    record_id: i64,
+) -> Result<StoredRecord, CommandError> {
+    use rusqlite::OptionalExtension;
+    let row = conn
+        .query_row(
+            "SELECT id, strategy_id, dataset_id, gate_passed, score, created_at,
+                    discovery_run_id, record_json
+               FROM validation_records WHERE id = ?1",
+            [record_id],
+            |row| {
+                Ok((
+                    StoredRecord {
+                        id: row.get(0)?,
+                        strategy_id: row.get(1)?,
+                        dataset_id: row.get(2)?,
+                        gate_passed: row.get(3)?,
+                        score: row.get(4)?,
+                        created_at: row.get(5)?,
+                        discovery_run_id: row.get(6)?,
+                        record: Value::Null,
+                    },
+                    row.get::<_, String>(7)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(sql_error)?;
+    let (mut stored, text) = row.ok_or_else(|| {
+        CommandError::new(
+            ErrorCode::NotFound,
+            format!("validation record {record_id} not found"),
+            false,
+        )
+    })?;
+    stored.record = serde_json::from_str(&text).map_err(|error| {
+        validation(format!(
+            "validation record {record_id} is not valid JSON: {error}"
+        ))
+    })?;
+    check_record_keys(record_id, &stored.record)?;
+    Ok(stored)
+}
+
+/// §2.1 default seed: the first four bytes (big-endian) of
+/// `sha256("agent-evaluation-seed-v1" ‖ 0x00 ‖ sourceStrategyHash ‖ 0x00 ‖ datasetHash)`.
+pub fn evaluation_root_seed(source_strategy_hash: &str, dataset_hash: &str) -> u32 {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(EVALUATION_SEED_VERSION.as_bytes());
+    hasher.update([0]);
+    hasher.update(source_strategy_hash.as_bytes());
+    hasher.update([0]);
+    hasher.update(dataset_hash.as_bytes());
+    let digest = hasher.finalize();
+    u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]])
+}
+
+/// §2.2: the `discovery-config-v1` envelope the desktop's
+/// `buildDiscoveryConfig` would build for this strategy with no axes, the
+/// default Gate/Score, 200 Random Entry runs and the default caps.
+pub fn evaluation_config(
+    dataset_id: i64,
+    dataset_hash: &str,
+    strategy: &Value,
+    root_seed: u32,
+    holding_allowance_bars: i64,
+) -> Result<Value, CommandError> {
+    use alpha_factor_forge::discovery_core::config::{
+        discovery_contract_versions, DISCOVERY_CONFIG_VERSION, DISCOVERY_DEFAULT_CANDIDATE_CAP,
+        DISCOVERY_PRESET_VERSION,
+    };
+    use alpha_factor_forge::discovery_core::random_entry::DEFAULT_RANDOM_ENTRY_RUNS;
+    let cost = |key: &str| {
+        strategy
+            .get(key)
+            .filter(|value| value.is_number())
+            .cloned()
+            .ok_or_else(|| validation(format!("strategy {key} must be a number")))
+    };
+    let encode = |value: Result<Value, serde_json::Error>| {
+        value.map_err(|error| validation(format!("frozen profile: {error}")))
+    };
+    Ok(json!({
+        "envelopeVersion": DISCOVERY_CONFIG_VERSION,
+        "contracts": encode(serde_json::to_value(discovery_contract_versions()))?,
+        "dataset": { "id": dataset_id, "contentHash": dataset_hash },
+        "bases": [{
+            "id": EVALUATION_BASE_ID,
+            "presetVersion": DISCOVERY_PRESET_VERSION,
+            "strategy": strategy,
+            "axes": [],
+        }],
+        "embargo": { "holdingAllowanceBars": holding_allowance_bars },
+        "execution": { "startEquity": EVALUATION_START_EQUITY },
+        "benchmarkCosts": { "feePct": cost("feePct")?, "slipPct": cost("slipPct")? },
+        "randomEntry": { "runs": DEFAULT_RANDOM_ENTRY_RUNS },
+        "gateConfig": encode(serde_json::to_value(DEFAULT_GATE_CONFIG))?,
+        "scoreConfig": encode(serde_json::to_value(DEFAULT_SCORE_CONFIG))?,
+        "rootSeed": root_seed,
+        "caps": { "candidates": DISCOVERY_DEFAULT_CANDIDATE_CAP },
+        "maxConcurrency": null,
+    }))
+}
+
+/// What one evaluation will run, checked before anything is written.
+struct EvaluationPlan {
+    config: Value,
+    strategy: Value,
+    source_strategy_id: i64,
+    source_strategy_hash: String,
+    dataset_id: i64,
+    dataset_hash: String,
+    root_seed: u32,
+    holding_allowance_bars: i64,
+}
+
+fn plan_evaluation(
+    conn: &rusqlite::Connection,
+    payload: &Value,
+) -> Result<EvaluationPlan, CommandError> {
+    let object = payload
+        .as_object()
+        .ok_or_else(|| validation("payload must be a JSON object"))?;
+    if let Some(key) = object
+        .keys()
+        .find(|key| !EVALUATION_KEYS.contains(&key.as_str()))
+    {
+        return Err(validation(format!(
+            "unknown payload key: {key} (agent profile B5: the evaluation configuration is frozen; only {} are accepted)",
+            EVALUATION_KEYS.join(", ")
+        )));
+    }
+    let strategy_id = positive_id(payload, "strategyId")?;
+    let dataset_id = positive_id(payload, "datasetId")?;
+    let holding_allowance_bars =
+        optional_integer(payload, "holdingAllowanceBars", 0, 0, JS_MAX_SAFE_INTEGER)?;
+    let explicit_seed = match payload.get("rootSeed") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_u64()
+                .and_then(|seed| u32::try_from(seed).ok())
+                .ok_or_else(|| {
+                    validation(format!(
+                        "payload.rootSeed must be an integer in [0, {}]",
+                        u32::MAX
+                    ))
+                })?,
+        ),
+    };
+    let dataset = find_dataset(conn, dataset_id)?;
+    let row = repositories::get_strategy_by_id(conn, strategy_id).map_err(CommandError::from)?;
+    if row.kind != "params" {
+        return Err(validation(format!(
+            "agent profile (B6): only params strategies can be evaluated; strategy {strategy_id} is {}",
+            row.kind
+        )));
+    }
+    let (_, mut strategy) =
+        crate::identity::verified_strategy_definition(&row).map_err(CommandError::from)?;
+    if let Some(object) = strategy.as_object_mut() {
+        object.remove("definitionVersion");
+        object.remove("numericPolicy");
+    }
+    let root_seed = explicit_seed
+        .unwrap_or_else(|| evaluation_root_seed(&row.strategy_hash, &dataset.dataset_hash));
+    let config = evaluation_config(
+        dataset_id,
+        &dataset.dataset_hash,
+        &strategy,
+        root_seed,
+        holding_allowance_bars,
+    )?;
+    // The runner's own parser is the admission authority; a refusal here
+    // means no dispatch, so no run and no trial event exist (§6 item 4).
+    parse_discovery_config(&config, PROFILE_PARSE_CORES)
+        .map_err(|error| validation(format!("evaluation config: {}", error.0)))?;
+    Ok(EvaluationPlan {
+        config,
+        strategy,
+        source_strategy_id: strategy_id,
+        source_strategy_hash: row.strategy_hash,
+        dataset_id,
+        dataset_hash: dataset.dataset_hash,
+        root_seed,
+        holding_allowance_bars,
+    })
+}
+
+fn lock_db(workspace: &Workspace) -> Result<std::sync::MutexGuard<'_, rusqlite::Connection>, crate::error::AppError> {
+    workspace
+        .db
+        .lock()
+        .map_err(|_| crate::error::AppError::Other("db lock poisoned".into()))
+}
+
+/// `evaluation.run`: build the frozen config, start it through the
+/// dispatcher's `discovery.start` (idempotent by `requestId`), wait, then
+/// read the outcome from THIS run's own research attempt (E4).
+fn evaluation_run(
+    workspace: &Workspace,
+    dispatcher: &Dispatcher,
+    wake: &WakeSink,
+    payload: &Value,
+    request_id: Option<String>,
+    progress: &mut dyn Write,
+) -> Result<CallOutput, crate::error::AppError> {
+    let plan = plan_evaluation(&*lock_db(workspace)?, payload);
+    let plan = match plan {
+        Ok(plan) => plan,
+        Err(error) => return Ok(refused(error, None)),
+    };
+    let request_id = match request_id {
+        Some(id) => id,
+        None => random_hex(16)
+            .map_err(|error| crate::error::AppError::Other(format!("os randomness: {error}")))?,
+    };
+    let started = match dispatcher.dispatch(command_envelope(
+        &workspace.workspace_id,
+        "discovery.start",
+        plan.config.clone(),
+        &request_id,
+    )) {
+        Ok(started) => started,
+        Err(error) => return Ok(refused(error, Some(request_id.as_str()))),
+    };
+    let run_id = started["runId"].as_i64().unwrap_or(0);
+    let final_run = match wait_for_run(workspace, dispatcher, wake, run_id, progress) {
+        Ok(final_run) => final_run,
+        Err(error) => return Ok(refused(error, Some(request_id.as_str()))),
+    };
+    let status = final_run["status"].as_str().unwrap_or("").to_owned();
+    let result = evaluation_result(
+        &*lock_db(workspace)?,
+        workspace.discovery.trial_ledger(),
+        &plan,
+        run_id,
+        &status,
+    );
+    Ok(match result {
+        Ok(result) => CallOutput {
+            document: json!({ "result": result, "requestId": request_id, "finalRun": final_run }),
+            exit_code: EXIT_OK,
+        },
+        Err(error) => refused(error, Some(request_id.as_str())),
+    })
+}
+
+fn evaluation_result(
+    conn: &rusqlite::Connection,
+    ledger: Option<&crate::research::trial_ledger::TrialLedger>,
+    plan: &EvaluationPlan,
+    run_id: i64,
+    status: &str,
+) -> Result<Value, CommandError> {
+    use crate::research::history::{list_attempts, AttemptFilter};
+    let attempts = list_attempts(
+        conn,
+        &AttemptFilter {
+            discovery_run_id: Some(run_id),
+            limit: Some(2),
+            ..AttemptFilter::default()
+        },
+    )
+    .map_err(CommandError::from)?;
+    let [attempt] = attempts.as_slice() else {
+        return Err(validation(format!(
+            "run {run_id} is not a single-candidate evaluation ({} attempts)",
+            attempts.len()
+        )));
+    };
+    if attempt.dataset_id != plan.dataset_id {
+        return Err(validation(format!(
+            "run {run_id} evaluated dataset {}, not {}",
+            attempt.dataset_id, plan.dataset_id
+        )));
+    }
+    let evaluated =
+        repositories::get_strategy_by_id(conn, attempt.strategy_id).map_err(CommandError::from)?;
+    let event_ids = {
+        let mut statement = conn
+            .prepare(
+                "SELECT trial_event_id FROM research_attempts
+                  WHERE discovery_run_id = ?1 AND trial_event_id IS NOT NULL
+                  ORDER BY candidate_index",
+            )
+            .map_err(sql_error)?;
+        let ids = statement
+            .query_map([run_id], |row| row.get::<_, String>(0))
+            .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+            .map_err(sql_error)?;
+        ids
+    };
+    let dataset_trial_count = ledger
+        .ok_or_else(|| validation("this workspace is not bound to a trial registry"))?
+        .effective_dataset_trials(&plan.dataset_hash)
+        .map_err(|error| validation(format!("trial registry: {error}")))?;
+
+    let (outcome, record) = if status == "completed" {
+        let record_id = attempt
+            .outcome
+            .as_ref()
+            .and_then(|outcome| outcome.get("recordId"))
+            .and_then(Value::as_i64)
+            .ok_or_else(|| {
+                validation(format!(
+                    "run {run_id} completed without a validation record link"
+                ))
+            })?;
+        let stored = stored_validation_record(conn, record_id)?;
+        if stored.discovery_run_id != Some(run_id)
+            || stored.strategy_id != attempt.strategy_id
+            || stored.dataset_id != attempt.dataset_id
+        {
+            return Err(validation(format!(
+                "validation record {record_id} does not belong to run {run_id}"
+            )));
+        }
+        let evidence = json!({
+            "gatePassed": stored.gate_passed,
+            "score": stored.score,
+            "train": stored.record["trainMetrics"],
+            "validation": stored.record["validationMetrics"],
+        });
+        let mut outcome = evidence.clone();
+        outcome["validationRecordId"] = json!(stored.id);
+        let record = evaluation_record(
+            plan,
+            &evaluated.strategy_hash,
+            evidence,
+            dataset_trial_count,
+        )?;
+        (outcome, record)
+    } else {
+        (Value::Null, Value::Null)
+    };
+    Ok(json!({
+        "runId": run_id,
+        "status": status,
+        "dataset": { "datasetId": plan.dataset_id, "datasetHash": plan.dataset_hash },
+        "sourceStrategy": {
+            "strategyId": plan.source_strategy_id,
+            "strategyHash": plan.source_strategy_hash,
+        },
+        "evaluatedStrategy": {
+            "strategyId": evaluated.id,
+            "strategyHash": evaluated.strategy_hash,
+        },
+        "outcome": outcome,
+        "trials": { "datasetTrialCount": dataset_trial_count, "eventIds": event_ids },
+        "record": record,
+    }))
+}
+
+/// §3 `agent-evaluation-record-v1`: no workspace serial, run id, path or
+/// time, so records from different workspaces compare directly.
+fn evaluation_record(
+    plan: &EvaluationPlan,
+    evaluated_strategy_hash: &str,
+    outcome: Value,
+    dataset_trial_count: u64,
+) -> Result<Value, CommandError> {
+    use sha2::{Digest, Sha256};
+    let mut config = plan.config.clone();
+    if let Some(dataset) = config.get_mut("dataset").and_then(Value::as_object_mut) {
+        dataset.remove("id");
+    }
+    let encoded = crate::identity::canonical_bytes(&outcome).map_err(CommandError::from)?;
+    let digest = format!("sha256:{}", hex::encode(Sha256::digest(&encoded)));
+    Ok(json!({
+        "recordVersion": EVALUATION_RECORD_VERSION,
+        "engine": {
+            "serviceVersion": env!("CARGO_PKG_VERSION"),
+            "catalogVersion": CATALOG_VERSION,
+            "contracts": plan.config["contracts"],
+        },
+        "inputs": {
+            "datasetHash": plan.dataset_hash,
+            "sourceStrategyHash": plan.source_strategy_hash,
+            "evaluatedStrategyHash": evaluated_strategy_hash,
+            "strategy": plan.strategy,
+            "config": config,
+            "rootSeed": plan.root_seed,
+            "holdingAllowanceBars": plan.holding_allowance_bars,
+        },
+        "outcome": outcome,
+        "trials": { "datasetTrialCount": dataset_trial_count },
+        "outcomeDigest": digest,
+    }))
+}
+
+/// §3 N2: where a record is committed in the repository, relative to its root.
+pub fn evaluation_record_path(record: &Value) -> Option<String> {
+    let prefix = |key: &str| {
+        record["inputs"][key]
+            .as_str()
+            .and_then(|hash| hash.split_once(':'))
+            .map(|(_, hex)| hex.chars().take(12).collect::<String>())
+            .filter(|hex| hex.len() == 12)
+    };
+    Some(format!(
+        "research-runs/agent/{}/{}-{}.json",
+        prefix("datasetHash")?,
+        prefix("evaluatedStrategyHash")?,
+        record["inputs"]["rootSeed"].as_u64()?
+    ))
+}
+
+/// The `--record-out` file: pretty JSON, LF line endings, trailing newline.
+pub fn record_file_text(record: &Value) -> String {
+    let mut text = serde_json::to_string_pretty(record).unwrap_or_default();
+    text.push('\n');
+    text
+}
+
 // ---------- docs/agent-api.md ----------
 
 /// The complete agent API document. `docs/agent-api.md` must equal this
@@ -1275,17 +2004,28 @@ pub fn render_markdown() -> String {
     out.push_str(
         "The binary is `target/debug/alpha-factor-forge-service` (`.exe` on Windows).\n\n",
     );
-    out.push_str("## Use\n\n```bash\nalpha-factor-forge-service commands --json\nalpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<json>' | --payload-file <file>] [--request-id <id>]\n```\n\n");
+    out.push_str("## Use\n\n```bash\nalpha-factor-forge-service commands --json\nalpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<json>' | --payload-file <file>] [--request-id <id>] [--record-out <file>]\n```\n\n");
     out.push_str("- `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). ");
     out.push_str("Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.\n");
     out.push_str("- Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.\n");
     out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.\n");
     out.push_str("- Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.\n");
-    out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n\n");
+    out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n");
+    out.push_str("- `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.\n\n");
+    out.push_str("## Evaluate a strategy\n\n");
+    out.push_str("1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. ");
+    out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
+    out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
+    out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
+    out.push_str("Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so repeated evaluations of one dataset are visible only through this count.\n\n");
     out.push_str("## Boundary rules\n\n");
+    out.push_str("- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, and `result.list` filters the `test` and `full` segments out in the database query.\n");
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
-    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, and an identical existing strategy is never renamed or relabelled.\n");
-    out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`. Agents cannot tune the gate.\n");
+    out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
+    out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
+    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.\n");
+    out.push_str("- **B7**: `validation.get` returns a record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole record is refused.\n");
+    out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
     out.push_str("## Commands\n\n| Command | Kind | Summary |\n| --- | --- | --- |\n");
     for e in catalog() {
@@ -1364,14 +2104,33 @@ mod tests {
             .collect();
         assert_eq!(
             long,
-            ["discovery.start", "discovery.resume", "campaign.start"]
+            [
+                "evaluation.run",
+                "discovery.start",
+                "discovery.resume",
+                "campaign.start"
+            ]
         );
         let b5: Vec<&str> = entries
             .iter()
             .filter(|e| e.boundary.contains(&"B5"))
             .map(|e| e.name)
             .collect();
-        assert_eq!(b5, ["discovery.start", "campaign.start"]);
+        assert_eq!(b5, ["evaluation.run", "discovery.start", "campaign.start"]);
+        let b1: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.boundary.contains(&"B1"))
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(
+            b1,
+            [
+                "evaluation.run",
+                "validation.list",
+                "validation.get",
+                "result.list"
+            ]
+        );
     }
 
     #[test]
@@ -1424,12 +2183,14 @@ mod tests {
         assert_eq!(of("discovery.start"), "requestId");
         assert_eq!(of("dataset.candles"), "none");
         assert_eq!(of("strategy.save"), "content");
+        assert_eq!(of("evaluation.run"), "requestId", "a host-built run is still a request");
+        assert_eq!(of("validation.get"), "none");
         let b6: Vec<&str> = entries
             .iter()
             .filter(|e| e.boundary.contains(&"B6"))
             .map(|e| e.name)
             .collect();
-        assert_eq!(b6, ["strategy.validate", "strategy.save"]);
+        assert_eq!(b6, ["strategy.validate", "strategy.save", "evaluation.run"]);
         let b2: Vec<&str> = entries
             .iter()
             .filter(|e| e.boundary.contains(&"B2"))
@@ -1521,6 +2282,7 @@ mod tests {
                 data_dir: Some(PathBuf::from("ws")),
                 payload: CallPayload::Inline(r#"{"runId":1}"#.into()),
                 request_id: Some("r1".into()),
+                record_out: None,
             })
         );
         assert_eq!(
@@ -1529,7 +2291,18 @@ mod tests {
                 command: "events.read".into(),
                 data_dir: None,
                 payload: CallPayload::File("p.json".into()),
-                request_id: None
+                request_id: None,
+                record_out: None,
+            })
+        );
+        assert_eq!(
+            parse_args(&["call", "evaluation.run", "--record-out", "r/e.json"]).unwrap(),
+            Cli::Call(CallArgs {
+                command: "evaluation.run".into(),
+                data_dir: None,
+                payload: CallPayload::Default,
+                request_id: None,
+                record_out: Some("r/e.json".into()),
             })
         );
         for bad in [
@@ -1538,6 +2311,8 @@ mod tests {
             &["call", "a", "--payload", "{}", "--payload-file", "f"],
             &["call", "a", "--payload"],
             &["call", "a", "--unknown"],
+            &["call", "discovery.start", "--record-out", "r.json"],
+            &["call", "evaluation.run", "--record-out"],
         ] {
             assert!(parse_args(bad).is_err(), "{bad:?}");
         }
