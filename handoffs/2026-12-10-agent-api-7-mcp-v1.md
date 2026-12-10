@@ -4,7 +4,7 @@ Date: 2026-12-10
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Design: [`docs/plans/agent-api-mcp-v1.md`](../docs/plans/agent-api-mcp-v1.md) (decisions M1–M13, in this PR)
-Status: locally verified; the delivery PR records CI and merge
+Status: locally verified on base #255 `ef323f5`; the delivery PR records CI and merge
 
 ## Summary
 
