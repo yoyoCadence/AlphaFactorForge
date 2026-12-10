@@ -6,6 +6,15 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-5 agent evaluation and result queries locally verified** (2026-12-10; baseline #252 `b6fe487`):
+  - **`evaluation.run`.** The command line builds the frozen `discovery-config-v1` (§2.2 of the contract: no axes, default Gate/Score, 200 Random Entry runs, start equity 10000, caps 256, `maxConcurrency` null), checks it with the runner's own parser and starts it through the dispatcher's `discovery.start`. It is idempotent by `requestId` and waits in the foreground.
+  - **Outcome.** The outcome comes from THIS run's research attempt (`outcome.recordId`), never from the latest record. A replay after a second evaluation with another seed still answers with the first run.
+  - **Trial count.** `trials.datasetTrialCount` reads a new `TrialLedger::effective_dataset_trials` and counts per dataset; a replay adds nothing.
+  - **Record.** The B8 `agent-evaluation-record-v1` has no workspace serials, and its `outcomeDigest` is identical across two workspaces. `--record-out` writes it as pretty JSON with LF line endings.
+  - **Queries.** `validation.list`/`get` use the fail-closed E7 allowlist (B7). `result.list` filters `test`/`full` in SQL (B1).
+  - **Results.** 1207 Rust tests pass (1 ignored; +6 unit tests and +1 real-binary smoke). The 11 mutants were all caught. Clippy shows only the five old warnings. The headless build passes, and the real-binary smoke passes 4/4. `Cargo.lock` and the frozen sources are unchanged.
+  - **Status.** Delivery pending. [Handoff](handoffs/2026-12-10-agent-api-5-evaluation-v1.md).
+
 - **AGENT-API-5-design agent evaluation contract frozen locally** (2026-12-09; baseline #251 `a46b258`, docs only):
   - **Contract.** `evaluation.run` builds a frozen-default single-candidate config server-side, mirroring the desktop's `buildDiscoveryConfig`, and runs it through the existing `discovery.start`. There is no new runner or execution path.
   - **Output.** Train/Validation evidence, gate and score, and the dataset's trial-ledger count (B4 is built in: every run registers `Variant` trials).
@@ -372,7 +381,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
      - [x] **AGENT-API-3a** (done 2026-12-09: [#250](https://github.com/yoyoCadence/AlphaFactorForge/pull/250), head `36ce6d0`/merge `c83b367`, workflow 48211198561 ran seven exact-head jobs, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-09-agent-api-3a-datasets-v1.md)) - `dataset.import`/`list`/`splitPlan`/`candles` with boundary rule B2.
      - [ ] **AGENT-API-3b** (**blocked on maintainer input**) - market read commands and `market.fetch` for crypto and TW ETF. It needs (1) the N1 market hosts allowed in the agent environment and (2) maintainer-committed operator settings (TW ETF `corporate_actions_confirmed`, crypto listing registration), which an agent must not write itself. While blocked, AGENT-API-4 proceeds; 3b resumes as soon as the inputs exist.
   4. [x] **AGENT-API-4** (done 2026-12-09: [#251](https://github.com/yoyoCadence/AlphaFactorForge/pull/251), head `743c4b2`/merge `a46b258`, workflow 48249599951 ran seven exact-head jobs, all successful; the automated review's rounding finding was fixed in the PR (number tokens kept under the rounded policy, with a regression test and a mutant) and resolved; [handoff](handoffs/2026-12-09-agent-api-4-strategies-v1.md)) - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
-  5. [ ] **AGENT-API-5-design** (in progress 2026-12-09, contract frozen locally, docs only; delivery PR records CI and merge; [contract](docs/plans/agent-api-evaluation-v1.md), [handoff](handoffs/2026-12-09-agent-api-5-design-v1.md)) then **AGENT-API-5** - `evaluation.run` (trial accounting unit, single-candidate runner reuse, reproducibility record B8) plus result/validation queries (B1/B7); reproducibility records committed to a fixed repo directory frozen in the design (N2).
+  5. [x] **AGENT-API-5-design** (done 2026-12-09: [#252](https://github.com/yoyoCadence/AlphaFactorForge/pull/252), head `a147031`/merge `b6fe487`, workflow 48252199718 ran seven exact-head jobs, all successful; the automated Codex review could not run (usage limit), so the PR had no review findings; [contract](docs/plans/agent-api-evaluation-v1.md), [handoff](handoffs/2026-12-09-agent-api-5-design-v1.md)).
+     [ ] **AGENT-API-5** (in progress 2026-12-10, locally verified; the delivery PR records CI and merge; [handoff](handoffs/2026-12-10-agent-api-5-evaluation-v1.md)) - `evaluation.run` (single-candidate runner reuse, own-run outcome, per-dataset trial count, reproducibility record B8 with `--record-out`) plus `validation.list`/`get` (B7 allowlist) and `result.list` (B1). Records are committed under `research-runs/agent/` (N2).
   6. [ ] **AGENT-API-6** - research history, campaign read commands, `report.build`.
   7. [ ] **AGENT-API-7** (= P16) - MCP stdio adapter generated from the catalog.
 

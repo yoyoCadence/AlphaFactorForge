@@ -1219,6 +1219,20 @@ impl TrialLedger {
         Ok(ids)
     }
 
+    /// AGENT-API-5: effective trial events this registry holds for one
+    /// dataset content hash, across every workspace bound to it. A count for
+    /// review (agent-evaluation-v1 §2.3), never an admission authority.
+    pub fn effective_dataset_trials(&self, dataset_hash: &str) -> Result<u64, LedgerError> {
+        let conn = self.lock()?;
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM trial_events
+             WHERE effective = 1 AND json_extract(payload_json, '$.datasetHash') = ?1",
+            [dataset_hash],
+            |row| row.get(0),
+        )?;
+        Ok(count as u64)
+    }
+
     /// Opens (creating if needed) the registry in `registry_dir` for the
     /// workspace at `workspace_dir`. Both directories are canonicalized and
     /// must not contain one another (spec §2.1); the workspace must exist.

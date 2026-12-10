@@ -92,7 +92,7 @@ USAGE:
   alpha-factor-forge-service commands [--json]
   alpha-factor-forge-service call     <command> [--data-dir <dir>]
                                       [--payload <json> | --payload-file <path>]
-                                      [--request-id <id>]
+                                      [--request-id <id>] [--record-out <path>]
   alpha-factor-forge-service --help
 
   run     Own the workspace and serve the loopback control API until stopped.
@@ -151,13 +151,18 @@ pub enum Cli {
     Help,
 }
 
-/// `call <command> [--data-dir <dir>] [--payload <json> | --payload-file <path>] [--request-id <id>]`.
+/// `call <command> [--data-dir <dir>] [--payload <json> | --payload-file <path>] [--request-id <id>]
+/// [--record-out <path>]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CallArgs {
     pub command: String,
     pub data_dir: Option<PathBuf>,
     pub payload: CallPayload,
     pub request_id: Option<String>,
+    /// AGENT-API-5 (`evaluation.run` only): a client-side write of
+    /// `result.record`, symmetric with `--payload-file`; the dispatcher never
+    /// sees a path.
+    pub record_out: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -172,6 +177,7 @@ fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
     let mut data_dir = None;
     let mut payload = CallPayload::Default;
     let mut request_id = None;
+    let mut record_out = None;
     let mut index = 0;
     while index < args.len() {
         let arg = args[index].as_ref();
@@ -192,6 +198,7 @@ fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
             "--help" | "-h" => return Ok(Cli::Help),
             "--data-dir" => data_dir = Some(PathBuf::from(value("--data-dir")?)),
             "--request-id" => request_id = Some(value("--request-id")?),
+            "--record-out" => record_out = Some(PathBuf::from(value("--record-out")?)),
             "--payload" | "--payload-file" if payload != CallPayload::Default => {
                 return Err("give either --payload or --payload-file, once".into())
             }
@@ -202,7 +209,10 @@ fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
         }
     }
     let command = command.ok_or("call needs a command name (see `commands`)")?;
-    Ok(Cli::Call(CallArgs { command, data_dir, payload, request_id }))
+    if record_out.is_some() && command != super::agent_cli::EVALUATION_RUN {
+        return Err(format!("--record-out is only for {}", super::agent_cli::EVALUATION_RUN));
+    }
+    Ok(Cli::Call(CallArgs { command, data_dir, payload, request_id, record_out }))
 }
 
 /// `[subcommand] [--data-dir <dir> | --data-dir=<dir>] | --help`, plus the
@@ -752,7 +762,7 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
     if let Err(error) = std::fs::create_dir_all(&dir) {
         return usage(format!("cannot create {}: {error}", dir.display()));
     }
-    let output = match super::agent_cli::call(&dir, &call.command, &text, call.request_id, &mut std::io::stderr()) {
+    let output = match super::agent_cli::call(&dir, &call.command, &text, call.request_id.clone(), &mut std::io::stderr()) {
         Ok(output) => output,
         // The workspace could not be owned: still one JSON document.
         Err(error) => {
@@ -766,8 +776,33 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
             return Ok(error.exit_code());
         }
     };
+    if let Some(path) = call.record_out.as_ref().filter(|_| output.exit_code == super::agent_cli::EXIT_OK) {
+        let record = &output.document["result"]["record"];
+        if record.is_null() {
+            eprintln!("no record (the run is {}); --record-out {} not written", output.document["result"]["status"], path.display());
+        } else if let Err(error) = write_record(path, record) {
+            let request_id = output.document["requestId"].clone();
+            println!("{}", serde_json::json!({
+                "error": {
+                    "code": "Validation",
+                    "message": format!("cannot write --record-out {}: {error}; the evaluation itself finished: repeat with --request-id {request_id} to replay it", path.display()),
+                    "retryable": false,
+                },
+                "requestId": request_id,
+            }));
+            return Ok(super::agent_cli::EXIT_REFUSED);
+        }
+    }
     println!("{}", serde_json::to_string_pretty(&output.document).unwrap_or_default());
     Ok(output.exit_code)
+}
+
+/// `--record-out`: exactly `agent_cli::record_file_text`, parents created.
+fn write_record(path: &Path, record: &serde_json::Value) -> std::io::Result<()> {
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, super::agent_cli::record_file_text(record))
 }
 
 #[cfg(test)]
