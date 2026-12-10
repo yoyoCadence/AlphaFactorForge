@@ -4,7 +4,7 @@ Date: 2026-12-10
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Design: [`docs/plans/agent-api-mcp-v1.md`](../docs/plans/agent-api-mcp-v1.md) (decisions M1–M13, in this PR)
-Status: locally verified on base #255 `ef323f5`; the delivery PR records CI and merge
+Status: resolved: delivered by #256 (merge `f0815f9`) on 2026-12-10
 
 ## Summary
 
@@ -133,4 +133,16 @@ the next board item is P13c-4b-2c-5b-design-2, which was queued behind AGENT-API
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#256](https://github.com/yoyoCadence/AlphaFactorForge/pull/256):
+
+- head `6872bcf`, normal merge `f0815f9` on 2026-12-10, at the expected head SHA;
+- workflow 48529265720 ran all seven exact-head jobs successfully.
+
+The automated Codex review of the opening head `b3aaf1d` had one finding
+(`idempotentHint` on `requestId` tools). It was fixed in `aad8d85` with a pinned unit
+assertion, as described above, and the thread was resolved. Codex did not re-review the
+later head.
+
+**Still open:** the plan's acceptance criterion ("Claude Code/Codex complete the §5 flow
+over MCP") needs one live client session. That is the maintainer's first use of the
+documented `.mcp.json`.
