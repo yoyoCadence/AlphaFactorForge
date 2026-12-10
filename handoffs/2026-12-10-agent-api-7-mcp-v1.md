@@ -99,6 +99,20 @@ Over a real workspace, the test calls `system_info`, `dataset_import`, `strategy
     rustfmt-formatted on `main`, and its additions follow the file's existing style.
   - `Cargo.toml`, `Cargo.lock` and the frozen sources are unchanged.
 
+## Review finding fixed before merge (automated Codex review of `b3aaf1d`)
+
+The first version marked every `requestId` tool `idempotentHint: true`. MCP defines that
+hint as "repeating identical arguments has no further effect". `requestId` is optional,
+so identical arguments without it start another run and register another trial. A client
+that auto-retries on the hint would therefore inflate the per-dataset trial count (B4).
+
+The fix, in `aad8d85`:
+
+- only read commands and content-idempotent writes (`dataset_import`, `strategy_save`)
+  claim the hint; `requestId` commands do not;
+- a unit assertion pins the rule, and the previous expression fails it;
+- design M10 is amended.
+
 ## Residual risks
 
 - **Not yet tried with a live MCP client.** Acceptance in the plan is "Claude Code/Codex
