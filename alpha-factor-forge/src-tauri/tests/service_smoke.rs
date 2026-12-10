@@ -333,8 +333,12 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     let record = &result["record"];
     assert_eq!(record["recordVersion"], "agent-evaluation-record-v1");
     let written = std::fs::read(&record_path).expect("--record-out wrote the record");
-    let expected = format!("{}\n", serde_json::to_string_pretty(record).unwrap());
-    assert_eq!(String::from_utf8(written).unwrap(), expected, "byte-identical, LF, trailing newline");
+    // Byte format: pretty JSON, LF, trailing newline. Content: the file and
+    // stdout carry the same number tokens, so the same reader gives the same
+    // value (re-serializing a default-parsed value could move an ulp).
+    let expected = String::from_utf8(written).unwrap();
+    assert!(expected.starts_with("{\n  \"") && expected.ends_with("}\n") && !expected.contains('\r'), "{expected}");
+    assert_eq!(serde_json::from_str::<Value>(&expected).unwrap(), *record, "the file is result.record");
 
     // A replay by request id answers with the same run and rewrites the same bytes.
     std::fs::remove_file(&record_path).unwrap();
@@ -364,6 +368,13 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     assert_eq!(code, Some(0), "{detail}");
     assert_eq!(detail["result"]["result"]["version"], "candidate-result-v1");
     assert!(detail["result"]["resultError"].is_null(), "{detail}");
+    // AGENT-API-6b: a validation trades CSV through the same binary.
+    let (code, built, _) = run(&["call", "report.build", "--payload", &json!({ "attemptId": attempt_id, "segment": "validation", "format": "csv" }).to_string()]);
+    assert_eq!(code, Some(0), "{built}");
+    let text = built["result"]["text"].as_str().unwrap();
+    assert!(text.starts_with("entry_time,entry_time_iso,exit_time,exit_time_iso,side,entry_price,exit_price,pnl,pnl_pct,reason\n"), "{text}");
+    let (code, test_segment, _) = run(&["call", "report.build", "--payload", &json!({ "attemptId": attempt_id, "segment": "test" }).to_string()]);
+    assert_eq!((code, test_segment["error"]["code"].as_str()), (Some(1), Some("Validation")), "{test_segment}");
 
     // --record-out belongs to evaluation.run only: a usage error, as JSON.
     let output = service(&["call", "result.list", "--record-out", "r.json"], &dir).output().unwrap();

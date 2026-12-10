@@ -101,7 +101,7 @@ fn an_agent_reads_the_history_and_result_detail_of_its_evaluation() {
     )["record"]
         .clone();
     let embedded: Value =
-        serde_json::from_str(result["record"]["record_json"].as_str().unwrap()).unwrap();
+        cli::parse_stored_json(result["record"]["record_json"].as_str().unwrap()).unwrap();
     assert_eq!(embedded, record, "the artifact holds the run's own record");
     assert!(
         result["record"]["id"].is_null(),
@@ -237,7 +237,7 @@ fn history_rows_outside_the_allowlist_are_refused_whole() {
     }
     // Inside the embedded record document too.
     let mut inner: Value =
-        serde_json::from_str(document["record"]["record_json"].as_str().unwrap()).unwrap();
+        cli::parse_stored_json(document["record"]["record_json"].as_str().unwrap()).unwrap();
     inner["testMetrics"] = inner["validationMetrics"].clone();
     let mut leaking = document.clone();
     leaking["record"]["record_json"] = json!(inner.to_string());
@@ -282,6 +282,26 @@ fn history_rows_outside_the_allowlist_are_refused_whole() {
         "{message}"
     );
 
+    let error = refused(
+        &dir,
+        "report.build",
+        json!({ "attemptId": leaking_artifact, "segment": "validation" }),
+    );
+    assert!(error["message"].as_str().unwrap().contains("B1"), "{error}");
+    let no_document = insert("no-document", r#"{"error":"stopped"}"#, None);
+    let error = refused(
+        &dir,
+        "report.build",
+        json!({ "attemptId": no_document, "segment": "train" }),
+    );
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("no result document"),
+        "{error}"
+    );
+
     let leaking_outcome = insert(
         "leaking-outcome",
         r#"{"testMetrics":{"netReturn":1}}"#,
@@ -292,6 +312,15 @@ fn history_rows_outside_the_allowlist_are_refused_whole() {
         &dir,
         "research.attempt.get",
         json!({ "attemptId": leaking_outcome }),
+    );
+    assert!(
+        error["message"].as_str().unwrap().contains("testMetrics"),
+        "{error}"
+    );
+    let error = refused(
+        &dir,
+        "report.build",
+        json!({ "attemptId": leaking_outcome, "segment": "train" }),
     );
     assert!(
         error["message"].as_str().unwrap().contains("testMetrics"),
@@ -316,7 +345,7 @@ fn history_rows_outside_the_allowlist_are_refused_whole() {
     );
     assert_eq!(
         count(&database(&dir), "research_attempts"),
-        3,
+        4,
         "reads changed nothing"
     );
 }
@@ -389,5 +418,191 @@ fn campaign_reads_preview_list_and_admission_without_writing() {
     assert_eq!(
         refused(&dir, "campaign.admission", json!({ "runId": 0 }))["code"],
         "Validation"
+    );
+}
+
+fn attempt_of(dir: &std::path::Path, run_id: &Value) -> Value {
+    ok(
+        dir,
+        "research.attempt.list",
+        json!({ "discoveryRunId": run_id }),
+    )["attempts"][0]
+        .clone()
+}
+
+fn report(dir: &std::path::Path, attempt_id: i64, segment: &str, format: &str) -> String {
+    let built = ok(
+        dir,
+        "report.build",
+        json!({ "attemptId": attempt_id, "segment": segment, "format": format }),
+    );
+    assert_eq!(built["attemptId"], attempt_id);
+    assert_eq!(built["segment"], segment);
+    assert_eq!(built["format"], format);
+    assert_eq!(built["reportVersion"], cli::AGENT_REPORT_VERSION);
+    built["text"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn reports_are_train_or_validation_text_identical_across_workspaces() {
+    let (_a_guard, a, a_result) = evaluated();
+    let (_b_guard, b, _, _) = workspace_with_dataset();
+    // Other serials in b: an extra dataset first.
+    imported_dataset(&b, &alternating_candles(120, 1_500_000_000_000));
+    let (b_dataset, _) = imported_dataset(&b, &alternating_candles(240, 1_600_000_000_000));
+    let (b_strategy, _) = saved_strategy(&b);
+    let b_result = evaluate(
+        &b,
+        json!({ "strategyId": b_strategy, "datasetId": b_dataset }),
+        "history",
+    )["result"]
+        .clone();
+    let a_attempt = attempt_of(&a, &a_result["runId"]);
+    let b_attempt = attempt_of(&b, &b_result["runId"]);
+    let a_id = a_attempt["id"].as_i64().unwrap();
+    let b_id = b_attempt["id"].as_i64().unwrap();
+
+    for segment in ["train", "validation"] {
+        let json_text = report(&a, a_id, segment, "json");
+        let csv_text = report(&a, a_id, segment, "csv");
+        assert_eq!(
+            json_text,
+            report(&b, b_id, segment, "json"),
+            "{segment}: byte-identical across workspaces"
+        );
+        assert_eq!(
+            csv_text,
+            report(&b, b_id, segment, "csv"),
+            "{segment}: byte-identical across workspaces"
+        );
+        assert_eq!(
+            json_text,
+            report(&a, a_id, segment, "json"),
+            "deterministic"
+        );
+        for text in [&json_text, &csv_text] {
+            assert!(text.ends_with('\n') && !text.contains('\r'));
+        }
+
+        // The JSON report: the segment's own evidence and nothing else.
+        // Read with the rounded reader: the default parse can move an ulp.
+        let parsed: Value = cli::parse_stored_json(&json_text).unwrap();
+        assert_eq!(parsed["reportVersion"], cli::AGENT_REPORT_VERSION);
+        assert_eq!(parsed["segment"], segment);
+        assert_eq!(parsed["metrics"], a_result["outcome"][segment]["values"]);
+        assert_eq!(
+            parsed["metricsNonFinite"],
+            a_result["outcome"][segment]["nonFinite"]
+        );
+        assert_eq!(
+            parsed["dataset"]["hash"],
+            a_result["dataset"]["datasetHash"]
+        );
+        assert_eq!(
+            parsed["strategy"]["hash"],
+            a_result["evaluatedStrategy"]["strategyHash"]
+        );
+        assert_eq!(
+            parsed["assessment"]["gatePassed"],
+            a_result["outcome"]["gatePassed"]
+        );
+        let summary_key = if segment == "train" {
+            "trainSummaryId"
+        } else {
+            "validationSummaryId"
+        };
+        let detail = ok(
+            &a,
+            "result.get",
+            json!({ "summaryId": a_attempt["outcome"][summary_key] }),
+        );
+        assert_eq!(
+            parsed["trades"], detail["trades"],
+            "the same trades result.get shows"
+        );
+        assert_eq!(
+            parsed["tradeCount"],
+            detail["trades"].as_array().unwrap().len()
+        );
+        assert_eq!(parsed["range"]["startTime"], detail["summary"]["startTime"]);
+        assert_eq!(
+            parsed["range"]["endTimeIso"],
+            cli::iso_millis(detail["summary"]["endTime"].as_i64().unwrap()).unwrap()
+        );
+        assert!(
+            !has_key(
+                &parsed,
+                &[
+                    "id",
+                    "datasetId",
+                    "strategyId",
+                    "runId",
+                    "attemptKey",
+                    "exportedAt",
+                    "test",
+                    "full"
+                ]
+            ),
+            "{parsed}"
+        );
+
+        // The CSV: the fixed header and one row per trade.
+        let lines: Vec<&str> = csv_text.trim_end_matches('\n').split('\n').collect();
+        assert_eq!(lines[0], cli::REPORT_CSV_COLUMNS.join(","));
+        assert_eq!(lines.len() - 1, parsed["trades"].as_array().unwrap().len());
+        if let (Some(row), Some(trade)) = (lines.get(1), parsed["trades"].get(0)) {
+            let cells: Vec<&str> = row.split(',').collect();
+            assert_eq!(cells[0], trade["entryTime"].to_string());
+            assert_eq!(
+                cells[1],
+                cli::iso_millis(trade["entryTime"].as_i64().unwrap()).unwrap()
+            );
+            assert_eq!(cells[4], trade["side"].as_str().unwrap());
+        }
+    }
+
+    // B1: no other segment, format or key; a missing attempt is NotFound.
+    for (payload, code) in [
+        (
+            json!({ "attemptId": a_id, "segment": "test" }),
+            "Validation",
+        ),
+        (
+            json!({ "attemptId": a_id, "segment": "full" }),
+            "Validation",
+        ),
+        (json!({ "attemptId": a_id }), "Validation"),
+        (
+            json!({ "attemptId": a_id, "segment": "train", "format": "xlsx" }),
+            "Validation",
+        ),
+        (
+            json!({ "attemptId": a_id, "segment": "train", "path": "r.json" }),
+            "Validation",
+        ),
+        (
+            json!({ "attemptId": 99_999, "segment": "train" }),
+            "NotFound",
+        ),
+    ] {
+        let error = refused(&a, "report.build", payload.clone());
+        assert_eq!(error["code"], code, "{payload}");
+    }
+    let error = refused(
+        &a,
+        "report.build",
+        json!({ "attemptId": a_id, "segment": "test", "format": "csv" }),
+    );
+    assert!(error["message"].as_str().unwrap().contains("B1"), "{error}");
+    // The JSON format is the default.
+    let default = ok(
+        &a,
+        "report.build",
+        json!({ "attemptId": a_id, "segment": "validation" }),
+    );
+    assert_eq!(default["format"], "json");
+    assert_eq!(
+        default["text"].as_str().unwrap(),
+        report(&a, a_id, "validation", "json")
     );
 }

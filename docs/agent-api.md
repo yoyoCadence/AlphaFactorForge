@@ -39,7 +39,7 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
 - **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.
 - **B7**: `validation.get` and `research.attempt.get` return a validation record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
-- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times.
+- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
 
 ## Commands
@@ -64,6 +64,7 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 | `research.attempt.list` | read | Research attempts (one per candidate a run evaluated), newest first, with their outcome summary. |
 | `research.attempt.get` | read | One attempt with its hypothesis and immutable result document (Train/Validation summaries, trades and record); refused whole if the document carries anything outside the allowlist. |
 | `research.hypothesis.list` | read | The registered hypotheses (mechanism, applicability, failure modes, strategy identity), newest first. |
+| `report.build` | read | A train or validation report of one completed attempt, built from its immutable result document: JSON (agent-report-v1) or a trades CSV. Deterministic, with no export time or workspace serials; returned as text, nothing is written. |
 | `campaign.list` | read | Every stored research campaign with its validated declaration and the runs started for it. |
 | `campaign.preview` | read | Validate a campaign declaration without storing it: the campaign id campaign.freeze would give and, per instrument, whether its declared snapshot resolves. |
 | `campaign.admission` | read | A campaign-bound run's admission decision and report, or null for a run that is not campaign-bound. |
@@ -1284,6 +1285,84 @@ Example:
 
 ```bash
 alpha-factor-forge-service call research.hypothesis.list --data-dir ./workspace --payload '{"limit":20}'
+```
+
+### `report.build`
+
+A train or validation report of one completed attempt, built from its immutable result document: JSON (agent-report-v1) or a trades CSV. Deterministic, with no export time or workspace serials; returned as text, nothing is written. Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B1, B7, B8.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "attemptId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "format": {
+      "default": "json",
+      "enum": [
+        "json",
+        "csv"
+      ],
+      "type": "string"
+    },
+    "segment": {
+      "enum": [
+        "train",
+        "validation"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "attemptId",
+    "segment"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "attemptId": {
+      "type": "integer"
+    },
+    "format": {
+      "type": "string"
+    },
+    "reportVersion": {
+      "const": "agent-report-v1"
+    },
+    "segment": {
+      "type": "string"
+    },
+    "text": {
+      "description": "The report: pretty JSON or CSV, LF line endings, trailing newline.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "attemptId",
+    "segment",
+    "format",
+    "reportVersion",
+    "text"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call report.build --data-dir ./workspace --payload '{"attemptId":1,"format":"csv","segment":"validation"}'
 ```
 
 ### `campaign.list`
