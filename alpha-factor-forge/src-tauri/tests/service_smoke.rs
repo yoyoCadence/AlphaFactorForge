@@ -356,6 +356,14 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     let (code, fetched, _) = run(&["call", "validation.get", "--payload", &json!({ "validationRecordId": record_id }).to_string()]);
     assert_eq!(code, Some(0), "{fetched}");
     assert_eq!(fetched["result"]["record"]["validationMetrics"], result["outcome"]["validation"]);
+    // AGENT-API-6a: the run's research history through the same binary.
+    let (code, attempts, _) = run(&["call", "research.attempt.list", "--payload", &json!({ "discoveryRunId": result["runId"] }).to_string()]);
+    assert_eq!(code, Some(0), "{attempts}");
+    let attempt_id = attempts["result"]["attempts"][0]["id"].as_i64().expect("one attempt");
+    let (code, detail, _) = run(&["call", "research.attempt.get", "--payload", &json!({ "attemptId": attempt_id }).to_string()]);
+    assert_eq!(code, Some(0), "{detail}");
+    assert_eq!(detail["result"]["result"]["version"], "candidate-result-v1");
+    assert!(detail["result"]["resultError"].is_null(), "{detail}");
 
     // --record-out belongs to evaluation.run only: a usage error, as JSON.
     let output = service(&["call", "result.list", "--record-out", "r.json"], &dir).output().unwrap();

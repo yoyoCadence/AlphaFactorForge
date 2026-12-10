@@ -3,12 +3,12 @@
 //! docs/plans/agent-api-evaluation-v1.md §6.
 use super::agent_cli::{call, import_payload, ok, params_strategy, workspace_with_dataset};
 use super::*;
-use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
-use crate::runtime::agent_cli::{self as cli, EXIT_REFUSED};
 use crate::db::ownership::HolderKind;
+use crate::runtime::agent_cli::{self as cli, EXIT_REFUSED};
 use crate::runtime::open_workspace;
+use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
 
-fn imported_dataset(dir: &std::path::Path, candles: &[Candle]) -> (i64, String) {
+pub(super) fn imported_dataset(dir: &std::path::Path, candles: &[Candle]) -> (i64, String) {
     let imported = ok(dir, "dataset.import", import_payload(candles));
     (
         imported["datasetId"].as_i64().unwrap(),
@@ -16,7 +16,7 @@ fn imported_dataset(dir: &std::path::Path, candles: &[Candle]) -> (i64, String) 
     )
 }
 
-fn saved_strategy(dir: &std::path::Path) -> (i64, String) {
+pub(super) fn saved_strategy(dir: &std::path::Path) -> (i64, String) {
     let saved = ok(
         dir,
         "strategy.save",
@@ -28,7 +28,7 @@ fn saved_strategy(dir: &std::path::Path) -> (i64, String) {
     )
 }
 
-fn evaluate(dir: &std::path::Path, payload: Value, request_id: &str) -> Value {
+pub(super) fn evaluate(dir: &std::path::Path, payload: Value, request_id: &str) -> Value {
     let (output, progress) = call(dir, "evaluation.run", payload, Some(request_id));
     assert_eq!(output.exit_code, cli::EXIT_OK, "{}", output.document);
     let run_id = output.document["result"]["runId"].as_i64().unwrap();
@@ -38,12 +38,16 @@ fn evaluate(dir: &std::path::Path, payload: Value, request_id: &str) -> Value {
 
 fn refusal(dir: &std::path::Path, payload: Value) -> Value {
     let (output, _) = call(dir, "evaluation.run", payload.clone(), Some("refused"));
-    assert_eq!(output.exit_code, EXIT_REFUSED, "{payload}: {}", output.document);
+    assert_eq!(
+        output.exit_code, EXIT_REFUSED,
+        "{payload}: {}",
+        output.document
+    );
     output.document["error"].clone()
 }
 
 /// Any object key, at any depth, named one of `keys`.
-fn has_key(value: &Value, keys: &[&str]) -> bool {
+pub(super) fn has_key(value: &Value, keys: &[&str]) -> bool {
     match value {
         Value::Object(object) => object
             .iter()
@@ -59,13 +63,15 @@ fn digest(outcome: &Value) -> String {
     format!("sha256:{}", hex::encode(Sha256::digest(encoded)))
 }
 
-fn database(dir: &std::path::Path) -> rusqlite::Connection {
+pub(super) fn database(dir: &std::path::Path) -> rusqlite::Connection {
     rusqlite::Connection::open(dir.join(crate::db::DB_FILE_NAME)).unwrap()
 }
 
-fn count(conn: &rusqlite::Connection, table: &str) -> i64 {
-    conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
-        .unwrap()
+pub(super) fn count(conn: &rusqlite::Connection, table: &str) -> i64 {
+    conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+        row.get(0)
+    })
+    .unwrap()
 }
 
 #[test]
@@ -109,7 +115,11 @@ fn an_evaluation_reads_its_own_runs_outcome_counts_the_trial_and_replays_by_requ
         .unwrap();
     let outcome = &result["outcome"];
     assert_eq!(outcome["validationRecordId"], linked);
-    let stored = ok(&dir, "validation.get", json!({ "validationRecordId": linked }));
+    let stored = ok(
+        &dir,
+        "validation.get",
+        json!({ "validationRecordId": linked }),
+    );
     assert_eq!(outcome["train"], stored["record"]["trainMetrics"]);
     assert_eq!(outcome["validation"], stored["record"]["validationMetrics"]);
     assert_eq!(outcome["gatePassed"], stored["gatePassed"]);
@@ -119,15 +129,24 @@ fn an_evaluation_reads_its_own_runs_outcome_counts_the_trial_and_replays_by_requ
         outcome["score"].is_null(),
         "D3: a failing gate has no score"
     );
-    assert!(outcome["train"]["values"]["tradeCount"].is_number(), "{outcome}");
+    assert!(
+        outcome["train"]["values"]["tradeCount"].is_number(),
+        "{outcome}"
+    );
     // B1: no Test or full-range evidence anywhere in the answer.
-    assert!(!has_key(result, &["test", "full", "testMetrics", "fullMetrics"]), "{result}");
+    assert!(
+        !has_key(result, &["test", "full", "testMetrics", "fullMetrics"]),
+        "{result}"
+    );
 
     // B4: the evaluation is one effective trial on this dataset.
     assert_eq!(result["trials"]["datasetTrialCount"], 1);
     let events = result["trials"]["eventIds"].as_array().unwrap();
     assert_eq!(events.len(), 1);
-    assert!(events[0].as_str().unwrap().starts_with("trial-event-v1:"), "{events:?}");
+    assert!(
+        events[0].as_str().unwrap().starts_with("trial-event-v1:"),
+        "{events:?}"
+    );
 
     // B8: the reproducibility record.
     let record = &result["record"];
@@ -148,28 +167,55 @@ fn an_evaluation_reads_its_own_runs_outcome_counts_the_trial_and_replays_by_requ
     assert_eq!(inputs["rootSeed"], seed, "the derived default seed");
     assert_eq!(inputs["holdingAllowanceBars"], 0);
     let config = &inputs["config"];
-    assert_eq!(config["dataset"], json!({ "contentHash": dataset_hash }), "no workspace serial");
+    assert_eq!(
+        config["dataset"],
+        json!({ "contentHash": dataset_hash }),
+        "no workspace serial"
+    );
     assert_eq!(config["rootSeed"], seed);
     assert_eq!(config["randomEntry"]["runs"], 200);
     assert_eq!(config["execution"]["startEquity"], 10_000);
     assert_eq!(config["caps"]["candidates"], 256);
     assert!(config["maxConcurrency"].is_null());
-    assert_eq!(config["gateConfig"], serde_json::to_value(DEFAULT_GATE_CONFIG).unwrap());
+    assert_eq!(
+        config["gateConfig"],
+        serde_json::to_value(DEFAULT_GATE_CONFIG).unwrap()
+    );
     assert_eq!(config["bases"][0]["id"], cli::EVALUATION_BASE_ID);
     assert_eq!(config["bases"][0]["axes"], json!([]));
     assert_eq!(config["bases"][0]["strategy"], inputs["strategy"]);
-    let mut library = ok(&dir, "strategy.get", json!({ "strategyId": strategy_id }))["definition"].clone();
+    let mut library =
+        ok(&dir, "strategy.get", json!({ "strategyId": strategy_id }))["definition"].clone();
     library.as_object_mut().unwrap().remove("definitionVersion");
     library.as_object_mut().unwrap().remove("numericPolicy");
-    assert_eq!(inputs["strategy"], library, "the library strategy without its markers");
+    assert_eq!(
+        inputs["strategy"], library,
+        "the library strategy without its markers"
+    );
     assert_eq!(record["trials"], json!({ "datasetTrialCount": 1 }));
     assert_eq!(record["engine"]["catalogVersion"], cli::CATALOG_VERSION);
     assert_eq!(record["engine"]["contracts"], config["contracts"]);
-    assert!(!has_key(record, &["datasetId", "strategyId", "runId", "validationRecordId", "createdAt"]), "{record}");
+    assert!(
+        !has_key(
+            record,
+            &[
+                "datasetId",
+                "strategyId",
+                "runId",
+                "validationRecordId",
+                "createdAt"
+            ]
+        ),
+        "{record}"
+    );
     let hex = |hash: &str| hash.split_once(':').unwrap().1[..12].to_owned();
     assert_eq!(
         cli::evaluation_record_path(record).unwrap(),
-        format!("research-runs/agent/{}/{}-{seed}.json", hex(&dataset_hash), hex(&evaluated_hash))
+        format!(
+            "research-runs/agent/{}/{}-{seed}.json",
+            hex(&dataset_hash),
+            hex(&evaluated_hash)
+        )
     );
 
     // A repeat of the same request replays it: same answer, nothing new.
@@ -197,7 +243,10 @@ fn an_evaluation_reads_its_own_runs_outcome_counts_the_trial_and_replays_by_requ
     assert_eq!(late["outcome"], *outcome);
     assert_eq!(late["record"]["outcomeDigest"], record["outcomeDigest"]);
     assert_eq!(late["record"]["inputs"], *inputs);
-    assert_eq!(late["trials"]["datasetTrialCount"], 2, "a replay adds no trial");
+    assert_eq!(
+        late["trials"]["datasetTrialCount"], 2,
+        "a replay adds no trial"
+    );
     assert_eq!(late["trials"]["eventIds"], result["trials"]["eventIds"]);
 
     // The same request id with other inputs is refused, and starts nothing.
@@ -233,13 +282,33 @@ fn an_evaluation_reads_its_own_runs_outcome_counts_the_trial_and_replays_by_requ
     assert_eq!(ids.len(), 2);
     assert!(ids.contains(&linked));
     assert!(ids[0] > ids[1], "newest first");
-    let first_row = listed["records"].as_array().unwrap().iter().find(|row| row["validationRecordId"] == linked).unwrap();
+    let first_row = listed["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["validationRecordId"] == linked)
+        .unwrap();
     assert_eq!(first_row["datasetId"], dataset_id);
-    assert!(first_row.get("record").is_none(), "list rows carry no document");
-    let none = ok(&dir, "validation.list", json!({ "strategyId": strategy_id }));
-    assert_eq!(none["records"], json!([]), "the library row itself was never assessed");
+    assert!(
+        first_row.get("record").is_none(),
+        "list rows carry no document"
+    );
+    let none = ok(
+        &dir,
+        "validation.list",
+        json!({ "strategyId": strategy_id }),
+    );
     assert_eq!(
-        ok(&dir, "validation.list", json!({ "strategyId": evaluated_id, "limit": 1 }))["records"]
+        none["records"],
+        json!([]),
+        "the library row itself was never assessed"
+    );
+    assert_eq!(
+        ok(
+            &dir,
+            "validation.list",
+            json!({ "strategyId": evaluated_id, "limit": 1 })
+        )["records"]
             .as_array()
             .unwrap()
             .len(),
@@ -290,11 +359,17 @@ fn the_same_inputs_in_two_workspaces_give_the_same_record_and_digest() {
     let (a_strategy, _) = saved_strategy(&a);
     let (b_strategy, _) = saved_strategy(&b);
 
-    let a_record = evaluate(&a, json!({ "strategyId": a_strategy, "datasetId": a_dataset }), "same")
-        ["result"]["record"]
+    let a_record = evaluate(
+        &a,
+        json!({ "strategyId": a_strategy, "datasetId": a_dataset }),
+        "same",
+    )["result"]["record"]
         .clone();
-    let b_record = evaluate(&b, json!({ "strategyId": b_strategy, "datasetId": b_dataset }), "same")
-        ["result"]["record"]
+    let b_record = evaluate(
+        &b,
+        json!({ "strategyId": b_strategy, "datasetId": b_dataset }),
+        "same",
+    )["result"]["record"]
         .clone();
     assert_eq!(a_record["inputs"], b_record["inputs"]);
     assert_eq!(a_record["outcome"], b_record["outcome"]);
@@ -337,7 +412,10 @@ fn refused_evaluations_start_no_run_and_register_no_trial() {
     ] {
         let error = refusal(&dir, with(key, json!({})));
         assert_eq!(error["code"], "Validation", "{key}");
-        assert!(error["message"].as_str().unwrap().contains("B5"), "{key}: {error}");
+        assert!(
+            error["message"].as_str().unwrap().contains("B5"),
+            "{key}: {error}"
+        );
     }
     for (key, value) in [
         ("rootSeed", json!(-1)),
@@ -349,11 +427,24 @@ fn refused_evaluations_start_no_run_and_register_no_trial() {
         ("strategyId", json!(0)),
         ("datasetId", json!("1")),
     ] {
-        assert_eq!(refusal(&dir, with(key, value.clone()))["code"], "Validation", "{key} {value}");
+        assert_eq!(
+            refusal(&dir, with(key, value.clone()))["code"],
+            "Validation",
+            "{key} {value}"
+        );
     }
-    assert_eq!(refusal(&dir, json!({ "strategyId": strategy_id }))["code"], "Validation");
-    assert_eq!(refusal(&dir, with("strategyId", json!(99_999)))["code"], "NotFound");
-    assert_eq!(refusal(&dir, with("datasetId", json!(99_999)))["code"], "NotFound");
+    assert_eq!(
+        refusal(&dir, json!({ "strategyId": strategy_id }))["code"],
+        "Validation"
+    );
+    assert_eq!(
+        refusal(&dir, with("strategyId", json!(99_999)))["code"],
+        "NotFound"
+    );
+    assert_eq!(
+        refusal(&dir, with("datasetId", json!(99_999)))["code"],
+        "NotFound"
+    );
 
     // B6: a person's code strategy is never evaluated by an agent.
     let code_id = {
@@ -375,10 +466,14 @@ fn refused_evaluations_start_no_run_and_register_no_trial() {
         assert_eq!(count(&conn, table), 0, "{table}");
     }
     drop(conn);
-    let workspace = open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::Service).unwrap();
+    let workspace =
+        open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::Service).unwrap();
     let ledger = workspace.discovery.trial_ledger().expect("bound registry");
     assert_eq!(ledger.effective_dataset_trials(&dataset_hash).unwrap(), 0);
-    assert!(ledger.workspace_event_ids(&workspace.workspace_id).unwrap().is_empty());
+    assert!(ledger
+        .workspace_event_ids(&workspace.workspace_id)
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -386,8 +481,11 @@ fn result_queries_never_return_test_or_full_evidence() {
     let (_guard, dir, _, _) = workspace_with_dataset();
     let (dataset_id, _) = imported_dataset(&dir, &alternating_candles(240, 1_600_000_000_000));
     let (strategy_id, _) = saved_strategy(&dir);
-    let result = evaluate(&dir, json!({ "strategyId": strategy_id, "datasetId": dataset_id }), "r")
-        ["result"]
+    let result = evaluate(
+        &dir,
+        json!({ "strategyId": strategy_id, "datasetId": dataset_id }),
+        "r",
+    )["result"]
         .clone();
     let evaluated = result["evaluatedStrategy"]["strategyId"].as_i64().unwrap();
     let record_id = result["outcome"]["validationRecordId"].as_i64().unwrap();
@@ -404,7 +502,11 @@ fn result_queries_never_return_test_or_full_evidence() {
         .unwrap();
     }
     let text: String = conn
-        .query_row("SELECT record_json FROM validation_records WHERE id = ?1", [record_id], |row| row.get(0))
+        .query_row(
+            "SELECT record_json FROM validation_records WHERE id = ?1",
+            [record_id],
+            |row| row.get(0),
+        )
         .unwrap();
     let mut leaking: Value = serde_json::from_str(&text).unwrap();
     leaking["testMetrics"] = leaking["validationMetrics"].clone();
@@ -418,7 +520,11 @@ fn result_queries_never_return_test_or_full_evidence() {
     assert_eq!(count(&conn, "backtest_summary"), 4);
     drop(conn);
 
-    for payload in [json!({}), json!({ "strategyId": evaluated }), json!({ "datasetId": dataset_id, "limit": 200 })] {
+    for payload in [
+        json!({}),
+        json!({ "strategyId": evaluated }),
+        json!({ "datasetId": dataset_id, "limit": 200 }),
+    ] {
         let listed = ok(&dir, "result.list", payload.clone());
         let segments: Vec<&str> = listed["summaries"]
             .as_array()
@@ -427,25 +533,45 @@ fn result_queries_never_return_test_or_full_evidence() {
             .map(|row| row["segment"].as_str().unwrap())
             .collect();
         assert_eq!(segments.len(), 2, "{payload}: {listed}");
-        assert!(segments.contains(&"train") && segments.contains(&"validation"), "{segments:?}");
+        assert!(
+            segments.contains(&"train") && segments.contains(&"validation"),
+            "{segments:?}"
+        );
     }
     let row = &ok(&dir, "result.list", json!({ "limit": 1 }))["summaries"][0];
     assert_eq!(row["metrics"].as_object().unwrap().len(), 16);
     assert!(row["metrics"]["tradeCount"].is_i64(), "{row}");
 
     // B7: a document with any key outside the allowlist is refused whole.
-    let (refused, _) = call(&dir, "validation.get", json!({ "validationRecordId": leaking_id }), None);
+    let (refused, _) = call(
+        &dir,
+        "validation.get",
+        json!({ "validationRecordId": leaking_id }),
+        None,
+    );
     assert_eq!(refused.exit_code, EXIT_REFUSED);
     assert_eq!(refused.document["error"]["code"], "Validation");
     let message = refused.document["error"]["message"].as_str().unwrap();
-    assert!(message.contains("testMetrics") && message.contains("B7"), "{message}");
+    assert!(
+        message.contains("testMetrics") && message.contains("B7"),
+        "{message}"
+    );
     assert!(refused.document.get("result").is_none());
     // The clean record is still readable; a missing one is NotFound.
     assert_eq!(
-        ok(&dir, "validation.get", json!({ "validationRecordId": record_id }))["validationRecordId"],
+        ok(
+            &dir,
+            "validation.get",
+            json!({ "validationRecordId": record_id })
+        )["validationRecordId"],
         record_id
     );
-    let (missing, _) = call(&dir, "validation.get", json!({ "validationRecordId": 99_999 }), None);
+    let (missing, _) = call(
+        &dir,
+        "validation.get",
+        json!({ "validationRecordId": 99_999 }),
+        None,
+    );
     assert_eq!(missing.document["error"]["code"], "NotFound");
     for (command, payload) in [
         ("result.list", json!({ "segment": "test" })),
@@ -455,7 +581,10 @@ fn result_queries_never_return_test_or_full_evidence() {
         ("validation.get", json!({})),
     ] {
         let (output, _) = call(&dir, command, payload.clone(), None);
-        assert_eq!(output.document["error"]["code"], "Validation", "{command} {payload}");
+        assert_eq!(
+            output.document["error"]["code"], "Validation",
+            "{command} {payload}"
+        );
     }
 }
 

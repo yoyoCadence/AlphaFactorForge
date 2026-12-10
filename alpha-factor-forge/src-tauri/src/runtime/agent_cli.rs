@@ -517,6 +517,121 @@ pub fn catalog() -> Vec<Entry> {
             example_payload: json!({ "strategyId": 2, "datasetId": 1 }),
         },
         Entry {
+            name: "result.get",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "One train or validation summary with its trades; a test or full summary is refused (B1).",
+            input_schema: object(
+                json!({ "summaryId": { "type": "integer", "minimum": 1 } }),
+                &["summaryId"],
+            ),
+            output_schema: object(
+                json!({ "summary": { "type": "object" }, "trades": { "type": "array" } }),
+                &["summary", "trades"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B1"],
+            example_payload: json!({ "summaryId": 1 }),
+        },
+        Entry {
+            name: "research.attempt.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Research attempts (one per candidate a run evaluated), newest first, with their outcome summary.",
+            input_schema: object(
+                json!({
+                    "discoveryRunId": { "type": "integer", "minimum": 1 },
+                    "strategyId": { "type": "integer", "minimum": 1 },
+                    "datasetId": { "type": "integer", "minimum": 1 },
+                    "hypothesisId": { "type": "integer", "minimum": 1 },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": DEFAULT_ATTEMPT_PAGE },
+                }),
+                &[],
+            ),
+            output_schema: object(json!({ "attempts": { "type": "array" } }), &["attempts"]),
+            errors: &["Validation", "Busy"],
+            boundary: &["B1"],
+            example_payload: json!({ "discoveryRunId": 1 }),
+        },
+        Entry {
+            name: "research.attempt.get",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "One attempt with its hypothesis and immutable result document (Train/Validation summaries, trades and record); refused whole if the document carries anything outside the allowlist.",
+            input_schema: object(
+                json!({ "attemptId": { "type": "integer", "minimum": 1 } }),
+                &["attemptId"],
+            ),
+            output_schema: object(
+                json!({
+                    "attempt": { "type": "object" },
+                    "hypothesis": { "type": ["object", "null"] },
+                    "result": { "type": ["object", "null"], "description": "candidate-result-v1/v2, or null without an artifact." },
+                    "resultError": { "type": ["string", "null"], "description": "Why a stored artifact cannot be read (missing or altered file)." },
+                }),
+                &["attempt", "hypothesis", "result", "resultError"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B1", "B7"],
+            example_payload: json!({ "attemptId": 1 }),
+        },
+        Entry {
+            name: "research.hypothesis.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "The registered hypotheses (mechanism, applicability, failure modes, strategy identity), newest first.",
+            input_schema: object(
+                json!({ "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": DEFAULT_ATTEMPT_PAGE } }),
+                &[],
+            ),
+            output_schema: object(json!({ "hypotheses": { "type": "array" } }), &["hypotheses"]),
+            errors: &["Validation", "Busy"],
+            boundary: &[],
+            example_payload: json!({ "limit": 20 }),
+        },
+        Entry {
+            name: "campaign.list",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Every stored research campaign with its validated declaration and the runs started for it.",
+            input_schema: object(json!({}), &[]),
+            output_schema: object(json!({ "campaigns": { "type": "array" } }), &["campaigns"]),
+            errors: &["Busy"],
+            boundary: &[],
+            example_payload: json!({}),
+        },
+        Entry {
+            name: "campaign.preview",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Validate a campaign declaration without storing it: the campaign id campaign.freeze would give and, per instrument, whether its declared snapshot resolves.",
+            input_schema: object(
+                json!({ "declaration": { "type": "object", "description": "docs/research-campaign-declaration-v1.md" } }),
+                &["declaration"],
+            ),
+            output_schema: object(
+                json!({ "campaignId": { "type": "string" }, "instruments": { "type": "array" } }),
+                &["campaignId", "instruments"],
+            ),
+            errors: &["Validation", "Busy"],
+            boundary: &[],
+            example_payload: json!({ "declaration": { "...": "see docs/research-campaign-declaration-v1.md" } }),
+        },
+        Entry {
+            name: "campaign.admission",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "A campaign-bound run's admission decision and report, or null for a run that is not campaign-bound.",
+            input_schema: run_id_input(),
+            output_schema: object(
+                json!({ "admission": { "type": ["object", "null"] } }),
+                &["admission"],
+            ),
+            errors: &["Validation", "Busy"],
+            boundary: &[],
+            example_payload: json!({ "runId": 1 }),
+        },
+        Entry {
             name: "ownership.read",
             kind: Kind::Read,
             scope: Scope::Dispatcher,
@@ -849,7 +964,13 @@ pub fn call(
                 .db
                 .lock()
                 .map_err(|_| crate::error::AppError::Other("db lock poisoned".into()))?;
-            host_command(&mut conn, command, &payload, payload_text)
+            host_command(
+                &mut conn,
+                command,
+                &payload,
+                payload_text,
+                workspace.discovery.artifact_store(),
+            )
         };
         return Ok(match result {
             Ok(result) => CallOutput {
@@ -1062,6 +1183,7 @@ fn host_command(
     command: &str,
     payload: &Value,
     payload_text: &str,
+    artifacts: Option<&crate::research::artifacts::ArtifactStore>,
 ) -> Result<Value, CommandError> {
     match command {
         "dataset.list" => {
@@ -1299,45 +1421,171 @@ fn host_command(
             // B1: the Test and full segments are filtered here, in SQL; they
             // never leave the database through this command.
             let mut statement = conn
-                .prepare(
-                    "SELECT id, strategy_id, dataset_id, segment, start_time, end_time,
-                            net_return, cagr, max_drawdown, sharpe, sortino, calmar, win_rate,
-                            trade_count, profit_factor, avg_trade_return, median_trade_return,
-                            exposure, turnover, largest_win, largest_loss, consecutive_losses,
-                            gate_passed, score, created_at
-                       FROM backtest_summary
+                .prepare(&format!(
+                    "{SUMMARY_SELECT}
                       WHERE segment IN ('train', 'validation')
                         AND (?1 IS NULL OR strategy_id = ?1) AND (?2 IS NULL OR dataset_id = ?2)
-                      ORDER BY id DESC LIMIT ?3",
-                )
+                      ORDER BY id DESC LIMIT ?3"
+                ))
                 .map_err(sql_error)?;
             let summaries = statement
-                .query_map(rusqlite::params![strategy_id, dataset_id, limit], |row| {
-                    let mut metrics = serde_json::Map::new();
-                    for (index, key) in SUMMARY_METRICS.iter().enumerate() {
-                        let value = if matches!(*key, "tradeCount" | "consecutiveLosses") {
-                            json!(row.get::<_, Option<i64>>(6 + index)?)
-                        } else {
-                            json!(row.get::<_, Option<f64>>(6 + index)?)
-                        };
-                        metrics.insert((*key).to_owned(), value);
-                    }
-                    Ok(json!({
-                        "summaryId": row.get::<_, i64>(0)?,
-                        "strategyId": row.get::<_, i64>(1)?,
-                        "datasetId": row.get::<_, i64>(2)?,
-                        "segment": row.get::<_, String>(3)?,
-                        "startTime": row.get::<_, i64>(4)?,
-                        "endTime": row.get::<_, i64>(5)?,
-                        "metrics": metrics,
-                        "gatePassed": row.get::<_, Option<bool>>(22)?,
-                        "score": row.get::<_, Option<f64>>(23)?,
-                        "createdAt": row.get::<_, String>(24)?,
-                    }))
-                })
+                .query_map(
+                    rusqlite::params![strategy_id, dataset_id, limit],
+                    summary_json,
+                )
                 .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
                 .map_err(sql_error)?;
             Ok(json!({ "summaries": summaries }))
+        }
+        "result.get" => {
+            use rusqlite::OptionalExtension;
+            only_keys(payload, &["summaryId"])?;
+            let summary_id = positive_id(payload, "summaryId")?;
+            let summary = conn
+                .query_row(
+                    &format!("{SUMMARY_SELECT} WHERE id = ?1"),
+                    [summary_id],
+                    summary_json,
+                )
+                .optional()
+                .map_err(sql_error)?
+                .ok_or_else(|| {
+                    CommandError::new(
+                        ErrorCode::NotFound,
+                        format!("summary {summary_id} not found"),
+                        false,
+                    )
+                })?;
+            if !matches!(summary["segment"].as_str(), Some("train" | "validation")) {
+                return Err(validation(format!(
+                    "summary {summary_id} is a {} result; agents read Train and Validation only (B1)",
+                    summary["segment"]
+                )));
+            }
+            let trades = repositories::list_trades(conn, summary_id)
+                .map_err(CommandError::from)?
+                .iter()
+                .map(|trade| {
+                    json!({
+                        "entryTime": trade.entry_time,
+                        "exitTime": trade.exit_time,
+                        "side": trade.side,
+                        "entryPrice": trade.entry_price,
+                        "exitPrice": trade.exit_price,
+                        "pnl": trade.pnl,
+                        "pnlPct": trade.pnl_pct,
+                        "reason": trade.reason,
+                    })
+                })
+                .collect::<Vec<_>>();
+            Ok(json!({ "summary": summary, "trades": trades }))
+        }
+        "research.attempt.list" => {
+            use crate::research::history::{list_attempts, AttemptFilter, MAX_ATTEMPT_PAGE};
+            only_keys(
+                payload,
+                &[
+                    "discoveryRunId",
+                    "strategyId",
+                    "datasetId",
+                    "hypothesisId",
+                    "limit",
+                ],
+            )?;
+            let filter = AttemptFilter {
+                discovery_run_id: optional_id(payload, "discoveryRunId")?,
+                strategy_id: optional_id(payload, "strategyId")?,
+                dataset_id: optional_id(payload, "datasetId")?,
+                hypothesis_id: optional_id(payload, "hypothesisId")?,
+                limit: Some(optional_integer(
+                    payload,
+                    "limit",
+                    DEFAULT_ATTEMPT_PAGE,
+                    1,
+                    MAX_ATTEMPT_PAGE as i64,
+                )? as usize),
+            };
+            let attempts = list_attempts(conn, &filter)
+                .map_err(CommandError::from)?
+                .iter()
+                .map(attempt_json)
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(json!({ "attempts": attempts }))
+        }
+        "research.attempt.get" => {
+            use crate::research::history::{get_attempt, get_hypothesis};
+            only_keys(payload, &["attemptId"])?;
+            let attempt_id = positive_id(payload, "attemptId")?;
+            let attempt = get_attempt(conn, attempt_id)
+                .map_err(CommandError::from)?
+                .ok_or_else(|| {
+                    CommandError::new(
+                        ErrorCode::NotFound,
+                        format!("attempt {attempt_id} not found"),
+                        false,
+                    )
+                })?;
+            let hypothesis =
+                get_hypothesis(conn, attempt.hypothesis_id).map_err(CommandError::from)?;
+            let (result, result_error) = match (&attempt.result_artifact, artifacts) {
+                (None, _) => (Value::Null, Value::Null),
+                (Some(_), None) => (
+                    Value::Null,
+                    json!("this workspace keeps no result artifacts"),
+                ),
+                (Some(stored), Some(store)) => match store.read(&stored.reference) {
+                    Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
+                        Ok(document) => {
+                            check_artifact_keys(attempt_id, &document)?;
+                            (document, Value::Null)
+                        }
+                        Err(error) => (
+                            Value::Null,
+                            json!(format!("artifact is not valid JSON: {error}")),
+                        ),
+                    },
+                    Err(error) => (Value::Null, json!(error.to_string())),
+                },
+            };
+            Ok(json!({
+                "attempt": attempt_json(&attempt)?,
+                "hypothesis": hypothesis,
+                "result": result,
+                "resultError": result_error,
+            }))
+        }
+        "research.hypothesis.list" => {
+            use crate::research::history::{list_hypotheses, MAX_ATTEMPT_PAGE};
+            only_keys(payload, &["limit"])?;
+            let limit = optional_integer(
+                payload,
+                "limit",
+                DEFAULT_ATTEMPT_PAGE,
+                1,
+                MAX_ATTEMPT_PAGE as i64,
+            )?;
+            let hypotheses = list_hypotheses(conn, limit as usize).map_err(CommandError::from)?;
+            Ok(json!({ "hypotheses": hypotheses }))
+        }
+        "campaign.list" => {
+            only_keys(payload, &[])?;
+            let campaigns =
+                crate::db::campaign::list_campaigns(conn).map_err(CommandError::from)?;
+            Ok(json!({ "campaigns": campaigns }))
+        }
+        "campaign.preview" => {
+            only_keys(payload, &["declaration"])?;
+            let declaration = payload
+                .get("declaration")
+                .ok_or_else(|| validation("payload.declaration is required"))?;
+            campaign_preview(conn, declaration)
+        }
+        "campaign.admission" => {
+            only_keys(payload, &["runId"])?;
+            let run_id = positive_id(payload, "runId")?;
+            let admission = crate::db::campaign::get_campaign_admission(conn, run_id)
+                .map_err(CommandError::from)?;
+            Ok(json!({ "admission": admission }))
         }
         other => Err(validation(format!("{other} is not a workspace command"))),
     }
@@ -1476,7 +1724,12 @@ pub const EVALUATION_BASE_ID: &str = "agent-evaluation";
 const EVALUATION_START_EQUITY: i64 = 10_000;
 const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 /// §2.1: every other key is a frozen part of the profile (B5).
-const EVALUATION_KEYS: [&str; 4] = ["strategyId", "datasetId", "rootSeed", "holdingAllowanceBars"];
+const EVALUATION_KEYS: [&str; 4] = [
+    "strategyId",
+    "datasetId",
+    "rootSeed",
+    "holdingAllowanceBars",
+];
 
 /// B7: the only top-level keys a validation record document may carry (E7;
 /// the runner and the desktop both write `validation-record-v2` with exactly
@@ -1760,7 +2013,9 @@ fn plan_evaluation(
     })
 }
 
-fn lock_db(workspace: &Workspace) -> Result<std::sync::MutexGuard<'_, rusqlite::Connection>, crate::error::AppError> {
+fn lock_db(
+    workspace: &Workspace,
+) -> Result<std::sync::MutexGuard<'_, rusqlite::Connection>, crate::error::AppError> {
     workspace
         .db
         .lock()
@@ -1986,6 +2241,214 @@ pub fn record_file_text(record: &Value) -> String {
     text
 }
 
+// ---------- research history and campaign reads (AGENT-API-6a) ----------
+
+/// The columns `result.list` / `result.get` project (`summary_json`).
+const SUMMARY_SELECT: &str = "SELECT id, strategy_id, dataset_id, segment, start_time, end_time,
+        net_return, cagr, max_drawdown, sharpe, sortino, calmar, win_rate,
+        trade_count, profit_factor, avg_trade_return, median_trade_return,
+        exposure, turnover, largest_win, largest_loss, consecutive_losses,
+        gate_passed, score, created_at
+   FROM backtest_summary";
+
+fn summary_json(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
+    let mut metrics = serde_json::Map::new();
+    for (index, key) in SUMMARY_METRICS.iter().enumerate() {
+        let value = if matches!(*key, "tradeCount" | "consecutiveLosses") {
+            json!(row.get::<_, Option<i64>>(6 + index)?)
+        } else {
+            json!(row.get::<_, Option<f64>>(6 + index)?)
+        };
+        metrics.insert((*key).to_owned(), value);
+    }
+    Ok(json!({
+        "summaryId": row.get::<_, i64>(0)?,
+        "strategyId": row.get::<_, i64>(1)?,
+        "datasetId": row.get::<_, i64>(2)?,
+        "segment": row.get::<_, String>(3)?,
+        "startTime": row.get::<_, i64>(4)?,
+        "endTime": row.get::<_, i64>(5)?,
+        "metrics": metrics,
+        "gatePassed": row.get::<_, Option<bool>>(22)?,
+        "score": row.get::<_, Option<f64>>(23)?,
+        "createdAt": row.get::<_, String>(24)?,
+    }))
+}
+
+/// The desktop's default attempt / hypothesis page.
+pub const DEFAULT_ATTEMPT_PAGE: i64 = 100;
+
+/// B1, fail-closed: every `outcome_json` the runner writes uses only these
+/// keys (completed: the first five; failed: `error`; skipped: `reason`).
+pub const ATTEMPT_OUTCOME_KEYS: [&str; 7] = [
+    "recordId",
+    "trainSummaryId",
+    "validationSummaryId",
+    "gatePassed",
+    "score",
+    "error",
+    "reason",
+];
+
+/// B1/B7, fail-closed: the top-level keys of a `candidate-result-v1/v2`
+/// artifact (`discovery_runner::store_candidate_artifact`). The runner never
+/// builds a Test backtest, and walk-forward folds stay inside the outer
+/// Train range (docs/research-walk-forward-v1.md); anything else refuses
+/// the read, and the embedded validation record must pass B7 too.
+pub const CANDIDATE_RESULT_KEYS: [&str; 11] = [
+    "version",
+    "attemptKey",
+    "runId",
+    "candidateIndex",
+    "strategy",
+    "dataset",
+    "train",
+    "validation",
+    "record",
+    "digest",
+    "walkForward",
+];
+
+fn first_foreign_key<'a>(value: &'a Value, allowed: &[&str]) -> Option<&'a str> {
+    value
+        .as_object()?
+        .keys()
+        .map(String::as_str)
+        .find(|key| !allowed.contains(key))
+}
+
+/// One attempt row, refused if its outcome carries an unknown key.
+fn attempt_json(attempt: &crate::research::history::AttemptRow) -> Result<Value, CommandError> {
+    if let Some(outcome) = &attempt.outcome {
+        if !outcome.is_object() {
+            return Err(validation(format!(
+                "attempt {} has a non-object outcome; refused (B1)",
+                attempt.id
+            )));
+        }
+        if let Some(key) = first_foreign_key(outcome, &ATTEMPT_OUTCOME_KEYS) {
+            return Err(validation(format!(
+                "attempt {} outcome carries {key:?}, outside the allowlist (B1); refused",
+                attempt.id
+            )));
+        }
+    }
+    serde_json::to_value(attempt).map_err(|error| validation(error.to_string()))
+}
+
+/// B1/B7 for a result artifact: closed top level, closed segment objects,
+/// and the embedded record row with its document on the validation-record
+/// allowlist.
+pub fn check_artifact_keys(attempt_id: i64, document: &Value) -> Result<(), CommandError> {
+    let refuse = |what: String| {
+        Err(validation(format!(
+            "attempt {attempt_id} result {what}, outside the Train/Validation allowlist (B1); the result is refused whole"
+        )))
+    };
+    if !document.is_object() {
+        return refuse("is not a JSON object".into());
+    }
+    if let Some(key) = first_foreign_key(document, &CANDIDATE_RESULT_KEYS) {
+        return refuse(format!("carries {key:?}"));
+    }
+    for segment in ["train", "validation"] {
+        if let Some(key) = document
+            .get(segment)
+            .and_then(|value| first_foreign_key(value, &["summary", "trades"]))
+        {
+            return refuse(format!("{segment} carries {key:?}"));
+        }
+    }
+    // The embedded record is the stored `validation_records` row (snake_case
+    // columns, the document as `record_json` text): its columns are closed,
+    // and the document inside must pass B7.
+    let Some(row) = document.get("record") else {
+        return Ok(());
+    };
+    if !row.is_object() {
+        return refuse("record is not a JSON object".into());
+    }
+    if let Some(key) = first_foreign_key(row, &ARTIFACT_RECORD_ROW_KEYS) {
+        return refuse(format!("record carries {key:?}"));
+    }
+    let text = row["record_json"].as_str().ok_or_else(|| {
+        validation(format!(
+            "attempt {attempt_id} result record has no record_json text"
+        ))
+    })?;
+    let record: Value = serde_json::from_str(text).map_err(|error| {
+        validation(format!(
+            "attempt {attempt_id} result record_json is not valid JSON: {error}"
+        ))
+    })?;
+    // The artifact is written before the record row exists, so the embedded
+    // row has no id yet; name the attempt instead.
+    check_record_keys(attempt_id, &record).map_err(|error| {
+        validation(error.message.replacen(
+            &format!("validation record {attempt_id}"),
+            &format!("attempt {attempt_id} result record"),
+            1,
+        ))
+    })
+}
+
+/// The `ValidationRecordRow` columns a result artifact embeds as `record`.
+pub const ARTIFACT_RECORD_ROW_KEYS: [&str; 9] = [
+    "id",
+    "strategy_id",
+    "dataset_id",
+    "record_version",
+    "gate_passed",
+    "score",
+    "record_json",
+    "created_at",
+    "discovery_run_id",
+];
+
+/// `campaign.preview`: the desktop's preview (validate the draft, then
+/// resolve each declared instrument against its exact snapshot), built from
+/// the same shared pieces; nothing is stored.
+fn campaign_preview(
+    conn: &rusqlite::Connection,
+    declaration: &Value,
+) -> Result<Value, CommandError> {
+    let frozen = alpha_factor_forge::discovery_core::campaign::freeze_campaign(declaration)
+        .map_err(|error| validation(error.to_string()))?;
+    let ids: Vec<String> = frozen.document()["instruments"]
+        .as_array()
+        .map(|instruments| {
+            instruments
+                .iter()
+                .filter_map(|instrument| instrument["instrumentId"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let instruments: Vec<Value> = ids
+        .into_iter()
+        .map(
+            |instrument_id| match crate::research::campaign_snapshot::resolve_campaign_instrument(
+                conn,
+                &frozen,
+                &instrument_id,
+            ) {
+                Ok(resolved) => json!({
+                    "instrumentId": instrument_id,
+                    "resolved": true,
+                    "barCount": resolved.bar_count,
+                    "error": null,
+                }),
+                Err(error) => json!({
+                    "instrumentId": instrument_id,
+                    "resolved": false,
+                    "barCount": null,
+                    "error": error.to_string(),
+                }),
+            },
+        )
+        .collect();
+    Ok(json!({ "campaignId": frozen.campaign_id(), "instruments": instruments }))
+}
+
 // ---------- docs/agent-api.md ----------
 
 /// The complete agent API document. `docs/agent-api.md` must equal this
@@ -2019,12 +2482,12 @@ pub fn render_markdown() -> String {
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
     out.push_str("Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so repeated evaluations of one dataset are visible only through this count.\n\n");
     out.push_str("## Boundary rules\n\n");
-    out.push_str("- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, and `result.list` filters the `test` and `full` segments out in the database query.\n");
+    out.push_str("- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, `result.list` filters the `test` and `full` segments out in the database query, `result.get` refuses them, and research history (attempt outcomes and result documents) is read through fixed allowlists that refuse a row whole rather than filter it.\n");
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
     out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.\n");
-    out.push_str("- **B7**: `validation.get` returns a record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole record is refused.\n");
+    out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
     out.push_str("## Commands\n\n| Command | Kind | Summary |\n| --- | --- | --- |\n");
@@ -2128,8 +2591,27 @@ mod tests {
                 "evaluation.run",
                 "validation.list",
                 "validation.get",
-                "result.list"
+                "result.list",
+                "result.get",
+                "research.attempt.list",
+                "research.attempt.get"
             ]
+        );
+        let b7: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.boundary.contains(&"B7"))
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(b7, ["validation.get", "research.attempt.get"]);
+        let reads_only: Vec<&str> = entries
+            .iter()
+            .filter(|e| e.name.starts_with("research.") || e.name.starts_with("result."))
+            .filter(|e| e.kind != Kind::Read)
+            .map(|e| e.name)
+            .collect();
+        assert!(
+            reads_only.is_empty(),
+            "history and results are read-only: {reads_only:?}"
         );
     }
 
@@ -2183,7 +2665,11 @@ mod tests {
         assert_eq!(of("discovery.start"), "requestId");
         assert_eq!(of("dataset.candles"), "none");
         assert_eq!(of("strategy.save"), "content");
-        assert_eq!(of("evaluation.run"), "requestId", "a host-built run is still a request");
+        assert_eq!(
+            of("evaluation.run"),
+            "requestId",
+            "a host-built run is still a request"
+        );
         assert_eq!(of("validation.get"), "none");
         let b6: Vec<&str> = entries
             .iter()

@@ -33,12 +33,12 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 
 ## Boundary rules
 
-- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, and `result.list` filters the `test` and `full` segments out in the database query.
+- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, `result.list` filters the `test` and `full` segments out in the database query, `result.get` refuses them, and research history (attempt outcomes and result documents) is read through fixed allowlists that refuse a row whole rather than filter it.
 - **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
 - **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
 - **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.
-- **B7**: `validation.get` returns a record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole record is refused.
+- **B7**: `validation.get` and `research.attempt.get` return a validation record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
 - **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
 
@@ -60,6 +60,13 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 | `validation.list` | read | Validation records (append-only Train/Validation assessments), newest first, without their documents. |
 | `validation.get` | read | One validation record with its document; refused whole if the document carries any key outside the Train/Validation allowlist (B7). |
 | `result.list` | read | Latest backtest summaries for the train and validation segments only; test and full rows are never returned. |
+| `result.get` | read | One train or validation summary with its trades; a test or full summary is refused (B1). |
+| `research.attempt.list` | read | Research attempts (one per candidate a run evaluated), newest first, with their outcome summary. |
+| `research.attempt.get` | read | One attempt with its hypothesis and immutable result document (Train/Validation summaries, trades and record); refused whole if the document carries anything outside the allowlist. |
+| `research.hypothesis.list` | read | The registered hypotheses (mechanism, applicability, failure modes, strategy identity), newest first. |
+| `campaign.list` | read | Every stored research campaign with its validated declaration and the runs started for it. |
+| `campaign.preview` | read | Validate a campaign declaration without storing it: the campaign id campaign.freeze would give and, per instrument, whether its declared snapshot resolves. |
+| `campaign.admission` | read | A campaign-bound run's admission decision and report, or null for a run that is not campaign-bound. |
 | `ownership.read` | read | The workspace ownership row (epoch, holder, heartbeat) and workspace id. |
 | `events.read` | read | One page of the committed research event ledger after a cursor (research-event-v1). |
 | `discovery.active` | read | The active discovery run's progress snapshot, or null when none is active. |
@@ -1054,6 +1061,364 @@ Example:
 
 ```bash
 alpha-factor-forge-service call result.list --data-dir ./workspace --payload '{"datasetId":1,"strategyId":2}'
+```
+
+### `result.get`
+
+One train or validation summary with its trades; a test or full summary is refused (B1). Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B1.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "summaryId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "summaryId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "object"
+    },
+    "trades": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "summary",
+    "trades"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call result.get --data-dir ./workspace --payload '{"summaryId":1}'
+```
+
+### `research.attempt.list`
+
+Research attempts (one per candidate a run evaluated), newest first, with their outcome summary. Kind: read. Idempotency: none. Errors: Validation, Busy. Boundary: B1.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "discoveryRunId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "hypothesisId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "limit": {
+      "default": 100,
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "strategyId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "attempts": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "attempts"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call research.attempt.list --data-dir ./workspace --payload '{"discoveryRunId":1}'
+```
+
+### `research.attempt.get`
+
+One attempt with its hypothesis and immutable result document (Train/Validation summaries, trades and record); refused whole if the document carries anything outside the allowlist. Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B1, B7.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "attemptId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "attemptId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "attempt": {
+      "type": "object"
+    },
+    "hypothesis": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "result": {
+      "description": "candidate-result-v1/v2, or null without an artifact.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "resultError": {
+      "description": "Why a stored artifact cannot be read (missing or altered file).",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "attempt",
+    "hypothesis",
+    "result",
+    "resultError"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call research.attempt.get --data-dir ./workspace --payload '{"attemptId":1}'
+```
+
+### `research.hypothesis.list`
+
+The registered hypotheses (mechanism, applicability, failure modes, strategy identity), newest first. Kind: read. Idempotency: none. Errors: Validation, Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "limit": {
+      "default": 100,
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "hypotheses": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "hypotheses"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call research.hypothesis.list --data-dir ./workspace --payload '{"limit":20}'
+```
+
+### `campaign.list`
+
+Every stored research campaign with its validated declaration and the runs started for it. Kind: read. Idempotency: none. Errors: Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {},
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "campaigns": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "campaigns"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call campaign.list --data-dir ./workspace --payload '{}'
+```
+
+### `campaign.preview`
+
+Validate a campaign declaration without storing it: the campaign id campaign.freeze would give and, per instrument, whether its declared snapshot resolves. Kind: read. Idempotency: none. Errors: Validation, Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "declaration": {
+      "description": "docs/research-campaign-declaration-v1.md",
+      "type": "object"
+    }
+  },
+  "required": [
+    "declaration"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "campaignId": {
+      "type": "string"
+    },
+    "instruments": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "campaignId",
+    "instruments"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"...":"see docs/research-campaign-declaration-v1.md"}}'
+```
+
+### `campaign.admission`
+
+A campaign-bound run's admission decision and report, or null for a run that is not campaign-bound. Kind: read. Idempotency: none. Errors: Validation, Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "runId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "admission": {
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "admission"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call campaign.admission --data-dir ./workspace --payload '{"runId":1}'
 ```
 
 ### `ownership.read`

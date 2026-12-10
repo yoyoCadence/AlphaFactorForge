@@ -4,7 +4,7 @@ Date: 2026-12-10
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Contract: [`docs/plans/agent-api-evaluation-v1.md`](../docs/plans/agent-api-evaluation-v1.md) (`agent-evaluation-v1`, delivered by #252)
-Status: locally verified; the delivery PR records CI and merge
+Status: resolved: delivered by #253 (merge `4b948d4`) on 2026-12-10
 
 ## Summary
 
@@ -177,4 +177,23 @@ AGENT-API-3b stays blocked on the maintainer's N1 inputs.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#253](https://github.com/yoyoCadence/AlphaFactorForge/pull/253):
+
+- head `5324fa5`, normal merge `4b948d4` on 2026-12-10, at the expected head SHA;
+- workflow 48445932556 ran all seven exact-head jobs successfully;
+- the automated Codex review of `5324fa5` completed with no findings.
+
+**Correction.** The verification above says the changed files are rustfmt-clean. That
+check piped each file into `rustfmt --check` on stdin, and in that mode rustfmt exits 0
+even when it prints a diff, so the check proved nothing. Rechecked by counting the diff
+hunks it prints:
+
+- `runtime/agent_cli.rs` had been clean before this slice and was left with formatting
+  differences;
+- `agent_evaluation.rs` was not clean either.
+
+CI does not run rustfmt, so behaviour and the CI result are unaffected. AGENT-API-6a
+reformats both files
+([handoff](2026-12-10-agent-api-6a-history-campaign-v1.md)). The other changed files
+(`service.rs`, `service_smoke.rs`, `discovery_runner/mod.rs`, `trial_ledger.rs`) were
+already not rustfmt-formatted on `main` and are left as they are.
