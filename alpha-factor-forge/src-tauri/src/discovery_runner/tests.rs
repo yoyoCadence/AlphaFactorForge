@@ -18,6 +18,7 @@ mod history;
 mod agent_cli;
 mod agent_evaluation;
 mod agent_research;
+mod agent_mcp;
 mod host;
 mod ownership;
 mod projection_controls;

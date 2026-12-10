@@ -27,6 +27,25 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 - Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.
 - `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.
 
+## MCP (stdio)
+
+```bash
+alpha-factor-forge-service mcp --data-dir ./workspace
+```
+
+The same catalog served as MCP tools (JSON-RPC 2.0, one message per line; design: [`docs/plans/agent-api-mcp-v1.md`](plans/agent-api-mcp-v1.md)). Tool names replace `.` with `_` (`dataset.import` is `dataset_import`). Commands with `requestId` idempotency take an optional `requestId` argument. A refused command is a tool result with `isError: true` carrying the same JSON document `call` prints; each tool call owns the workspace only for that call. There is no `--record-out`: `evaluation_run` returns the record in its result, and the agent writes it under `research-runs/agent/` itself. Claude Code configuration (`.mcp.json`, after building the binary; never name the server `memory`):
+
+```json
+{
+  "mcpServers": {
+    "alphafactorforge": {
+      "command": "alpha-factor-forge/src-tauri/target/debug/alpha-factor-forge-service",
+      "args": ["mcp", "--data-dir", "./workspace"]
+    }
+  }
+}
+```
+
 ## Evaluate a strategy
 
 1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so repeated evaluations of one dataset are visible only through this count.
