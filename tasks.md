@@ -6,6 +6,19 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-7 MCP stdio adapter locally verified** (2026-12-10; baseline #255 `ef323f5`; [design](docs/plans/agent-api-mcp-v1.md) M1–M13):
+  - **Command.** `alpha-factor-forge-service mcp --data-dir <ws>` serves all 32 catalog commands as MCP tools.
+    - Each `tools/call` is one `agent_cli::call`, which owns and releases the workspace, so B1–B8 hold unchanged.
+    - Tool names replace `.` with `_`. `requestId` is an optional argument for `requestId` commands, including the contract schema of `discovery_start`.
+    - Argument number tokens are kept raw.
+    - Refusals come back as `isError` results; protocol problems are JSON-RPC errors.
+    - Protocol versions: `2025-06-18`, `2025-03-26`, `2024-11-05`.
+  - **Results.**
+    - 1218 Rust tests pass (1 ignored; +3 unit tests, +1 in-process flow, +1 real-binary stdio smoke).
+    - The 6 mutants were all caught. Clippy shows only the five old warnings, and the headless build passes.
+  - **Not yet verified.** A live Claude Code or Codex session has not been run from this container; the first maintainer session using the documented `.mcp.json` is that check.
+  - **Status.** Delivery pending. [Handoff](handoffs/2026-12-10-agent-api-7-mcp-v1.md).
+
 - **AGENT-API-6b agent `report.build` locally verified** (2026-12-10; baseline #254 `f78b240`):
   - **Command.** `report.build {attemptId, segment train|validation, format json|csv}` builds one segment's report from the attempt's immutable result artifact.
     - The `agent-report-v1` JSON mirrors the desktop report: metrics plus `metricsNonFinite`, the trades, the strategy and dataset hashes, the range and the assessment.
@@ -404,8 +417,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
      [x] **AGENT-API-5** (done 2026-12-10: [#253](https://github.com/yoyoCadence/AlphaFactorForge/pull/253), head `5324fa5`/merge `4b948d4`, workflow 48445932556 ran seven exact-head jobs, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-10-agent-api-5-evaluation-v1.md)) - `evaluation.run` (single-candidate runner reuse, own-run outcome, per-dataset trial count, reproducibility record B8 with `--record-out`) plus `validation.list`/`get` (B7 allowlist) and `result.list` (B1). Records are committed under `research-runs/agent/` (N2).
   6. [ ] **AGENT-API-6** (split 2026-12-10) - research history, campaign read commands, `report.build`:
      - [x] **AGENT-API-6a** (done 2026-12-10: [#254](https://github.com/yoyoCadence/AlphaFactorForge/pull/254), head `440dea8`/merge `f78b240`, workflow 48483230947 ran seven exact-head jobs, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-10-agent-api-6a-history-campaign-v1.md)) - `research.attempt.list`/`get`, `research.hypothesis.list`, `campaign.list`/`preview`/`admission`, plus the plan's `result.get` (§3 row of slice 5, which the evaluation contract did not include), with fail-closed B1/B7 allowlists.
-     - [ ] **AGENT-API-6b** (in progress 2026-12-10, locally verified; the delivery PR records CI and merge; [handoff](handoffs/2026-12-10-agent-api-6b-report-v1.md)) - `report.build`: one segment's `agent-report-v1` JSON or trades CSV text from an attempt's immutable result artifact, without writing files (B1, B7, B8). Stored-document reads use correctly rounded numbers.
-  7. [ ] **AGENT-API-7** (= P16) - MCP stdio adapter generated from the catalog.
+     - [x] **AGENT-API-6b** (done 2026-12-10: [#255](https://github.com/yoyoCadence/AlphaFactorForge/pull/255), head `653697a`/merge `ef323f5`, workflow 48486965404 ran seven exact-head jobs, all successful; the automated Codex review could not run (usage limit), so the PR had no automated review; [handoff](handoffs/2026-12-10-agent-api-6b-report-v1.md)) - `report.build`: one segment's `agent-report-v1` JSON or trades CSV text from an attempt's immutable result artifact, without writing files (B1, B7, B8). Stored-document reads use correctly rounded numbers.
+  7. [ ] **AGENT-API-7** (= P16; in progress 2026-12-10, locally verified; the delivery PR records CI and merge; [design](docs/plans/agent-api-mcp-v1.md), [handoff](handoffs/2026-12-10-agent-api-7-mcp-v1.md)) - MCP stdio adapter generated from the catalog.
 
 - [ ] **P13c-4b-2c-5b-design-2 - Coupled original vectors and whole trial consumer joint work contract** (queued 2026-12-08 behind AGENT-API-1..7 per Q1): after verified capture delivery, refine the coupled original market+trial corpus with genuine original ledger links, then the single bounded trial consumer's joint preparation/P/P+E/W/C/A/Q/O work contract. The contract consumes `capture_original_trial_rows` with the sealed workspace graph ([capture contract §5](docs/plans/research-original-trial-registry-capture-v1.md#5-meaning-of-success-and-required-later-composition)). Documentation/data first; parent 5b-design stays open.
 

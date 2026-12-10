@@ -382,3 +382,56 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     let document: Value = serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
     assert_eq!(document["error"]["code"], "Validation");
 }
+
+/// AGENT-API-7: the real binary serves the catalog as MCP tools over stdio:
+/// one JSON-RPC message per line on stdout (nothing else), each tool call
+/// owns the workspace only for that call, and EOF on stdin ends the server.
+#[test]
+fn the_mcp_server_answers_json_rpc_over_stdio_and_exits_on_eof() {
+    let workspace = Workspace(fresh_dir("agent-mcp"));
+    let dir = workspace.0.clone();
+    let mut child = Command::new(SERVICE)
+        .env("AFF_TEST_TRIAL_REGISTRY_DIR", dir.with_extension("registry"))
+        .args(["mcp", "--data-dir"])
+        .arg(&dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn the mcp server");
+    let requests = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"system_info","arguments":{}}}"#,
+        r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"report_build","arguments":{"attemptId":1,"segment":"test"}}}"#,
+        r#"{"jsonrpc":"2.0","id":5,"method":"nope"}"#,
+    ];
+    {
+        let mut stdin = child.stdin.take().unwrap();
+        for request in requests {
+            writeln!(stdin, "{request}").unwrap();
+        }
+    } // EOF
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+    let responses: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap_or_else(|e| panic!("stdout line is not JSON-RPC ({e}): {line}")))
+        .collect();
+    let ids: Vec<i64> = responses.iter().map(|r| r["id"].as_i64().unwrap()).collect();
+    assert_eq!(ids, [1, 2, 3, 4, 5], "one response per request, none for the notification");
+    assert_eq!(responses[0]["result"]["serverInfo"]["name"], "alpha-factor-forge");
+    let tools = responses[1]["result"]["tools"].as_array().unwrap();
+    assert!(tools.iter().any(|t| t["name"] == "evaluation_run"));
+    assert!(tools.iter().all(|t| !t["name"].as_str().unwrap().contains('.')));
+    assert_eq!(responses[2]["result"]["isError"], false, "{}", responses[2]);
+    assert_eq!(responses[2]["result"]["structuredContent"]["result"]["holderKind"], "service");
+    assert_eq!(responses[3]["result"]["isError"], true, "{}", responses[3]);
+    assert_eq!(responses[3]["result"]["structuredContent"]["error"]["code"], "Validation");
+    assert_eq!(responses[4]["error"]["code"], -32601);
+    // Each call released the workspace: another owner can take it now.
+    let released = service(&["call", "ownership.read"], &dir).output().unwrap();
+    assert_eq!(released.status.code(), Some(0));
+}

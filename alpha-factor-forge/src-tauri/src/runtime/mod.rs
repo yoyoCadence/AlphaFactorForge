@@ -24,6 +24,8 @@
 mod boundary_tests;
 // AGENT-API-2: the in-process agent command line (`commands`, `call`).
 pub mod agent_cli;
+// AGENT-API-7: the MCP stdio adapter over the same catalog (`mcp`).
+pub mod mcp;
 pub mod commands;
 // P04b: the desktop's connect mode and host-mode switches.
 pub mod connect;

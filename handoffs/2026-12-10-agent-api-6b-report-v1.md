@@ -4,7 +4,7 @@ Date: 2026-12-10
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Plan: [`docs/plans/agent-api-plan-v1.md`](../docs/plans/agent-api-plan-v1.md) §3 (`report.build`: report JSON/CSV text without writing files, B1, B8), §4 (AGENT-API-6)
-Status: locally verified; the delivery PR records CI and merge
+Status: resolved: delivered by #255 (merge `ef323f5`) on 2026-12-10
 
 ## Summary
 
@@ -132,4 +132,13 @@ stays blocked on the maintainer's N1 inputs.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#255](https://github.com/yoyoCadence/AlphaFactorForge/pull/255):
+
+- head `653697a`, normal merge `ef323f5` on 2026-12-10, at the expected head SHA;
+- workflow 48486965404 ran all seven exact-head jobs successfully.
+
+The automated Codex review could not run because the reviewer's usage limit was reached,
+so the PR had **no automated review**. That is not the same as a clean review. Its
+verification rests on the local evidence above: the suite, the six mutants, and the
+regression test with its asserted premise. AGENT-API-7 records this receipt on the
+board ([handoff](2026-12-10-agent-api-7-mcp-v1.md)).

@@ -93,6 +93,7 @@ USAGE:
   alpha-factor-forge-service call     <command> [--data-dir <dir>]
                                       [--payload <json> | --payload-file <path>]
                                       [--request-id <id>] [--record-out <path>]
+  alpha-factor-forge-service mcp      [--data-dir <dir>]
   alpha-factor-forge-service --help
 
   run     Own the workspace and serve the loopback control API until stopped.
@@ -103,6 +104,8 @@ USAGE:
   call    Run one catalog command in this process: own the workspace, run
           it, wait for a started run to stop, release. One JSON document on
           stdout; exit 0 ok, 1 refused, 2 owned elsewhere, 3 schema too new.
+  mcp     Serve the same catalog as MCP tools over stdio (JSON-RPC, one
+          message per line). Each tool call owns the workspace for that call.
   fetch   Retrieve one instrument's range from its exchange, record what came
           back, and report the coverage. Owns the workspace while it runs, so
           it is refused (exit 2) while a service holds it.
@@ -148,6 +151,8 @@ pub enum Cli {
     Commands { json: bool },
     /// AGENT-API-2: run one catalog command in this process.
     Call(CallArgs),
+    /// AGENT-API-7: serve the catalog as MCP tools over stdio.
+    Mcp { data_dir: Option<PathBuf> },
     Help,
 }
 
@@ -232,6 +237,20 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
     if args.len() == 1 && args[0].as_ref() == "tiingo-status" { return Ok(Cli::TiingoStatus); }
     if args.first().is_some_and(|a| a.as_ref() == "call") {
         return parse_call_args(&args[1..]);
+    }
+    if args.first().is_some_and(|a| a.as_ref() == "mcp") {
+        let mut data_dir = None;
+        let mut rest = args[1..].iter().map(AsRef::as_ref);
+        while let Some(arg) = rest.next() {
+            match arg.split_once('=') {
+                Some(("--data-dir", value)) => data_dir = Some(PathBuf::from(value)),
+                _ if arg == "--data-dir" => {
+                    data_dir = Some(PathBuf::from(rest.next().ok_or("--data-dir needs a value")?))
+                }
+                _ => return Err(format!("unexpected argument: {arg}")),
+            }
+        }
+        return Ok(Cli::Mcp { data_dir });
     }
     if args.first().is_some_and(|a| a.as_ref() == "commands") {
         return match args.get(1).map(|a| a.as_ref()) {
@@ -676,6 +695,7 @@ pub fn main(args: Vec<String>) -> i32 {
             Ok(EXIT_OK)
         }
         Cli::Call(call) => run_call(call),
+        Cli::Mcp { data_dir } => super::mcp::serve_stdio(data_dir).map(|()| EXIT_OK).map_err(ServiceError::from),
         Cli::Run { data_dir } => resolve_data_dir(data_dir).and_then(|dir| run(&dir, RunOptions::default()).map(|()| EXIT_OK)),
         Cli::Stop { data_dir } => resolve_data_dir(data_dir).and_then(|dir| match stop(&dir, STOP_TIMEOUT)? {
             StopOutcome::Stopped => {

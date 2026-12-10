@@ -2723,6 +2723,15 @@ pub fn render_markdown() -> String {
     out.push_str("- Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.\n");
     out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n");
     out.push_str("- `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.\n\n");
+    out.push_str(
+        "## MCP (stdio)\n\n```bash\nalpha-factor-forge-service mcp --data-dir ./workspace\n```\n\n",
+    );
+    out.push_str("The same catalog served as MCP tools (JSON-RPC 2.0, one message per line; design: [`docs/plans/agent-api-mcp-v1.md`](plans/agent-api-mcp-v1.md)). ");
+    out.push_str("Tool names replace `.` with `_` (`dataset.import` is `dataset_import`). Commands with `requestId` idempotency take an optional `requestId` argument. ");
+    out.push_str("A refused command is a tool result with `isError: true` carrying the same JSON document `call` prints; each tool call owns the workspace only for that call. ");
+    out.push_str("There is no `--record-out`: `evaluation_run` returns the record in its result, and the agent writes it under `research-runs/agent/` itself. ");
+    out.push_str("Claude Code configuration (`.mcp.json`, after building the binary; never name the server `memory`):\n\n");
+    out.push_str("```json\n{\n  \"mcpServers\": {\n    \"alphafactorforge\": {\n      \"command\": \"alpha-factor-forge/src-tauri/target/debug/alpha-factor-forge-service\",\n      \"args\": [\"mcp\", \"--data-dir\", \"./workspace\"]\n    }\n  }\n}\n```\n\n");
     out.push_str("## Evaluate a strategy\n\n");
     out.push_str("1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. ");
     out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
@@ -3049,7 +3058,20 @@ mod tests {
                 record_out: Some("r/e.json".into()),
             })
         );
+        assert_eq!(parse_args(&["mcp"]).unwrap(), Cli::Mcp { data_dir: None });
+        for args in [&["mcp", "--data-dir", "ws"][..], &["mcp", "--data-dir=ws"]] {
+            assert_eq!(
+                parse_args(args).unwrap(),
+                Cli::Mcp {
+                    data_dir: Some(PathBuf::from("ws"))
+                },
+                "{args:?}"
+            );
+        }
         for bad in [
+            &["mcp", "ws"][..],
+            &["mcp", "--data-dir"],
+            &["mcp", "--payload", "{}"],
             &["call"][..],
             &["call", "a", "b"],
             &["call", "a", "--payload", "{}", "--payload-file", "f"],
