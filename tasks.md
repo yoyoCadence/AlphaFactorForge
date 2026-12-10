@@ -6,6 +6,14 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **AGENT-API-5-design agent evaluation contract frozen locally** (2026-12-09; baseline #251 `a46b258`, docs only):
+  - **Contract.** `evaluation.run` builds a frozen-default single-candidate config server-side, mirroring the desktop's `buildDiscoveryConfig`, and runs it through the existing `discovery.start`. There is no new runner or execution path.
+  - **Output.** Train/Validation evidence, gate and score, and the dataset's trial-ledger count (B4 is built in: every run registers `Variant` trials).
+  - **Record.** An `agent-evaluation-record-v1` reproducibility record with `outcomeDigest`, committed under `research-runs/agent/` (N2).
+  - **Queries.** Result and validation queries use a fail-closed key allowlist (B1/B7).
+  - **Residual risk R1.** The score's data-mining penalty stays per-run, so cross-run counts are reported but not penalized. A `SCORE-AGENT-001` design is proposed.
+  - **Status.** Delivery pending. [Contract](docs/plans/agent-api-evaluation-v1.md), [handoff](handoffs/2026-12-09-agent-api-5-design-v1.md).
+
 - **AGENT-API-4 agent strategy commands locally verified** (2026-12-09; baseline #250 `c83b367`):
   - **Commands.** `strategy.validate` checks params and DSL envelopes with the engine's own parser rules. `strategy.save` is params-only and stores agent candidates (source ai, lifecycle candidate) idempotently by content, never renaming or relabelling a person's identical row. `strategy.list`/`get` read the library.
   - **Identity.** The strategy hash is mirrored outside the frozen `identity.rs` source pin, with a parity test, and every save is re-verified by the original.
@@ -363,8 +371,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   3. [ ] **AGENT-API-3** (split 2026-12-09):
      - [x] **AGENT-API-3a** (done 2026-12-09: [#250](https://github.com/yoyoCadence/AlphaFactorForge/pull/250), head `36ce6d0`/merge `c83b367`, workflow 48211198561 ran seven exact-head jobs, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-09-agent-api-3a-datasets-v1.md)) - `dataset.import`/`list`/`splitPlan`/`candles` with boundary rule B2.
      - [ ] **AGENT-API-3b** (**blocked on maintainer input**) - market read commands and `market.fetch` for crypto and TW ETF. It needs (1) the N1 market hosts allowed in the agent environment and (2) maintainer-committed operator settings (TW ETF `corporate_actions_confirmed`, crypto listing registration), which an agent must not write itself. While blocked, AGENT-API-4 proceeds; 3b resumes as soon as the inputs exist.
-  4. [ ] **AGENT-API-4** (in progress 2026-12-09, locally verified; delivery PR records CI and merge; [handoff](handoffs/2026-12-09-agent-api-4-strategies-v1.md)) - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
-  5. [ ] **AGENT-API-5-design** then **AGENT-API-5** - `evaluation.run` (trial accounting unit, single-candidate runner reuse, reproducibility record B8) plus result/validation queries (B1/B7); reproducibility records committed to a fixed repo directory frozen in the design (N2).
+  4. [x] **AGENT-API-4** (done 2026-12-09: [#251](https://github.com/yoyoCadence/AlphaFactorForge/pull/251), head `743c4b2`/merge `a46b258`, workflow 48249599951 ran seven exact-head jobs, all successful; the automated review's rounding finding was fixed in the PR (number tokens kept under the rounded policy, with a regression test and a mutant) and resolved; [handoff](handoffs/2026-12-09-agent-api-4-strategies-v1.md)) - strategies: `strategy.validate`/`save`/`list`/`get` (params/dsl only, lifecycle candidate).
+  5. [ ] **AGENT-API-5-design** (in progress 2026-12-09, contract frozen locally, docs only; delivery PR records CI and merge; [contract](docs/plans/agent-api-evaluation-v1.md), [handoff](handoffs/2026-12-09-agent-api-5-design-v1.md)) then **AGENT-API-5** - `evaluation.run` (trial accounting unit, single-candidate runner reuse, reproducibility record B8) plus result/validation queries (B1/B7); reproducibility records committed to a fixed repo directory frozen in the design (N2).
   6. [ ] **AGENT-API-6** - research history, campaign read commands, `report.build`.
   7. [ ] **AGENT-API-7** (= P16) - MCP stdio adapter generated from the catalog.
 
