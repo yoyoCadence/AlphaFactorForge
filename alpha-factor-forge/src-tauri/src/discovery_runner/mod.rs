@@ -17,6 +17,9 @@ pub(crate) mod execution;
 mod event_contract_tests;
 #[cfg(test)]
 mod trial_projection_controls;
+/// P13c-4b-2c-5b design-2a: the coupled corpus through the original producers.
+#[cfg(test)]
+mod coupled_corpus_controls;
 #[cfg(test)]
 mod tests;
 
