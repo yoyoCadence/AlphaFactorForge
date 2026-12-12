@@ -134,8 +134,28 @@ scales with the whole registry. Its operations were audited from `verify_chain`:
 - constructions: each payload and members node is parsed once (`Nd_t`), each constructed
   identity node at most twice (`2*Ni_t`).
 
-The implementation must audit its actual clone, construction and copy sites against these
-bounds (`cfg(test)` counters are enough). With these coefficients a registry holds about
+**Guard test (maintainer decision, 2026-12-12).** The coefficients are a claim about the code,
+and the code will change. So the implementation must ship a guard test that measures the trial
+path's actual work and fails when any measured quantity exceeds what was reserved:
+
+- `cfg(test)` counters at every trial-path site, each counted where it happens, never derived
+  from the formulas: bytes hashed (W); bytes copied into a new `String`, `Vec` or `Value`,
+  including canonical writes and the `(key, event_id)` pairs (C); bytes scanned or compared,
+  including sort comparisons (A); `Value` nodes parsed, cloned or constructed (Q); output
+  bytes written (O);
+- for every corpus positive, every coherent refusal (up to its refusal stage), every lever
+  point and every boundary recipe: `measured ≤ reserved` for W, C, A, Q and O, asserted per
+  quantity, and `measured == reserved` for W, P and O, which have no slack;
+- a frozen snapshot of the measured counts per case, so any change in the actual work, up or
+  down, fails until someone updates the snapshot on purpose and the `≤` checks still hold;
+- a mutation control that repeats the payload copy site, the smallest number of extra times
+  that passes the reservation on `crypto-v3-mixed`, and must make the guard fail, so the guard
+  is shown to bite despite the coefficients' slack;
+- it runs in the normal `cargo test --locked` that CI already runs, not behind a feature or
+  an ignore flag.
+
+A change that needs more work than reserved must raise the coefficients in this contract and
+regenerate the fixture, never loosen the guard. With these coefficients a registry holds about
 4656 events before the copy ceiling (4-event batches like the coupled positive). With the
 market's coefficients it would hold about 296 (§5, `capacity`).
 
@@ -210,7 +230,7 @@ The implementation adds:
   producers for every corpus case (the coupled producer controls are the template);
 - all four positives observed, all twelve coherent refusals refused at their §2 stage, and the
   start refusal still writing nothing;
-- the §6 exact/+1 runs and the §4 audit counters;
+- the §6 exact/+1 runs and the §4 guard test with its mutation control;
 - actual-source mutants that must fail: omit trial P from the joint gate, omit any trial
   quantity from the whole reserve, filter unrelated history, skip chain or batch identity,
   select by anything but the admission `batch_id`, accept an imported origin or a non-Variant

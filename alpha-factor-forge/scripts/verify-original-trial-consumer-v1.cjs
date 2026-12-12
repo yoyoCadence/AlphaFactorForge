@@ -135,6 +135,12 @@ same(fixture.limits, LIMITS, 'limits');
 same(fixture.coefficients, { trial: TRIAL, marketComparisonOnly: MARKET }, 'coefficients');
 same(fixture.registryIdInstantiation.ids, WIDE, 'registry IDs');
 same(fixture.diagnostic, 'original_trial_invalid', 'diagnostic');
+// Guard test: every reserved quantity is guarded, at most where the model has slack, exactly where it has none.
+const guard = fixture.guardTest;
+same([...guard.atMost, ...guard.exactly].sort(), ['analysisUnits', 'cloneNodes', 'copyBytes', 'hashBytes', 'outputBytes', 'preparedBytes'], 'guarded quantities');
+same(Object.keys(guard.counters).sort(), ['analysisUnits', 'cloneNodes', 'copyBytes', 'hashBytes', 'outputBytes'], 'guard counters');
+check(guard.over.length === 4 && /must fail/.test(guard.mutationControl) && /passes the reservation/.test(guard.mutationControl)
+  && /up or down/.test(guard.snapshot) && /cargo test --locked/.test(guard.runsIn), 'guard scope');
 checks += 6;
 
 // Stage order: reserve strictly before any verifier, refusal stages in corpus link order.

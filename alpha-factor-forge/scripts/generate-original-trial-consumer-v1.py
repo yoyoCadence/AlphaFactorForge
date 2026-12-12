@@ -280,6 +280,18 @@ def main():
         'stageOrder': STAGES,
         'refusalStages': REFUSAL_STAGE,
         'diagnostic': 'original_trial_invalid',
+        'guardTest': {
+            'decision': 'maintainer 2026-12-12: audited trial coefficients plus a guard test',
+            'counters': {'hashBytes': 'bytes hashed', 'copyBytes': 'bytes copied into a new String, Vec or Value',
+                         'analysisUnits': 'bytes scanned or compared, sort comparisons included',
+                         'cloneNodes': 'Value nodes parsed, cloned or constructed', 'outputBytes': 'output bytes written'},
+            'atMost': ['copyBytes', 'analysisUnits', 'cloneNodes'],
+            'exactly': ['hashBytes', 'preparedBytes', 'outputBytes'],
+            'over': ['every positive', 'every coherent refusal up to its stage', 'every lever point', 'every boundary recipe'],
+            'snapshot': 'measured counts per case are frozen; any change up or down fails until updated on purpose with the at-most checks still holding',
+            'mutationControl': 'repeat the payload copy site the smallest number of extra times that passes the reservation on crypto-v3-mixed; the guard must fail',
+            'runsIn': 'cargo test --locked (CI), no feature or ignore flag',
+        },
         'cases': positives,
         'coherentRefusals': refusals,
         'startRefusals': [{'id': s['id'], 'note': 'the original start writes nothing, so no capture couples and the trial consumer is never reached'}

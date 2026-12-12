@@ -21,7 +21,13 @@ under the unchanged ceilings. [Contract](../docs/plans/research-original-trial-c
   explicit sort term) instead of the market's (32, 128, 4096, 8192). With the trial
   coefficients a registry holds about 4656 events before the copy ceiling; with the market's,
   about 296. The implementation must audit its actual copy, clone and construction sites
-  against these bounds. Waiting on Yoyo's confirmation before merge.
+  against these bounds. Yoyo chose these coefficients on 2026-12-12 ("1，加測試"), with a guard
+  test.
+- **Guard test.** The implementation must count the trial path's actual hash, copy, analysis,
+  construction and output work at each site, assert it never exceeds the reservation for every
+  case, lever and recipe (exactly equal for W, P and O), freeze the counts as a snapshot so any
+  drift fails, and show the guard bites with a sized mutation. It runs in CI's
+  `cargo test --locked`. It lands with the consumer code, which does not exist yet.
 - **No second payload.** Target reconstruction compares fields of the already parsed payload;
   the global `event_id_for` check plus the attempt link authenticate every byte.
 - **Boundaries.** Trial levers (unrelated batches with long `requestId`s) reach only the copy
@@ -32,7 +38,7 @@ under the unchanged ceilings. [Contract](../docs/plans/research-original-trial-c
 ## Verification
 
 - `python3 alpha-factor-forge/scripts/generate-original-trial-consumer-v1.py` reproduces the
-  same bytes: 26300 LF bytes, SHA-256 `cab3baf9…d740`.
+  same bytes: 27417 LF bytes, SHA-256 `f008c71c…e68f`.
 - `node alpha-factor-forge/scripts/verify-original-trial-consumer-v1.cjs` passes: 4 positives,
   12 refusals, 4 levers checked at five lengths each, 7 source pins at `49cb3d0`, 2 fixture
   pins and 9 wrong-model controls caught.
