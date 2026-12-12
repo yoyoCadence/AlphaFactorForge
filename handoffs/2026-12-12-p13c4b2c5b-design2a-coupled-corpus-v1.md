@@ -54,4 +54,4 @@ actual IDs and recompute everything else exactly.
 
 ## Resolution (added when acted on)
 
-<pending>
+2026-12-12: delivered by #259 (merge `f6ce913`). Producer controls found that the original campaign start refuses the v1 positives at the walk-forward preflight, so v1 is superseded for producer work by [coupled corpus v2](../docs/plans/research-original-coupled-trial-corpus-v2.md) ([handoff](2026-12-12-p13c4b2c5b-coupled-producer-controls-v2.md)).
