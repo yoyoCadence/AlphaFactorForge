@@ -185,6 +185,84 @@ No runtime, schema, fixture or script changes.
 Answer questions 1–5 from sources, then freeze design-2a: the contract, the generator,
 the independent verifier and the fixture.
 
+## Source answers to Q1–Q5 (2026-12-12, main @ `662d852`; still no freeze)
+
+1. **Q1, admission batch.**
+   - `BoundCampaign::evaluate` (`discovery_runner/mod.rs` 303–319) passes
+     `registered.batch_id` from `register_lineage_with`. That one `register_batch` call
+     registers exactly one `Variant` event per enumerated candidate (origin
+     `Request{request_id, candidate_index}`), so the admission's `batch_id` names the
+     batch holding exactly the run's lineage events.
+   - A replay of the same keys returns the existing batch. A changed payload under an
+     existing key is `idempotency_conflict`; a subset or superset is `batch_conflict`
+     (`trial_ledger.rs` 1362–1400).
+   - `bind_campaign` refuses without a trial ledger, so no campaign run exists without a
+     registration. Backfilled `Legacy` origins belong to non-campaign runs and are an
+     unsupported target kind, refused whole.
+2. **Q2, global validation.** Old `verify_chain` (`trial_ledger.rs` 1096–) works per
+   event in `seq` order:
+   - sequence continuity;
+   - `event_id_for(payload_json)`, a SHA-256 over the stored payload text;
+   - one `serde_json` parse of the payload;
+   - agreement of the `familyId`, `kind`, `effective` and `idempotencyKey` columns with
+     the payload;
+   - `next_chain(previous, event_id)`;
+   - grouping the `(key, event_id)` member under its batch.
+
+   Per batch, it parses `members_json`, recomputes `batch_id_for(family, members)`, and
+   compares the sorted stored members with the listed ones. Design-2b's global charges
+   must cover exactly these hashes, parses, clones and sorts over every event and batch
+   the capture retains.
+3. **Q3, target reconstruction.** `register_lineage_with` (`mod.rs` 2070–2125) builds
+   each event from values the prepared lineage already holds:
+
+   | Event field | Source |
+   | --- | --- |
+   | `hypothesisHash` | the hypothesis content hash |
+   | `strategyHash` | the attempt input fingerprint |
+   | `datasetHash` | the dataset content hash |
+   | `snapshotId` | the campaign's declared, resolved snapshot (`mod.rs` 684), not `unique_snapshot` |
+   | `seedsHash` | `sha256(canonical_json(fingerprint.seeds))` |
+   | `engineFingerprintHash` | `sha256(canonical_json(engine_fingerprint))` |
+   | `splitHash` | `split_hash_for(trial_split_identity(config, candidate, candle_count))` per candidate of the single prepared plan, never a second `candidate_split_hashes` enumeration |
+
+   `candle_count` stays the graph's declared historical input.
+
+   `requestId` and `idempotencyKey` (`{workspace}:request:{request_id}:candidate:{index}`)
+   are not recomputable from the graph, which captures no `request_outcomes` row.
+   **They need no new input**, because the workspace already binds them. Each attempt's
+   stored `trial_event_id` equals `event_id_for(payload)`, a hash over the whole
+   payload, `requestId` included. So recomputing the captured event's id and matching it
+   to the workspace link authenticates every payload field. What remains is consistency:
+   - one `requestId` across the batch;
+   - `workspaceId` equal to the graph's actual workspace ID;
+   - `candidateIndex` equal to the attempt's index.
+
+   Proposal for 2b: no graph extension. Capturing `request_outcomes` would only
+   authenticate the request-to-run label, which plays no part in accounting.
+4. **Q4, family.** `family_id_for(instrument_id)` is a pure function:
+   `trial-family-v1:` + SHA-256 of `canonical_text({version, instrumentId})`, after a
+   canonical-form check. It is recomputable from the graph's frozen campaign binding.
+   A campaign registration passes the declared snapshot, so a non-unique snapshot never
+   arises on the campaign path.
+5. **Q5, reuse.** These frozen corpora can be pinned by LF SHA-256 instead of copied:
+
+   | Corpus | Bytes |
+   | --- | --- |
+   | `original-trial-projections-v1.json` | 793019 |
+   | `original-trial-registry-capture-v1.json` | 107230 |
+   | `original-market-consumer-v2.json` (seed-corrected) | 1029883 |
+   | `original-warmup-consumer-v1.json` | 98725 |
+   | `source-row-graph-v1.json` | 15483 |
+   | `original-lineage-preparation-v1.json` | 11841 |
+
+   Design-2a adds only the coupled cases and their genuine links.
+
+**Consequence for the plan:** no new graph input is required. Design-2a can proceed to a
+frozen corpus (contract, independent Python generator, Node verifier and fixture). The
+`requestId` binding above becomes one of its positive and negative cases: a tampered
+`requestId` must fail the attempt-to-event link.
+
 ## Resolution (added when acted on)
 
 <pending>
