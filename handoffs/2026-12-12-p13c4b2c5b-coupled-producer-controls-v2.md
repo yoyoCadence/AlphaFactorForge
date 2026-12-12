@@ -17,11 +17,15 @@ admission, attempts and batch. [Contract](../docs/plans/research-original-couple
 
 The cfg(test) producer controls start both coupled configs through `start_campaign_for_request`
 and run all twelve refusal recipes through the original ledger, export/import and conflict
-recording. All 3 positives and 12 refusals match the corpus exactly after ID substitution.
+recording. All 4 positives and 12 refusals match the corpus exactly after ID substitution, and the
+start refusal writes nothing.
 
 ## Decisions recorded here
 
-- **Holding allowance 0.** With 7, candidate 2 needs 279 bars; the SPY listing window has 259.
+- **Holding allowance 0 for the link cases, and 7 kept where it is tested.** At 7, candidate 2
+  needs 124 outer-train bars; SPY's 259 sessions give 106. Before merging, Yoyo asked for the
+  allowance to stay covered, so `crypto-v3-holding-7` keeps 7 and is ELIGIBLE at 300 bars, and the
+  start refusal `etf-holding-7-not-eligible` keeps 7 at 259 bars and is refused before any write.
 - **A new BTCUSDT revision with a listing date.** `bind_campaign` requires the binding's
   `listedAtMs` to equal the instrument's; the frozen revision has none.
 - **Two rows the producers add.** Importing the source's genuine export adds its receipt, and the
@@ -30,11 +34,11 @@ recording. All 3 positives and 12 refusals match the corpus exactly after ID sub
 ## Verification
 
 - `python3 alpha-factor-forge/scripts/generate-original-coupled-trial-corpus-v2.py` reproduces the
-  same bytes: 314403 LF bytes, SHA-256 `64740a8d…6b19`.
+  same bytes: 359954 LF bytes, SHA-256 `7ebdbb7f…0456`.
 - `node alpha-factor-forge/scripts/verify-original-coupled-trial-corpus-v2.cjs` passes, with 17
-  source pins at `f6ce913`, 9 immutable packages and all 15 invalid-artifact controls caught.
+  source pins at `f6ce913`, 9 immutable packages and all 18 invalid-artifact controls caught.
 - `cargo test --locked --no-default-features --bin alpha-factor-forge-service coupled_corpus`
-  passes locally (2 tests; run with the service bin's `test` flag switched on locally only).
+  passes locally (3 tests; run with the service bin's `test` flag switched on locally only).
   CI runs the same module in the desktop bin's `cargo test --locked` on Windows.
 
 ## Next

@@ -34,10 +34,22 @@ setup, through the unchanged original producers:
 `{minimumTrainBars 34, foldValidationBars 4, foldCount 2}`, with `minimumTotalBars` equal to the
 dataset's bar count. Every candidate plan is `ELIGIBLE` with two folds.
 
-**Holding allowance 0.** With the frozen allowance of 7, candidate 2 (lookback 34) needs 279 bars,
-more than the 259 SPY sessions. The coupled configs set `embargo.holdingAllowanceBars` to 0.
+**Holding allowance 0 for the link cases.** With the frozen allowance of 7, candidate 2
+(lookback 34, embargo 41) needs 124 outer-train bars; 259 SPY sessions give only 106. The three
+link-check positives set `embargo.holdingAllowanceBars` to 0.
 
-Each coupled case records `configChanges` (dataset, walkForward, embargo.holdingAllowanceBars), the
+**The allowance is still exercised, both ways.**
+
+| Case | Allowance | Bars | Candidate 2 outer train | Outcome |
+| --- | ---: | ---: | --- | --- |
+| `crypto-v3-holding-7` (positive) | 7 | 300 BTCUSDT | 131 available, 124 required | `ELIGIBLE`; the start writes a real admission, attempts and batch |
+| `etf-holding-7-not-eligible` (`startRefusals`) | 7 | 259 SPY | 106 available, 124 required | `insufficient_train_history`; the preflight refuses before any write |
+
+At allowance 7 every candidate's embargo equals the frozen `expectedWarmup`, so these cases also
+check that the original embargo derivation still adds the allowance.
+
+Each coupled case records `configChanges` (dataset and walkForward, plus embargo.holdingAllowanceBars
+where it is 0), the
 rewritten `campaignDocumentJson` and its `campaignId`, and the recomputed hypotheses. Strategy and
 engine hashes are unchanged. Hypothesis (its applicability names the dataset), seeds and split
 hashes are recomputed for the new dataset.
@@ -64,6 +76,9 @@ workspaces with sibling registries:
   coverage.
 - It starts each coupled config through `start_campaign_for_request` and waits for the coordinator.
   The admission row exists; its status is a dynamic original.
+- It starts each start refusal the same way and requires the preflight error for the named
+  candidate, with every workspace table (runtime bookkeeping included) and every registry row
+  unchanged.
 - It runs every refusal recipe through `register_batch`, export/import and conflict recording.
   The only non-producer steps are the tampers a recipe names (an admission or attempt link, one
   unrelated batch). Each drops and restores exactly the append-only trigger it needs.
@@ -87,16 +102,17 @@ cd alpha-factor-forge/src-tauri && cargo test --locked coupled_corpus
 The Node verifier imports no product code. It rederives the market extension (dataset hashes,
 instrument content hash, snapshot content and IDs, coverage), the campaign IDs, hypotheses, seeds,
 `ELIGIBLE` walk-forward reports with folds, payloads, registry rows and every refusal. It also
-checks the source pins and packages. Fifteen invalid-artifact controls must be caught: the nine
+checks the source pins and packages. These invalid-artifact controls must be caught: the nine
 from v1, plus the holding allowance restored, an extension candle dropped, a snapshot ID not
-rederived, walk-forward folds dropped, the campaign listing left null, and the divergent batch
-dropped.
+rederived, walk-forward folds dropped, the campaign listing left null, the divergent batch
+dropped, the holding-7 positive relaxed to 0, the start refusal relabelled eligible, and the start
+refusal dropped. That makes eighteen.
 
 The v1 verifier's split helper re-reads its remainder bound inside the loop. That is harmless at
 v1's sizes (at most one extra bar) but wrong at 239 usable bars; the v2 verifier fixes it.
 
-Frozen artifact: 314403 LF bytes, SHA-256
-`64740a8d1e1c038328dd26f99b4514c42ca8e829c5dfbaadc1d0480b5faf6b19`.
+Frozen artifact: 359954 LF bytes, SHA-256
+`7ebdbb7f68d7c0a6c5a3c72cf766b65f3fce81aa6ce6f4689715a78f41aa0456`.
 
 ## 6. Next
 

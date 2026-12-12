@@ -51,11 +51,12 @@ fn lf_sha(text: &str) -> String {
 fn corpus() -> Value {
     assert_eq!(
         lf_sha(CORPUS),
-        "64740a8d1e1c038328dd26f99b4514c42ca8e829c5dfbaadc1d0480b5faf6b19"
+        "7ebdbb7f68d7c0a6c5a3c72cf766b65f3fce81aa6ce6f4689715a78f41aa0456"
     );
     let v = data(CORPUS);
     assert_eq!(v["version"], "original-coupled-trial-corpus-v2");
-    assert_eq!(v["cases"].as_array().unwrap().len(), 3);
+    assert_eq!(v["cases"].as_array().unwrap().len(), 4);
+    assert_eq!(v["startRefusals"].as_array().unwrap().len(), 1);
     assert_eq!(v["coherentRefusals"].as_array().unwrap().len(), 12);
     v
 }
@@ -1252,4 +1253,53 @@ fn coupled_corpus_cases_and_refusals_match_the_original_producers() {
         diffs.extend(compare(id, &ws, &reg, &p));
     }
     assert!(diffs.is_empty(), "{}", diffs.join("\n\n"));
+}
+
+/// The start refusals keep the frozen holding allowance where the verified
+/// bars cannot hold it: the original campaign start's walk-forward preflight
+/// refuses the first NOT_ELIGIBLE candidate before any write, so every
+/// workspace row (runtime bookkeeping included) and every registry row is
+/// unchanged.
+#[test]
+fn coupled_corpus_start_refusals_write_nothing() {
+    let v = corpus();
+    let refusals = v["startRefusals"].as_array().unwrap();
+    assert!(!refusals.is_empty());
+    for case in refusals {
+        assert_eq!(case["expected"], "start_refused");
+        let f = Coupled::new();
+        let declaration: Value = data(text(&case["campaignDocumentJson"]));
+        assert_eq!(
+            freeze_campaign(&declaration).unwrap().campaign_id(),
+            case["campaignId"]
+        );
+        assert_eq!(
+            sha256_hex(text(&case["configJson"]).as_bytes()),
+            case["configHash"]
+        );
+        let before = tables(&f.db().lock().unwrap());
+        let registry_before = registry_rows(f.ledger());
+        let error = f
+            .runner()
+            .start_campaign_for_request(
+                f.db().clone(),
+                Arc::new(NullSink),
+                data(text(&case["configJson"])),
+                &CampaignStart {
+                    declaration,
+                    instrument_id: text(&case["instrumentId"]).into(),
+                },
+                Some(text(&case["requestId"])),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{}: the original start accepted it", case["id"]))
+            .to_string();
+        assert!(
+            error.contains(text(&case["expectedError"])),
+            "{}: {error}",
+            case["id"]
+        );
+        assert_eq!(tables(&f.db().lock().unwrap()), before, "{}", case["id"]);
+        assert_eq!(registry_rows(f.ledger()), registry_before, "{}", case["id"]);
+    }
 }

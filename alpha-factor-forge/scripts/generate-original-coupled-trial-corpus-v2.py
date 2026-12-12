@@ -47,6 +47,8 @@ SOURCE_FILES = [SOURCE + 'src/' + p for p in [
 # One walk-forward policy for both coupled configs and their campaign samplePolicy.
 POLICY = {'foldCount': 2, 'foldValidationBars': 4, 'minimumTrainBars': 34}
 HOLDING = 0
+# The frozen market configs' holding allowance; one positive and one start refusal keep it.
+FROZEN_HOLDING = 7
 RATIONALE = 'Synthetic coupled-corpus walk-forward consistency only; not numerical execution, sample sufficiency or source admission.'
 CANDLE = {'open': 100, 'high': 101, 'low': 99, 'close': 100.5, 'volume': 10}
 FIELD_MAPPING = 'ohlcv(timestamp:i64-ms,open:f64,high:f64,low:f64,close:f64,volume:f64)-v1'
@@ -359,7 +361,7 @@ def main():
     extension = market_extension(read('original-market-source-projections-v1.json'), read('original-market-registry-projections-v1.json'))
     named = lambda values, identifier: next(v for v in values if v['id'] == identifier)
 
-    def coupled(identifier, market_id, projection_id, request, extension_id):
+    def coupled(identifier, market_id, projection_id, request, extension_id, holding=HOLDING, refused=False):
         m = named(market['cases'], market_id)
         f = m['family']
         dataset = named(extension['datasets'], extension_id)
@@ -380,7 +382,8 @@ def main():
         config = copy.deepcopy(json.loads(f['configJson']))
         config['dataset'] = {'contentHash': meta['datasetHash'], 'id': dataset['rowId']}
         config['walkForward'] = dict(POLICY)
-        config['embargo']['holdingAllowanceBars'] = HOLDING
+        assert config['embargo']['holdingAllowanceBars'] == FROZEN_HOLDING
+        config['embargo']['holdingAllowanceBars'] = holding
         raw = compact(config)
         p = named(projections['cases'], projection_id)
         family_key, family_id = family(binding['instrumentId'])
@@ -400,11 +403,17 @@ def main():
             hypothesis = hypotheses[lineage['baseId']]
             assert event['hypothesisHash'] == hypothesis['old']
             lookback = f['expectedWarmup'][index]['maxSignalLookbackBars']
-            derivation = {'maxSignalLookbackBars': lookback, 'holdingAllowanceBars': HOLDING, 'embargoBars': lookback + HOLDING}
+            derivation = {'maxSignalLookbackBars': lookback, 'holdingAllowanceBars': holding, 'embargoBars': lookback + holding}
+            if holding == FROZEN_HOLDING:
+                assert derivation == f['expectedWarmup'][index]
             document = identity(config, derivation, bars)
             wrapped = compact({'version': 'trial-split-v1', 'identity': document})
             report = candidate_report(config, derivation, bars)
-            assert report['status'] == 'ok' and report['report']['status'] == 'ELIGIBLE', (identifier, index, report)
+            assert report['status'] == 'ok', (identifier, index, report)
+            if refused:
+                candidates.append({'index': index, 'derivation': derivation, 'candidateWalkForwardReport': report})
+                continue
+            assert report['report']['status'] == 'ELIGIBLE', (identifier, index, report)
             assert report['report'] == walk_report(bars, derivation['embargoBars'], {k: POLICY[k] for k in POLICY})
             seed = seeds(config['rootSeed'], meta['datasetHash'], event['strategyHash'])
             hashes = {'hypothesisHash': hypothesis['contentHash'], 'strategyHash': event['strategyHash'],
@@ -418,6 +427,19 @@ def main():
                                'candidateWalkForwardReport': report,
                                'payloadHashesFromProjection': ['strategyHash', 'engineFingerprintHash']})
             events.append(payload(family_id, 'variant', EXAMPLE['workspaceId'], request, index, hashes))
+        changes = ['dataset', 'walkForward'] + ([] if holding == FROZEN_HOLDING else ['embargo.holdingAllowanceBars'])
+        if refused:
+            # The original start's preflight walks candidates in index order and
+            # refuses at the first NOT_ELIGIBLE plan, before any write.
+            failing = [c['index'] for c in candidates if c['candidateWalkForwardReport']['report']['status'] != 'ELIGIBLE']
+            assert failing
+            return {'id': identifier, 'expected': 'start_refused', 'marketCase': market_id, 'marketExtension': extension_id,
+                    'requestId': request, 'verifiedBarCount': bars, 'holdingAllowanceBars': holding,
+                    'configJson': raw, 'configHash': sha(raw), 'configChanges': changes,
+                    'campaignDocumentJson': compact(campaign), 'campaignId': campaign_id(campaign),
+                    'instrumentId': binding['instrumentId'], 'candidates': candidates, 'firstRefusedCandidate': failing[0],
+                    'expectedError': f"candidate {failing[0]} walk-forward preflight: walk-forward plan is NOT_ELIGIBLE for this candidate",
+                    'writes': 'none: no discovery run, admission, attempt, runtime or trial row; every workspace and registry row is unchanged'}
         registry = {'localRegistryId': EXAMPLE['localRegistryId'], 'families': [], 'batches': [], 'events': [],
                     'receipts': [], 'familyConflicts': [], 'registryConflicts': []}
         batch_id, ids = register(registry, family_id, family_key, events, EXAMPLE['localRegistryId'])
@@ -432,7 +454,7 @@ def main():
                 'projectionCaseSha256': sha(compact(p)), 'marketExtension': extension_id, 'requestId': request,
                 'verifiedBarCount': bars,
                 'barCountSource': 'the market-extension dataset candleCount; equals resolved.bar_count, the VerifiedDataset count bind_campaign requires and samplePolicy.minimumTotalBars',
-                'configJson': raw, 'configHash': sha(raw), 'configChanges': ['dataset', 'walkForward', 'embargo.holdingAllowanceBars'],
+                'configJson': raw, 'configHash': sha(raw), 'configChanges': changes,
                 'campaignDocumentJson': campaign_raw, 'campaignId': campaign_id(campaign),
                 'hypotheses': [{'baseId': k, **{x: v[x] for x in ['contentJson', 'contentHash']}} for k, v in hypotheses.items()],
                 'market': {'instrumentId': binding['instrumentId'], 'familyId': family_id, 'familyKeyJson': family_key,
@@ -458,6 +480,14 @@ def main():
     history.update(id='crypto-v3-with-unrelated-history',
                    unrelatedHistory='complete original twelve-event mixed variant/diagnostic batch from another workspace and request, registered after the target; retained, never filtered')
     positives.append(history)
+    # The holding allowance is exercised, not only removed: BTCUSDT's 300 bars
+    # fit the frozen allowance 7 (candidate 2 needs 124 of 131 outer-train bars),
+    # while SPY's 259 sessions do not (candidate 2 needs 124 of 106).
+    positives.append(coupled('crypto-v3-holding-7', 'new-revision-mixed', 'v3-mixed-insufficient-outer',
+                             'coupled-crypto-v3-holding-7', 'crypto-long', holding=FROZEN_HOLDING))
+    start_refusals = [coupled('etf-holding-7-not-eligible', 'etf-declared-references', 'etf-declared-family',
+                              'coupled-etf-holding-7', 'etf-long', holding=FROZEN_HOLDING, refused=True)]
+    assert start_refusals[0]['firstRefusedCandidate'] == 2
     for case in positives:
         assert link_check(case) == 'linked', case['id']
 
@@ -598,16 +628,16 @@ def main():
         'exampleInstantiation': {**EXAMPLE, 'rule': 'workspaceId is the actual app_settings workspace_id (32 hex); otherRegistryId is the third registry a divergence recipe imports from; registry IDs, chain values, timestamps and receipt counts are dynamic originals. Producer controls substitute the actual IDs and recompute every payload, event, member, batch and chain value with the same framing; any other difference is a failure.'},
         'sourcePins': [{'path': p, 'lfSha256': sha(subprocess.check_output(['git', 'show', BASELINE + ':' + p], cwd=ROOT).replace(b'\r\n', b'\n'))} for p in SOURCE_FILES],
         'sourceFixtures': [{'path': p, 'lfSha256': sha((FOLDER / p).read_text(encoding='utf-8-sig'))} for p in PACKAGES],
-        'campaignConfigFinding': 'Each coupled config changes only dataset (the market-extension row and hash), walkForward (one policy equal to the campaign samplePolicy) and embargo.holdingAllowanceBars (0). The original start preflight requires every candidate plan ELIGIBLE with minimumTrainBars at least the candidate signal lookback (34 at most here); the SPY listing window holds 259 sessions, and with holdingAllowanceBars 7 candidate 2 would need 279 bars, so the allowance is 0. Strategy and engine hashes are unchanged; hypothesis, seeds and split hashes are recomputed for the new dataset.',
+        'campaignConfigFinding': 'Each coupled config changes only dataset (the market-extension row and hash), walkForward (one policy equal to the campaign samplePolicy) and embargo.holdingAllowanceBars (0). The original start preflight requires every candidate plan ELIGIBLE with minimumTrainBars at least the candidate signal lookback (34 at most here); the SPY listing window holds 259 sessions, and with holdingAllowanceBars 7 candidate 2 (embargo 41) needs 124 outer-train bars, which takes at least 288 bars, so those configs set the allowance to 0. The allowance is still exercised: crypto-v3-holding-7 keeps the frozen 7 and is ELIGIBLE at 300 bars, and the start refusal etf-holding-7-not-eligible keeps 7 at 259 bars, where the preflight refuses candidate 2 before any write. Strategy and engine hashes are unchanged; hypothesis, seeds and split hashes are recomputed for the new dataset.',
         'walkForwardPolicy': POLICY, 'holdingAllowanceBars': HOLDING, 'marketExtension': extension,
-        'linkCheckOrder': CHECKS, 'cases': positives, 'coherentRefusals': refusals,
+        'linkCheckOrder': CHECKS, 'cases': positives, 'coherentRefusals': refusals, 'startRefusals': start_refusals,
         'notAuthored': ['actual workspace and registry IDs, chain values and timestamps', 'admission status and report_json',
                         'batch receipt counts (audit only)', 'conflict detail_json beyond the recipe', 'joint P/P+E/W/C/A/Q/O work (design-2b)',
                         'AdmissionCount', 'VerifiedDataset', 'RegisteredSource', 'current owner or final fence']}
     target = FOLDER / 'original-coupled-trial-corpus-v2.json'
     target.write_text(json.dumps(out, indent=2, ensure_ascii=False, allow_nan=False) + '\n', encoding='utf-8', newline='\n')
     print(target.name, target.stat().st_size, 'LF bytes SHA256', sha(target.read_bytes()))
-    print('positive', len(positives), 'coherent refusals', len(refusals), 'source pins', len(SOURCE_FILES), 'packages', len(PACKAGES))
+    print('positive', len(positives), 'coherent refusals', len(refusals), 'start refusals', len(start_refusals), 'source pins', len(SOURCE_FILES), 'packages', len(PACKAGES))
 
 
 if __name__ == '__main__':

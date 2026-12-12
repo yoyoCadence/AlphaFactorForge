@@ -18,7 +18,7 @@ const HASHES=['hypothesisHash','strategyHash','datasetHash','snapshotId','splitH
 const SOURCES=['discovery_runner/mod.rs','discovery_runner/execution.rs','research/trial_ledger.rs','research/trial_ledger_workspace.rs','research/trial_ledger_transfer.rs','research/history.rs','research/campaign_admission.rs','db/discovery.rs','db/runtime_ledger.rs','research/confirmation_inputs/source_rows.rs','research/confirmation_inputs/source_rows/graph/rows.rs','research/trial_ledger_capture.rs','identity.rs','market/snapshot.rs','discovery_core/market_foundation.rs','discovery_core/walk_forward.rs','discovery_core/campaign.rs'].map(p=>'alpha-factor-forge/src-tauri/src/'+p);
 const PACKAGES=['original-coupled-trial-corpus-v1.json','original-market-source-projections-v1.json','original-market-registry-projections-v1.json','original-trial-projections-v1.json','original-trial-registry-capture-v1.json','original-market-consumer-v2.json','original-warmup-consumer-v1.json','source-row-graph-v1.json','original-lineage-preparation-v1.json'];
 const realBits=n=>{const b=Buffer.alloc(8);b.writeDoubleBE(n);return b.toString('hex');};
-const POLICY={foldCount:2,foldValidationBars:4,minimumTrainBars:34},HOLDING=0,CRYPTO_BARS=300,CRYPTO_LISTED_FROM=1704067200000,ETF_AS_OF=1735689600000;
+const POLICY={foldCount:2,foldValidationBars:4,minimumTrainBars:34},HOLDING=0,FROZEN_HOLDING=7,CRYPTO_BARS=300,CRYPTO_LISTED_FROM=1704067200000,ETF_AS_OF=1735689600000;
 const RATIONALE='Synthetic coupled-corpus walk-forward consistency only; not numerical execution, sample sufficiency or source admission.';
 const CANDLE={open:100,high:101,low:99,close:100.5,volume:10},MS={'1h':3600000,'1d':86400000};
 const u32=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b;},i64=n=>{const b=Buffer.alloc(8);b.writeBigInt64BE(BigInt(n));return b;};
@@ -125,7 +125,7 @@ function check({registry:g,workspace:w,market:m}){
 }
 
 function verify(v,{pins=true}={}){
- keys(v,['version','baseline','supersedes','scope','exampleInstantiation','sourcePins','sourceFixtures','campaignConfigFinding','walkForwardPolicy','holdingAllowanceBars','marketExtension','linkCheckOrder','cases','coherentRefusals','notAuthored']);
+ keys(v,['version','baseline','supersedes','scope','exampleInstantiation','sourcePins','sourceFixtures','campaignConfigFinding','walkForwardPolicy','holdingAllowanceBars','marketExtension','linkCheckOrder','cases','coherentRefusals','startRefusals','notAuthored']);
  assert.equal(v.version,'original-coupled-trial-corpus-v2');assert.equal(v.baseline,baseline);assert.deepEqual(v.linkCheckOrder,CHECKS);
  assert.equal(v.supersedes.path,'original-coupled-trial-corpus-v1.json');
  assert.deepEqual(v.walkForwardPolicy,POLICY);assert.equal(v.holdingAllowanceBars,HOLDING);
@@ -133,14 +133,14 @@ function verify(v,{pins=true}={}){
  const projections=read('original-trial-projections-v1.json'),market=read('original-market-consumer-v2.json');
  const ext=extension(read('original-market-source-projections-v1.json'),read('original-market-registry-projections-v1.json'));
  assert.deepEqual(v.marketExtension,ext,'market extension');
- function coupled(id,marketId,projectionId,request,extId){
+ function coupled(id,marketId,projectionId,request,extId,holding=HOLDING,refused=false){
   const f=named(market.cases,marketId).family,campaign=JSON.parse(f.campaignDocumentJson),b=campaign.instruments[0];
   assert.equal(campaignId(campaign),f.campaignId,'original campaign ID framing');assert.equal(campaign.instruments.length,1);
   const ds=named(ext.datasets,extId),snap=named(ext.snapshots,extId),meta=ds.metadata,bars=meta.candleCount;assert.equal(b.interval,meta.interval);
   if(b.instrumentId==='crypto:binance:BTCUSDT')b.listedAtMs=CRYPTO_LISTED_FROM;assert(b.listedAtMs<=meta.startTime);
   Object.assign(b,{datasetHash:meta.datasetHash,fromMs:meta.startTime,toMs:meta.endTime,snapshotId:snap.expected.snapshotId,samplePolicy:{...POLICY,minimumTotalBars:bars,rationale:RATIONALE}});
   assert((b.toMs-b.fromMs)/MS[b.interval]+1>=bars);
-  const config=JSON.parse(f.configJson);config.dataset={contentHash:meta.datasetHash,id:ds.rowId};config.walkForward={...POLICY};config.embargo.holdingAllowanceBars=HOLDING;
+  const config=JSON.parse(f.configJson);config.dataset={contentHash:meta.datasetHash,id:ds.rowId};config.walkForward={...POLICY};assert.equal(config.embargo.holdingAllowanceBars,FROZEN_HOLDING);config.embargo.holdingAllowanceBars=holding;
   const p=named(projections.cases,projectionId),[familyKey,familyId]=familyOf(b.instrumentId);assert.equal(p.expectedBatch.familyId,familyId);
   const hyp=new Map();
   for(const h of f.hypotheses){const c=JSON.parse(h.contentJson);assert.equal(sha(h.contentJson),h.contentHash);Object.assign(c.applicability,{datasetHash:meta.datasetHash,datasetId:ds.rowId});hyp.set(h.baseId,{old:h.contentHash,contentJson:json(c),contentHash:sha(json(c))});}
@@ -150,8 +150,11 @@ function verify(v,{pins=true}={}){
    const lin=f.expectedLineage.candidates[index];assert.equal(lin.index,index);assert.equal(lin.strategyHash,e.strategyHash);
    const hy=hyp.get(lin.baseId);assert.equal(e.hypothesisHash,hy.old);
    const lookback=f.expectedWarmup[index].maxSignalLookbackBars;assert(POLICY.minimumTrainBars>=lookback,'candidate lookback');
-   const derivation={maxSignalLookbackBars:lookback,holdingAllowanceBars:HOLDING,embargoBars:lookback+HOLDING};
-   const doc=identity(config,derivation,bars),report=walk(bars,derivation.embargoBars,POLICY);assert.equal(report.status,'ELIGIBLE',id+' '+index);
+   const derivation={maxSignalLookbackBars:lookback,holdingAllowanceBars:holding,embargoBars:lookback+holding};
+   if(holding===FROZEN_HOLDING)assert.deepEqual(derivation,f.expectedWarmup[index]);
+   const doc=identity(config,derivation,bars),report=walk(bars,derivation.embargoBars,POLICY);
+   if(refused){candidates.push({index,derivation,candidateWalkForwardReport:{status:'ok',report}});return;}
+   assert.equal(report.status,'ELIGIBLE',id+' '+index);
    const seed=seedOf(config.rootSeed,meta.datasetHash,e.strategyHash);
    const h={hypothesisHash:hy.contentHash,strategyHash:e.strategyHash,datasetHash:meta.datasetHash,snapshotId:b.snapshotId,splitHash:'trial-split-v1:'+sha(json({version:'trial-split-v1',identity:doc})),
     seedsHash:sha(json(seed)),engineFingerprintHash:e.engineFingerprintHash,benchmarkId:null,benchmarkParamsHash:null,reproductionOf:null};
@@ -159,10 +162,17 @@ function verify(v,{pins=true}={}){
     candidateWalkForwardReport:{status:'ok',report},payloadHashesFromProjection:['strategyHash','engineFingerprintHash']});
    events.push(payload(familyId,'variant',EX.workspaceId,request,index,h));
   });
+  const changes=['dataset','walkForward',...(holding===FROZEN_HOLDING?[]:['embargo.holdingAllowanceBars'])];
+  if(refused){const failing=candidates.filter(c=>c.candidateWalkForwardReport.report.status!=='ELIGIBLE').map(c=>c.index);assert(failing.length);
+   return {id,expected:'start_refused',marketCase:marketId,marketExtension:extId,requestId:request,verifiedBarCount:bars,holdingAllowanceBars:holding,
+    configJson:json(config),configHash:sha(json(config)),configChanges:changes,campaignDocumentJson:json(campaign),campaignId:campaignId(campaign),
+    instrumentId:b.instrumentId,candidates,firstRefusedCandidate:failing[0],
+    expectedError:`candidate ${failing[0]} walk-forward preflight: walk-forward plan is NOT_ELIGIBLE for this candidate`,
+    writes:'none: no discovery run, admission, attempt, runtime or trial row; every workspace and registry row is unchanged'};}
   const registry=emptyRegistry(),[batch,ids]=register(registry,familyId,familyKey,events,EX.localRegistryId),cid=campaignId(campaign);
   return {id,expected:'linked',marketCase:marketId,projectionCase:projectionId,projectionCaseSha256:sha(json(p)),marketExtension:extId,requestId:request,verifiedBarCount:bars,
    barCountSource:'the market-extension dataset candleCount; equals resolved.bar_count, the VerifiedDataset count bind_campaign requires and samplePolicy.minimumTotalBars',
-   configJson:json(config),configHash:sha(json(config)),configChanges:['dataset','walkForward','embargo.holdingAllowanceBars'],campaignDocumentJson:json(campaign),campaignId:cid,
+   configJson:json(config),configHash:sha(json(config)),configChanges:changes,campaignDocumentJson:json(campaign),campaignId:cid,
    hypotheses:[...hyp].map(([baseId,x])=>({baseId,contentJson:x.contentJson,contentHash:x.contentHash})),
    market:{instrumentId:b.instrumentId,familyId,familyKeyJson:familyKey,snapshotId:b.snapshotId,datasetHash:b.datasetHash},candidates,
    workspace:{workspaceId:EX.workspaceId,admission:{discovery_run_id:EX.runId,campaign_id:cid,instrument_id:b.instrumentId,batch_id:batch,fee_pct:{realBits:realBits(config.benchmarkCosts.feePct)},slip_pct:{realBits:realBits(config.benchmarkCosts.slipPct)}},
@@ -174,8 +184,15 @@ function verify(v,{pins=true}={}){
  const history=clone(crypto_);history.id='crypto-v3-with-unrelated-history';
  register(history.registry,null,null,unrelated.events.map(e=>payload(null,e.kind,unrelated.workspaceId,e.origin.requestId,e.origin.candidateIndex,e)),EX.localRegistryId);
  history.unrelatedHistory='complete original twelve-event mixed variant/diagnostic batch from another workspace and request, registered after the target; retained, never filtered';
- const positives=[crypto_,etf,history];
- assert.equal(v.cases.length,3);
+ const holding7=coupled('crypto-v3-holding-7','new-revision-mixed','v3-mixed-insufficient-outer','coupled-crypto-v3-holding-7','crypto-long',FROZEN_HOLDING);
+ const positives=[crypto_,etf,history,holding7];
+ assert.equal(v.cases.length,4);
+ // The holding allowance is exercised both ways: ELIGIBLE at 300 BTCUSDT bars, refused at 259 SPY sessions.
+ const startRefusals=[coupled('etf-holding-7-not-eligible','etf-declared-references','etf-declared-family','coupled-etf-holding-7','etf-long',FROZEN_HOLDING,true)];
+ assert.deepEqual(v.startRefusals,startRefusals,'start refusals');
+ const r0=startRefusals[0];assert.equal(r0.firstRefusedCandidate,2);
+ const c2=r0.candidates[2].candidateWalkForwardReport.report;assert.deepEqual([c2.availableTrainBars,c2.requiredTrainBars,c2.reasons],[106,124,['insufficient_train_history']]);
+ const h2=holding7.candidates[2].candidateWalkForwardReport.report;assert.deepEqual([h2.availableTrainBars,h2.requiredTrainBars,h2.status],[131,124,'ELIGIBLE']);
  positives.forEach((c,i)=>{assert.deepEqual(v.cases[i],c,c.id);assert.equal(check(v.cases[i]),'linked',c.id);});
  assert.equal(history.registry.events.length,16);assert.equal(new Set(history.registry.events.map(e=>e.kind)).size,2);
  // Coherent refusals, re-authored from their recipes.
@@ -236,7 +253,10 @@ const controls=[
  ['snapshot ID not rederived',x=>{x.marketExtension.snapshots[0].expected.snapshotId='0'.repeat(64);}],
  ['walk-forward folds dropped',x=>{x.cases[0].candidates[2].candidateWalkForwardReport.report.folds=[];}],
  ['campaign listing left null',x=>{const d=JSON.parse(x.cases[0].campaignDocumentJson);d.instruments[0].listedAtMs=null;x.cases[0].campaignDocumentJson=JSON.stringify(sorted(d));}],
+ ['holding-7 positive relaxed to 0',x=>{const c=JSON.parse(x.cases[3].configJson);c.embargo.holdingAllowanceBars=0;x.cases[3].configJson=JSON.stringify(sorted(c));}],
+ ['start refusal relabelled eligible',x=>{x.startRefusals[0].candidates[2].candidateWalkForwardReport.report.status='ELIGIBLE';}],
+ ['start refusal dropped',x=>{x.startRefusals=[];}],
  ['divergent batch dropped',x=>{const r=x.coherentRefusals.find(y=>y.id==='origin-divergence').registry;r.batches.pop();r.receipts.pop();}],
 ];
 for(const [name,mutate] of controls){const x=clone(v);mutate(x);assert.throws(()=>verify(x,{pins:false}),undefined,'control not caught: '+name);}
-console.log(`PASS independent Node: ${v.cases.length} coupled positives (market extension ${v.marketExtension.datasets.map(d=>d.metadata.candleCount).join('/')} bars, every candidate walk-forward ELIGIBLE), ${v.coherentRefusals.length} coherent refusals over ${CHECKS.length} link checks, ${v.sourcePins.length} source pins/${v.sourceFixtures.length} immutable packages; ${controls.length} invalid-artifact controls caught; ${Buffer.byteLength(raw)} LF bytes SHA256 ${sha(raw)}`);
+console.log(`PASS independent Node: ${v.cases.length} coupled positives (market extension ${v.marketExtension.datasets.map(d=>d.metadata.candleCount).join('/')} bars, every candidate walk-forward ELIGIBLE, one at holding allowance 7), ${v.startRefusals.length} start refusal (holding 7 at 259 bars), ${v.coherentRefusals.length} coherent refusals over ${CHECKS.length} link checks, ${v.sourcePins.length} source pins/${v.sourceFixtures.length} immutable packages; ${controls.length} invalid-artifact controls caught; ${Buffer.byteLength(raw)} LF bytes SHA256 ${sha(raw)}`);

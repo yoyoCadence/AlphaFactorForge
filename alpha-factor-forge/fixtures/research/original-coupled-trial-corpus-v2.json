@@ -122,7 +122,7 @@
       "lfSha256": "06d50aa1bf487663865608bbc4193c2824be85d74f3ec18293e69aeaa175674a"
     }
   ],
-  "campaignConfigFinding": "Each coupled config changes only dataset (the market-extension row and hash), walkForward (one policy equal to the campaign samplePolicy) and embargo.holdingAllowanceBars (0). The original start preflight requires every candidate plan ELIGIBLE with minimumTrainBars at least the candidate signal lookback (34 at most here); the SPY listing window holds 259 sessions, and with holdingAllowanceBars 7 candidate 2 would need 279 bars, so the allowance is 0. Strategy and engine hashes are unchanged; hypothesis, seeds and split hashes are recomputed for the new dataset.",
+  "campaignConfigFinding": "Each coupled config changes only dataset (the market-extension row and hash), walkForward (one policy equal to the campaign samplePolicy) and embargo.holdingAllowanceBars (0). The original start preflight requires every candidate plan ELIGIBLE with minimumTrainBars at least the candidate signal lookback (34 at most here); the SPY listing window holds 259 sessions, and with holdingAllowanceBars 7 candidate 2 (embargo 41) needs 124 outer-train bars, which takes at least 288 bars, so those configs set the allowance to 0. The allowance is still exercised: crypto-v3-holding-7 keeps the frozen 7 and is ELIGIBLE at 300 bars, and the start refusal etf-holding-7-not-eligible keeps 7 at 259 bars, where the preflight refuses candidate 2 before any write. Strategy and engine hashes are unchanged; hypothesis, seeds and split hashes are recomputed for the new dataset.",
   "walkForwardPolicy": {
     "foldCount": 2,
     "foldValidationBars": 4,
@@ -2359,6 +2359,471 @@
         "registryConflicts": []
       },
       "unrelatedHistory": "complete original twelve-event mixed variant/diagnostic batch from another workspace and request, registered after the target; retained, never filtered"
+    },
+    {
+      "id": "crypto-v3-holding-7",
+      "expected": "linked",
+      "marketCase": "new-revision-mixed",
+      "projectionCase": "v3-mixed-insufficient-outer",
+      "projectionCaseSha256": "246b9985d019f834a4697125f29ff949d523bd7f425188d6a79de0e97f65335c",
+      "marketExtension": "crypto-long",
+      "requestId": "coupled-crypto-v3-holding-7",
+      "verifiedBarCount": 300,
+      "barCountSource": "the market-extension dataset candleCount; equals resolved.bar_count, the VerifiedDataset count bind_campaign requires and samplePolicy.minimumTotalBars",
+      "configJson": "{\"bases\":[{\"axes\":[],\"id\":\"dsl-cross\",\"presetVersion\":\"discovery-dsl-preset-v1\",\"strategy\":{\"direction\":\"long\",\"dsl\":{\"entry\":{\"args\":[{\"ind\":\"SMA\",\"len\":\"$fast\",\"src\":\"CLOSE\"},{\"ind\":\"SMA\",\"len\":\"$slow\",\"src\":\"CLOSE\"}],\"op\":\"CROSS_UP\"},\"exit\":{\"args\":[{\"ind\":\"SMA\",\"len\":\"$fast\",\"src\":\"CLOSE\"},{\"ind\":\"SMA\",\"len\":\"$slow\",\"src\":\"CLOSE\"}],\"op\":\"CROSS_DOWN\"},\"name\":\"Fixed SMA cross\",\"params\":{\"fast\":2,\"slow\":3},\"version\":\"strategy-dsl-v1\"},\"feePct\":0.05,\"fillMode\":\"nextOpen\",\"mode\":\"dsl\",\"sizePct\":100,\"slPct\":2,\"slipPct\":0.02,\"tpPct\":4}},{\"axes\":[{\"key\":\"slowMA\",\"max\":33,\"min\":9,\"step\":12}],\"id\":\"varied-slow\",\"presetVersion\":\"discovery-preset-v1\",\"strategy\":{\"bbMult\":2,\"bbPeriod\":20,\"direction\":\"long\",\"emaPeriod\":50,\"entryCode\":\"crossUp(macd, macdSignal)\",\"entryRules\":[{\"l\":\"maFast\",\"op\":\"crossUp\",\"r\":\"maSlow\"}],\"entrySig\":\"maCrossUp\",\"exitCode\":\"crossDown(macd, macdSignal)\",\"exitRules\":[{\"l\":\"maFast\",\"op\":\"crossDown\",\"r\":\"maSlow\"}],\"exitSig\":\"maCrossDown\",\"fastMA\":5,\"feePct\":0.05,\"fillMode\":\"close\",\"macdFast\":12,\"macdSignal\":9,\"macdSlow\":26,\"mode\":\"params\",\"rsiBuy\":30,\"rsiPeriod\":14,\"rsiSell\":70,\"sizePct\":100,\"slPct\":0,\"slipPct\":0.02,\"slowMA\":21,\"tpPct\":0}}],\"benchmarkCosts\":{\"feePct\":0.05,\"slipPct\":0.02},\"caps\":{\"candidates\":256},\"contracts\":{\"backtest\":\"backtest-execution-v1\",\"benchmarks\":\"benchmark-suite-v1\",\"datasetHash\":\"dataset-content-v2\",\"embargo\":\"embargo-derivation-v1\",\"enumeration\":\"discovery-enumeration-v2\",\"gate\":\"gate-v1\",\"metrics\":\"metrics-v2\",\"randomEntry\":\"random-entry-v1\",\"score\":\"score-v1\",\"seed\":\"seed-v1\",\"split\":\"validation-split-v1\",\"strategyDsl\":\"strategy-dsl-v1\",\"strategyHash\":\"strategy-v2\",\"walkForward\":\"research-walk-forward-v1\",\"walkForwardEvidence\":\"walk-forward-evidence-v1\"},\"dataset\":{\"contentHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"id\":3},\"embargo\":{\"holdingAllowanceBars\":7},\"envelopeVersion\":\"discovery-config-v3\",\"execution\":{\"startEquity\":10000},\"gateConfig\":{\"maxDrawdown\":0.35,\"maxMonthlyContribution\":0.4,\"maxSingleTradeContribution\":0.25,\"minAvgTradeReturn\":0,\"minRandomEntryPercentile\":95,\"minRollingPositiveRatio\":0.55,\"minTrades\":30,\"rollingWindowBars\":30},\"maxConcurrency\":null,\"randomEntry\":{\"runs\":200},\"rootSeed\":20260726,\"scoreConfig\":{\"caps\":{\"cagr\":1,\"calmar\":5,\"complexityUnits\":40,\"consistencySigmaScale\":10,\"dataMiningLog10\":4,\"profitFactor\":3,\"sortino\":5,\"turnover\":0.1},\"weights\":{\"cagr\":1,\"calmar\":1,\"complexity\":0.5,\"consistency\":1,\"dataMining\":1,\"profitFactor\":1,\"regime\":0,\"sortino\":1,\"turnover\":0.5}},\"walkForward\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34}}",
+      "configHash": "2248c50d890718e1d57808fe81438b2f979c70c6e57f7064f7f20fa131c6a848",
+      "configChanges": [
+        "dataset",
+        "walkForward"
+      ],
+      "campaignDocumentJson": "{\"contractVersion\":\"research-campaign-declaration-v1\",\"contracts\":{\"datasetIdentity\":\"dataset-content-v2\",\"execution\":\"backtest-execution-v1\",\"marketSnapshot\":\"market-snapshot-v1\",\"metrics\":\"metrics-v2\",\"precision\":\"research-precision-v1\",\"split\":\"validation-split-v1\",\"trialLedger\":\"trial-ledger-v1\",\"walkForward\":\"research-walk-forward-v1\",\"walkForwardEvidence\":\"walk-forward-evidence-v1\"},\"instruments\":[{\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"delistedAtMs\":null,\"fromMs\":1719936000000,\"instrumentId\":\"crypto:binance:BTCUSDT\",\"interval\":\"1h\",\"listedAtMs\":1704067200000,\"samplePolicy\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTotalBars\":300,\"minimumTrainBars\":34,\"rationale\":\"Synthetic coupled-corpus walk-forward consistency only; not numerical execution, sample sufficiency or source admission.\"},\"snapshotId\":\"d50490507ad4ea5d10553206f8ba2801e5e04965bc405e215dc7205631df7b90\",\"toMs\":1721012400000}],\"sampling\":{\"alphaPpm\":50000,\"bootstrapSamples\":100000,\"maxBootstrapSamples\":200000,\"maxRelativeStandardErrorPpm\":200000}}",
+      "campaignId": "18df51e8697339c3cc22e9313972351ea099cc4d245352196bc57da92d21d284",
+      "hypotheses": [
+        {
+          "baseId": "varied-slow",
+          "contentJson": "{\"applicability\":{\"axes\":[\"slowMA\"],\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"datasetId\":3,\"embargo\":\"embargo-derivation-v1\",\"interval\":\"1h\",\"split\":\"validation-split-v1\"},\"failureModes\":\"Not stated: a mechanical parameter sweep of a preset strategy. Treated as unexplained until a hypothesis with stated failure modes replaces it (P15).\",\"mechanism\":\"preset discovery-preset-v1 base varied-slow: entry on maCrossUp, exit on maCrossDown; the parameter sweep asks whether the mechanism survives neighbouring slowMA\",\"parentStrategyId\":null,\"source\":\"discovery\",\"strategyHash\":\"strategy-doc-v1:aeb2fe6e9375d64806ec08d335cf7a75b7c774c65e358560f07377d9f803cf39\",\"strategyId\":null,\"variationKind\":\"param-sweep:slowMA\",\"version\":\"hypothesis-v1\"}",
+          "contentHash": "130fc2f5b4265cde22665506e8511071461fa2309381e1035fd120d96a6778de"
+        },
+        {
+          "baseId": "dsl-cross",
+          "contentJson": "{\"applicability\":{\"axes\":[],\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"datasetId\":3,\"embargo\":\"embargo-derivation-v1\",\"interval\":\"1h\",\"split\":\"validation-split-v1\"},\"failureModes\":\"Authored DSL candidate: fails if the frozen expression has no trades, loses after costs, or does not pass the existing validation gates. AI rationale/failure-mode generation remains P15.\",\"mechanism\":\"discovery-dsl-preset-v1 base dsl-cross: fixed executable DSL \\\"Fixed SMA cross\\\"; entry/exit expression trees are frozen before queue admission\",\"parentStrategyId\":null,\"source\":\"discovery\",\"strategyHash\":\"strategy-doc-v1:20b89bdf54340db55580538ffec5ffe25dbf2ca59e0914427c617914aa9265a2\",\"strategyId\":null,\"variationKind\":\"dsl-fixed\",\"version\":\"hypothesis-v1\"}",
+          "contentHash": "eb01d39f1fd05e0fadb15057079ec072437a6488030f3c81f0340fa24565403e"
+        }
+      ],
+      "market": {
+        "instrumentId": "crypto:binance:BTCUSDT",
+        "familyId": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+        "familyKeyJson": "{\"instrumentId\":\"crypto:binance:BTCUSDT\",\"version\":\"trial-family-v1\"}",
+        "snapshotId": "d50490507ad4ea5d10553206f8ba2801e5e04965bc405e215dc7205631df7b90",
+        "datasetHash": "dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536"
+      },
+      "candidates": [
+        {
+          "index": 0,
+          "baseId": "varied-slow",
+          "derivation": {
+            "maxSignalLookbackBars": 22,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 29
+          },
+          "identityJson": "{\"contracts\":{\"embargo\":\"embargo-derivation-v1\",\"split\":\"validation-split-v1\"},\"embargo\":{\"embargoBars\":29,\"holdingAllowanceBars\":7,\"maxSignalLookbackBars\":22},\"holdingAllowanceBars\":7,\"split\":{\"embargoBars\":29,\"test\":{\"count\":48,\"from\":252,\"to\":299},\"totalBars\":300,\"train\":{\"count\":145,\"from\":0,\"to\":144},\"trainValidationEmbargo\":{\"count\":29,\"from\":145,\"to\":173},\"usableBars\":242,\"validation\":{\"count\":49,\"from\":174,\"to\":222},\"validationTestEmbargo\":{\"count\":29,\"from\":223,\"to\":251}},\"totalBars\":300,\"walkForward\":{\"declaration\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34},\"report\":{\"availableTrainBars\":145,\"contractVersion\":\"research-walk-forward-v1\",\"folds\":[{\"embargo\":{\"count\":29,\"from\":79,\"to\":107},\"index\":0,\"train\":{\"count\":79,\"from\":0,\"to\":78},\"validation\":{\"count\":4,\"from\":108,\"to\":111}},{\"embargo\":{\"count\":29,\"from\":112,\"to\":140},\"index\":1,\"train\":{\"count\":112,\"from\":0,\"to\":111},\"validation\":{\"count\":4,\"from\":141,\"to\":144}}],\"outerTrain\":{\"count\":145,\"from\":0,\"to\":144},\"plan\":{\"embargoBars\":29,\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34,\"totalBars\":300},\"reasons\":[],\"requiredTrainBars\":100,\"status\":\"ELIGIBLE\"}}}",
+          "splitHash": "trial-split-v1:1701e4ed7307fee564ce03277ccec597948e8dfd81cb38f88ffc8fd26e36db07",
+          "seedsJson": "{\"randomEntry\":3831996955}",
+          "seedsHash": "8701eb3ad92c46779aaec52fe2dcecc7f03426909a192769c276af421850e62a",
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 300,
+                "embargoBars": 29,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 144,
+                "count": 145
+              },
+              "availableTrainBars": 145,
+              "requiredTrainBars": 100,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 78,
+                    "count": 79
+                  },
+                  "embargo": {
+                    "from": 79,
+                    "to": 107,
+                    "count": 29
+                  },
+                  "validation": {
+                    "from": 108,
+                    "to": 111,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 111,
+                    "count": 112
+                  },
+                  "embargo": {
+                    "from": 112,
+                    "to": 140,
+                    "count": 29
+                  },
+                  "validation": {
+                    "from": 141,
+                    "to": 144,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          },
+          "payloadHashesFromProjection": [
+            "strategyHash",
+            "engineFingerprintHash"
+          ]
+        },
+        {
+          "index": 1,
+          "baseId": "varied-slow",
+          "derivation": {
+            "maxSignalLookbackBars": 10,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 17
+          },
+          "identityJson": "{\"contracts\":{\"embargo\":\"embargo-derivation-v1\",\"split\":\"validation-split-v1\"},\"embargo\":{\"embargoBars\":17,\"holdingAllowanceBars\":7,\"maxSignalLookbackBars\":10},\"holdingAllowanceBars\":7,\"split\":{\"embargoBars\":17,\"test\":{\"count\":53,\"from\":247,\"to\":299},\"totalBars\":300,\"train\":{\"count\":160,\"from\":0,\"to\":159},\"trainValidationEmbargo\":{\"count\":17,\"from\":160,\"to\":176},\"usableBars\":266,\"validation\":{\"count\":53,\"from\":177,\"to\":229},\"validationTestEmbargo\":{\"count\":17,\"from\":230,\"to\":246}},\"totalBars\":300,\"walkForward\":{\"declaration\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34},\"report\":{\"availableTrainBars\":160,\"contractVersion\":\"research-walk-forward-v1\",\"folds\":[{\"embargo\":{\"count\":17,\"from\":118,\"to\":134},\"index\":0,\"train\":{\"count\":118,\"from\":0,\"to\":117},\"validation\":{\"count\":4,\"from\":135,\"to\":138}},{\"embargo\":{\"count\":17,\"from\":139,\"to\":155},\"index\":1,\"train\":{\"count\":139,\"from\":0,\"to\":138},\"validation\":{\"count\":4,\"from\":156,\"to\":159}}],\"outerTrain\":{\"count\":160,\"from\":0,\"to\":159},\"plan\":{\"embargoBars\":17,\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34,\"totalBars\":300},\"reasons\":[],\"requiredTrainBars\":76,\"status\":\"ELIGIBLE\"}}}",
+          "splitHash": "trial-split-v1:ecaf3a82ecf5bf490b8811a92102fa93a89d815e178111cfd4d581742713f4b5",
+          "seedsJson": "{\"randomEntry\":8753021}",
+          "seedsHash": "22af0a527492f27cde22f0d7e5156577f57743439b18ca71de0c52b316c60333",
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 300,
+                "embargoBars": 17,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 159,
+                "count": 160
+              },
+              "availableTrainBars": 160,
+              "requiredTrainBars": 76,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 117,
+                    "count": 118
+                  },
+                  "embargo": {
+                    "from": 118,
+                    "to": 134,
+                    "count": 17
+                  },
+                  "validation": {
+                    "from": 135,
+                    "to": 138,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 138,
+                    "count": 139
+                  },
+                  "embargo": {
+                    "from": 139,
+                    "to": 155,
+                    "count": 17
+                  },
+                  "validation": {
+                    "from": 156,
+                    "to": 159,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          },
+          "payloadHashesFromProjection": [
+            "strategyHash",
+            "engineFingerprintHash"
+          ]
+        },
+        {
+          "index": 2,
+          "baseId": "varied-slow",
+          "derivation": {
+            "maxSignalLookbackBars": 34,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 41
+          },
+          "identityJson": "{\"contracts\":{\"embargo\":\"embargo-derivation-v1\",\"split\":\"validation-split-v1\"},\"embargo\":{\"embargoBars\":41,\"holdingAllowanceBars\":7,\"maxSignalLookbackBars\":34},\"holdingAllowanceBars\":7,\"split\":{\"embargoBars\":41,\"test\":{\"count\":43,\"from\":257,\"to\":299},\"totalBars\":300,\"train\":{\"count\":131,\"from\":0,\"to\":130},\"trainValidationEmbargo\":{\"count\":41,\"from\":131,\"to\":171},\"usableBars\":218,\"validation\":{\"count\":44,\"from\":172,\"to\":215},\"validationTestEmbargo\":{\"count\":41,\"from\":216,\"to\":256}},\"totalBars\":300,\"walkForward\":{\"declaration\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34},\"report\":{\"availableTrainBars\":131,\"contractVersion\":\"research-walk-forward-v1\",\"folds\":[{\"embargo\":{\"count\":41,\"from\":41,\"to\":81},\"index\":0,\"train\":{\"count\":41,\"from\":0,\"to\":40},\"validation\":{\"count\":4,\"from\":82,\"to\":85}},{\"embargo\":{\"count\":41,\"from\":86,\"to\":126},\"index\":1,\"train\":{\"count\":86,\"from\":0,\"to\":85},\"validation\":{\"count\":4,\"from\":127,\"to\":130}}],\"outerTrain\":{\"count\":131,\"from\":0,\"to\":130},\"plan\":{\"embargoBars\":41,\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34,\"totalBars\":300},\"reasons\":[],\"requiredTrainBars\":124,\"status\":\"ELIGIBLE\"}}}",
+          "splitHash": "trial-split-v1:850a6bde1dfeb47c6f2fdf416b2690b9cab98275a95a5eed63942165ec7a8b45",
+          "seedsJson": "{\"randomEntry\":386821213}",
+          "seedsHash": "fe738349b3b3e3e1790f829cad97b61d4ef9aa4e1fe12da5602394c9cb85dab6",
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 300,
+                "embargoBars": 41,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 130,
+                "count": 131
+              },
+              "availableTrainBars": 131,
+              "requiredTrainBars": 124,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 40,
+                    "count": 41
+                  },
+                  "embargo": {
+                    "from": 41,
+                    "to": 81,
+                    "count": 41
+                  },
+                  "validation": {
+                    "from": 82,
+                    "to": 85,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 85,
+                    "count": 86
+                  },
+                  "embargo": {
+                    "from": 86,
+                    "to": 126,
+                    "count": 41
+                  },
+                  "validation": {
+                    "from": 127,
+                    "to": 130,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          },
+          "payloadHashesFromProjection": [
+            "strategyHash",
+            "engineFingerprintHash"
+          ]
+        },
+        {
+          "index": 3,
+          "baseId": "dsl-cross",
+          "derivation": {
+            "maxSignalLookbackBars": 4,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 11
+          },
+          "identityJson": "{\"contracts\":{\"embargo\":\"embargo-derivation-v1\",\"split\":\"validation-split-v1\"},\"embargo\":{\"embargoBars\":11,\"holdingAllowanceBars\":7,\"maxSignalLookbackBars\":4},\"holdingAllowanceBars\":7,\"split\":{\"embargoBars\":11,\"test\":{\"count\":55,\"from\":245,\"to\":299},\"totalBars\":300,\"train\":{\"count\":167,\"from\":0,\"to\":166},\"trainValidationEmbargo\":{\"count\":11,\"from\":167,\"to\":177},\"usableBars\":278,\"validation\":{\"count\":56,\"from\":178,\"to\":233},\"validationTestEmbargo\":{\"count\":11,\"from\":234,\"to\":244}},\"totalBars\":300,\"walkForward\":{\"declaration\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34},\"report\":{\"availableTrainBars\":167,\"contractVersion\":\"research-walk-forward-v1\",\"folds\":[{\"embargo\":{\"count\":11,\"from\":137,\"to\":147},\"index\":0,\"train\":{\"count\":137,\"from\":0,\"to\":136},\"validation\":{\"count\":4,\"from\":148,\"to\":151}},{\"embargo\":{\"count\":11,\"from\":152,\"to\":162},\"index\":1,\"train\":{\"count\":152,\"from\":0,\"to\":151},\"validation\":{\"count\":4,\"from\":163,\"to\":166}}],\"outerTrain\":{\"count\":167,\"from\":0,\"to\":166},\"plan\":{\"embargoBars\":11,\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34,\"totalBars\":300},\"reasons\":[],\"requiredTrainBars\":64,\"status\":\"ELIGIBLE\"}}}",
+          "splitHash": "trial-split-v1:bbc90e15c6770d304f86b2449fcae57ffc3315113cc0d71eb334f88c093ef098",
+          "seedsJson": "{\"randomEntry\":2674375963}",
+          "seedsHash": "bde18cef184e839ff248bb500d79af1a17c6b56f6a0b04d915601f5e0879d38a",
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 300,
+                "embargoBars": 11,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 166,
+                "count": 167
+              },
+              "availableTrainBars": 167,
+              "requiredTrainBars": 64,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 136,
+                    "count": 137
+                  },
+                  "embargo": {
+                    "from": 137,
+                    "to": 147,
+                    "count": 11
+                  },
+                  "validation": {
+                    "from": 148,
+                    "to": 151,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 151,
+                    "count": 152
+                  },
+                  "embargo": {
+                    "from": 152,
+                    "to": 162,
+                    "count": 11
+                  },
+                  "validation": {
+                    "from": 163,
+                    "to": 166,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          },
+          "payloadHashesFromProjection": [
+            "strategyHash",
+            "engineFingerprintHash"
+          ]
+        }
+      ],
+      "workspace": {
+        "workspaceId": "0123456789abcdef0123456789abcdef",
+        "admission": {
+          "discovery_run_id": 1,
+          "campaign_id": "18df51e8697339c3cc22e9313972351ea099cc4d245352196bc57da92d21d284",
+          "instrument_id": "crypto:binance:BTCUSDT",
+          "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+          "fee_pct": {
+            "realBits": "3fa999999999999a"
+          },
+          "slip_pct": {
+            "realBits": "3f947ae147ae147b"
+          }
+        },
+        "attempts": [
+          {
+            "attempt_key": "run:1:candidate:0",
+            "discovery_run_id": 1,
+            "candidate_index": 0,
+            "trial_event_id": "trial-event-v1:9bb2fb96a29895e39a5c29227a486e39f69174c1e8141f44625cae4e4fa6faea"
+          },
+          {
+            "attempt_key": "run:1:candidate:1",
+            "discovery_run_id": 1,
+            "candidate_index": 1,
+            "trial_event_id": "trial-event-v1:d4a524780842bc1fa5c004493de0e1dd90d2c9e28008fd28cc20392be7b6e322"
+          },
+          {
+            "attempt_key": "run:1:candidate:2",
+            "discovery_run_id": 1,
+            "candidate_index": 2,
+            "trial_event_id": "trial-event-v1:7184f020b1a86608124c758f4ea0cf3b09182c8bdefbe517d0b32b36a8e8787f"
+          },
+          {
+            "attempt_key": "run:1:candidate:3",
+            "discovery_run_id": 1,
+            "candidate_index": 3,
+            "trial_event_id": "trial-event-v1:ba090217df5e8da02132853dd08e9df5f37876dde44261779431d973434ea2d2"
+          }
+        ]
+      },
+      "registry": {
+        "localRegistryId": "example-local-registry-id",
+        "families": [
+          {
+            "family_id": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+            "family_key": "{\"instrumentId\":\"crypto:binance:BTCUSDT\",\"version\":\"trial-family-v1\"}",
+            "protocol_json": "{\"correction\":\"holm\",\"testsPerTrial\":2}"
+          }
+        ],
+        "batches": [
+          {
+            "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+            "family_id": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+            "members_json": "[[\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:0\",\"trial-event-v1:9bb2fb96a29895e39a5c29227a486e39f69174c1e8141f44625cae4e4fa6faea\"],[\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:1\",\"trial-event-v1:d4a524780842bc1fa5c004493de0e1dd90d2c9e28008fd28cc20392be7b6e322\"],[\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:2\",\"trial-event-v1:7184f020b1a86608124c758f4ea0cf3b09182c8bdefbe517d0b32b36a8e8787f\"],[\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:3\",\"trial-event-v1:ba090217df5e8da02132853dd08e9df5f37876dde44261779431d973434ea2d2\"]]",
+            "origin_registry_id": "example-local-registry-id"
+          }
+        ],
+        "events": [
+          {
+            "event_id": "trial-event-v1:9bb2fb96a29895e39a5c29227a486e39f69174c1e8141f44625cae4e4fa6faea",
+            "family_id": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+            "idempotency_key": "0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:0",
+            "kind": "variant",
+            "effective": 1,
+            "payload_json": "{\"benchmarkId\":null,\"benchmarkParamsHash\":null,\"candidateIndex\":0,\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"effective\":true,\"engineFingerprintHash\":\"4b50f9a7b5fa087807c562cd104be9e0218ce502b209eda6626f709fb05f6c8b\",\"familyId\":\"trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0\",\"hypothesisHash\":\"130fc2f5b4265cde22665506e8511071461fa2309381e1035fd120d96a6778de\",\"idempotencyKey\":\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:0\",\"kind\":\"variant\",\"legacyAttemptKey\":null,\"reproductionOf\":null,\"requestId\":\"coupled-crypto-v3-holding-7\",\"seedsHash\":\"8701eb3ad92c46779aaec52fe2dcecc7f03426909a192769c276af421850e62a\",\"snapshotId\":\"d50490507ad4ea5d10553206f8ba2801e5e04965bc405e215dc7205631df7b90\",\"splitHash\":\"trial-split-v1:1701e4ed7307fee564ce03277ccec597948e8dfd81cb38f88ffc8fd26e36db07\",\"strategyHash\":\"strategy-v2:3674c76f1087df677d1c3d7ea58ee2b1b2981557f01ea38edfc830cd3740ae30\",\"version\":\"trial-event-v1\",\"workspaceId\":\"0123456789abcdef0123456789abcdef\"}",
+            "origin_registry_id": "example-local-registry-id",
+            "seq": 1,
+            "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+            "chain": "1adda95a7a88de0b3e887e6ef9f0132b8efb44ec84684baf9b2ca5349b7f176b"
+          },
+          {
+            "event_id": "trial-event-v1:d4a524780842bc1fa5c004493de0e1dd90d2c9e28008fd28cc20392be7b6e322",
+            "family_id": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+            "idempotency_key": "0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:1",
+            "kind": "variant",
+            "effective": 1,
+            "payload_json": "{\"benchmarkId\":null,\"benchmarkParamsHash\":null,\"candidateIndex\":1,\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"effective\":true,\"engineFingerprintHash\":\"4b50f9a7b5fa087807c562cd104be9e0218ce502b209eda6626f709fb05f6c8b\",\"familyId\":\"trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0\",\"hypothesisHash\":\"130fc2f5b4265cde22665506e8511071461fa2309381e1035fd120d96a6778de\",\"idempotencyKey\":\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:1\",\"kind\":\"variant\",\"legacyAttemptKey\":null,\"reproductionOf\":null,\"requestId\":\"coupled-crypto-v3-holding-7\",\"seedsHash\":\"22af0a527492f27cde22f0d7e5156577f57743439b18ca71de0c52b316c60333\",\"snapshotId\":\"d50490507ad4ea5d10553206f8ba2801e5e04965bc405e215dc7205631df7b90\",\"splitHash\":\"trial-split-v1:ecaf3a82ecf5bf490b8811a92102fa93a89d815e178111cfd4d581742713f4b5\",\"strategyHash\":\"strategy-v2:4f8f5f2ec809a667c587dd067da34c90241bd496e6187bd915600b02a4045cfc\",\"version\":\"trial-event-v1\",\"workspaceId\":\"0123456789abcdef0123456789abcdef\"}",
+            "origin_registry_id": "example-local-registry-id",
+            "seq": 2,
+            "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+            "chain": "e5cd6aa83f83e9b8fdb0920f8dafbc28240e424a4661bf3ef78fe06c5dd569e6"
+          },
+          {
+            "event_id": "trial-event-v1:7184f020b1a86608124c758f4ea0cf3b09182c8bdefbe517d0b32b36a8e8787f",
+            "family_id": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+            "idempotency_key": "0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:2",
+            "kind": "variant",
+            "effective": 1,
+            "payload_json": "{\"benchmarkId\":null,\"benchmarkParamsHash\":null,\"candidateIndex\":2,\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"effective\":true,\"engineFingerprintHash\":\"4b50f9a7b5fa087807c562cd104be9e0218ce502b209eda6626f709fb05f6c8b\",\"familyId\":\"trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0\",\"hypothesisHash\":\"130fc2f5b4265cde22665506e8511071461fa2309381e1035fd120d96a6778de\",\"idempotencyKey\":\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:2\",\"kind\":\"variant\",\"legacyAttemptKey\":null,\"reproductionOf\":null,\"requestId\":\"coupled-crypto-v3-holding-7\",\"seedsHash\":\"fe738349b3b3e3e1790f829cad97b61d4ef9aa4e1fe12da5602394c9cb85dab6\",\"snapshotId\":\"d50490507ad4ea5d10553206f8ba2801e5e04965bc405e215dc7205631df7b90\",\"splitHash\":\"trial-split-v1:850a6bde1dfeb47c6f2fdf416b2690b9cab98275a95a5eed63942165ec7a8b45\",\"strategyHash\":\"strategy-v2:c5401ac5a109af09d63ea17f076e15c1f5d3976b5f0b482bdcda4ab0fcd2f181\",\"version\":\"trial-event-v1\",\"workspaceId\":\"0123456789abcdef0123456789abcdef\"}",
+            "origin_registry_id": "example-local-registry-id",
+            "seq": 3,
+            "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+            "chain": "42fdd95ccb1be186482d8e10f2d28b9ced7a66fc05e6c0510ebe3d11568536af"
+          },
+          {
+            "event_id": "trial-event-v1:ba090217df5e8da02132853dd08e9df5f37876dde44261779431d973434ea2d2",
+            "family_id": "trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0",
+            "idempotency_key": "0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:3",
+            "kind": "variant",
+            "effective": 1,
+            "payload_json": "{\"benchmarkId\":null,\"benchmarkParamsHash\":null,\"candidateIndex\":3,\"datasetHash\":\"dataset-content-v2:107476e8905355b78deca2ea1f92d0490f6dbefe5e3ac8e17b3d27e18d15b536\",\"effective\":true,\"engineFingerprintHash\":\"4b50f9a7b5fa087807c562cd104be9e0218ce502b209eda6626f709fb05f6c8b\",\"familyId\":\"trial-family-v1:077ec84bbee01072d66e9f358f8262f7cc6cd2b70b7ed82461e3904179bd4cc0\",\"hypothesisHash\":\"eb01d39f1fd05e0fadb15057079ec072437a6488030f3c81f0340fa24565403e\",\"idempotencyKey\":\"0123456789abcdef0123456789abcdef:request:coupled-crypto-v3-holding-7:candidate:3\",\"kind\":\"variant\",\"legacyAttemptKey\":null,\"reproductionOf\":null,\"requestId\":\"coupled-crypto-v3-holding-7\",\"seedsHash\":\"bde18cef184e839ff248bb500d79af1a17c6b56f6a0b04d915601f5e0879d38a\",\"snapshotId\":\"d50490507ad4ea5d10553206f8ba2801e5e04965bc405e215dc7205631df7b90\",\"splitHash\":\"trial-split-v1:bbc90e15c6770d304f86b2449fcae57ffc3315113cc0d71eb334f88c093ef098\",\"strategyHash\":\"strategy-v2:ec7a4e080eeda603a343839e085e2ef997721906d70f8ce8e6aff6b6d31a9a40\",\"version\":\"trial-event-v1\",\"workspaceId\":\"0123456789abcdef0123456789abcdef\"}",
+            "origin_registry_id": "example-local-registry-id",
+            "seq": 4,
+            "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+            "chain": "6b558d87cc11f161aa6b0b92cde455837751fb86e26983387f8eb2bc839e45ae"
+          }
+        ],
+        "receipts": [
+          {
+            "batch_id": "trial-batch-v1:10ff46eec7fad2d02cca99862ff3c96e3e8263bd15fcf348813bfe2c8d56e85c",
+            "receipt_registry_id": "example-local-registry-id"
+          }
+        ],
+        "familyConflicts": [],
+        "registryConflicts": []
+      }
     }
   ],
   "coherentRefusals": [
@@ -4116,6 +4581,268 @@
         "familyConflicts": [],
         "registryConflicts": []
       }
+    }
+  ],
+  "startRefusals": [
+    {
+      "id": "etf-holding-7-not-eligible",
+      "expected": "start_refused",
+      "marketCase": "etf-declared-references",
+      "marketExtension": "etf-long",
+      "requestId": "coupled-etf-holding-7",
+      "verifiedBarCount": 259,
+      "holdingAllowanceBars": 7,
+      "configJson": "{\"bases\":[{\"axes\":[],\"id\":\"dsl-cross\",\"presetVersion\":\"discovery-dsl-preset-v1\",\"strategy\":{\"direction\":\"long\",\"dsl\":{\"entry\":{\"args\":[{\"ind\":\"SMA\",\"len\":\"$fast\",\"src\":\"CLOSE\"},{\"ind\":\"SMA\",\"len\":\"$slow\",\"src\":\"CLOSE\"}],\"op\":\"CROSS_UP\"},\"exit\":{\"args\":[{\"ind\":\"SMA\",\"len\":\"$fast\",\"src\":\"CLOSE\"},{\"ind\":\"SMA\",\"len\":\"$slow\",\"src\":\"CLOSE\"}],\"op\":\"CROSS_DOWN\"},\"name\":\"Fixed SMA cross\",\"params\":{\"fast\":2,\"slow\":3},\"version\":\"strategy-dsl-v1\"},\"feePct\":0.05,\"fillMode\":\"nextOpen\",\"mode\":\"dsl\",\"sizePct\":100,\"slPct\":2,\"slipPct\":0.02,\"tpPct\":4}},{\"axes\":[{\"key\":\"slowMA\",\"max\":33,\"min\":9,\"step\":12}],\"id\":\"varied-slow\",\"presetVersion\":\"discovery-preset-v1\",\"strategy\":{\"bbMult\":2,\"bbPeriod\":20,\"direction\":\"long\",\"emaPeriod\":50,\"entryCode\":\"crossUp(macd, macdSignal)\",\"entryRules\":[{\"l\":\"maFast\",\"op\":\"crossUp\",\"r\":\"maSlow\"}],\"entrySig\":\"maCrossUp\",\"exitCode\":\"crossDown(macd, macdSignal)\",\"exitRules\":[{\"l\":\"maFast\",\"op\":\"crossDown\",\"r\":\"maSlow\"}],\"exitSig\":\"maCrossDown\",\"fastMA\":5,\"feePct\":0.05,\"fillMode\":\"close\",\"macdFast\":12,\"macdSignal\":9,\"macdSlow\":26,\"mode\":\"params\",\"rsiBuy\":30,\"rsiPeriod\":14,\"rsiSell\":70,\"sizePct\":100,\"slPct\":0,\"slipPct\":0.02,\"slowMA\":21,\"tpPct\":0}}],\"benchmarkCosts\":{\"feePct\":0.05,\"slipPct\":0.02},\"caps\":{\"candidates\":256},\"contracts\":{\"backtest\":\"backtest-execution-v1\",\"benchmarks\":\"benchmark-suite-v1\",\"datasetHash\":\"dataset-content-v2\",\"embargo\":\"embargo-derivation-v1\",\"enumeration\":\"discovery-enumeration-v2\",\"gate\":\"gate-v1\",\"metrics\":\"metrics-v2\",\"randomEntry\":\"random-entry-v1\",\"score\":\"score-v1\",\"seed\":\"seed-v1\",\"split\":\"validation-split-v1\",\"strategyDsl\":\"strategy-dsl-v1\",\"strategyHash\":\"strategy-v2\",\"walkForward\":\"research-walk-forward-v1\",\"walkForwardEvidence\":\"walk-forward-evidence-v1\"},\"dataset\":{\"contentHash\":\"dataset-content-v2:a066ab80bab05f095548fe660b98eaf244772b92691252a9ef51d049e92701b5\",\"id\":4},\"embargo\":{\"holdingAllowanceBars\":7},\"envelopeVersion\":\"discovery-config-v3\",\"execution\":{\"startEquity\":10000},\"gateConfig\":{\"maxDrawdown\":0.35,\"maxMonthlyContribution\":0.4,\"maxSingleTradeContribution\":0.25,\"minAvgTradeReturn\":0,\"minRandomEntryPercentile\":95,\"minRollingPositiveRatio\":0.55,\"minTrades\":30,\"rollingWindowBars\":30},\"maxConcurrency\":null,\"randomEntry\":{\"runs\":200},\"rootSeed\":20260726,\"scoreConfig\":{\"caps\":{\"cagr\":1,\"calmar\":5,\"complexityUnits\":40,\"consistencySigmaScale\":10,\"dataMiningLog10\":4,\"profitFactor\":3,\"sortino\":5,\"turnover\":0.1},\"weights\":{\"cagr\":1,\"calmar\":1,\"complexity\":0.5,\"consistency\":1,\"dataMining\":1,\"profitFactor\":1,\"regime\":0,\"sortino\":1,\"turnover\":0.5}},\"walkForward\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTrainBars\":34}}",
+      "configHash": "bafc3060a8ee80f89a5118cada14547e45be0aac7b9d7a66cd3265e0eab51b23",
+      "configChanges": [
+        "dataset",
+        "walkForward"
+      ],
+      "campaignDocumentJson": "{\"contractVersion\":\"research-campaign-declaration-v1\",\"contracts\":{\"datasetIdentity\":\"dataset-content-v2\",\"execution\":\"backtest-execution-v1\",\"marketSnapshot\":\"market-snapshot-v1\",\"metrics\":\"metrics-v2\",\"precision\":\"research-precision-v1\",\"split\":\"validation-split-v1\",\"trialLedger\":\"trial-ledger-v1\",\"walkForward\":\"research-walk-forward-v1\",\"walkForwardEvidence\":\"walk-forward-evidence-v1\"},\"instruments\":[{\"datasetHash\":\"dataset-content-v2:a066ab80bab05f095548fe660b98eaf244772b92691252a9ef51d049e92701b5\",\"delistedAtMs\":1735689600000,\"fromMs\":1704240000000,\"instrumentId\":\"us-etf:nyse-arca:SPY\",\"interval\":\"1d\",\"listedAtMs\":1704067200000,\"samplePolicy\":{\"foldCount\":2,\"foldValidationBars\":4,\"minimumTotalBars\":259,\"minimumTrainBars\":34,\"rationale\":\"Synthetic coupled-corpus walk-forward consistency only; not numerical execution, sample sufficiency or source admission.\"},\"snapshotId\":\"04b57e7d4d60310aeaacd411646af904965ac924e4421b6e9f4da9f0423839ff\",\"toMs\":1735603200000}],\"sampling\":{\"alphaPpm\":50000,\"bootstrapSamples\":100000,\"maxBootstrapSamples\":200000,\"maxRelativeStandardErrorPpm\":200000}}",
+      "campaignId": "90a237da47ac7bacb2cce0a9baad9829a39ea0c60eef71a9d477b58cf1e853b9",
+      "instrumentId": "us-etf:nyse-arca:SPY",
+      "candidates": [
+        {
+          "index": 0,
+          "derivation": {
+            "maxSignalLookbackBars": 22,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 29
+          },
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 259,
+                "embargoBars": 29,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 120,
+                "count": 121
+              },
+              "availableTrainBars": 121,
+              "requiredTrainBars": 100,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 54,
+                    "count": 55
+                  },
+                  "embargo": {
+                    "from": 55,
+                    "to": 83,
+                    "count": 29
+                  },
+                  "validation": {
+                    "from": 84,
+                    "to": 87,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 87,
+                    "count": 88
+                  },
+                  "embargo": {
+                    "from": 88,
+                    "to": 116,
+                    "count": 29
+                  },
+                  "validation": {
+                    "from": 117,
+                    "to": 120,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "index": 1,
+          "derivation": {
+            "maxSignalLookbackBars": 10,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 17
+          },
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 259,
+                "embargoBars": 17,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 134,
+                "count": 135
+              },
+              "availableTrainBars": 135,
+              "requiredTrainBars": 76,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 92,
+                    "count": 93
+                  },
+                  "embargo": {
+                    "from": 93,
+                    "to": 109,
+                    "count": 17
+                  },
+                  "validation": {
+                    "from": 110,
+                    "to": 113,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 113,
+                    "count": 114
+                  },
+                  "embargo": {
+                    "from": 114,
+                    "to": 130,
+                    "count": 17
+                  },
+                  "validation": {
+                    "from": 131,
+                    "to": 134,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "index": 2,
+          "derivation": {
+            "maxSignalLookbackBars": 34,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 41
+          },
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 259,
+                "embargoBars": 41,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "NOT_ELIGIBLE",
+              "reasons": [
+                "insufficient_train_history"
+              ],
+              "outerTrain": {
+                "from": 0,
+                "to": 105,
+                "count": 106
+              },
+              "availableTrainBars": 106,
+              "requiredTrainBars": 124,
+              "folds": []
+            }
+          }
+        },
+        {
+          "index": 3,
+          "derivation": {
+            "maxSignalLookbackBars": 4,
+            "holdingAllowanceBars": 7,
+            "embargoBars": 11
+          },
+          "candidateWalkForwardReport": {
+            "status": "ok",
+            "report": {
+              "contractVersion": "research-walk-forward-v1",
+              "plan": {
+                "totalBars": 259,
+                "embargoBars": 11,
+                "foldCount": 2,
+                "foldValidationBars": 4,
+                "minimumTrainBars": 34
+              },
+              "status": "ELIGIBLE",
+              "reasons": [],
+              "outerTrain": {
+                "from": 0,
+                "to": 141,
+                "count": 142
+              },
+              "availableTrainBars": 142,
+              "requiredTrainBars": 64,
+              "folds": [
+                {
+                  "index": 0,
+                  "train": {
+                    "from": 0,
+                    "to": 111,
+                    "count": 112
+                  },
+                  "embargo": {
+                    "from": 112,
+                    "to": 122,
+                    "count": 11
+                  },
+                  "validation": {
+                    "from": 123,
+                    "to": 126,
+                    "count": 4
+                  }
+                },
+                {
+                  "index": 1,
+                  "train": {
+                    "from": 0,
+                    "to": 126,
+                    "count": 127
+                  },
+                  "embargo": {
+                    "from": 127,
+                    "to": 137,
+                    "count": 11
+                  },
+                  "validation": {
+                    "from": 138,
+                    "to": 141,
+                    "count": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "firstRefusedCandidate": 2,
+      "expectedError": "candidate 2 walk-forward preflight: walk-forward plan is NOT_ELIGIBLE for this candidate",
+      "writes": "none: no discovery run, admission, attempt, runtime or trial row; every workspace and registry row is unchanged"
     }
   ],
   "notAuthored": [
