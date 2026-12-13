@@ -51,4 +51,4 @@ under the unchanged ceilings. [Contract](../docs/plans/research-original-trial-c
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#261](https://github.com/yoyoCadence/AlphaFactorForge/pull/261) (head `85d1f57`/merge `a9b9be5`, workflow 48986465551, seven exact-head jobs all successful; Codex had no findings). Implemented by #262 and #263 on 2026-12-13; see [the implementation handoff](2026-12-13-p13c4b2c5b-trial-consumer-v1.md).
