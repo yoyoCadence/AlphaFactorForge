@@ -13,6 +13,8 @@ const MAX_WORKSPACE_ID_JSON_BYTES: usize = 256;
 // Narrow research visibility for the original trial registry capture (P13c-4b-2c-5b-1).
 pub(in crate::research) mod original_json;
 mod source_rows;
+#[cfg(test)]
+pub(crate) use source_rows::{probe_original_trial, trial_probe};
 
 fn invalid() -> AppError {
     AppError::Other("workspace_observation_invalid".into())

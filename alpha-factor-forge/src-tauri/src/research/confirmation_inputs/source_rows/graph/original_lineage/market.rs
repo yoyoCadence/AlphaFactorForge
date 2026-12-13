@@ -1,13 +1,13 @@
 //! One bounded historical market observation. No IO or source authority.
 use super::{
     materialize, parse_work, prepare_with_joint_parse, semantics, warmup,
-    OriginalMarketProjectionObservation, OriginalMarketSourceBinding, PreparedOriginalLineage,
-    SourceRowsObservation, Work,
+    OriginalMarketProjectionObservation, OriginalMarketSourceBinding, OriginalWarmupObservation,
+    PreparedOriginalLineage, SourceRowsObservation, Work,
 };
 use crate::error::{AppError, AppResult};
 use serde_json::Value;
 
-mod measure;
+pub(super) mod measure;
 mod verify;
 
 fn invalid() -> AppError {
@@ -126,11 +126,16 @@ fn market_parse(rows: &SourceRowsObservation) -> AppResult<Work> {
     }
     Ok(w)
 }
-fn prepare(rows: &SourceRowsObservation) -> AppResult<Prepared<'_>> {
+/// Whole-stage work a composed consumer adds to the market's: hash, copy,
+/// analysis, clone/construction and output, in that order.
+pub(super) type ExtraWork = (usize, usize, usize, usize, usize);
+
+fn prepare(rows: &SourceRowsObservation, extra: Work) -> AppResult<Prepared<'_>> {
     let old = parse_work(rows)?;
     let market_parse = market_parse(rows)?;
     let mut joint_parse = old;
     joint_parse.add(1, market_parse.bytes, market_parse.nodes)?;
+    joint_parse.add(1, extra.bytes, extra.nodes)?;
     let lineage = prepare_with_joint_parse(rows, old, joint_parse)?;
     let documents = Documents {
         rows,
@@ -162,13 +167,14 @@ fn prepare(rows: &SourceRowsObservation) -> AppResult<Prepared<'_>> {
 fn reserve(
     warm: (usize, usize, usize, usize, usize),
     market: &measure::MarketWork,
+    extra: ExtraWork,
 ) -> AppResult<()> {
     require(
-        add(warm.0, market.hash)? <= 33_554_432
-            && add(warm.1, market.copy)? <= 67_108_864
-            && add(warm.2, market.analysis)? <= 268_435_456
-            && add(warm.3, market.clones)? <= 262_144
-            && add(warm.4, market.output)? <= 4_194_304,
+        add(add(warm.0, market.hash)?, extra.0)? <= 33_554_432
+            && add(add(warm.1, market.copy)?, extra.1)? <= 67_108_864
+            && add(add(warm.2, market.analysis)?, extra.2)? <= 268_435_456
+            && add(add(warm.3, market.clones)?, extra.3)? <= 262_144
+            && add(add(warm.4, market.output)?, extra.4)? <= 4_194_304,
     )
 }
 fn bindings(rows: &SourceRowsObservation) -> Vec<OriginalMarketSourceBinding> {
@@ -190,11 +196,30 @@ pub(super) fn observe(
     observe_inner(rows).map_err(|_| invalid())
 }
 fn observe_inner(rows: &SourceRowsObservation) -> AppResult<OriginalMarketProjectionObservation> {
-    let prepared = prepare(rows)?;
+    let none = Work { bytes: 0, nodes: 0 };
+    let (result, ()) =
+        observe_composed(rows, none, |_| Ok((0, 0, 0, 0, 0)), || {}, |_, _| Ok(()))?;
+    Ok(result)
+}
+
+/// The one fixed composition: a later consumer adds its parse to the joint
+/// preparation gate and its measured work to the whole-stage reservation,
+/// both before any verifier, and runs its own stages only after the existing
+/// lineage, market and warmup stages, before any market output.
+pub(super) fn observe_composed<T>(
+    rows: &SourceRowsObservation,
+    extra_parse: Work,
+    measure_extra: impl FnOnce(&PreparedOriginalLineage<'_>) -> AppResult<ExtraWork>,
+    on_reserved: impl FnOnce(),
+    after: impl FnOnce(&PreparedOriginalLineage<'_>, &OriginalWarmupObservation) -> AppResult<T>,
+) -> AppResult<(OriginalMarketProjectionObservation, T)> {
+    let prepared = prepare(rows, extra_parse)?;
     let lineage = semantics::reserve(&prepared.lineage)?;
     let warm = warmup::reserved_work(&prepared.lineage, &lineage)?;
     let work = measure::work(&prepared.documents, prepared.market_parse)?;
-    reserve(warm, &work)?;
+    let extra = measure_extra(&prepared.lineage)?;
+    reserve(warm, &work, extra)?;
+    on_reserved();
     #[cfg(test)]
     let _clone_audit = CloneAudit {
         before: CLONE_NODES.with(std::cell::Cell::get),
@@ -203,6 +228,7 @@ fn observe_inner(rows: &SourceRowsObservation) -> AppResult<OriginalMarketProjec
     let verified = lineage.verify()?;
     verify::all(&prepared.documents)?;
     let warmup = warmup::finish(&prepared.lineage, verified)?;
+    let later = after(&prepared.lineage, &warmup)?;
     let result = OriginalMarketProjectionObservation {
         warmup,
         sources: bindings(rows),
@@ -210,14 +236,14 @@ fn observe_inner(rows: &SourceRowsObservation) -> AppResult<OriginalMarketProjec
         instrument_revision_hash: rows.instrument.content_hash.clone(),
         calendar_hash: rows.calendar.content_hash.clone(),
     };
-    Ok(result)
+    Ok((result, later))
 }
 
 #[cfg(test)]
 pub(super) fn preparation_work(
     rows: &SourceRowsObservation,
 ) -> AppResult<((usize, usize), (usize, usize))> {
-    let p = prepare(rows)?;
+    let p = prepare(rows, Work { bytes: 0, nodes: 0 })?;
     Ok((
         (p.joint_parse.bytes, p.joint_parse.nodes),
         p.lineage.expansion_work(),
@@ -226,10 +252,21 @@ pub(super) fn preparation_work(
 
 #[cfg(test)]
 pub(super) fn planned(rows: &SourceRowsObservation) -> AppResult<Value> {
-    let p = prepare(rows)?;
+    planned_composed(rows, Work { bytes: 0, nodes: 0 }, |_| Ok((0, 0, 0, 0, 0)))
+}
+
+/// The composed reservation as planned: `jointWork` includes the extra work.
+#[cfg(test)]
+pub(super) fn planned_composed(
+    rows: &SourceRowsObservation,
+    extra_parse: Work,
+    measure_extra: impl FnOnce(&PreparedOriginalLineage<'_>) -> AppResult<ExtraWork>,
+) -> AppResult<Value> {
+    let p = prepare(rows, extra_parse)?;
     let lineage = semantics::reserve(&p.lineage)?;
     let warm = warmup::reserved_work(&p.lineage, &lineage)?;
     let w = measure::work(&p.documents, p.market_parse)?;
+    let x = measure_extra(&p.lineage)?;
     let (eb, en) = p.lineage.expansion_work();
     Ok(serde_json::json!({
         "marketWork": {"originalBytes":p.market_parse.bytes,"originalNodes":p.market_parse.nodes,
@@ -243,9 +280,9 @@ pub(super) fn planned(rows: &SourceRowsObservation) -> AppResult<Value> {
         "oldPreparation":{"parseBytes":p.lineage.parse_work().0,"parseNodes":p.lineage.parse_work().1,
             "expansionBytes":eb,"expansionNodes":en,"scratchBytes":p.lineage.combined_work().0,
             "scratchNodes":p.lineage.combined_work().1},
-        "jointWork":{"hashBytes":add(warm.0,w.hash)?,"copyBytes":add(warm.1,w.copy)?,
-            "analysisUnits":add(warm.2,w.analysis)?,"cloneNodes":add(warm.3,w.clones)?,
-            "outputBytes":add(warm.4,w.output)?}
+        "jointWork":{"hashBytes":add(add(warm.0,w.hash)?,x.0)?,"copyBytes":add(add(warm.1,w.copy)?,x.1)?,
+            "analysisUnits":add(add(warm.2,w.analysis)?,x.2)?,"cloneNodes":add(add(warm.3,w.clones)?,x.3)?,
+            "outputBytes":add(add(warm.4,w.output)?,x.4)?}
     }))
 }
 

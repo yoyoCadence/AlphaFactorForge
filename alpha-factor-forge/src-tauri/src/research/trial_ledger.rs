@@ -39,6 +39,14 @@ mod preflight;
 // P13c-4b-2c-5b-1 private research capture; no command or runtime re-export.
 #[path = "trial_ledger_capture.rs"]
 mod capture;
+// P13c-4b-2c-5b-design-2b: the bounded trial consumer reads the sealed capture.
+pub(in crate::research) use capture::{
+    BatchRow as CapturedBatchRow, EventRow as CapturedEventRow, OriginalTrialRegistryRowsCapture,
+};
+// Test-only bridge to the trial consumer for the coupled corpus controls
+// (`research/mod.rs` is a pinned source, so the bridge goes out from here).
+#[cfg(test)]
+pub(crate) use super::confirmation_inputs::{probe_original_trial, trial_probe};
 #[cfg(test)]
 #[path = "trial_ledger_projection_controls.rs"]
 pub(crate) mod projection_controls;

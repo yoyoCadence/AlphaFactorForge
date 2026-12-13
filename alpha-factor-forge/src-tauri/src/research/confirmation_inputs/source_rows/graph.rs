@@ -10,6 +10,8 @@ include!("graph/rows.rs");
 
 pub(in crate::research::confirmation_inputs) mod original_digests;
 pub(in crate::research::confirmation_inputs) mod original_lineage;
+#[cfg(test)]
+pub(crate) use original_lineage::{probe_original_trial, trial_probe};
 
 #[derive(Clone, Eq, PartialEq)]
 pub(in crate::research::confirmation_inputs) struct SourceRowsObservation {

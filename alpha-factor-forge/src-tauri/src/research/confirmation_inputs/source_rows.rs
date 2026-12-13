@@ -8,6 +8,8 @@ use super::{capture_workspace_in, recheck_workspace_in, ExpectedWorkspace, Works
 use crate::error::{AppError, AppResult};
 
 pub(super) mod graph;
+#[cfg(test)]
+pub(crate) use graph::{probe_original_trial, trial_probe};
 mod selection;
 
 const MAX_TEXT_BYTES: usize = 4096;

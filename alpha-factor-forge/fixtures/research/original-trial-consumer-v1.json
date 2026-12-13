@@ -1,7 +1,7 @@
 {
   "version": "original-trial-consumer-v1",
   "baseline": "49cb3d0ac5dc90300dde6210880c13fcf68ef80f",
-  "scope": "Unconsumed design data: the trial consumer's exact reserved work for the coupled corpus v2 captures. No consumer, count, admission, source authority or registry write.",
+  "scope": "Unconsumed design data: the trial consumer's exact and reserved work for the coupled corpus v2 captures. No consumer, count, admission, source authority or registry write.",
   "sourceFixtures": [
     {
       "path": "original-coupled-trial-corpus-v2.json",
@@ -104,6 +104,7 @@
   "diagnostic": "original_trial_invalid",
   "guardTest": {
     "decision": "maintainer 2026-12-12: audited trial coefficients plus a guard test",
+    "splitReservation": "maintainer 2026-12-13 (option 1): each split identity is reserved at its widest form (reservedTrialWork); its built size is checked to stay within it, and the split hash bytes must equal the exact trialWork split part",
     "counters": {
       "hashBytes": "bytes hashed",
       "copyBytes": "bytes copied into a new String, Vec or Value",
@@ -117,10 +118,11 @@
       "cloneNodes"
     ],
     "exactly": [
-      "hashBytes",
+      "hashBytes outside the split part",
       "preparedBytes",
       "outputBytes"
     ],
+    "splitExactly": "split hash bytes equal trialWork identity split bytes; reserved split bytes and nodes are at most",
     "over": [
       "every positive",
       "every coherent refusal up to its stage",
@@ -153,6 +155,26 @@
         "copyBytes": 113744,
         "analysisUnits": 359352,
         "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
         "outputBytes": 416
       },
       "marketCoefficientComparison": {
@@ -199,6 +221,26 @@
         "cloneNodes": 819,
         "outputBytes": 416
       },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6688,
+        "documentCompactBytes": 4833,
+        "documentNodes": 93,
+        "identityCompactBytes": 12155,
+        "identityNodes": 371,
+        "sortUnits": 3504,
+        "preparedBytes": 4833,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 16999,
+        "copyBytes": 128144,
+        "analysisUnits": 415344,
+        "cloneNodes": 835,
+        "outputBytes": 416
+      },
       "marketCoefficientComparison": {
         "registryEvents": 4,
         "registryBatches": 1,
@@ -243,6 +285,26 @@
         "cloneNodes": 1176,
         "outputBytes": 416
       },
+      "reservedTrialWork": {
+        "registryEvents": 16,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 23854,
+        "documentCompactBytes": 17875,
+        "documentNodes": 370,
+        "identityCompactBytes": 14133,
+        "identityNodes": 411,
+        "sortUnits": 18088,
+        "preparedBytes": 17875,
+        "preparedNodes": 370,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 31812,
+        "copyBytes": 280504,
+        "analysisUnits": 968520,
+        "cloneNodes": 1192,
+        "outputBytes": 416
+      },
       "marketCoefficientComparison": {
         "registryEvents": 16,
         "registryBatches": 2,
@@ -285,6 +347,26 @@
         "copyBytes": 115028,
         "analysisUnits": 364728,
         "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6896,
+        "documentCompactBytes": 4989,
+        "documentNodes": 93,
+        "identityCompactBytes": 12207,
+        "identityNodes": 371,
+        "sortUnits": 3816,
+        "preparedBytes": 4989,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17155,
+        "copyBytes": 129808,
+        "analysisUnits": 422312,
+        "cloneNodes": 835,
         "outputBytes": 416
       },
       "marketCoefficientComparison": {
@@ -335,6 +417,26 @@
         "analysisUnits": 307612,
         "cloneNodes": 790,
         "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 3,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 5108,
+        "documentCompactBytes": 3652,
+        "documentNodes": 70,
+        "identityCompactBytes": 12010,
+        "identityNodes": 368,
+        "sortUnits": 1788,
+        "preparedBytes": 3652,
+        "preparedNodes": 70,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 15675,
+        "copyBytes": 114600,
+        "analysisUnits": 365212,
+        "cloneNodes": 806,
+        "outputBytes": 416
       }
     },
     {
@@ -361,6 +463,26 @@
         "copyBytes": 127672,
         "analysisUnits": 410198,
         "cloneNodes": 848,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 5,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 8364,
+        "documentCompactBytes": 6086,
+        "documentNodes": 116,
+        "identityCompactBytes": 12324,
+        "identityNodes": 374,
+        "sortUnits": 4470,
+        "preparedBytes": 6086,
+        "preparedNodes": 116,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 18395,
+        "copyBytes": 142456,
+        "analysisUnits": 467798,
+        "cloneNodes": 864,
         "outputBytes": 416
       }
     },
@@ -389,6 +511,26 @@
         "analysisUnits": 359352,
         "cloneNodes": 819,
         "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
+        "outputBytes": 416
       }
     },
     {
@@ -415,6 +557,26 @@
         "copyBytes": 113888,
         "analysisUnits": 359928,
         "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6760,
+        "documentCompactBytes": 4881,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4881,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17047,
+        "copyBytes": 128672,
+        "analysisUnits": 417528,
+        "cloneNodes": 835,
         "outputBytes": 416
       }
     },
@@ -443,6 +605,26 @@
         "analysisUnits": 359352,
         "cloneNodes": 819,
         "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
+        "outputBytes": 416
       }
     },
     {
@@ -469,6 +651,26 @@
         "copyBytes": 113744,
         "analysisUnits": 359352,
         "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
         "outputBytes": 416
       }
     },
@@ -497,6 +699,26 @@
         "analysisUnits": 573904,
         "cloneNodes": 944,
         "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 8,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 13600,
+        "documentCompactBytes": 9858,
+        "documentNodes": 186,
+        "identityCompactBytes": 12969,
+        "identityNodes": 387,
+        "sortUnits": 7392,
+        "preparedBytes": 9858,
+        "preparedNodes": 186,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 22729,
+        "copyBytes": 187404,
+        "analysisUnits": 631504,
+        "cloneNodes": 960,
+        "outputBytes": 416
       }
     },
     {
@@ -523,6 +745,26 @@
         "copyBytes": 265720,
         "analysisUnits": 910920,
         "cloneNodes": 1176,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 16,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 23854,
+        "documentCompactBytes": 17875,
+        "documentNodes": 370,
+        "identityCompactBytes": 14133,
+        "identityNodes": 411,
+        "sortUnits": 18088,
+        "preparedBytes": 17875,
+        "preparedNodes": 370,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 31812,
+        "copyBytes": 280504,
+        "analysisUnits": 968520,
+        "cloneNodes": 1192,
         "outputBytes": 416
       }
     },
@@ -551,6 +793,26 @@
         "analysisUnits": 362568,
         "cloneNodes": 819,
         "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6832,
+        "documentCompactBytes": 4941,
+        "documentNodes": 93,
+        "identityCompactBytes": 12191,
+        "identityNodes": 371,
+        "sortUnits": 3720,
+        "preparedBytes": 4941,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17107,
+        "copyBytes": 129296,
+        "analysisUnits": 420168,
+        "cloneNodes": 835,
+        "outputBytes": 416
       }
     },
     {
@@ -577,6 +839,26 @@
         "copyBytes": 113744,
         "analysisUnits": 359352,
         "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
         "outputBytes": 416
       }
     },
@@ -605,6 +887,26 @@
         "analysisUnits": 359352,
         "cloneNodes": 819,
         "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
+        "outputBytes": 416
       }
     },
     {
@@ -631,6 +933,26 @@
         "copyBytes": 113744,
         "analysisUnits": 359352,
         "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "reservedTrialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 12167,
+        "identityNodes": 371,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 17035,
+        "copyBytes": 128528,
+        "analysisUnits": 416952,
+        "cloneNodes": 835,
         "outputBytes": 416
       }
     }
@@ -873,13 +1195,13 @@
       "batchesBeforeEachCeiling": {
         "preparedBytes": 6890,
         "preparedNodes": 2817,
-        "hashBytes": 6017,
-        "copyBytes": 1163,
+        "hashBytes": 6016,
+        "copyBytes": 1162,
         "analysisUnits": 1281,
         "cloneNodes": 2090
       },
       "binding": "copyBytes",
-      "registryEventsAtBinding": 4656
+      "registryEventsAtBinding": 4652
     },
     "marketCoefficients": {
       "perBatchOfFour": {
@@ -893,13 +1215,13 @@
       "batchesBeforeEachCeiling": {
         "preparedBytes": 6890,
         "preparedNodes": 2817,
-        "hashBytes": 6017,
-        "copyBytes": 73,
+        "hashBytes": 6016,
+        "copyBytes": 72,
         "analysisUnits": 127,
         "cloneNodes": 2090
       },
       "binding": "copyBytes",
-      "registryEventsAtBinding": 296
+      "registryEventsAtBinding": 292
     }
   }
 }

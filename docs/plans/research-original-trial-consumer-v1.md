@@ -1,6 +1,8 @@
 # P13c-4b-2c-5b-design-2b trial consumer joint work contract v1
 
 Status: design only (docs and unconsumed data). Baseline `main` @ `49cb3d0`.
+Amended 2026-12-13 (maintainer, option 1): the split identity is reserved at its widest form
+(§3, §4), because its exact size needs the embargo, which only warmup derives after the gate.
 
 This contract freezes how the bounded trial consumer measures, reserves and spends its
 work. It follows the scope note
@@ -31,7 +33,7 @@ prepared lineage:
 | engine fingerprint | the prepared engine fingerprint (materialized by the lineage preparation) |
 | hypothesis content hash | the lineage's hypothesis hash (already charged in lineage `Wl`) |
 | dataset hash, snapshot, instrument | the market binding |
-| split identity | built once per candidate from the single prepared plan and the declared `candle_count` |
+| split identity | reserved from the declaration before the gate (§3); built once per candidate after warmup from the single prepared plan, the declared `candle_count` and the warmup's own embargo derivation |
 
 `candle_count` stays declared historical input. No source authority follows (§6).
 
@@ -91,6 +93,12 @@ equals their original length whatever `serde_json` map order is in effect.
 | `It` | every document the trial work canonicalizes: each batch identity `{familyId, members, version}`, the family key `{instrumentId, version}`, and per candidate the canonical seeds, the canonical engine fingerprint and the wrapped split identity `{identity, version}` |
 | `Ji_t` | summed canonical compact bytes of `It` |
 | `Ni_t` | constructed nodes: `3 + N(members)` per batch, `3` for the family key, `2 + N(split identity)` per candidate (seeds and engine are borrowed, not constructed) |
+| `R(split)` | the reserved split identity: the widest document `trial_split_identity` can build for the declaration. Declared values stay exact (`contracts`, `totalBars`, `holdingAllowanceBars`, the walk-forward declaration and the plan's declared counts). Every number the embargo decides takes 20 bytes (the widest `i64`/`u64`): the embargo derivation, every split count and range, the plan's `embargoBars`, `outerTrain`, `availableTrainBars`, `requiredTrainBars` and every fold. Every optional part takes its present form, `reasons` lists both reasons, `status` is `NOT_ELIGIBLE` and `folds` has `foldCount` folds |
+
+The reservation uses `R(split)` in place of each built split identity in `Ji_t` and `Ni_t` (and
+so in `Wt`, `Ct`, `At` and `Qt`); the fixture freezes it as `reservedTrialWork`. Everything
+else in the reservation is exact. The exact work, with the split identities as built, is
+frozen as `trialWork`.
 | `St` | sort work: per batch `2 * ceil(log2(k + 1)) * Σ(key bytes + event ID bytes)` over its `k` members |
 
 ## 4. Complete composed work
@@ -145,7 +153,9 @@ path's actual work and fails when any measured quantity exceeds what was reserve
   bytes written (O);
 - for every corpus positive, every coherent refusal (up to its refusal stage), every lever
   point and every boundary recipe: `measured ≤ reserved` for W, C, A, Q and O, asserted per
-  quantity, and `measured == reserved` for W, P and O, which have no slack;
+  quantity, and `measured == reserved` for W outside the split part, P and O, which have no
+  slack. The split part of W is checked twice: the built identity stays within `R(split)`,
+  and its hashed bytes equal the exact `trialWork` split part;
 - a frozen snapshot of the measured counts per case, so any change in the actual work, up or
   down, fails until someone updates the snapshot on purpose and the `≤` checks still hold;
 - a mutation control that repeats the payload copy site, the smallest number of extra times
@@ -156,7 +166,7 @@ path's actual work and fails when any measured quantity exceeds what was reserve
 
 A change that needs more work than reserved must raise the coefficients in this contract and
 regenerate the fixture, never loosen the guard. With these coefficients a registry holds about
-4656 events before the copy ceiling (4-event batches like the coupled positive). With the
+4652 events before the copy ceiling (4-event batches like the coupled positive). With the
 market's coefficients it would hold about 296 (§5, `capacity`).
 
 ## 5. Independent fixture
@@ -173,14 +183,19 @@ Registry IDs are instantiated at their real width (32 hex). Every other dynamic 
 the corpus already has its real width, so the work does not depend on which actual IDs a
 producer control substitutes.
 
-Trial work of the four coupled positives:
+Trial work of the four coupled positives, exact (`trialWork`) and reserved
+(`reservedTrialWork`, which differs only through `R(split)`):
 
 | Positive | Events | Pt bytes | Pt nodes | Wt | Ct | At | Qt | Ot |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | crypto-v3-mixed | 4 | 4869 | 93 | 13467 | 113744 | 359352 | 819 | 416 |
+| reserved | | | | 17035 | 128528 | 416952 | 835 | |
 | etf-v3-declared | 4 | 4833 | 93 | 13422 | 113324 | 357600 | 819 | 416 |
+| reserved | | | | 16999 | 128144 | 415344 | 835 | |
 | crypto-v3-with-unrelated-history | 16 | 17875 | 370 | 28244 | 265720 | 910920 | 1176 | 416 |
+| reserved | | | | 31812 | 280504 | 968520 | 1192 | |
 | crypto-v3-holding-7 | 4 | 4989 | 93 | 13588 | 115028 | 364728 | 819 | 416 |
+| reserved | | | | 17155 | 129808 | 422312 | 835 | |
 
 All twelve coherent refusals are measured whole with their base case's target and refuse only
 after the reservation, at the stage in §2. `crypto-v3-with-unrelated-history` and
@@ -189,10 +204,11 @@ after the reservation, at the stage in §2. `crypto-v3-with-unrelated-history` a
 reached.
 
 The verifier recomputes every number, checks the stage order against the corpus link order,
-and fails nine wrong models: filtering to the target batch, skipping chain hashing, counting
+and fails ten wrong models: filtering to the target batch, skipping chain hashing, counting
 nodes without containers, example-width registry IDs, dropping split identities, dropping the
-engine canonicalization, using the market coefficients, dropping a candidate, and tampered
-members.
+engine canonicalization, using the market coefficients, reserving the exact split before the
+embargo is derived, dropping a candidate, and tampered members. It recomputes `R(split)` its
+own way and checks it covers every built identity.
 
 ## 6. Boundaries
 

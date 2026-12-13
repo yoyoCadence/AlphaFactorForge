@@ -10,12 +10,12 @@ impl Write for Count {
         Ok(())
     }
 }
-fn number(n: impl fmt::Display) -> AppResult<usize> {
+pub(in super::super) fn number(n: impl fmt::Display) -> AppResult<usize> {
     let mut out = Count(0);
     write!(&mut out, "{n}").map_err(|_| invalid())?;
     Ok(out.0)
 }
-pub(super) fn text(s: &str) -> AppResult<usize> {
+pub(in super::super) fn text(s: &str) -> AppResult<usize> {
     s.chars().try_fold(2, |n, c| {
         add(
             n,
@@ -27,7 +27,7 @@ pub(super) fn text(s: &str) -> AppResult<usize> {
         )
     })
 }
-pub(super) fn value(v: &Value) -> AppResult<(usize, usize)> {
+pub(in super::super) fn value(v: &Value) -> AppResult<(usize, usize)> {
     match v {
         Value::Null => Ok((4, 1)),
         Value::Bool(v) => Ok((if *v { 4 } else { 5 }, 1)),
