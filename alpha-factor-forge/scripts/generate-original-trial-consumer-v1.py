@@ -94,12 +94,56 @@ def instantiate(registry):
     return out
 
 
+# Split reservation (maintainer 2026-12-13, option 1): before the joint gate the
+# embargo is not derived, so each split identity is reserved at its widest form:
+# every number the embargo decides takes 20 digits (the widest i64/u64), every
+# optional part takes its present form, the reasons list both reasons, the status
+# is NOT_ELIGIBLE and the folds list has foldCount folds. Declared values stay
+# exact: the contracts, totalBars, holdingAllowanceBars and the walk-forward
+# declaration.
+WIDE = 10 ** 19  # 20 decimal digits
+WALK_FORWARD_VERSION = 'research-walk-forward-v1'
+
+
+def split_reservation(identity):
+    """The widest identity document `trial_split_identity` can build for this declaration."""
+    wide_range = {'from': WIDE, 'to': WIDE, 'count': WIDE}
+    walk = identity['walkForward']
+    if walk is not None:
+        declaration = walk['declaration']
+        walk = {'declaration': declaration, 'report': {
+            'contractVersion': WALK_FORWARD_VERSION,
+            'plan': {'totalBars': identity['totalBars'], 'embargoBars': WIDE,
+                     'minimumTrainBars': declaration['minimumTrainBars'],
+                     'foldValidationBars': declaration['foldValidationBars'],
+                     'foldCount': declaration['foldCount']},
+            'status': 'NOT_ELIGIBLE',
+            'reasons': ['insufficient_outer_history', 'insufficient_train_history'],
+            'outerTrain': wide_range, 'availableTrainBars': WIDE, 'requiredTrainBars': WIDE,
+            'folds': [{'index': WIDE, 'train': wide_range, 'embargo': wide_range, 'validation': wide_range}
+                      for _ in range(declaration['foldCount'])]}}
+    return {
+        'contracts': identity['contracts'],
+        'totalBars': identity['totalBars'],
+        'holdingAllowanceBars': identity['holdingAllowanceBars'],
+        'embargo': {'embargoBars': WIDE, 'maxSignalLookbackBars': WIDE, 'holdingAllowanceBars': WIDE},
+        'split': {'totalBars': WIDE, 'usableBars': WIDE, 'embargoBars': WIDE, 'train': wide_range,
+                  'trainValidationEmbargo': wide_range, 'validation': wide_range,
+                  'validationTestEmbargo': wide_range, 'test': wide_range},
+        'walkForward': walk,
+    }
+
+
 def batch_document(family_id, members):
     return compact({'version': 'trial-batch-v1', 'familyId': family_id, 'members': members})
 
 
-def measure(registry, target, coefficients=TRIAL):
-    """Exact trial quantities of contract §4 for one sealed capture and one prepared target."""
+def measure(registry, target, coefficients=TRIAL, reserved=False):
+    """Trial quantities of contract §4 for one sealed capture and one prepared target.
+
+    `reserved=False` is the exact work; `reserved=True` reserves each split identity
+    at `split_reservation` (§4), the quantity the joint gate holds.
+    """
     events, batches, rid = registry['events'], registry['batches'], registry['localRegistryId']
     assert len(rid) == 32
     text = utf8(rid)
@@ -133,6 +177,10 @@ def measure(registry, target, coefficients=TRIAL):
     identity_nodes += 3
     for c in target['candidates']:
         split = json.loads(c['identityJson'])
+        if reserved:
+            bound = split_reservation(split)
+            assert utf8(compact(bound)) >= utf8(compact(split)) and nodes(bound) >= nodes(split)
+            split = bound
         wrapped = compact({'version': 'trial-split-v1', 'identity': split})
         identity_bytes += utf8(compact(json.loads(c['seedsJson']))) + utf8(target['engineCanonical']) + utf8(wrapped)
         identity_nodes += 2 + nodes(split)
@@ -231,13 +279,13 @@ def boundary_plan(levers, workspace_id):
 def capacity(case, target, template, coefficients):
     """Indicative trial-only registry capacity: whole 4-event batches like the case's own."""
     registry = instantiate(case['registry'])
-    base = measure(registry, target, coefficients)
+    base = measure(registry, target, coefficients, reserved=True)
     r = copy.deepcopy(registry)
     events, batch = unrelated_batch(template, 4, len(json.loads(registry['events'][0]['payload_json'])['requestId']),
                                     case['market']['familyId'], case['workspace']['workspaceId'], 1)
     r['events'] += events
     r['batches'].append(batch)
-    step = {key: measure(r, target, coefficients)[key] - base[key]
+    step = {key: measure(r, target, coefficients, reserved=True)[key] - base[key]
             for key in ['preparedBytes', 'preparedNodes', 'hashBytes', 'copyBytes', 'analysisUnits', 'cloneNodes']}
     batches = {key: (LIMITS[key] - base[key]) // step[key] for key in step}
     binding = min(batches, key=batches.get)
@@ -255,6 +303,7 @@ def main():
         targets[case['id']] = target
         registry = instantiate(case['registry'])
         positives.append({'id': case['id'], 'expected': 'observed', 'trialWork': measure(registry, target),
+                          'reservedTrialWork': measure(registry, target, reserved=True),
                           'marketCoefficientComparison': measure(registry, target, MARKET)})
     base_ids = {c['id'] for c in corpus['cases']}
     for refusal in corpus['coherentRefusals']:
@@ -263,14 +312,15 @@ def main():
         registry = instantiate(refusal['registry'])
         refusals.append({'id': refusal['id'], 'targetFrom': base, 'expectedReason': refusal['expected'],
                          'refusesAtStage': REFUSAL_STAGE[refusal['expected']],
-                         'afterReservation': True, 'trialWork': measure(registry, targets[base])})
+                         'afterReservation': True, 'trialWork': measure(registry, targets[base]),
+                         'reservedTrialWork': measure(registry, targets[base], reserved=True)})
     first = corpus['cases'][0]
     template = json.loads(first['registry']['events'][0]['payload_json'])
     levers = [lever(first, targets[first['id']], template, k) for k in [1, 2, 3, 4]]
     out = {
         'version': 'original-trial-consumer-v1',
         'baseline': BASELINE,
-        'scope': 'Unconsumed design data: the trial consumer\'s exact reserved work for the coupled corpus v2 captures. No consumer, count, admission, source authority or registry write.',
+        'scope': 'Unconsumed design data: the trial consumer\'s exact and reserved work for the coupled corpus v2 captures. No consumer, count, admission, source authority or registry write.',
         'sourceFixtures': [{'path': n, 'lfSha256': lf_sha(FOLDER / n)} for n in [CORPUS, PROJECTIONS]],
         'sourcePins': [{'path': p, 'lfSha256': sha(subprocess.check_output(
             ['git', 'show', BASELINE + ':' + p], cwd=ROOT).replace(b'\r\n', b'\n'))} for p in SOURCE_FILES],
@@ -282,11 +332,15 @@ def main():
         'diagnostic': 'original_trial_invalid',
         'guardTest': {
             'decision': 'maintainer 2026-12-12: audited trial coefficients plus a guard test',
+            'splitReservation': 'maintainer 2026-12-13 (option 1): each split identity is reserved at its widest form '
+                                '(reservedTrialWork); its built size is checked to stay within it, and the split hash '
+                                'bytes must equal the exact trialWork split part',
             'counters': {'hashBytes': 'bytes hashed', 'copyBytes': 'bytes copied into a new String, Vec or Value',
                          'analysisUnits': 'bytes scanned or compared, sort comparisons included',
                          'cloneNodes': 'Value nodes parsed, cloned or constructed', 'outputBytes': 'output bytes written'},
             'atMost': ['copyBytes', 'analysisUnits', 'cloneNodes'],
-            'exactly': ['hashBytes', 'preparedBytes', 'outputBytes'],
+            'exactly': ['hashBytes outside the split part', 'preparedBytes', 'outputBytes'],
+            'splitExactly': 'split hash bytes equal trialWork identity split bytes; reserved split bytes and nodes are at most',
             'over': ['every positive', 'every coherent refusal up to its stage', 'every lever point', 'every boundary recipe'],
             'snapshot': 'measured counts per case are frozen; any change up or down fails until updated on purpose with the at-most checks still holding',
             'mutationControl': 'repeat the payload copy site the smallest number of extra times that passes the reservation on crypto-v3-mixed; the guard must fail',

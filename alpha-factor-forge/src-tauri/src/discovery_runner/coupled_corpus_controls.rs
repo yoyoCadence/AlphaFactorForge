@@ -1303,3 +1303,6 @@ fn coupled_corpus_start_refusals_write_nothing() {
         assert_eq!(registry_rows(f.ledger()), registry_before, "{}", case["id"]);
     }
 }
+
+/// P13c-4b-2c-5b design-2b: the bounded trial consumer over these producers.
+mod trial_consumer;

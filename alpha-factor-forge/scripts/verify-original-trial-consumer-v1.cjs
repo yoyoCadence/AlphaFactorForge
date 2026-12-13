@@ -42,6 +42,30 @@ const LIMITS = { preparedBytes: 33554432, preparedNodes: 262144, hashBytes: 3355
 const TRIAL = { copyText: 4, analysisText: 16, node: 64, row: 256 };
 const MARKET = { copyText: 32, analysisText: 128, node: 4096, row: 8192 };
 
+// Split reservation (option 1, 2026-12-13): the widest identity the producer can build
+// for the declaration. An undecided number is stood in for by an 18-letter string,
+// which serializes to the same 20 bytes as the widest i64/u64 and is one node.
+const UNDECIDED = 'n'.repeat(18);
+function splitBound(identity) {
+  const span = () => ({ count: UNDECIDED, from: UNDECIDED, to: UNDECIDED });
+  const declared = identity.walkForward && identity.walkForward.declaration;
+  const folds = [];
+  for (let i = 0; declared && i < declared.foldCount; i++) folds.push({ embargo: span(), index: UNDECIDED, train: span(), validation: span() });
+  return {
+    contracts: identity.contracts, holdingAllowanceBars: identity.holdingAllowanceBars, totalBars: identity.totalBars,
+    embargo: { embargoBars: UNDECIDED, holdingAllowanceBars: UNDECIDED, maxSignalLookbackBars: UNDECIDED },
+    split: { embargoBars: UNDECIDED, test: span(), totalBars: UNDECIDED, train: span(), trainValidationEmbargo: span(), usableBars: UNDECIDED, validation: span(), validationTestEmbargo: span() },
+    walkForward: declared ? {
+      declaration: declared,
+      report: {
+        availableTrainBars: UNDECIDED, contractVersion: 'research-walk-forward-v1', folds, outerTrain: span(),
+        plan: { embargoBars: UNDECIDED, foldCount: declared.foldCount, foldValidationBars: declared.foldValidationBars, minimumTrainBars: declared.minimumTrainBars, totalBars: identity.totalBars },
+        reasons: ['insufficient_outer_history', 'insufficient_train_history'], requiredTrainBars: UNDECIDED, status: 'NOT_ELIGIBLE',
+      },
+    } : null,
+  };
+}
+
 function widen(registry, ids = WIDE) {
   const r = JSON.parse(JSON.stringify(registry));
   for (const table of ['events', 'batches']) for (const row of r[table]) row.origin_registry_id = ids[row.origin_registry_id];
@@ -74,7 +98,9 @@ function measure(registry, target, k = TRIAL, options = {}) {
   }
   ident += bytes(canon({ instrumentId: target.instrumentId, version: 'trial-family-v1' })); identNodes += 3;
   for (const c of target.candidates) {
-    const split = JSON.parse(c.identityJson);
+    const exact = JSON.parse(c.identityJson);
+    const split = options.reserveSplit ? splitBound(exact) : exact;
+    if (options.reserveSplit && (bytes(canon(split)) < bytes(canon(exact)) || count(split) < count(exact))) fail('split bound below the built identity');
     ident += bytes(canon(JSON.parse(c.seedsJson))) + bytes(target.engine) + bytes(canon({ identity: split, version: 'trial-split-v1' }));
     identNodes += 2 + count(split);
   }
@@ -137,7 +163,8 @@ same(fixture.registryIdInstantiation.ids, WIDE, 'registry IDs');
 same(fixture.diagnostic, 'original_trial_invalid', 'diagnostic');
 // Guard test: every reserved quantity is guarded, at most where the model has slack, exactly where it has none.
 const guard = fixture.guardTest;
-same([...guard.atMost, ...guard.exactly].sort(), ['analysisUnits', 'cloneNodes', 'copyBytes', 'hashBytes', 'outputBytes', 'preparedBytes'], 'guarded quantities');
+same([...guard.atMost, ...guard.exactly].sort(), ['analysisUnits', 'cloneNodes', 'copyBytes', 'hashBytes outside the split part', 'outputBytes', 'preparedBytes'], 'guarded quantities');
+check(/option 1/.test(guard.splitReservation) && /reservedTrialWork/.test(guard.splitReservation) && /at most/.test(guard.splitExactly), 'split reservation rule');
 same(Object.keys(guard.counters).sort(), ['analysisUnits', 'cloneNodes', 'copyBytes', 'hashBytes', 'outputBytes'], 'guard counters');
 check(guard.over.length === 4 && /must fail/.test(guard.mutationControl) && /passes the reservation/.test(guard.mutationControl)
   && /up or down/.test(guard.snapshot) && /cargo test --locked/.test(guard.runsIn), 'guard scope');
@@ -157,7 +184,8 @@ for (const c of corpus.cases) {
   const f = fixture.cases.find((x) => x.id === c.id);
   same(measure(r, target), f.trialWork, `${c.id} trial work`);
   same(measure(r, target, MARKET), f.marketCoefficientComparison, `${c.id} market comparison`);
-  for (const key of Object.keys(LIMITS)) check(f.trialWork[key] <= LIMITS[key], `${c.id} ${key} fits`);
+  same(measure(r, target, TRIAL, { reserveSplit: true }), f.reservedTrialWork, `${c.id} reserved trial work`);
+  for (const key of Object.keys(LIMITS)) check(f.trialWork[key] <= f.reservedTrialWork[key] && f.reservedTrialWork[key] <= LIMITS[key], `${c.id} ${key} fits`);
 }
 
 // Coherent refusals: measured whole, refused only after the reservation.
@@ -166,6 +194,7 @@ for (const c of corpus.coherentRefusals) {
   const f = fixture.coherentRefusals.find((x) => x.id === c.id);
   same([f.targetFrom, f.expectedReason, f.refusesAtStage, f.afterReservation], [c.baseCase, c.expected, fixture.refusalStages[c.expected], true], `${c.id} refusal`);
   same(measure(widen(c.registry), targets[c.baseCase]), f.trialWork, `${c.id} trial work`);
+  same(measure(widen(c.registry), targets[c.baseCase], TRIAL, { reserveSplit: true }), f.reservedTrialWork, `${c.id} reserved trial work`);
 }
 same(fixture.startRefusals.map((s) => s.id), corpus.startRefusals.map((s) => s.id), 'start refusals');
 
@@ -197,9 +226,9 @@ check(3 * Math.ceil(LIMITS.copyBytes / perBatchCopy) + 20 <= 10000, 'copy bounda
 
 // Capacity.
 for (const [name, k] of [['trialCoefficients', TRIAL], ['marketCoefficients', MARKET]]) {
-  const b = measure(firstReg, firstTarget, k);
+  const b = measure(firstReg, firstTarget, k, { reserveSplit: true });
   const requestBytes = bytes(JSON.parse(firstReg.events[0].payload_json).requestId);
-  const after = measure(withPad(firstReg, template, 4, requestBytes, first.market.familyId, first.workspace.workspaceId), firstTarget, k);
+  const after = measure(withPad(firstReg, template, 4, requestBytes, first.market.familyId, first.workspace.workspaceId), firstTarget, k, { reserveSplit: true });
   const step = Object.fromEntries(['preparedBytes', 'preparedNodes', 'hashBytes', 'copyBytes', 'analysisUnits', 'cloneNodes'].map((key) => [key, after[key] - b[key]]));
   const batches = Object.fromEntries(Object.keys(step).map((key) => [key, Math.floor((LIMITS[key] - b[key]) / step[key])]));
   const binding = Object.keys(batches).reduce((x, y) => (batches[y] < batches[x] ? y : x));
@@ -219,6 +248,7 @@ const controls = [
   ['drop the target split identities', () => measure(firstReg, { ...firstTarget, candidates: firstTarget.candidates.map((c) => ({ ...c, identityJson: '{}' })) }), positive],
   ['drop the engine canonicalization', () => measure(firstReg, { ...firstTarget, engine: '' }), positive],
   ['market coefficients', () => measure(firstReg, firstTarget, MARKET), positive],
+  ['reserve the exact split before the embargo is derived', () => measure(firstReg, firstTarget), fixture.cases[0].reservedTrialWork],
   ['one fewer target candidate', () => measure(firstReg, { ...firstTarget, candidates: firstTarget.candidates.slice(1) }), positive],
 ];
 for (const [name, run, frozen] of controls) {

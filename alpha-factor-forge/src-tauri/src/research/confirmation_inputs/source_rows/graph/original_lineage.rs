@@ -12,6 +12,10 @@ use crate::error::{AppError, AppResult};
 
 mod market;
 mod semantics;
+mod trial;
+// Test-only bridge to the trial consumer for the coupled corpus controls.
+#[cfg(test)]
+pub(crate) use trial::{probe as trial_probe, probe_original_trial};
 mod warmup;
 
 fn invalid() -> AppError {
