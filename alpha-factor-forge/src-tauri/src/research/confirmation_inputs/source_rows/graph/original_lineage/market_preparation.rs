@@ -48,7 +48,7 @@ fn shape_from(rows: &mut SourceRowsObservation, target: usize, nodes: bool, orig
     .unwrap() as usize;
     assert_eq!(if nodes { old.nodes } else { old.bytes } + market, target);
 }
-fn captured_shape(target: usize, nodes: bool) -> (Actual, SourceRowsObservation) {
+pub(super) fn captured_shape(target: usize, nodes: bool) -> (Actual, SourceRowsObservation) {
     let c = case("captured-old-revision");
     let mut f = if nodes {
         let mut f = Actual::market();

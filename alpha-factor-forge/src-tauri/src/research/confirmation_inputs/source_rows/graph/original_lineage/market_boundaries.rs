@@ -54,13 +54,24 @@ impl Drop for DenyMarket {
         }
     }
 }
-fn resource(kind: &str, over: bool) -> (Actual, Value) {
+pub(super) fn resource(kind: &str, over: bool) -> (Actual, Value) {
+    let r = recipe(&oracle(), "resourceBoundaryRecipes", kind).clone();
+    resource_with(kind, over, r, |_| {})
+}
+/// The same recipe with its lever settings taken from `r`, and with `edit`
+/// applied to the original config before the original producers run.
+pub(super) fn resource_with(
+    kind: &str,
+    over: bool,
+    r: Value,
+    edit: impl FnOnce(&mut Value),
+) -> (Actual, Value) {
     let v = oracle();
-    let r = recipe(&v, "resourceBoundaryRecipes", kind).clone();
     // Resource manifests freeze originals BEFORE the stored-row poison below.
     let manifest = recipe(&v["seedCorrection"], "resourceManifests", kind);
     let mut raw: Value =
         serde_json::from_str(manifest["originalConfigJson"].as_str().unwrap()).unwrap();
+    edit(&mut raw);
     if kind == "output" && over {
         raw["bases"][1]["id"] = json!(raw["bases"][1]["id"].as_str().unwrap().to_owned() + "o");
     }

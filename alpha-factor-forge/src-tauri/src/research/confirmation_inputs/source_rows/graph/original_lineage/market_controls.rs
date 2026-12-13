@@ -20,6 +20,8 @@ mod boundaries;
 mod negatives;
 #[path = "market_preparation.rs"]
 mod preparation;
+#[path = "market_trial_boundaries.rs"]
+mod trial_boundaries;
 
 const ORACLE: &str =
     include_str!("../../../../../../../fixtures/research/original-market-consumer-v2.json");

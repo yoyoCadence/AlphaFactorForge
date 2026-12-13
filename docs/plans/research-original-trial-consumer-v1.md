@@ -3,6 +3,7 @@
 Status: design only (docs and unconsumed data). Baseline `main` @ `49cb3d0`.
 Amended 2026-12-13 (maintainer, option 1): the split identity is reserved at its widest form
 (§3, §4), because its exact size needs the embargo, which only warmup derives after the gate.
+Amended 2026-12-13 (implementation): §6 records how the exact/+1 runs were actually built.
 
 This contract freezes how the bounded trial consumer measures, reserves and spends its
 work. It follows the scope note
@@ -229,6 +230,39 @@ through the actual reservation, never assumed. The trial part of that base is co
 this contract's independent measure. The literal lever settings are then frozen in the
 implementation's own fixture by this generator's `measure`, before any exact/+1 run. No
 scalar-only boundary evidence.
+
+### 6.1 As implemented (amendment 2026-12-13)
+
+Three premises above did not hold, so the runs are built as follows.
+
+- The market exact recipes install their workspace rows directly; no campaign start runs, so
+  they have no registry of their own. Each run opens the workspace's registry with the original
+  registry writer at the application's own location and appends one one-event lever batch
+  (6-byte `requestId`) through the original `register_batch`. Its trial work is 1185 prepared
+  bytes and 24 prepared nodes, plus the candidates' part.
+- On the coupled positive the measured base leaves a copy remainder of 3 (levers move copy in
+  steps of 4) and an analysis remainder of 1 (steps of 2), so neither ceiling is reachable
+  there. Instead the nearest totals under the ceiling (copy `C-3`, analysis `A-1`) observe the
+  whole run, and the next reachable totals land exactly one over and refuse at stage 2. Exact
+  copy and analysis use the market copy and analysis recipes, as the table above allows.
+- Clone nodes have no existing exact recipe. The clone recipe is the market hash recipe, its
+  lever shortened a further 1000000 bytes, plus one-event (38 nodes) and two-event (67 nodes)
+  lever batches; the one-over run differs only in its lever batches.
+
+| Ceiling | Recipe | Lever setting | Exact run ends at |
+| --- | --- | --- | --- |
+| W | market hash | stored entryCode shortened 15884 bytes (was 1931) | `warmup_market_verify` |
+| C | market copy | DSL name 705659 bytes (was 706963), 4 `10` replacements (was 12) | `warmup_market_verify` |
+| A | market analysis | DSL name 2084815 bytes (was 2085699), entrySig suffix 47 (was 99) | `warmup_market_verify` |
+| O | market output | main base ID 3576 bytes (was 3648), other 340 (was 540) | `admission_batch` (the recipe's installed batch is not in the registry) |
+| Q | market hash + levers | entryCode shortened 1015884; 100 one-event and 16 two-event levers (one over: 63 and 37) | `warmup_market_verify` |
+| P bytes, P nodes, P+E bytes, P+E nodes | market preparation | shaped target lowered by 1185 bytes or 24 nodes | inside stage 2, told apart by parse and enumeration entries; P+E bytes reserves and ends at `admission_batch` |
+
+Every one-over run refuses at stage 2 with no trial work counted and no market payload or
+output. The settings are frozen in `market_trial_boundaries.rs` and a test re-derives them
+through the actual reservation. Every frozen lever point (one to four events, 6 and 4043
+request bytes) is checked against its measured delta on the coupled positive, and the guard
+holds at every lever point, every near-ceiling run and every exact run.
 
 ## 7. Implementation gates
 

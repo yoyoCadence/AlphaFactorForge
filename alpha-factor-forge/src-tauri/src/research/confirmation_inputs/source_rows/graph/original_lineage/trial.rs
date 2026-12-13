@@ -1199,6 +1199,56 @@ pub(crate) mod probe {
         pub(crate) early: bool,
         pub(crate) stage: &'static str,
         pub(crate) reason: Option<&'static str>,
+        /// The composed totals handed to the whole reservation:
+        /// scratch bytes, scratch nodes, hash, copy, analysis, clones, output.
+        pub(crate) joint: Option<[usize; 7]>,
+        /// The trial part handed to the joint preparation gate.
+        pub(crate) trial_parse: Option<(usize, usize)>,
+    }
+
+    /// The guard (§7): counted work against what the consumer actually reserved.
+    /// At most everywhere; exactly for hash (outside the reserved split part),
+    /// prepared bytes and output once the consumer finishes.
+    pub(crate) fn guard(r: &Report) -> Vec<String> {
+        let mut failures = Vec::new();
+        let c = r.counts;
+        if r.early {
+            failures.push("counted trial work before the reservation".to_owned());
+        }
+        let Some(g) = r.gate else {
+            failures.push("no reservation recorded".to_owned());
+            return failures;
+        };
+        let mut at_most = |name: &str, counted: usize, reserved: usize| {
+            if counted > reserved {
+                failures.push(format!("{name}: counted {counted} > reserved {reserved}"));
+            }
+        };
+        at_most("preparedBytes", c.prepared_bytes, g.prepared_bytes);
+        at_most("preparedNodes", c.prepared_nodes, g.prepared_nodes);
+        at_most("hashBytes", c.hash + c.split_hash, g.hash);
+        at_most("copyBytes", c.copy, g.copy);
+        at_most("analysisUnits", c.analysis, g.analysis);
+        at_most("cloneNodes", c.clones, g.clones);
+        at_most("outputBytes", c.output, g.output);
+        if r.observed.is_some() {
+            let planned = r.planned.expect("a finished run has a plan");
+            let split = r.exact_split.expect("a finished run has an exact split");
+            let mut exactly = |name: &str, counted: usize, reserved: usize| {
+                if counted != reserved {
+                    failures.push(format!("{name}: counted {counted} != reserved {reserved}"));
+                }
+            };
+            exactly(
+                "hashBytes",
+                c.hash,
+                g.hash.saturating_sub(planned.split_bytes),
+            );
+            exactly("splitHashBytes", c.split_hash, split.0);
+            exactly("preparedBytes", c.prepared_bytes, g.prepared_bytes);
+            exactly("outputBytes", c.output, g.output);
+        }
+        failures
     }
 
     pub(super) fn reset(mutant: Option<Mutant>, extra_copies: usize, target: Option<String>) {
@@ -1214,6 +1264,7 @@ pub(crate) mod probe {
         GATED.with(|c| c.set(None));
         RESERVED_EXTRA.with(|c| c.set(None));
         EXACT_SPLIT.with(|c| c.set(None));
+        super::super::market::JOINT.with(|c| c.set(None));
     }
 
     pub(super) fn report(observed: Option<serde_json::Value>) -> Report {
@@ -1238,6 +1289,8 @@ pub(crate) mod probe {
             early: EARLY.with(Cell::get),
             stage: STAGE.with(Cell::get).name(),
             reason: REASON.with(Cell::get),
+            joint: super::super::market::JOINT.with(Cell::get),
+            trial_parse: GATED.with(Cell::get),
         };
         reset(None, 0, None);
         r
@@ -1275,12 +1328,24 @@ pub(crate) fn probe_original_trial(
     let capture = ledger
         .capture_original_trial_rows()
         .unwrap_or_else(|e| panic!("registry capture refused: {e}"));
+    probe_original_trial_rows(&rows, &capture, mutant, extra_copies)
+}
+
+/// Test-only bridge over rows already captured (and possibly shaped by a
+/// boundary recipe after capture) and an actual registry capture.
+#[cfg(test)]
+pub(super) fn probe_original_trial_rows(
+    rows: &SourceRowsObservation,
+    capture: &OriginalTrialRegistryRowsCapture,
+    mutant: Option<probe::Mutant>,
+    extra_copies: usize,
+) -> probe::Report {
     probe::reset(
         mutant,
         extra_copies,
         Some(rows.roots.admission.batch_id.clone()),
     );
-    let observed = observe_original_trial(&rows, &capture).map(|o| {
+    let observed = observe_original_trial(rows, capture).map(|o| {
         serde_json::json!({
             "batchDigest": o.batch_digest(),
             "familyDigest": o.family_digest(),
