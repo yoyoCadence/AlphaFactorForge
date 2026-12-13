@@ -9,7 +9,7 @@
 //! holds the consumer's counted work against what it actually reserved.
 use super::*;
 use crate::research::trial_ledger::{probe_original_trial, trial_probe as probe};
-use probe::{Mutant, Report};
+use probe::{guard, Mutant, Report};
 
 const DESIGN: &str = include_str!("../../../../fixtures/research/original-trial-consumer-v1.json");
 
@@ -129,51 +129,6 @@ fn plan_diffs(id: &str, r: &Report, frozen: &Value) -> Vec<String> {
         ));
     }
     diffs
-}
-
-/// The guard (§7): counted work against what the consumer actually reserved.
-/// At most everywhere; exactly for hash (outside the reserved split part),
-/// prepared bytes and output once the consumer finishes.
-fn guard(r: &Report) -> Vec<String> {
-    let mut failures = Vec::new();
-    let c = r.counts;
-    if r.early {
-        failures.push("counted trial work before the reservation".to_owned());
-    }
-    let Some(g) = r.gate else {
-        failures.push("no reservation recorded".to_owned());
-        return failures;
-    };
-    let mut at_most = |name: &str, counted: usize, reserved: usize| {
-        if counted > reserved {
-            failures.push(format!("{name}: counted {counted} > reserved {reserved}"));
-        }
-    };
-    at_most("preparedBytes", c.prepared_bytes, g.prepared_bytes);
-    at_most("preparedNodes", c.prepared_nodes, g.prepared_nodes);
-    at_most("hashBytes", c.hash + c.split_hash, g.hash);
-    at_most("copyBytes", c.copy, g.copy);
-    at_most("analysisUnits", c.analysis, g.analysis);
-    at_most("cloneNodes", c.clones, g.clones);
-    at_most("outputBytes", c.output, g.output);
-    if r.observed.is_some() {
-        let planned = r.planned.expect("a finished run has a plan");
-        let split = r.exact_split.expect("a finished run has an exact split");
-        let mut exactly = |name: &str, counted: usize, reserved: usize| {
-            if counted != reserved {
-                failures.push(format!("{name}: counted {counted} != reserved {reserved}"));
-            }
-        };
-        exactly(
-            "hashBytes",
-            c.hash,
-            g.hash.saturating_sub(planned.split_bytes),
-        );
-        exactly("splitHashBytes", c.split_hash, split.0);
-        exactly("preparedBytes", c.prepared_bytes, g.prepared_bytes);
-        exactly("outputBytes", c.output, g.output);
-    }
-    failures
 }
 
 fn outcome(r: &Report) -> String {
@@ -357,3 +312,5 @@ fn trial_consumer_controls_catch_every_source_mutant() {
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
 }
+
+mod boundaries;

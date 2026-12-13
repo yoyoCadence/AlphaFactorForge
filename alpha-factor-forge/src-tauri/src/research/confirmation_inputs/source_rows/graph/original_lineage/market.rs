@@ -35,6 +35,12 @@ thread_local! {
     pub(super) static DENY_PAYLOAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     pub(super) static DENY_OUTPUT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
+#[cfg(test)]
+thread_local! {
+    /// The composed totals as handed to the joint gate and the whole reservation:
+    /// scratch bytes, scratch nodes, hash, copy, analysis, clones, output.
+    pub(super) static JOINT: std::cell::Cell<Option<[usize; 7]>> = const { std::cell::Cell::new(None) };
+}
 fn enter_payload() {
     #[cfg(test)]
     {
@@ -218,6 +224,22 @@ pub(super) fn observe_composed<T>(
     let warm = warmup::reserved_work(&prepared.lineage, &lineage)?;
     let work = measure::work(&prepared.documents, prepared.market_parse)?;
     let extra = measure_extra(&prepared.lineage)?;
+    #[cfg(test)]
+    {
+        let (eb, en) = prepared.lineage.expansion_work();
+        let sum = |a: usize, b: usize, c: usize| a.saturating_add(b).saturating_add(c);
+        JOINT.with(|j| {
+            j.set(Some([
+                prepared.joint_parse.bytes.saturating_add(eb),
+                prepared.joint_parse.nodes.saturating_add(en),
+                sum(warm.0, work.hash, extra.0),
+                sum(warm.1, work.copy, extra.1),
+                sum(warm.2, work.analysis, extra.2),
+                sum(warm.3, work.clones, extra.3),
+                sum(warm.4, work.output, extra.4),
+            ]))
+        });
+    }
     reserve(warm, &work, extra)?;
     on_reserved();
     #[cfg(test)]
