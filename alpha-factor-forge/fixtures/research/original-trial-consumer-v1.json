@@ -1,0 +1,905 @@
+{
+  "version": "original-trial-consumer-v1",
+  "baseline": "49cb3d0ac5dc90300dde6210880c13fcf68ef80f",
+  "scope": "Unconsumed design data: the trial consumer's exact reserved work for the coupled corpus v2 captures. No consumer, count, admission, source authority or registry write.",
+  "sourceFixtures": [
+    {
+      "path": "original-coupled-trial-corpus-v2.json",
+      "lfSha256": "7ebdbb7f68d7c0a6c5a3c72cf766b65f3fce81aa6ce6f4689715a78f41aa0456"
+    },
+    {
+      "path": "original-trial-projections-v1.json",
+      "lfSha256": "a06fa7b074c11d6b13cae343f92e658c60a1c19ce5985ddf2276bb6e45c4d2ac"
+    }
+  ],
+  "sourcePins": [
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/trial_ledger.rs",
+      "lfSha256": "a9505b80d4c6ef76786017fb81cedbcb0de4910d2a94633b5168906fd75a1dc5"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/trial_ledger_capture.rs",
+      "lfSha256": "40e56600486046dcb034371ef37adc673393a8c77d698024a7e3a6c124b9f22f"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/mod.rs",
+      "lfSha256": "95d82f98f7085c1fbdaafa699814a84e287627d803be197071b2cc71e0e63b11"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/discovery_runner/mod.rs",
+      "lfSha256": "46e344adc5d279dbb531327b77f0eb604641500ccfc56028fc0c6bd362362759"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/original_lineage.rs",
+      "lfSha256": "ce4065bdc33c536469553114e50e8f16031f40d732dfe63d00f929ce694f1d64"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/original_lineage/market.rs",
+      "lfSha256": "eea1028fe9fb8c8e6f13b01cc9034a50c4212c391c5529f54c77a5f54c10abb7"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/original_lineage/market_preparation.rs",
+      "lfSha256": "872d2d56a98fa63e5cb3fd92c7b0882ccd446b0355af403886e72953b8b807ad"
+    }
+  ],
+  "registryIdInstantiation": {
+    "rule": "every registry ID is 32 lower-hex bytes; work depends only on lengths",
+    "ids": {
+      "example-local-registry-id": "11111111111111111111111111111111",
+      "example-source-registry-id": "22222222222222222222222222222222",
+      "example-other-registry-id": "33333333333333333333333333333333"
+    }
+  },
+  "limits": {
+    "preparedBytes": 33554432,
+    "preparedNodes": 262144,
+    "hashBytes": 33554432,
+    "copyBytes": 67108864,
+    "analysisUnits": 268435456,
+    "cloneNodes": 262144,
+    "outputBytes": 4194304
+  },
+  "coefficients": {
+    "trial": {
+      "copyText": 4,
+      "analysisText": 16,
+      "node": 64,
+      "row": 256
+    },
+    "marketComparisonOnly": {
+      "copyText": 32,
+      "analysisText": 128,
+      "node": 4096,
+      "row": 8192
+    }
+  },
+  "stageOrder": [
+    "measure",
+    "joint_gate",
+    "reserve",
+    "warmup_market_verify",
+    "global_validation",
+    "conflicts",
+    "admission_batch",
+    "origin",
+    "kind",
+    "identity",
+    "market_links",
+    "membership",
+    "attempt_links",
+    "finish"
+  ],
+  "refusalStages": {
+    "global_validation_broken": "global_validation",
+    "conflict_recorded": "conflicts",
+    "admission_batch_missing": "admission_batch",
+    "unsupported_target_origin": "origin",
+    "unsupported_target_kind": "kind",
+    "target_identity_mismatch": "identity",
+    "market_link_mismatch": "market_links",
+    "extra_batch_event": "membership",
+    "missing_member": "membership",
+    "attempt_event_link_mismatch": "attempt_links"
+  },
+  "diagnostic": "original_trial_invalid",
+  "guardTest": {
+    "decision": "maintainer 2026-12-12: audited trial coefficients plus a guard test",
+    "counters": {
+      "hashBytes": "bytes hashed",
+      "copyBytes": "bytes copied into a new String, Vec or Value",
+      "analysisUnits": "bytes scanned or compared, sort comparisons included",
+      "cloneNodes": "Value nodes parsed, cloned or constructed",
+      "outputBytes": "output bytes written"
+    },
+    "atMost": [
+      "copyBytes",
+      "analysisUnits",
+      "cloneNodes"
+    ],
+    "exactly": [
+      "hashBytes",
+      "preparedBytes",
+      "outputBytes"
+    ],
+    "over": [
+      "every positive",
+      "every coherent refusal up to its stage",
+      "every lever point",
+      "every boundary recipe"
+    ],
+    "snapshot": "measured counts per case are frozen; any change up or down fails until updated on purpose with the at-most checks still holding",
+    "mutationControl": "repeat the payload copy site the smallest number of extra times that passes the reservation on crypto-v3-mixed; the guard must fail",
+    "runsIn": "cargo test --locked (CI), no feature or ignore flag"
+  },
+  "cases": [
+    {
+      "id": "crypto-v3-mixed",
+      "expected": "observed",
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "marketCoefficientComparison": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 2621216,
+        "analysisUnits": 4563960,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "etf-v3-declared",
+      "expected": "observed",
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6688,
+        "documentCompactBytes": 4833,
+        "documentNodes": 93,
+        "identityCompactBytes": 8578,
+        "identityNodes": 363,
+        "sortUnits": 3504,
+        "preparedBytes": 4833,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13422,
+        "copyBytes": 113324,
+        "analysisUnits": 357600,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "marketCoefficientComparison": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6688,
+        "documentCompactBytes": 4833,
+        "documentNodes": 93,
+        "identityCompactBytes": 8578,
+        "identityNodes": 363,
+        "sortUnits": 3504,
+        "preparedBytes": 4833,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13422,
+        "copyBytes": 2617856,
+        "analysisUnits": 4550448,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "crypto-v3-with-unrelated-history",
+      "expected": "observed",
+      "trialWork": {
+        "registryEvents": 16,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 23854,
+        "documentCompactBytes": 17875,
+        "documentNodes": 370,
+        "identityCompactBytes": 10565,
+        "identityNodes": 403,
+        "sortUnits": 18088,
+        "preparedBytes": 17875,
+        "preparedNodes": 370,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 28244,
+        "copyBytes": 265720,
+        "analysisUnits": 910920,
+        "cloneNodes": 1176,
+        "outputBytes": 416
+      },
+      "marketCoefficientComparison": {
+        "registryEvents": 16,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 23854,
+        "documentCompactBytes": 17875,
+        "documentNodes": 370,
+        "identityCompactBytes": 10565,
+        "identityNodes": 403,
+        "sortUnits": 18088,
+        "preparedBytes": 17875,
+        "preparedNodes": 370,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 28244,
+        "copyBytes": 5053024,
+        "analysisUnits": 10090920,
+        "cloneNodes": 1176,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "crypto-v3-holding-7",
+      "expected": "observed",
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6896,
+        "documentCompactBytes": 4989,
+        "documentNodes": 93,
+        "identityCompactBytes": 8640,
+        "identityNodes": 363,
+        "sortUnits": 3816,
+        "preparedBytes": 4989,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13588,
+        "copyBytes": 115028,
+        "analysisUnits": 364728,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      },
+      "marketCoefficientComparison": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6896,
+        "documentCompactBytes": 4989,
+        "documentNodes": 93,
+        "identityCompactBytes": 8640,
+        "identityNodes": 363,
+        "sortUnits": 3816,
+        "preparedBytes": 4989,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13588,
+        "copyBytes": 2631488,
+        "analysisUnits": 4605288,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    }
+  ],
+  "coherentRefusals": [
+    {
+      "id": "missing-member",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "missing_member",
+      "refusesAtStage": "membership",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 3,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 5108,
+        "documentCompactBytes": 3652,
+        "documentNodes": 70,
+        "identityCompactBytes": 8442,
+        "identityNodes": 360,
+        "sortUnits": 1788,
+        "preparedBytes": 3652,
+        "preparedNodes": 70,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 12107,
+        "copyBytes": 99816,
+        "analysisUnits": 307612,
+        "cloneNodes": 790,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "extra-batch-event",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "extra_batch_event",
+      "refusesAtStage": "membership",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 5,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 8364,
+        "documentCompactBytes": 6086,
+        "documentNodes": 116,
+        "identityCompactBytes": 8756,
+        "identityNodes": 366,
+        "sortUnits": 4470,
+        "preparedBytes": 6086,
+        "preparedNodes": 116,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 14827,
+        "copyBytes": 127672,
+        "analysisUnits": 410198,
+        "cloneNodes": 848,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "wrong-batch-id",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "admission_batch_missing",
+      "refusesAtStage": "admission_batch",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "unsupported-kind",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "unsupported_target_kind",
+      "refusesAtStage": "kind",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6760,
+        "documentCompactBytes": 4881,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4881,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13479,
+        "copyBytes": 113888,
+        "analysisUnits": 359928,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "imported-origin",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "unsupported_target_origin",
+      "refusesAtStage": "origin",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "receipt-conflict",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "conflict_recorded",
+      "refusesAtStage": "conflicts",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "origin-divergence",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "conflict_recorded",
+      "refusesAtStage": "conflicts",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 8,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 13600,
+        "documentCompactBytes": 9858,
+        "documentNodes": 186,
+        "identityCompactBytes": 9401,
+        "identityNodes": 379,
+        "sortUnits": 7392,
+        "preparedBytes": 9858,
+        "preparedNodes": 186,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 19161,
+        "copyBytes": 172620,
+        "analysisUnits": 573904,
+        "cloneNodes": 944,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "unrelated-history-hidden",
+      "targetFrom": "crypto-v3-with-unrelated-history",
+      "expectedReason": "global_validation_broken",
+      "refusesAtStage": "global_validation",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 16,
+        "registryBatches": 2,
+        "targetCandidates": 4,
+        "retainedTextBytes": 23854,
+        "documentCompactBytes": 17875,
+        "documentNodes": 370,
+        "identityCompactBytes": 10565,
+        "identityNodes": 403,
+        "sortUnits": 18088,
+        "preparedBytes": 17875,
+        "preparedNodes": 370,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 28244,
+        "copyBytes": 265720,
+        "analysisUnits": 910920,
+        "cloneNodes": 1176,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "tampered-request-id",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "attempt_event_link_mismatch",
+      "refusesAtStage": "attempt_links",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6832,
+        "documentCompactBytes": 4941,
+        "documentNodes": 93,
+        "identityCompactBytes": 8623,
+        "identityNodes": 363,
+        "sortUnits": 3720,
+        "preparedBytes": 4941,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13539,
+        "copyBytes": 114512,
+        "analysisUnits": 362568,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "swapped-attempt-links",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "attempt_event_link_mismatch",
+      "refusesAtStage": "attempt_links",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "snapshot-divergence",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "market_link_mismatch",
+      "refusesAtStage": "market_links",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    },
+    {
+      "id": "foreign-workspace",
+      "targetFrom": "crypto-v3-mixed",
+      "expectedReason": "target_identity_mismatch",
+      "refusesAtStage": "identity",
+      "afterReservation": true,
+      "trialWork": {
+        "registryEvents": 4,
+        "registryBatches": 1,
+        "targetCandidates": 4,
+        "retainedTextBytes": 6736,
+        "documentCompactBytes": 4869,
+        "documentNodes": 93,
+        "identityCompactBytes": 8599,
+        "identityNodes": 363,
+        "sortUnits": 3576,
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "expansionBytes": 0,
+        "expansionNodes": 0,
+        "hashBytes": 13467,
+        "copyBytes": 113744,
+        "analysisUnits": 359352,
+        "cloneNodes": 819,
+        "outputBytes": 416
+      }
+    }
+  ],
+  "startRefusals": [
+    {
+      "id": "etf-holding-7-not-eligible",
+      "note": "the original start writes nothing, so no capture couples and the trial consumer is never reached"
+    }
+  ],
+  "boundaryLevers": {
+    "case": "crypto-v3-mixed",
+    "shape": "one appended complete native Variant batch in the target family, events indexed 0..k-1, requestId of n ASCII r bytes; never a target member",
+    "levers": [
+      {
+        "events": 1,
+        "deltaAtRequestBytesZero": {
+          "registryEvents": 1,
+          "registryBatches": 1,
+          "targetCandidates": 0,
+          "retainedTextBytes": 1752,
+          "documentCompactBytes": 1167,
+          "documentNodes": 24,
+          "identityCompactBytes": 274,
+          "identityNodes": 7,
+          "sortUnits": 264,
+          "preparedBytes": 1167,
+          "preparedNodes": 24,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 1443,
+          "copyBytes": 15268,
+          "analysisUnits": 53848,
+          "cloneNodes": 38,
+          "outputBytes": 0
+        },
+        "deltaPerRequestByte": {
+          "registryEvents": 0,
+          "registryBatches": 0,
+          "targetCandidates": 0,
+          "retainedTextBytes": 4,
+          "documentCompactBytes": 3,
+          "documentNodes": 0,
+          "identityCompactBytes": 1,
+          "identityNodes": 0,
+          "sortUnits": 2,
+          "preparedBytes": 3,
+          "preparedNodes": 0,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 3,
+          "copyBytes": 32,
+          "analysisUnits": 130,
+          "cloneNodes": 0,
+          "outputBytes": 0
+        }
+      },
+      {
+        "events": 2,
+        "deltaAtRequestBytesZero": {
+          "registryEvents": 2,
+          "registryBatches": 1,
+          "targetCandidates": 0,
+          "retainedTextBytes": 3312,
+          "documentCompactBytes": 2333,
+          "documentNodes": 47,
+          "identityCompactBytes": 414,
+          "identityNodes": 10,
+          "sortUnits": 1056,
+          "preparedBytes": 2333,
+          "preparedNodes": 47,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 2752,
+          "copyBytes": 28652,
+          "analysisUnits": 102416,
+          "cloneNodes": 67,
+          "outputBytes": 0
+        },
+        "deltaPerRequestByte": {
+          "registryEvents": 0,
+          "registryBatches": 0,
+          "targetCandidates": 0,
+          "retainedTextBytes": 8,
+          "documentCompactBytes": 6,
+          "documentNodes": 0,
+          "identityCompactBytes": 2,
+          "identityNodes": 0,
+          "sortUnits": 8,
+          "preparedBytes": 6,
+          "preparedNodes": 0,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 6,
+          "copyBytes": 64,
+          "analysisUnits": 264,
+          "cloneNodes": 0,
+          "outputBytes": 0
+        }
+      },
+      {
+        "events": 3,
+        "deltaAtRequestBytesZero": {
+          "registryEvents": 3,
+          "registryBatches": 1,
+          "targetCandidates": 0,
+          "retainedTextBytes": 4872,
+          "documentCompactBytes": 3499,
+          "documentNodes": 70,
+          "identityCompactBytes": 554,
+          "identityNodes": 13,
+          "sortUnits": 1584,
+          "preparedBytes": 3499,
+          "preparedNodes": 70,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 4061,
+          "copyBytes": 42036,
+          "analysisUnits": 150720,
+          "cloneNodes": 96,
+          "outputBytes": 0
+        },
+        "deltaPerRequestByte": {
+          "registryEvents": 0,
+          "registryBatches": 0,
+          "targetCandidates": 0,
+          "retainedTextBytes": 12,
+          "documentCompactBytes": 9,
+          "documentNodes": 0,
+          "identityCompactBytes": 3,
+          "identityNodes": 0,
+          "sortUnits": 12,
+          "preparedBytes": 9,
+          "preparedNodes": 0,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 9,
+          "copyBytes": 96,
+          "analysisUnits": 396,
+          "cloneNodes": 0,
+          "outputBytes": 0
+        }
+      },
+      {
+        "events": 4,
+        "deltaAtRequestBytesZero": {
+          "registryEvents": 4,
+          "registryBatches": 1,
+          "targetCandidates": 0,
+          "retainedTextBytes": 6432,
+          "documentCompactBytes": 4665,
+          "documentNodes": 93,
+          "identityCompactBytes": 694,
+          "identityNodes": 16,
+          "sortUnits": 3168,
+          "preparedBytes": 4665,
+          "preparedNodes": 93,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 5370,
+          "copyBytes": 55420,
+          "analysisUnits": 200080,
+          "cloneNodes": 125,
+          "outputBytes": 0
+        },
+        "deltaPerRequestByte": {
+          "registryEvents": 0,
+          "registryBatches": 0,
+          "targetCandidates": 0,
+          "retainedTextBytes": 16,
+          "documentCompactBytes": 12,
+          "documentNodes": 0,
+          "identityCompactBytes": 4,
+          "identityNodes": 0,
+          "sortUnits": 24,
+          "preparedBytes": 12,
+          "preparedNodes": 0,
+          "expansionBytes": 0,
+          "expansionNodes": 0,
+          "hashBytes": 12,
+          "copyBytes": 128,
+          "analysisUnits": 536,
+          "cloneNodes": 0,
+          "outputBytes": 0
+        }
+      }
+    ]
+  },
+  "boundaryPlan": {
+    "longestRequestBytes": 4043,
+    "quantities": [
+      {
+        "quantity": "preparedBytes",
+        "trialLeverReachesFirst": false,
+        "recipe": "existing warmup/market exact recipe, its lever shortened by the measured trial work of its own genuine capture"
+      },
+      {
+        "quantity": "preparedNodes",
+        "trialLeverReachesFirst": false,
+        "recipe": "existing warmup/market exact recipe, its lever shortened by the measured trial work of its own genuine capture"
+      },
+      {
+        "quantity": "hashBytes",
+        "trialLeverReachesFirst": false,
+        "recipe": "existing warmup/market exact recipe, its lever shortened by the measured trial work of its own genuine capture"
+      },
+      {
+        "quantity": "copyBytes",
+        "trialLeverReachesFirst": true,
+        "recipe": "coupled positive plus unrelated batches (coarse) and one existing warmup lever (fine)"
+      },
+      {
+        "quantity": "analysisUnits",
+        "trialLeverReachesFirst": true,
+        "recipe": "coupled positive plus unrelated batches (coarse) and one existing warmup lever (fine)"
+      },
+      {
+        "quantity": "cloneNodes",
+        "trialLeverReachesFirst": false,
+        "recipe": "existing warmup/market exact recipe, its lever shortened by the measured trial work of its own genuine capture"
+      },
+      {
+        "quantity": "outputBytes",
+        "trialLeverReachesFirst": false,
+        "recipe": "existing warmup/market exact recipe, its lever shortened by the measured trial work of its own genuine capture"
+      }
+    ]
+  },
+  "capacity": {
+    "case": "crypto-v3-mixed",
+    "trialCoefficients": {
+      "perBatchOfFour": {
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "hashBytes": 5574,
+        "copyBytes": 57596,
+        "analysisUnits": 209192,
+        "cloneNodes": 125
+      },
+      "batchesBeforeEachCeiling": {
+        "preparedBytes": 6890,
+        "preparedNodes": 2817,
+        "hashBytes": 6017,
+        "copyBytes": 1163,
+        "analysisUnits": 1281,
+        "cloneNodes": 2090
+      },
+      "binding": "copyBytes",
+      "registryEventsAtBinding": 4656
+    },
+    "marketCoefficients": {
+      "perBatchOfFour": {
+        "preparedBytes": 4869,
+        "preparedNodes": 93,
+        "hashBytes": 5574,
+        "copyBytes": 882144,
+        "analysisUnits": 2069880,
+        "cloneNodes": 125
+      },
+      "batchesBeforeEachCeiling": {
+        "preparedBytes": 6890,
+        "preparedNodes": 2817,
+        "hashBytes": 6017,
+        "copyBytes": 73,
+        "analysisUnits": 127,
+        "cloneNodes": 2090
+      },
+      "binding": "copyBytes",
+      "registryEventsAtBinding": 296
+    }
+  }
+}
