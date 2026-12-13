@@ -147,15 +147,20 @@ pub(super) fn identity(
         })();
         json!({ "declaration": input, "report": report })
     });
-    json!({
+    // The walk-forward value is moved in, not serialized a second time, so
+    // every node of the returned tree is constructed exactly once.
+    let mut identity = json!({
         "contracts": {
             "split": config.contracts.split,
             "embargo": config.contracts.embargo,
         },
         "totalBars": candle_count,
         "holdingAllowanceBars": config.embargo.holding_allowance_bars,
-        "embargo": Some(embargo),
+        "embargo": embargo,
         "split": split,
-        "walkForward": walk_forward,
-    })
+    });
+    if let Value::Object(map) = &mut identity {
+        map.insert("walkForward".into(), walk_forward.unwrap_or(Value::Null));
+    }
+    identity
 }

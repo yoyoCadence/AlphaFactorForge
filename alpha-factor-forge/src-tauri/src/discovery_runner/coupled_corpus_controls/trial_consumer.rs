@@ -202,10 +202,10 @@ fn snapshot_line(id: &str, r: &Report) -> String {
 /// Measured counts per case, frozen (§7): a change either way fails until it
 /// is updated on purpose with the at-most checks still holding.
 const SNAPSHOT: &str = "\
-crypto-v3-mixed observed at finish hash=8655 split=4812 copy=15636 analysis=21620 clones=437 output=416 prepared=4869/93
-etf-v3-declared observed at finish hash=8619 split=4803 copy=15567 analysis=21504 clones=437 output=416 prepared=4833/93
-crypto-v3-with-unrelated-history observed at finish hash=23432 split=4812 copy=32208 analysis=45350 clones=714 output=416 prepared=17875/370
-crypto-v3-holding-7 observed at finish hash=8775 split=4813 copy=15837 analysis=21971 clones=437 output=416 prepared=4989/93
+crypto-v3-mixed observed at finish hash=8655 split=4812 copy=18356 analysis=21620 clones=437 output=416 prepared=4869/93
+etf-v3-declared observed at finish hash=8619 split=4803 copy=18287 analysis=21504 clones=437 output=416 prepared=4833/93
+crypto-v3-with-unrelated-history observed at finish hash=23432 split=4812 copy=34928 analysis=45350 clones=714 output=416 prepared=17875/370
+crypto-v3-holding-7 observed at finish hash=8775 split=4813 copy=18557 analysis=21971 clones=437 output=416 prepared=4989/93
 missing-member missing_member at membership hash=4339 split=0 copy=5112 analysis=7480 clones=70 output=0 prepared=3652/70
 extra-batch-event extra_batch_event at membership hash=7059 split=0 copy=8256 analysis=12445 clones=116 output=0 prepared=6086/116
 wrong-batch-id admission_batch_missing at admission_batch hash=5630 split=0 copy=6271 analysis=8091 clones=93 output=0 prepared=4869/93

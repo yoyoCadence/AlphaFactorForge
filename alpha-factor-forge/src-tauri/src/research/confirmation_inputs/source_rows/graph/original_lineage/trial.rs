@@ -188,6 +188,17 @@ mod count {
     }
 }
 
+/// Key and string bytes a constructed value owns.
+#[cfg(test)]
+fn owned_text(value: &Value) -> usize {
+    match value {
+        Value::String(s) => s.len(),
+        Value::Array(items) => items.iter().map(owned_text).sum(),
+        Value::Object(map) => map.iter().map(|(k, v)| k.len() + owned_text(v)).sum(),
+        _ => 0,
+    }
+}
+
 /// Byte equality, charged as the bytes it examines.
 fn same(a: &[u8], b: &[u8]) -> bool {
     count::scanned(1 + a.len().min(b.len()));
@@ -1015,8 +1026,13 @@ fn stages(
             require(same(stored.as_bytes(), &hex), LINK)?;
         }
         let identity = split::identity(p.config(), derivation, candle_count);
+        // Every node of the identity is constructed once (the wrapper's two are
+        // charged though it is written, not built), with its keys and strings.
         #[cfg(test)]
-        count::nodes(add(2, measure::value(&identity)?.1)?);
+        {
+            count::nodes(add(2, measure::value(&identity)?.1)?);
+            count::copied(owned_text(&identity));
+        }
         buffer.clear();
         buffer.extend_from_slice(b"{\"identity\":");
         count::copied(12);
