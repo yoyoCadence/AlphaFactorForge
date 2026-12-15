@@ -1,0 +1,576 @@
+{
+  "version": "original-input-pinning-v1",
+  "baseline": "6dc93e5f118e1813514c9ef2e31847a6f0c82c03",
+  "scope": "Unconsumed design data for P13c-4b-3: limits, the dataset-content-v2 preimage, the store path policy, stage order and the exact/+1 recipes of the input pinning stage. No pinning code, read or admission.",
+  "sourceFacts": [
+    {
+      "fact": "maxExpectedBars",
+      "path": "alpha-factor-forge/src-tauri/src/discovery_core/market_foundation.rs",
+      "value": "1_000_000"
+    },
+    {
+      "fact": "defaultFetchMaxBytes",
+      "path": "alpha-factor-forge/src-tauri/src/market/http.rs",
+      "value": "64 * 1024 * 1024"
+    },
+    {
+      "fact": "snapshotSourcesLimit",
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/rows.rs",
+      "value": "1025"
+    },
+    {
+      "fact": "runAttemptsLimit",
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/rows.rs",
+      "value": "4097"
+    },
+    {
+      "fact": "maxTextBytes",
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows.rs",
+      "value": "4096"
+    },
+    {
+      "fact": "datasetHashVersion",
+      "path": "alpha-factor-forge/src-tauri/src/identity.rs",
+      "value": "dataset-content-v2"
+    },
+    {
+      "fact": "fieldMappingVersion",
+      "path": "alpha-factor-forge/src-tauri/src/identity.rs",
+      "value": "ohlcv(timestamp:i64-ms,open:f64,high:f64,low:f64,close:f64,volume:f64)-v1"
+    },
+    {
+      "fact": "candidateResultV1",
+      "path": "alpha-factor-forge/src-tauri/src/research/mod.rs",
+      "value": "candidate-result-v1"
+    },
+    {
+      "fact": "candidateResultV2",
+      "path": "alpha-factor-forge/src-tauri/src/research/mod.rs",
+      "value": "candidate-result-v2"
+    },
+    {
+      "fact": "rawMediaTypes",
+      "path": "alpha-factor-forge/src-tauri/src/market/provenance.rs",
+      "value": "(\"application/json\", \"json\"),\n    (\"text/csv\", \"csv\"),\n    (\"application/zip\", \"zip\"),"
+    },
+    {
+      "fact": "resultExtension",
+      "path": "alpha-factor-forge/src-tauri/src/research/artifacts.rs",
+      "value": "json"
+    },
+    {
+      "fact": "marketCoverageCountRange",
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/original_lineage/market/verify.rs",
+      "value": "1..=1_000_000"
+    }
+  ],
+  "sourcePins": [
+    {
+      "path": "alpha-factor-forge/src-tauri/src/db/repositories.rs",
+      "lfSha256": "81b182e2cb07a7424bcdf83fa65344d517a514705115673a1b5364eeaa7d1020"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/discovery_core/market_foundation.rs",
+      "lfSha256": "aa87ea942af8327915cc07a46a9cdbc50e988871d0205436922aa7aaa5fc8ab5"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/discovery_runner/mod.rs",
+      "lfSha256": "46e344adc5d279dbb531327b77f0eb604641500ccfc56028fc0c6bd362362759"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/identity.rs",
+      "lfSha256": "06a91eb2f046216932373c96757eb977ccc9503f047a359a9ae7fd6b1f8787a8"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/market/http.rs",
+      "lfSha256": "05f9705305f193f0ac13d6dfbf3b1091e8fb7efb9cb917ebdbb838c7b3b376df"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/market/provenance.rs",
+      "lfSha256": "3899102b39cd339a07b7b36579436c46a1cccc3e8f41ba0bab9099e454bc19a8"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/market/snapshot.rs",
+      "lfSha256": "d77bdf84a3864bae5ad7b511daf71f89aecad073d42af2d4875a6276cf412143"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/artifacts.rs",
+      "lfSha256": "720294cc2e29e0508bbbea3750d2e905e158771297ae1165d2e33d9dc445fdbb"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows.rs",
+      "lfSha256": "b3e8116863a75e18ade28d21723c9aaa91c9fc90fd74c75e5866090370298da0"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph.rs",
+      "lfSha256": "6cc2479bec9e880cc9ab4ec7a271f866660327824401f3bc6e226ed9208b8e24"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/original_lineage/market/verify.rs",
+      "lfSha256": "2ee37be15280521e74af76bdda73a50ba0ef5b37978373c086966187ee804f4f"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/confirmation_inputs/source_rows/graph/rows.rs",
+      "lfSha256": "5e80085381a8771f43c51ea53a8619baef01162a5309849fe0f6981f4569782a"
+    },
+    {
+      "path": "alpha-factor-forge/src-tauri/src/research/mod.rs",
+      "lfSha256": "95d82f98f7085c1fbdaafa699814a84e287627d803be197071b2cc71e0e63b11"
+    }
+  ],
+  "identityFixture": {
+    "path": "alpha-factor-forge/src/core/hashing/identity-v2.fixture.json",
+    "lfSha256": "29af2d22a8772a5937e25ced0795eb9bb204cae2ec40fe64c954f55ecdca308d"
+  },
+  "limits": {
+    "fileBytes": 67108864,
+    "jointPinnedBytes": 268435456,
+    "rawFiles": 1024,
+    "resultArtifacts": 4096,
+    "candlesMin": 1,
+    "candlesMax": 1000000,
+    "candleBytes": 48,
+    "expectedTimestampsMax": 1000000,
+    "metadataTextBytesEach": 4096
+  },
+  "decision": "maintainer 2026-12-15 (option 3): a limit for each kind of input plus one joint limit, numbers measured",
+  "stageOrder": [
+    "measure",
+    "gate",
+    "candles",
+    "occupied_support",
+    "files",
+    "finish"
+  ],
+  "refusalStages": {
+    "pin_row_shape_invalid": "measure",
+    "pin_budget_exceeded": "gate",
+    "pin_candles_unavailable": "candles",
+    "pin_candle_count_mismatch": "candles",
+    "pin_dataset_hash_mismatch": "candles",
+    "pin_occupied_support_mismatch": "occupied_support",
+    "pin_file_unavailable": "files",
+    "pin_file_length_mismatch": "files",
+    "pin_file_hash_mismatch": "files"
+  },
+  "staleReason": "pin_stale",
+  "diagnostic": "original_input_pin_invalid",
+  "datasetPreimage": {
+    "formula": "hashed = 19 + encoded; encoded = 109 + s + 48n, s = UTF-8 bytes of exchange, symbol and interval",
+    "identityFixtureCase": {
+      "candles": 2,
+      "metadataTextBytes": 16,
+      "encodedBytes": 221,
+      "hashedBytes": 240,
+      "hash": "dataset-content-v2:5fa7cd02b9a28a91239589e12c37845a7c9b7a4abdf11402c74d9cce5999de60",
+      "timestamps": [
+        1721001600000,
+        1721005200000
+      ],
+      "equalsCommittedExpectedHash": true
+    },
+    "negativeZeroNormalized": {
+      "negativeZeroVolumeHash": "dataset-content-v2:1f9106d975e2e96b8bf2a0acc6be959cbbb002f5f4c981f57db5a232f7082501",
+      "positiveZeroVolumeHash": "dataset-content-v2:1f9106d975e2e96b8bf2a0acc6be959cbbb002f5f4c981f57db5a232f7082501"
+    }
+  },
+  "pathPolicy": [
+    {
+      "case": "raw zip",
+      "kind": "raw",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.zip",
+      "mediaOrKind": "application/zip",
+      "accepted": true
+    },
+    {
+      "case": "raw csv",
+      "kind": "raw",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.csv",
+      "mediaOrKind": "text/csv",
+      "accepted": true
+    },
+    {
+      "case": "raw json",
+      "kind": "raw",
+      "sha256": "0f11111111111111111111111111111111111111111111111111111111111111",
+      "path": "0f/0f11111111111111111111111111111111111111111111111111111111111111.json",
+      "mediaOrKind": "application/json",
+      "accepted": true
+    },
+    {
+      "case": "result v1",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": true
+    },
+    {
+      "case": "result v2",
+      "kind": "result",
+      "sha256": "0f11111111111111111111111111111111111111111111111111111111111111",
+      "path": "0f/0f11111111111111111111111111111111111111111111111111111111111111.json",
+      "mediaOrKind": "candidate-result-v2",
+      "accepted": true
+    },
+    {
+      "case": "raw media not allowed",
+      "kind": "raw",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.parquet",
+      "mediaOrKind": "application/x-parquet",
+      "accepted": false
+    },
+    {
+      "case": "result wrong extension",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.csv",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    },
+    {
+      "case": "result unknown kind",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "market-raw-v1",
+      "accepted": false
+    },
+    {
+      "case": "upper-case hex",
+      "kind": "result",
+      "sha256": "ABCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "path": "AB/ABCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    },
+    {
+      "case": "prefix from another hash",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "0f/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    },
+    {
+      "case": "parent component",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "../abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    },
+    {
+      "case": "backslash separator",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab\\abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    },
+    {
+      "case": "absolute",
+      "kind": "result",
+      "sha256": "abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "/ab/abcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    },
+    {
+      "case": "short hash",
+      "kind": "result",
+      "sha256": "abccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "path": "ab/abccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json",
+      "mediaOrKind": "candidate-result-v1",
+      "accepted": false
+    }
+  ],
+  "recipes": [
+    {
+      "recipe": "file exact",
+      "files": [
+        {
+          "path": "a2/a284e06c08375a2012defb7c2f15fd5923e42717f24a124b8972d062a8b04c75.json",
+          "byteLen": 67108864
+        }
+      ],
+      "candles": 1,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 1,
+        "fileBytes": 67108864,
+        "candleBytes": 48,
+        "pinnedBytes": 67108912,
+        "hashBytes": 67109056,
+        "reservedTransientBytes": 8000229,
+        "reservedPeakBytes": 75109141
+      },
+      "expected": "pinned",
+      "note": "one file of exactly F bytes"
+    },
+    {
+      "recipe": "file one over",
+      "files": [
+        {
+          "path": "a2/a284e06c08375a2012defb7c2f15fd5923e42717f24a124b8972d062a8b04c75.json",
+          "byteLen": 67108865
+        }
+      ],
+      "candles": 1,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 1,
+        "fileBytes": 67108865,
+        "candleBytes": 48,
+        "pinnedBytes": 67108913,
+        "hashBytes": 67109057,
+        "reservedTransientBytes": 8000229,
+        "reservedPeakBytes": 75109142,
+        "refusal": "pin_budget_exceeded"
+      },
+      "expected": "pin_budget_exceeded",
+      "note": "row byte_len F+1 refuses before any open"
+    },
+    {
+      "recipe": "joint exact (n=1)",
+      "files": [
+        {
+          "path": "a2/a284e06c08375a2012defb7c2f15fd5923e42717f24a124b8972d062a8b04c75.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "9e/9e5d695d32026357876d49a08cf5e01992ae7f1191a22183217134131c158897.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "e5/e5020446d83abd93f908577a508b6f481bed953d1968a88bd597c81a6d474cee.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "44/443827bcaa75afe471ef6b992cbc1f86b11068bbb83601267f7d8a1ed609e352.json",
+          "byteLen": 67108816
+        }
+      ],
+      "candles": 1,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 4,
+        "fileBytes": 268435408,
+        "candleBytes": 48,
+        "pinnedBytes": 268435456,
+        "hashBytes": 268435600,
+        "reservedTransientBytes": 8000229,
+        "reservedPeakBytes": 276435685
+      },
+      "expected": "pinned",
+      "note": "three F files and one of J-3F-48n bytes; every file within F"
+    },
+    {
+      "recipe": "joint one over (n=1)",
+      "files": [
+        {
+          "path": "a2/a284e06c08375a2012defb7c2f15fd5923e42717f24a124b8972d062a8b04c75.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "9e/9e5d695d32026357876d49a08cf5e01992ae7f1191a22183217134131c158897.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "e5/e5020446d83abd93f908577a508b6f481bed953d1968a88bd597c81a6d474cee.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "44/443827bcaa75afe471ef6b992cbc1f86b11068bbb83601267f7d8a1ed609e352.json",
+          "byteLen": 67108817
+        }
+      ],
+      "candles": 1,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 4,
+        "fileBytes": 268435409,
+        "candleBytes": 48,
+        "pinnedBytes": 268435457,
+        "hashBytes": 268435601,
+        "reservedTransientBytes": 8000229,
+        "reservedPeakBytes": 276435686,
+        "refusal": "pin_budget_exceeded"
+      },
+      "expected": "pin_budget_exceeded",
+      "note": "the last file one byte longer"
+    },
+    {
+      "recipe": "joint exact (n=1000000)",
+      "files": [
+        {
+          "path": "a2/a284e06c08375a2012defb7c2f15fd5923e42717f24a124b8972d062a8b04c75.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "9e/9e5d695d32026357876d49a08cf5e01992ae7f1191a22183217134131c158897.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "e5/e5020446d83abd93f908577a508b6f481bed953d1968a88bd597c81a6d474cee.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "44/443827bcaa75afe471ef6b992cbc1f86b11068bbb83601267f7d8a1ed609e352.json",
+          "byteLen": 19108864
+        }
+      ],
+      "candles": 1000000,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 4,
+        "fileBytes": 220435456,
+        "candleBytes": 48000000,
+        "pinnedBytes": 268435456,
+        "hashBytes": 268435600,
+        "reservedTransientBytes": 112000125,
+        "reservedPeakBytes": 380435581
+      },
+      "expected": "pinned",
+      "note": "the most candles the market consumer admits, with files filling the rest"
+    },
+    {
+      "recipe": "joint one over (n=1000000)",
+      "files": [
+        {
+          "path": "a2/a284e06c08375a2012defb7c2f15fd5923e42717f24a124b8972d062a8b04c75.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "9e/9e5d695d32026357876d49a08cf5e01992ae7f1191a22183217134131c158897.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "e5/e5020446d83abd93f908577a508b6f481bed953d1968a88bd597c81a6d474cee.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "44/443827bcaa75afe471ef6b992cbc1f86b11068bbb83601267f7d8a1ed609e352.json",
+          "byteLen": 19108865
+        }
+      ],
+      "candles": 1000000,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 4,
+        "fileBytes": 220435457,
+        "candleBytes": 48000000,
+        "pinnedBytes": 268435457,
+        "hashBytes": 268435601,
+        "reservedTransientBytes": 112000125,
+        "reservedPeakBytes": 380435582,
+        "refusal": "pin_budget_exceeded"
+      },
+      "expected": "pin_budget_exceeded",
+      "note": "the last file one byte longer"
+    },
+    {
+      "recipe": "shared path charged once",
+      "files": [
+        {
+          "path": "81/813c5ace925d654050e74ef3c30e0b389b84bdd4ebabc0bd0c94bc9a6b4bd575.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "81/813c5ace925d654050e74ef3c30e0b389b84bdd4ebabc0bd0c94bc9a6b4bd575.json",
+          "byteLen": 67108864
+        },
+        {
+          "path": "8c/8c26a9c95f5a0e8fc44a7f894c35ea0a749504cf1abe815f6b8a8b8cca021b27.json",
+          "byteLen": 67108864
+        }
+      ],
+      "candles": 1,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 2,
+        "fileBytes": 134217728,
+        "candleBytes": 48,
+        "pinnedBytes": 134217776,
+        "hashBytes": 134217920,
+        "reservedTransientBytes": 8000229,
+        "reservedPeakBytes": 142218005
+      },
+      "expected": "pinned",
+      "note": "two rows naming the same path are one pinned file; charging both would be 3F"
+    },
+    {
+      "recipe": "shared path disagreeing length",
+      "files": [
+        {
+          "path": "81/813c5ace925d654050e74ef3c30e0b389b84bdd4ebabc0bd0c94bc9a6b4bd575.json",
+          "byteLen": 10
+        },
+        {
+          "path": "81/813c5ace925d654050e74ef3c30e0b389b84bdd4ebabc0bd0c94bc9a6b4bd575.json",
+          "byteLen": 11
+        }
+      ],
+      "candles": 1,
+      "metadataTextBytes": 16,
+      "measured": {
+        "refusal": "pin_row_shape_invalid"
+      },
+      "expected": "pin_row_shape_invalid",
+      "note": "two rows naming one path with different byte_len"
+    },
+    {
+      "recipe": "max candles alone",
+      "files": [],
+      "candles": 1000000,
+      "metadataTextBytes": 16,
+      "measured": {
+        "distinctFiles": 0,
+        "fileBytes": 0,
+        "candleBytes": 48000000,
+        "pinnedBytes": 48000000,
+        "hashBytes": 48000144,
+        "reservedTransientBytes": 112000125,
+        "reservedPeakBytes": 160000125
+      },
+      "expected": "pinned",
+      "note": "candles alone stay far under J"
+    }
+  ],
+  "capacity": {
+    "maxCandlesPinnedBytes": 48000000,
+    "fullFilesBesideMaxCandles": 3,
+    "fullFilesAlone": 4,
+    "roomBesideMaxCandles": 220435456,
+    "worstReservedTransient": 112012397
+  },
+  "measuredResultArtifacts": {
+    "observations": [
+      {
+        "candles": 240,
+        "trades": 92,
+        "kind": "candidate-result-v1",
+        "byteLen": 32736
+      },
+      {
+        "candles": 2400,
+        "trades": 956,
+        "kind": "candidate-result-v1",
+        "byteLen": 205731
+      },
+      {
+        "candles": 24000,
+        "trades": 9596,
+        "kind": "candidate-result-v1",
+        "byteLen": 1883572
+      }
+    ],
+    "bytesPerTradeSlope": 194.2,
+    "bytesPerCandleDense": 78.5,
+    "tradesFittingF": 345471,
+    "recipe": "scratch test on main @ 6dc93e5, never committed: DiscoveryRunner with an ArtifactStore under a temp data dir, one candidate (fastMA 1, slowMA 3, priceAboveSlow), alternating daily candles"
+  }
+}
