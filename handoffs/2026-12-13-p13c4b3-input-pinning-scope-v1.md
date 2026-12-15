@@ -132,11 +132,60 @@ maintainer decision when the contract is frozen; the scope note does not choose.
    input (source reference observation §1). Are they pinned as evidence only, with no
    execution use?
 
+## Source answers (2026-12-15, main @ `880589a`)
+
+1. **Which files.** Exactly the rows the sealed graph already captures
+   (`capture_source_rows_in` in `source_rows/graph.rs`): the provenance rows named by the
+   snapshot's `market_snapshot_sources` (at most 1024), and the `research_artifacts` rows
+   named by every attempt of the run (at most 4096 distinct). Revision chains are not
+   followed: `revision_of` is only a checked field. Pinning these same sets keeps 4b-3
+   aligned with the observed graph and adds no new selection.
+2. **Candle read and the row snapshot.** The graph is captured inside a caller-owned
+   transaction; there is no production caller yet. The controls mostly open the default
+   `DEFERRED` transaction and some open `IMMEDIATE` (the workspace writer lock). If the
+   caller holds the writer lock, reading about 48 MB of candles there holds it for the
+   whole read and hash, against the obligation to materialize expensive data outside
+   locks. Candles are written only by `import_dataset_with_candles`, in the same
+   transaction as their dataset row, and no supported path updates or deletes them, but
+   no trigger forbids it (unlike provenance, snapshots and artifacts). Proposal: read the
+   candles in a separate `DEFERRED` read transaction (WAL: it never blocks the writer),
+   recompute `dataset_content_hash`, and bind the pinned candles to the dataset row that
+   the final row recheck still sees. A changed candle then shows as a hash mismatch at
+   pinning, and execution never sees later changes because it consumes the pinned copy.
+3. **Occupied support.** `discovery_core::market_foundation::expected_bar_starts` is
+   pure and bounded (it refuses beyond `MAX_EXPECTED_BARS` = 1000000 timestamps, at most
+   8 MB). `market/snapshot.rs` builds the snapshot's coverage by passing the dataset's
+   range and calendar to it and the candle timestamps to `audit_coverage`. 4b-3 can
+   recompute that report from the pinned candle timestamps and require it to equal the
+   stored `coverage_json`, which the market consumer already requires to be fully matched.
+   The series is not loaded twice; only the expected timestamps are allocated.
+4. **Platform statement.** Supported platforms are Windows (desktop, CI `windows-latest`)
+   and Linux (headless service, CI `ubuntu-latest`). Rust's `File::open` on Windows shares
+   read, write and delete with other processes, so an open handle does not stop a change
+   there either; on Linux an open descriptor survives a rename but not an in-place write.
+   No supported platform lets 4b-3 claim anything about a file after reading it. The
+   contract should rely only on the owned buffer, and say so.
+5. **Final recheck.** `recheck_source_rows_in` already recaptures the whole row graph and
+   requires it to equal the saved one, so row changes are detected. Provenance rows,
+   snapshot rows and artifact rows are immutable by trigger, and `ArtifactStore::put`
+   never replaces a file. Proposal: the final guard reruns the row recheck and confirms
+   the pinned buffers are the ones bound to those rows; it does not re-hash files, because
+   execution uses the buffers and the contract claims nothing about the current files.
+6. **Legacy identities.** `verify_dataset_identity` recomputes the `dataset-content-v2`
+   hash, so a `legacy-unversioned` (or any other) value is a mismatch and is refused. The
+   runner refuses the same way. Proposal: refuse, with no special case.
+7. **Result artifacts.** No consumer parses them, and confirmation does not execute from
+   them. Pinning upgrades their `sha256` row claim to verified bytes and nothing more:
+   evidence only. Their `byte_len` has no stored ceiling, so the contract needs one.
+
+These answers leave one decision for the maintainer: the 4b-3 budget (see "A tension to
+settle before freezing"). After it, 4b-3-design can be frozen.
+
 ## Next
 
-1. Deliver this note (CI and review).
-2. Answer the seven questions from source, then ask the maintainer to settle the budget
-   tension, then freeze 4b-3-design.
+1. Deliver this note (CI and review). Delivered by #265 (merge `880589a`).
+2. Answer the seven questions from source (done 2026-12-15, above), then ask the
+   maintainer to settle the budget tension, then freeze 4b-3-design.
 
 ## Resolution (added when acted on)
 
