@@ -189,4 +189,4 @@ settle before freezing"). After it, 4b-3-design can be frozen.
 
 ## Resolution (added when acted on)
 
-<pending>
+Answers delivered by [#266](https://github.com/yoyoCadence/AlphaFactorForge/pull/266) (head `a5b66de`/merge `6dc93e5`). Maintainer decision 2026-12-15: option 3, a limit per input kind plus a joint limit. Contract: [4b-3-design](../docs/plans/research-original-input-pinning-v1.md), [handoff](2026-12-15-p13c4b3-design-input-pinning-contract-v1.md).
