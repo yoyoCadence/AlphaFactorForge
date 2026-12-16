@@ -53,4 +53,11 @@ and Linux, the final recheck and the implementation split.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#267](https://github.com/yoyoCadence/AlphaFactorForge/pull/267), merged
+2026-12-16 at Yoyo's word ("合併吧"): head `5257d2f`, merge `4ae624f`, workflow 49473734578
+ran seven exact-head jobs, all successful; Codex had no findings.
+
+Amended 2026-12-16 in 4b-3a ([handoff](2026-12-16-p13c4b3a-pinned-file-reader-v1.md)): raw
+files take all four media types of `provenance::RAW_MEDIA_TYPES`; `text/plain` (`.txt`) was
+missing from §3 and the fixture, which now has fifteen path cases (20031 LF bytes, SHA-256
+`4480010a…0bd805`).

@@ -51,7 +51,7 @@
     {
       "fact": "rawMediaTypes",
       "path": "alpha-factor-forge/src-tauri/src/market/provenance.rs",
-      "value": "(\"application/json\", \"json\"),\n    (\"text/csv\", \"csv\"),\n    (\"application/zip\", \"zip\"),"
+      "value": "(\"application/json\", \"json\"),\n    (\"text/csv\", \"csv\"),\n    (\"application/zip\", \"zip\"),\n    (\"text/plain\", \"txt\"),"
     },
     {
       "fact": "resultExtension",
@@ -197,6 +197,14 @@
       "sha256": "0f11111111111111111111111111111111111111111111111111111111111111",
       "path": "0f/0f11111111111111111111111111111111111111111111111111111111111111.json",
       "mediaOrKind": "application/json",
+      "accepted": true
+    },
+    {
+      "case": "raw txt",
+      "kind": "raw",
+      "sha256": "0f11111111111111111111111111111111111111111111111111111111111111",
+      "path": "0f/0f11111111111111111111111111111111111111111111111111111111111111.txt",
+      "mediaOrKind": "text/plain",
       "accepted": true
     },
     {

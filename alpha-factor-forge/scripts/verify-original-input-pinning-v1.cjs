@@ -56,9 +56,9 @@ const version = /DATASET_HASH_VERSION: &str = "([^"]+)"/.exec(identityRs)[1];
 same([mapping, version], [facts.fieldMappingVersion.value, facts.datasetHashVersion.value], 'identity versions');
 if (!identityRs.includes('hasher.update([0]);')) fail('NUL separator not in source');
 const mediaBlock = textOf('market/provenance.rs');
-for (const [m, e] of [['application/json', 'json'], ['text/csv', 'csv'], ['application/zip', 'zip']]) {
-  if (!mediaBlock.includes(`("${m}", "${e}")`)) fail(`media ${m}`);
-}
+const declared = /RAW_MEDIA_TYPES: \[\(&str, &str\); (\d+)\] = \[([^\]]*)\]/.exec(mediaBlock) || fail('raw media table');
+const listed = [...declared[2].matchAll(/\("([^"]+)", "([^"]+)"\)/g)].map((m) => [m[1], m[2]]);
+same([Number(declared[1]), listed], [4, [['application/json', 'json'], ['text/csv', 'csv'], ['application/zip', 'zip'], ['text/plain', 'txt']]], 'raw media types');
 const researchMod = textOf('research/mod.rs');
 const kinds = [/CANDIDATE_RESULT_VERSION: &str = "([^"]+)"/, /CANDIDATE_RESULT_VERSION_V2: &str = "([^"]+)"/].map((r) => r.exec(researchMod)[1]);
 same(kinds, ['candidate-result-v1', 'candidate-result-v2'], 'result kinds');
@@ -105,7 +105,7 @@ same({ negativeZeroVolumeHash: datasetHash(ds.meta, negZero).hash, positiveZeroV
 differ(datasetHash(ds.meta, negZero, { keepNegativeZero: true }).hash, datasetHash(ds.meta, posZero).hash, 'negative zero kept');
 
 // ---- path policy, re-implemented by components -------------------------------------------
-const RAW = { 'application/json': 'json', 'text/csv': 'csv', 'application/zip': 'zip' };
+const RAW = Object.fromEntries(listed);
 function pathAccepted(kind, digest, p, media) {
   if (digest.length !== 64 || [...digest].some((ch) => !'0123456789abcdef'.includes(ch))) return false;
   const ext = kind === 'raw' ? RAW[media] : (kinds.includes(media) ? 'json' : undefined);

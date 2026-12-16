@@ -10,6 +10,7 @@ include!("graph/rows.rs");
 
 pub(in crate::research::confirmation_inputs) mod original_digests;
 pub(in crate::research::confirmation_inputs) mod original_lineage;
+pub(in crate::research::confirmation_inputs) mod pinning;
 #[cfg(test)]
 pub(crate) use original_lineage::{probe_original_trial, trial_probe};
 
