@@ -199,6 +199,10 @@ fn pinning_reads_every_raw_file_and_result_artifact_of_all_four_families() {
             .sum::<u64>()
             + written.iter().map(|w| w.byte_len as u64).sum::<u64>();
         assert_eq!(plan.file_bytes(), bytes);
+        assert_eq!(
+            plan.files().iter().map(|b| b.byte_len()).sum::<u64>(),
+            bytes
+        );
         assert_eq!(plan.candle_count(), rows.dataset.candle_count as u64);
         assert_eq!(
             plan.pinned_bytes(),
@@ -367,7 +371,12 @@ fn pinning_refusals_reach_their_stage() {
         let watched = target.clone();
         probe::after_length_check(move |p| {
             if p == watched {
-                let file = fs::OpenOptions::new().append(true).open(p).unwrap();
+                // Windows: an append-only handle may not set the length
+                let file = fs::OpenOptions::new()
+                    .append(grow)
+                    .write(!grow)
+                    .open(p)
+                    .unwrap();
                 if grow {
                     std::io::Write::write_all(&mut &file, b"x").unwrap();
                 } else {

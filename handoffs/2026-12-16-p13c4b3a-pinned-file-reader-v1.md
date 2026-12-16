@@ -57,6 +57,11 @@ the operation and its recheck.
 - Local service suite (with the uncommitted `test = true` flip): 911 passed. `cargo build
   --locked --no-default-features --bin alpha-factor-forge-service` and the service smoke test
   pass.
+- These controls also run on Windows in the `cargo-check` job (the desktop binary's tests).
+  The first run at `85a94d0` failed there: the test hook shrank the file through an
+  append-only handle, which Windows refuses ("Access is denied"), and `FileBinding::byte_len`
+  was unused in that build. The hook now opens a write handle to shrink, and the positive test
+  sums `byte_len`.
 - Fixture `original-input-pinning-v1.json`: 20031 LF bytes, SHA-256 `4480010a…0bd805`; the
   generator reproduces it and the verifier passes (9 recipes, 15 path cases, 12 source facts,
   11 wrong models caught).
