@@ -5,6 +5,10 @@ Decision 2026-12-15 (maintainer, option 3): a limit for each kind of input plus 
 limit, with the numbers measured when this contract is written.
 Amended 2026-12-16 (4b-3a): raw files take all four media types of
 `provenance::RAW_MEDIA_TYPES`; `text/plain` (`.txt`) was missing from §3 and the fixture.
+Amended 2026-12-19 (4b-3b): a candle timestamp moved off the calendar is caught at stage 3 by
+content, because the dataset row, the snapshot and the campaign selection all bind the
+dataset hash; stage 4 is reached when the verified market preparation disagrees with the
+pinned candles (§9).
 
 This contract freezes how the confirmation side reads the bytes and candles that the sealed
 row graph only names, and what it may claim about them afterwards. It follows the scope note
@@ -253,7 +257,14 @@ producers:
   form, rows sharing a path with different lengths, a missing file, a directory or symlink
   at the path, a file one byte shorter and one byte longer than its row, a file with one
   byte changed, an extra candle row outside the bounds, a missing candle, one candle value
-  changed, a timestamp moved off the calendar;
+  changed, a timestamp moved off the calendar (refused at `candles` by
+  `pin_dataset_hash_mismatch`: the graph capture and the market consumer require the dataset
+  row's hash to equal the snapshot's and the campaign selection's, and snapshots are
+  immutable, so no real row mutation keeps the hash and moves a timestamp);
+- `pin_occupied_support_mismatch` reached through a verified market preparation that
+  disagrees with the pinned candles: a suspension over one pinned bar, a listing that starts
+  after the first pinned bar, and a coverage document that differs from the recomputed
+  report (amended by 4b-3b, see the note at the top);
 - exact/+1 runs for `F` and `J` from §8 on real files. The lever is result artifact bytes,
   written only through `ArtifactStore::put`, `history::insert_artifact` and
   `history::complete_candidate`. If that cannot build them, the implementation amends this

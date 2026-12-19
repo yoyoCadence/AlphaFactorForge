@@ -4,7 +4,7 @@ Date: 2026-12-16
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/p13c-4b3a-file-reader
 Board item: P13c-4b-3a
-Status: verified locally; delivery pending.
+Status: resolved: delivered by #268 (merge `b3bf3d4`) on 2026-12-19
 
 ## Summary
 
@@ -74,4 +74,19 @@ the operation and its recheck.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#268](https://github.com/yoyoCadence/AlphaFactorForge/pull/268):
+
+- head `a46a6d3`, base `4ae624f`, normal merge `b3bf3d4` on 2026-12-19, at the expected head
+  SHA;
+- workflow 49699893786 ran all seven exact-head jobs successfully;
+- the automated Codex review of the first head `85a94d0` completed with no findings, and
+  the second head only fixed the Windows test hook.
+
+Before the merge, the session that resumed the board reproduced the fixture independently
+in a separate worktree at the PR head:
+
+- the generator rewrote 20031 LF bytes, SHA-256 `4480010a…0bd805`, with no diff;
+- the verifier passed: 9 recipes, 15 path cases, 12 source facts, 11 wrong models caught.
+
+Next is 4b-3b, candle pinning
+([handoff](2026-12-19-p13c4b3b-candle-pinning-v1.md)).

@@ -1,5 +1,11 @@
-//! P13c-4b-3a bounded pinned file reader
-//! (docs/plans/research-original-input-pinning-v1.md §2, §3, §4 files, §5).
+//! P13c-4b-3a bounded pinned file reader and P13c-4b-3b candle pinning
+//! (docs/plans/research-original-input-pinning-v1.md §2, §3, §4, §5).
+//!
+//! Candles (4b-3b): one `DEFERRED` read of every candle row of the dataset,
+//! `LIMIT n + 1` and no time filter, normalized and bound by recomputing the
+//! captured `dataset-content-v2` hash; then the occupied support: the
+//! calendar's expected bar starts must equal the pinned timestamps and the
+//! recomputed coverage report must equal the captured coverage document.
 //!
 //! Reads the raw provenance files and the attempt result artifacts that the
 //! sealed row graph names, into owned immutable buffers. `measure` and `gate`
@@ -17,7 +23,16 @@ use std::sync::Arc;
 
 use sha2::{Digest, Sha256};
 
+use rusqlite::{Connection, Transaction, TransactionBehavior};
+use serde_json::Value;
+
+use alpha_factor_forge::discovery_core::market_foundation::{
+    audit_coverage, expected_bar_starts, CoverageRequest, ExpectedRangeRequest, SessionCalendar,
+    Suspension,
+};
+
 use super::SourceRowsObservation;
+use crate::db::repositories::{Candle, Dataset};
 use crate::error::{AppError, AppResult};
 use crate::market::provenance::RAW_MEDIA_TYPES;
 use crate::research::artifacts::ArtifactStore;
@@ -40,11 +55,13 @@ fn invalid() -> AppError {
 
 // ------------------------------------------------------------ stages and tap
 
-/// The fixed stage order of §3 (stages 3 and 4 belong to candle pinning).
+/// The fixed stage order of §3 (`finish` belongs to the 4b-3c operation).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Stage {
     Measure,
     Gate,
+    Candles,
+    OccupiedSupport,
     Files,
 }
 
@@ -54,6 +71,8 @@ impl Stage {
         match self {
             Stage::Measure => "measure",
             Stage::Gate => "gate",
+            Stage::Candles => "candles",
+            Stage::OccupiedSupport => "occupied_support",
             Stage::Files => "files",
         }
     }
@@ -107,6 +126,24 @@ mod count {
             c.set(v);
         });
     }
+    /// Candle rows decoded from the database.
+    pub(super) fn candles(_n: usize) {
+        #[cfg(test)]
+        super::probe::COUNTS.with(|c| {
+            let mut v = c.get();
+            v.candles += _n;
+            c.set(v);
+        });
+    }
+    /// Expected bar starts produced by the calendar.
+    pub(super) fn expected(_n: usize) {
+        #[cfg(test)]
+        super::probe::COUNTS.with(|c| {
+            let mut v = c.get();
+            v.expected += _n;
+            c.set(v);
+        });
+    }
 }
 
 #[cfg(test)]
@@ -118,13 +155,15 @@ pub(crate) mod probe {
         pub(crate) opened: usize,
         pub(crate) allocated: usize,
         pub(crate) hashed: usize,
+        pub(crate) candles: usize,
+        pub(crate) expected: usize,
     }
 
     thread_local! {
         pub(crate) static STAGE: Cell<Option<super::Stage>> = const { Cell::new(None) };
         pub(crate) static REASON: Cell<Option<&'static str>> = const { Cell::new(None) };
         pub(crate) static COUNTS: Cell<Counts> = const {
-            Cell::new(Counts { opened: 0, allocated: 0, hashed: 0 })
+            Cell::new(Counts { opened: 0, allocated: 0, hashed: 0, candles: 0, expected: 0 })
         };
     }
 
@@ -311,6 +350,161 @@ pub(in crate::research::confirmation_inputs) fn plan_files(
         candle_count,
         pinned_bytes,
     })
+}
+
+// ------------------------------------------------------------ candles
+
+/// The dataset's candles as pinned: exactly the normalized set whose
+/// `dataset-content-v2` hash equals the captured `dataset_hash` (§5). Owned and
+/// never changed; it claims nothing about the `candles` table after the read.
+#[derive(Clone, Debug)]
+pub(in crate::research::confirmation_inputs) struct PinnedCandles {
+    dataset_id: i64,
+    dataset_hash: String,
+    candles: Arc<[Candle]>,
+}
+
+impl PinnedCandles {
+    pub(in crate::research::confirmation_inputs) fn dataset_id(&self) -> i64 {
+        self.dataset_id
+    }
+    pub(in crate::research::confirmation_inputs) fn dataset_hash(&self) -> &str {
+        &self.dataset_hash
+    }
+    pub(in crate::research::confirmation_inputs) fn candles(&self) -> &[Candle] {
+        &self.candles
+    }
+}
+
+/// Stage 3: one `DEFERRED` read of every candle row of the captured dataset.
+/// No time-range filter, so a row outside the bounds is seen; any count other
+/// than `n` refuses. The rows are normalized once, the decoded rows dropped,
+/// and the `dataset-content-v2` hash recomputed with the captured metadata.
+/// A connection already inside a transaction is refused, never extended.
+pub(in crate::research::confirmation_inputs) fn pin_candles(
+    conn: &Connection,
+    rows: &SourceRowsObservation,
+    plan: &FilePlan,
+) -> AppResult<PinnedCandles> {
+    enter(Stage::Candles);
+    let d = &rows.dataset;
+    let n = plan.candle_count;
+    require(
+        u64::try_from(d.candle_count).ok() == Some(n),
+        "pin_candle_count_mismatch",
+    )?;
+    require(conn.is_autocommit(), "pin_candles_unavailable")?;
+    let limit = i64::try_from(n)
+        .ok()
+        .and_then(|n| n.checked_add(1))
+        .ok_or_else(|| refuse("pin_candles_unavailable"))?;
+    let unavailable = |_| refuse("pin_candles_unavailable");
+    let decoded = {
+        let tx =
+            Transaction::new_unchecked(conn, TransactionBehavior::Deferred).map_err(unavailable)?;
+        let decoded = {
+            let mut stmt = tx
+                .prepare(
+                    "SELECT timestamp, open, high, low, close, volume FROM candles
+                      WHERE dataset_id = ?1 ORDER BY timestamp ASC LIMIT ?2",
+                )
+                .map_err(unavailable)?;
+            let decoded = stmt
+                .query_map(rusqlite::params![d.id, limit], |r| {
+                    Ok(Candle {
+                        timestamp: r.get(0)?,
+                        open: r.get(1)?,
+                        high: r.get(2)?,
+                        low: r.get(3)?,
+                        close: r.get(4)?,
+                        volume: r.get(5)?,
+                    })
+                })
+                .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+                .map_err(unavailable)?;
+            decoded
+        };
+        tx.commit().map_err(unavailable)?;
+        decoded
+    };
+    count::candles(decoded.len());
+    require(decoded.len() as u64 == n, "pin_candle_count_mismatch")?;
+    let normalized = crate::identity::normalize_dataset_candles(&decoded)
+        .map_err(|_| refuse("pin_dataset_hash_mismatch"))?;
+    drop(decoded);
+    let dataset = Dataset {
+        id: Some(d.id),
+        exchange: d.exchange.clone(),
+        symbol: d.symbol.clone(),
+        interval: d.interval.clone(),
+        start_time: d.start_time,
+        end_time: d.end_time,
+        candle_count: d.candle_count,
+        source: d.source.clone(),
+        dataset_hash: String::new(),
+    };
+    let recomputed = crate::identity::dataset_content_hash(&dataset, &normalized)
+        .map_err(|_| refuse("pin_dataset_hash_mismatch"))?;
+    require(recomputed == d.dataset_hash, "pin_dataset_hash_mismatch")?;
+    Ok(PinnedCandles {
+        dataset_id: d.id,
+        dataset_hash: d.dataset_hash.clone(),
+        candles: Arc::from(normalized),
+    })
+}
+
+/// The verified market preparation that stage 4 compares against: the
+/// calendar and the instrument's listing, delisting and suspensions as the
+/// market consumer verified them, and the captured coverage document.
+pub(in crate::research::confirmation_inputs) struct SupportInputs<'a> {
+    pub(in crate::research::confirmation_inputs) calendar: &'a SessionCalendar,
+    pub(in crate::research::confirmation_inputs) listed_from_ms: Option<i64>,
+    pub(in crate::research::confirmation_inputs) delisted_at_ms: Option<i64>,
+    pub(in crate::research::confirmation_inputs) suspensions: &'a [Suspension],
+    pub(in crate::research::confirmation_inputs) coverage: &'a Value,
+}
+
+/// Stage 4: the calendar's expected bar starts over the dataset's range (as
+/// `market/snapshot.rs` derives them) must report no issue and equal the
+/// pinned timestamps in order; the coverage report recomputed with the
+/// snapshot's `as_of` must equal the captured coverage document. The expected
+/// timestamps are scratch, dropped after the comparison.
+pub(in crate::research::confirmation_inputs) fn check_occupied_support(
+    rows: &SourceRowsObservation,
+    inputs: &SupportInputs<'_>,
+    pinned: &PinnedCandles,
+) -> AppResult<()> {
+    enter(Stage::OccupiedSupport);
+    let d = &rows.dataset;
+    let interval = rows.snapshot.interval.as_str();
+    let expected = expected_bar_starts(&ExpectedRangeRequest {
+        calendar: inputs.calendar,
+        interval,
+        from_ms: d.start_time,
+        to_ms_exclusive: d.end_time.saturating_add(1),
+        listed_from_ms: inputs.listed_from_ms,
+        delisted_at_ms: inputs.delisted_at_ms,
+        suspensions: inputs.suspensions,
+    });
+    count::expected(expected.timestamps.len());
+    require(expected.issue.is_none(), "pin_occupied_support_mismatch")?;
+    let observed: Vec<i64> = pinned.candles.iter().map(|c| c.timestamp).collect();
+    require(
+        expected.timestamps == observed,
+        "pin_occupied_support_mismatch",
+    )?;
+    let report = audit_coverage(&CoverageRequest {
+        interval,
+        expected: &expected.timestamps,
+        observed: &observed,
+        as_of_ms: rows.snapshot.as_of,
+    });
+    let recomputed =
+        serde_json::to_value(&report).map_err(|_| refuse("pin_occupied_support_mismatch"))?;
+    require(
+        &recomputed == inputs.coverage,
+        "pin_occupied_support_mismatch",
+    )
 }
 
 // ------------------------------------------------------------ files
