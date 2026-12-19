@@ -418,6 +418,19 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Next
 
+- [ ] **DSL-WARMUP-NOT-001 - Logical negation over warm-up and missing values** (2026-12-19; the maintainer chose it as the next item).
+  - **Design** (Mode A, docs only; [design](docs/plans/dsl-warmup-not-v1.md), [handoff](handoffs/2026-12-19-dsl-warmup-not-design-v1.md)):
+    - Kleene three-valued logic for `strategy-dsl-v2`, with grammar, admission and lookback unchanged.
+    - Code mode encodes "unknown" as `NaN`, behind a code-only `codeLogic` marker.
+    - Existing v1 and unmarked results stay as they are.
+    - Proven property P1: a DSL document without `NOT` gives identical signals under both rules.
+  - **Decisions needed** (design §8):
+    - D1: the semantics.
+    - D2: the versioning (DSL v2; a code-only marker).
+    - D3: refuse new runs of v1 documents that contain `NOT`.
+    - D4: the P13c `semantics.rs` line goes to the other account's agent.
+  - **Then** implementation slices S1 (DSL v2), S2 (code-mode marker; identity, high risk) and S3 (admission), one PR each.
+
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
   2. [x] **AGENT-API-2** (done 2026-12-09: [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249), head `0c33e71`/merge `17218eb`, workflow 48068574249 ran seven exact-head jobs, all successful; both automated-review findings (JSON output on argument errors, catalog never touching a workspace) were fixed in the PR and resolved; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
@@ -625,7 +638,7 @@ Evidence, reproduction steps and options: [review handoff](handoffs/2026-10-13-p
 
 Correctness and contracts:
 
-- [ ] **DSL-WARMUP-NOT-001 (P2, decision)** — `NOT` / `!` turns a warm-up comparison (false because an operand is NaN) into true, so a signal fires before its indicator exists. Code mode and `strategy-dsl-v1`, TypeScript and Rust alike. Needs a versioned evaluation rule before P15.
+- [ ] **DSL-WARMUP-NOT-001 (P2, decision)** — `NOT` / `!` turns a warm-up comparison (false because an operand is NaN) into true, so a signal fires before its indicator exists. Code mode and `strategy-dsl-v1`, TypeScript and Rust alike. Needs a versioned evaluation rule before P15. → moved to Next 2026-12-19 (design in progress).
 - [ ] **TRADE-REASON-001 (P3, decision)** — the engine computes the exit reason and drops it; `trades.reason` and the explorer's column stay empty. Adding it changes the trade shape and the parity fixtures.
 - [ ] **DSL-NAME-FALSEPOS-001 (P3, decision)** — the suspicious-token scan covers the DSL `name`, so a name containing `window`, `process`, `import` or `document` is rejected.
 - [ ] **EXECUTION-TIMING-DECISION-001 (decision)** — the default fill is the signal bar's own close; decide and version the default (2026-08-07 review).
