@@ -411,6 +411,14 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Next
 
+- [ ] **SCORE-AGENT-001 - Search cost of repeated agent evaluations** (2026-12-19, at the maintainer's request).
+  - **Ownership.** The P13c line, from 4b-3 onward, is driven by the other account's agent ([#269](https://github.com/yoyoCadence/AlphaFactorForge/pull/269)). This session takes SCORE-AGENT-001 so the two never build the same slice.
+  - **Design** (Mode A, docs only; [design](docs/plans/score-agent-001-v1.md), [handoff](handoffs/2026-12-19-score-agent-001-design-v1.md)):
+    - score-v1 stays a pure function. Changing it (option A) would break B8 reproducibility and TS/Rust parity.
+    - The statistical multiple-testing correction stays in confirmation (P13). It already uses the ledger's family trial count.
+    - Agents get a non-authoritative `search` block on `evaluation.run`, plus a new read-only `evaluation.searchCost`. Each states what the score would be if the data-mining N were max(N, the dataset's current trial count), computed at read time and kept out of the record digest.
+  - **Then** the implementation, with the section 4 acceptance tests and mutants.
+
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
   2. [x] **AGENT-API-2** (done 2026-12-09: [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249), head `0c33e71`/merge `17218eb`, workflow 48068574249 ran seven exact-head jobs, all successful; both automated-review findings (JSON output on argument errors, catalog never touching a workspace) were fixed in the PR and resolved; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
