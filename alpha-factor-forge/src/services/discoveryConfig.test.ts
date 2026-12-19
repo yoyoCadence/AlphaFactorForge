@@ -20,7 +20,7 @@ import {
   parseDiscoveryConfig,
   resolveConcurrency,
 } from './discoveryConfig';
-import { STRATEGY_DSL_VERSION } from '../core/strategy-dsl/schema';
+import { STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSION_V2 } from '../core/strategy-dsl/schema';
 
 const DATASET_HASH = `dataset-content-v2:${'a'.repeat(64)}`;
 
@@ -411,6 +411,29 @@ describe('discovery-config-v2 DSL admission', () => {
     const resolved = parseDiscoveryConfig(dslConfig(), { logicalCores: 8 });
     expect(resolved.contracts.strategyDsl).toBe(STRATEGY_DSL_VERSION);
     expect(resolved.bases[0].strategy.mode).toBe('dsl');
+  });
+
+  it('lets the DSL pin name either version and requires every DSL base to match it', () => {
+    // DSL-WARMUP-NOT-001: v1 configs stay valid; a v2 document needs a v2 pin.
+    const dslOf = (config: Record<string, unknown>) =>
+      ((config.bases as Record<string, unknown>[])[0].strategy as Record<string, unknown>).dsl as Record<string, unknown>;
+    const contractsOf = (config: Record<string, unknown>) => config.contracts as Record<string, unknown>;
+    const v2 = dslConfig();
+    contractsOf(v2).strategyDsl = STRATEGY_DSL_VERSION_V2;
+    dslOf(v2).version = STRATEGY_DSL_VERSION_V2;
+    expect(parseDiscoveryConfig(v2, { logicalCores: 8 }).contracts.strategyDsl).toBe(STRATEGY_DSL_VERSION_V2);
+
+    const documentAhead = dslConfig();
+    dslOf(documentAhead).version = STRATEGY_DSL_VERSION_V2;
+    const pinAhead = dslConfig();
+    contractsOf(pinAhead).strategyDsl = STRATEGY_DSL_VERSION_V2;
+    for (const mismatched of [documentAhead, pinAhead]) {
+      expect(() => parseDiscoveryConfig(mismatched, { logicalCores: 8 }))
+        .toThrow(/must equal discoveryConfig\.contracts\.strategyDsl/);
+    }
+    const unknown = dslConfig();
+    contractsOf(unknown).strategyDsl = 'strategy-dsl-v3';
+    expect(() => parseDiscoveryConfig(unknown, { logicalCores: 8 })).toThrow(/strategyDsl must be one of/);
   });
 
   it('rejects an invalid tree and any attempt to sweep DSL/risk fields', () => {

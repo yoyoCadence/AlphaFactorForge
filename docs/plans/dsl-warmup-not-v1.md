@@ -76,7 +76,7 @@ code 模式則不同（F3）：比較結果是數字，`(a > b) == 0` 這類寫�
 | 節點 | v2 規則 |
 | --- | --- |
 | `GT`／`LT`／`GTE`／`LTE` | 任一運算元非有限 → U；否則 T／F |
-| `CROSS_UP`／`CROSS_DOWN` | 第 0 根，或四個值（本根與前一根的兩側）中任一非有限 → U；否則 T／F |
+| `CROSS_UP`／`CROSS_DOWN` | 前一根的比較（`LTE`／`GTE`）與本根的比較（`GT`／`LT`）取 Kleene `AND`；第 0 根沒有前一根，視為 U。（S1 實作修訂：原文「四個值中任一非有限 → U」與 D1 的 Kleene 原則及本表 `RISING` 列不一致。依 Kleene，本根已確定不會交叉時結果是 F，即使前一根為 U。這只在 `NOT` 之下與原文不同；v1 結果不變，P1 照樣成立。） |
 | `RISING`／`FALLING`（n） | `index < n` → U。否則逐對檢查窗內：有任一對**有限值**違反方向 → F；否則有任一非有限 → U；否則 T。也就是對窗內各對取 Kleene `AND`。v1 遇到第一個非有限值就回傳 `false`，即使後面的有限對已經違反方向 |
 | `SHIFT`（布林，n） | `index < n` → U；否則取 `input[index − n]`，保留 U |
 | `AND`／`OR`／`NOT` | 依 §2 |

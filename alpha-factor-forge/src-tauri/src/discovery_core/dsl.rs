@@ -1,5 +1,14 @@
-//! `strategy-dsl-v1`: strict, data-only validation and deterministic signal
-//! evaluation. This is the Rust half of `src/core/strategy-dsl/*`.
+//! `strategy-dsl-v1` and `strategy-dsl-v2`: strict, data-only validation and
+//! deterministic signal evaluation. This is the Rust half of
+//! `src/core/strategy-dsl/*`.
+//!
+//! The two versions share every grammar, admission and lookback rule. They
+//! differ only in what a comparison on a non-finite value means
+//! (DSL-WARMUP-NOT-001, docs/plans/dsl-warmup-not-v1.md): v1 calls it false,
+//! so `NOT` turns warm-up into a signal; v2 calls it unknown and applies
+//! Kleene three-valued logic, so only a known-true root fires. Both run
+//! through ONE three-valued evaluator: with "unknown" spelled `false`, Kleene
+//! logic reproduces v1 exactly, so the legacy path cannot drift.
 //!
 //! Only the single-series intersection of both indicator cores is executable.
 //! Validation is mandatory before evaluation and the discovery config parser
@@ -16,6 +25,9 @@ use super::indicators::{atr, ema, highest, lowest, roc, rsi, sma, stddev, wma};
 use super::types::Candle;
 
 pub const STRATEGY_DSL_VERSION: &str = "strategy-dsl-v1";
+/// DSL-WARMUP-NOT-001: v1's grammar with three-valued (Kleene) logic.
+pub const STRATEGY_DSL_VERSION_V2: &str = "strategy-dsl-v2";
+pub const STRATEGY_DSL_VERSIONS: [&str; 2] = [STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSION_V2];
 pub const DSL_MAX_DEPTH: usize = 8;
 pub const DSL_MAX_NODES: usize = 64;
 pub const DSL_MIN_LOOKBACK: i64 = 2;
@@ -275,7 +287,7 @@ impl Validator {
             let indicator = object.get("ind").and_then(Value::as_str).unwrap_or("");
             if !INDICATORS.contains(&indicator) {
                 self.errors.push(format!(
-                    "{path}: indicator \"{indicator}\" not executable in {STRATEGY_DSL_VERSION}"
+                    "{path}: indicator \"{indicator}\" not executable in {STRATEGY_DSL_VERSION} or {STRATEGY_DSL_VERSION_V2}"
                 ));
                 return None;
             }
@@ -450,10 +462,14 @@ pub fn validate_strategy_dsl(input: &Value) -> DslValidationReport {
         }
     };
     exact_fields(root, &ROOT_KEYS, "DSL", &mut validator.errors);
-    if root.get("version").and_then(Value::as_str) != Some(STRATEGY_DSL_VERSION) {
-        validator
-            .errors
-            .push(format!("DSL.version must be \"{STRATEGY_DSL_VERSION}\""));
+    if !root
+        .get("version")
+        .and_then(Value::as_str)
+        .is_some_and(|version| STRATEGY_DSL_VERSIONS.contains(&version))
+    {
+        validator.errors.push(format!(
+            "DSL.version must be \"{STRATEGY_DSL_VERSION}\" or \"{STRATEGY_DSL_VERSION_V2}\""
+        ));
     }
     if root
         .get("name")
@@ -552,9 +568,47 @@ pub fn validate_strategy_dsl(input: &Value) -> DslValidationReport {
     }
 }
 
+/// A boolean series is three-valued: `Some(true)`, `Some(false)` or `None`
+/// (unknown). Under v1 the evaluator never produces `None`: its "unknown" is
+/// `Some(false)` (see the module note).
+type Logical = Option<bool>;
+
 enum Evaluated {
     Number(Vec<f64>),
-    Boolean(Vec<bool>),
+    Boolean(Vec<Logical>),
+}
+
+/// Kleene `AND`: false wins, then unknown.
+fn kleene_and(left: Logical, right: Logical) -> Logical {
+    match (left, right) {
+        (Some(false), _) | (_, Some(false)) => Some(false),
+        (Some(true), Some(true)) => Some(true),
+        _ => None,
+    }
+}
+
+/// Kleene `AND` over a sequence. A known `false` decides it at once, so the
+/// scan returns there (long `RISING`/`FALLING` windows stay as cheap as v1's
+/// early return); an unknown must NOT stop the scan, because a later `false`
+/// still decides the result, which is why this is not `try_fold`.
+fn kleene_all(values: impl Iterator<Item = Logical>) -> Logical {
+    let mut all = Some(true);
+    for value in values {
+        if value == Some(false) {
+            return Some(false);
+        }
+        all = kleene_and(all, value);
+    }
+    all
+}
+
+/// Kleene `OR`: true wins, then unknown.
+fn kleene_or(left: Logical, right: Logical) -> Logical {
+    match (left, right) {
+        (Some(true), _) | (_, Some(true)) => Some(true),
+        (Some(false), Some(false)) => Some(false),
+        _ => None,
+    }
 }
 
 fn numeric(value: Evaluated) -> Result<Vec<f64>, DslError> {
@@ -564,7 +618,7 @@ fn numeric(value: Evaluated) -> Result<Vec<f64>, DslError> {
     }
 }
 
-fn boolean(value: Evaluated) -> Result<Vec<bool>, DslError> {
+fn boolean(value: Evaluated) -> Result<Vec<Logical>, DslError> {
     match value {
         Evaluated::Boolean(values) => Ok(values),
         Evaluated::Number(_) => Err(DslError("validated DSL type invariant failed".into())),
@@ -614,10 +668,13 @@ fn scalar(value: Option<&Value>, params: &BTreeMap<String, f64>) -> Result<f64, 
     }
 }
 
+/// `unknown` is what a comparison on a non-finite value yields: `Some(false)`
+/// under v1, `None` under v2.
 fn evaluate(
     node: &Value,
     candles: &[Candle],
     params: &BTreeMap<String, f64>,
+    unknown: Logical,
 ) -> Result<Evaluated, DslError> {
     let object = node
         .as_object()
@@ -667,7 +724,7 @@ fn evaluate(
         .ok_or_else(|| DslError("validated DSL args invariant failed".into()))?;
     let mut children = Vec::with_capacity(args.len());
     for child in args {
-        children.push(evaluate(child, candles, params)?);
+        children.push(evaluate(child, candles, params, unknown)?);
     }
     if operator == "SHIFT" {
         let offset = scalar(object.get("n"), params)? as usize;
@@ -687,7 +744,7 @@ fn evaluate(
                     .map(|index| {
                         index
                             .checked_sub(offset)
-                            .is_some_and(|source| input[source])
+                            .map_or(unknown, |source| input[source])
                     })
                     .collect(),
             )),
@@ -699,19 +756,23 @@ fn evaluate(
         let output = (0..input.len())
             .map(|index| {
                 if index < periods {
-                    return false;
+                    return unknown;
                 }
-                (0..periods).all(|offset| {
+                // Kleene AND over the window's pairs: one finite pair against
+                // the direction is false even if another pair is unknown.
+                kleene_all((0..periods).map(|offset| {
                     let current = input[index - offset];
                     let previous = input[index - offset - 1];
-                    current.is_finite()
-                        && previous.is_finite()
-                        && if operator == "RISING" {
+                    if current.is_finite() && previous.is_finite() {
+                        Some(if operator == "RISING" {
                             current > previous
                         } else {
                             current < previous
-                        }
-                })
+                        })
+                    } else {
+                        unknown
+                    }
+                }))
             })
             .collect();
         return Ok(Evaluated::Boolean(output));
@@ -724,9 +785,9 @@ fn evaluate(
                 .zip(right)
                 .map(|(left, right)| {
                     if operator == "AND" {
-                        left && right
+                        kleene_and(left, right)
                     } else {
-                        left || right
+                        kleene_or(left, right)
                     }
                 })
                 .collect(),
@@ -736,7 +797,7 @@ fn evaluate(
         return Ok(Evaluated::Boolean(
             boolean(children.remove(0))?
                 .into_iter()
-                .map(|value| !value)
+                .map(|value| value.map(|known| !known))
                 .collect(),
         ));
     }
@@ -753,33 +814,36 @@ fn evaluate(
     let left = numeric(children.pop().unwrap())?;
     if ["GT", "LT", "GTE", "LTE", "CROSS_UP", "CROSS_DOWN"].contains(&operator) {
         let right = right.unwrap();
+        // A comparison is unknown when either side is not finite.
+        let compare = |a: f64, b: f64, comparison: &str| -> Logical {
+            if !a.is_finite() || !b.is_finite() {
+                return unknown;
+            }
+            Some(match comparison {
+                "GT" => a > b,
+                "LT" => a < b,
+                "GTE" => a >= b,
+                _ => a <= b,
+            })
+        };
         return Ok(Evaluated::Boolean(
             (0..left.len())
                 .map(|index| {
-                    let a = left[index];
-                    let b = right[index];
-                    if !a.is_finite() || !b.is_finite() {
-                        return false;
-                    }
+                    let (a, b) = (left[index], right[index]);
+                    // A cross is the Kleene AND of the previous bar's and the
+                    // current bar's comparisons; bar 0 has no previous bar.
+                    let cross = |before: &str, now: &str| {
+                        let previous = if index == 0 {
+                            unknown
+                        } else {
+                            compare(left[index - 1], right[index - 1], before)
+                        };
+                        kleene_and(previous, compare(a, b, now))
+                    };
                     match operator {
-                        "GT" => a > b,
-                        "LT" => a < b,
-                        "GTE" => a >= b,
-                        "LTE" => a <= b,
-                        "CROSS_UP" => {
-                            index > 0
-                                && left[index - 1].is_finite()
-                                && right[index - 1].is_finite()
-                                && left[index - 1] <= right[index - 1]
-                                && a > b
-                        }
-                        _ => {
-                            index > 0
-                                && left[index - 1].is_finite()
-                                && right[index - 1].is_finite()
-                                && left[index - 1] >= right[index - 1]
-                                && a < b
-                        }
+                        "CROSS_UP" => cross("LTE", "GT"),
+                        "CROSS_DOWN" => cross("GTE", "LT"),
+                        comparison => compare(a, b, comparison),
                     }
                 })
                 .collect(),
@@ -826,14 +890,32 @@ pub fn build_dsl_signals(candles: &[Candle], dsl: &Value) -> Result<Signals, Dsl
     let report = validate_strategy_dsl(dsl);
     if !report.ok {
         return Err(DslError(format!(
-            "invalid {STRATEGY_DSL_VERSION}: {}",
+            "invalid strategy DSL: {}",
             report.errors.join("; ")
         )));
     }
     let params = resolved_params(dsl);
+    // v1 spells "unknown" as false (its legacy meaning); v2 keeps it unknown.
+    let unknown = if dsl["version"] == STRATEGY_DSL_VERSION_V2 {
+        None
+    } else {
+        Some(false)
+    };
+    // Only a known-true root fires.
+    let fires = |series: Vec<Logical>| {
+        series
+            .into_iter()
+            .map(|value| value == Some(true))
+            .collect()
+    };
     Ok(Signals {
-        entry: boolean(evaluate(&dsl["entry"], candles, &params)?)?,
-        exit: boolean(evaluate(&dsl["exit"], candles, &params)?)?,
+        entry: fires(boolean(evaluate(
+            &dsl["entry"],
+            candles,
+            &params,
+            unknown,
+        )?)?),
+        exit: fires(boolean(evaluate(&dsl["exit"], candles, &params, unknown)?)?),
     })
 }
 
@@ -906,6 +988,277 @@ mod tests {
         let report = validate_strategy_dsl(&dsl);
         assert!(!report.ok);
         assert!(build_dsl_signals(&[], &dsl).is_err());
+    }
+
+    fn fixture_candles(fixture: &Value) -> Vec<Candle> {
+        fixture["candles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|candle| Candle {
+                timestamp: candle["t"].as_i64().unwrap(),
+                open: candle["o"].as_f64().unwrap(),
+                high: candle["h"].as_f64().unwrap(),
+                low: candle["l"].as_f64().unwrap(),
+                close: candle["c"].as_f64().unwrap(),
+                volume: candle["v"].as_f64().unwrap(),
+            })
+            .collect()
+    }
+
+    fn flags(values: &Value) -> Vec<bool> {
+        values
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_bool().unwrap())
+            .collect()
+    }
+
+    fn as_version(dsl: &Value, version: &str) -> Value {
+        let mut dsl = dsl.clone();
+        dsl["version"] = Value::String(version.into());
+        dsl
+    }
+
+    fn has_not(node: &Value) -> bool {
+        node.get("op").and_then(Value::as_str) == Some("NOT")
+            || node
+                .get("args")
+                .and_then(Value::as_array)
+                .is_some_and(|args| args.iter().any(has_not))
+    }
+
+    #[test]
+    fn a_window_stops_at_a_known_false_but_not_at_an_unknown() {
+        // Reading past a known false would panic: the scan must return there.
+        let stops = [Some(true), None, Some(false)]
+            .into_iter()
+            .chain(std::iter::from_fn(|| -> Option<Logical> {
+                panic!("scanned past a known false")
+            }));
+        assert_eq!(kleene_all(stops), Some(false));
+        // An unknown does not end it: the false behind it still decides.
+        assert_eq!(
+            kleene_all([None, Some(true), Some(false)].into_iter()),
+            Some(false)
+        );
+        assert_eq!(kleene_all([Some(true), None].into_iter()), None);
+        assert_eq!(kleene_all([Some(true), Some(true)].into_iter()), Some(true));
+    }
+
+    #[test]
+    fn v2_fixture_locks_three_valued_parity_and_what_changed_from_v1() {
+        // DSL-WARMUP-NOT-001: expectations come from an independent reference
+        // (scripts/author-strategy-dsl-v2-fixture.py), not from this evaluator.
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/rs-core/strategy-dsl-v2.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["contractVersion"], STRATEGY_DSL_VERSION_V2);
+        let candles = fixture_candles(&fixture);
+        let cases = fixture["validCases"].as_array().unwrap();
+        assert!(cases.len() >= 7);
+        for case in cases {
+            let dsl = &case["dsl"];
+            assert_eq!(dsl["version"], STRATEGY_DSL_VERSION_V2);
+            let report = validate_strategy_dsl(dsl);
+            assert!(report.ok, "{}: {:?}", case["id"], report.errors);
+            let signals = build_dsl_signals(&candles, dsl).unwrap();
+            assert_eq!(
+                signals.entry,
+                flags(&case["expected"]["entry"]),
+                "{}",
+                case["id"]
+            );
+            assert_eq!(
+                signals.exit,
+                flags(&case["expected"]["exit"]),
+                "{}",
+                case["id"]
+            );
+            // The same tree as v1 keeps the legacy meaning, bit for bit.
+            let legacy =
+                build_dsl_signals(&candles, &as_version(dsl, STRATEGY_DSL_VERSION)).unwrap();
+            assert_eq!(
+                legacy.entry,
+                flags(&case["legacyV1"]["entry"]),
+                "{}",
+                case["id"]
+            );
+            assert_eq!(
+                legacy.exit,
+                flags(&case["legacyV1"]["exit"]),
+                "{}",
+                case["id"]
+            );
+        }
+    }
+
+    #[test]
+    fn without_not_a_v1_document_has_the_same_signals_under_v2() {
+        // P1 on the independently authored v1 cases: only NOT can tell the two
+        // versions apart, and the one v1 case with NOT does differ.
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/rs-core/strategy-dsl-v1.json"
+        ))
+        .unwrap();
+        let candles = fixture_candles(&fixture);
+        let mut with_not = 0;
+        for case in fixture["validCases"].as_array().unwrap() {
+            let v2 =
+                build_dsl_signals(&candles, &as_version(&case["dsl"], STRATEGY_DSL_VERSION_V2))
+                    .unwrap();
+            let expected = (
+                flags(&case["expected"]["entry"]),
+                flags(&case["expected"]["exit"]),
+            );
+            if has_not(&case["dsl"]["entry"]) || has_not(&case["dsl"]["exit"]) {
+                with_not += 1;
+                assert_ne!((v2.entry, v2.exit), expected, "{}", case["id"]);
+            } else {
+                assert_eq!((v2.entry, v2.exit), expected, "{}", case["id"]);
+            }
+        }
+        assert_eq!(with_not, 1, "one-bar-shift-and-trend");
+    }
+
+    /// xorshift64*: a tiny deterministic generator, so the property test is
+    /// reproducible without a dependency.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn below(&mut self, bound: u64) -> u64 {
+            self.next() % bound
+        }
+    }
+
+    fn random_number(rng: &mut Rng, depth: u32) -> Value {
+        let leaf = depth == 0 || rng.below(3) == 0;
+        if leaf {
+            return match rng.below(5) {
+                0 => serde_json::json!({"ind": "CLOSE"}),
+                1 => serde_json::json!({"ind": "HIGH"}),
+                2 => serde_json::json!({"ind": "LOW"}),
+                3 => serde_json::json!({"op": "CONST", "v": (rng.below(9) as f64) - 1.0}),
+                _ => serde_json::json!({"ind": "SMA", "src": "CLOSE", "len": 2 + rng.below(4)}),
+            };
+        }
+        match rng.below(3) {
+            0 => {
+                serde_json::json!({"op": "SUB", "args": [random_number(rng, depth - 1), random_number(rng, depth - 1)]})
+            }
+            1 => {
+                serde_json::json!({"op": "DIV", "args": [random_number(rng, depth - 1), random_number(rng, depth - 1)]})
+            }
+            _ => {
+                serde_json::json!({"op": "SHIFT", "n": 1 + rng.below(3), "args": [random_number(rng, depth - 1)]})
+            }
+        }
+    }
+
+    const COMPARISONS: [&str; 6] = ["GT", "LT", "GTE", "LTE", "CROSS_UP", "CROSS_DOWN"];
+
+    fn random_logic(rng: &mut Rng, depth: u32) -> Value {
+        if depth == 0 || rng.below(3) == 0 {
+            return match rng.below(3) {
+                0 => serde_json::json!({
+                    "op": if rng.below(2) == 0 { "RISING" } else { "FALLING" },
+                    "n": 1 + rng.below(3),
+                    "args": [random_number(rng, 1)],
+                }),
+                _ => serde_json::json!({
+                    "op": COMPARISONS[rng.below(6) as usize],
+                    "args": [random_number(rng, 2), random_number(rng, 2)],
+                }),
+            };
+        }
+        match rng.below(3) {
+            0 => {
+                serde_json::json!({"op": "AND", "args": [random_logic(rng, depth - 1), random_logic(rng, depth - 1)]})
+            }
+            1 => {
+                serde_json::json!({"op": "OR", "args": [random_logic(rng, depth - 1), random_logic(rng, depth - 1)]})
+            }
+            _ => {
+                serde_json::json!({"op": "SHIFT", "n": 1 + rng.below(2), "args": [random_logic(rng, depth - 1)]})
+            }
+        }
+    }
+
+    fn random_candles(rng: &mut Rng) -> Vec<Candle> {
+        (0..24)
+            .map(|index| {
+                let close = 1.0 + rng.below(6) as f64;
+                // Every third bar or so is a doji, so DIV(…, HIGH − LOW)
+                // produces mid-series NaN; LOW can be 0 for DIV by LOW.
+                let doji = rng.below(3) == 0;
+                let spread = if doji {
+                    0.0
+                } else {
+                    0.5 + rng.below(2) as f64 * 0.5
+                };
+                Candle {
+                    timestamp: index * 60_000,
+                    open: close,
+                    high: close + spread,
+                    low: (close - spread).max(0.0),
+                    close,
+                    volume: 100.0,
+                }
+            })
+            .collect()
+    }
+
+    fn document(version: &str, entry: Value, exit: Value) -> Value {
+        serde_json::json!({"version": version, "name": "random", "params": {}, "entry": entry, "exit": exit})
+    }
+
+    #[test]
+    fn random_trees_keep_p1_and_the_complement_law() {
+        let mut rng = Rng(0x5EED_D51C_0001);
+        let (mut p1_checked, mut p2_checked) = (0, 0);
+        for _ in 0..400 {
+            let candles = random_candles(&mut rng);
+            // P1: a NOT-free document fires identically under v1 and v2.
+            let (entry, exit) = (random_logic(&mut rng, 3), random_logic(&mut rng, 3));
+            let v1 = document(STRATEGY_DSL_VERSION, entry.clone(), exit.clone());
+            if validate_strategy_dsl(&v1).ok {
+                let v2 = document(STRATEGY_DSL_VERSION_V2, entry, exit);
+                let (old, new) = (
+                    build_dsl_signals(&candles, &v1).unwrap(),
+                    build_dsl_signals(&candles, &v2).unwrap(),
+                );
+                assert_eq!((old.entry, old.exit), (new.entry, new.exit), "{v1}");
+                p1_checked += 1;
+            }
+            // P2: under v2, NOT(a op b) equals the complementary comparison.
+            let (a, b) = (random_number(&mut rng, 2), random_number(&mut rng, 2));
+            for (op, complement) in [("GT", "LTE"), ("LT", "GTE"), ("GTE", "LT"), ("LTE", "GT")] {
+                let negated =
+                    serde_json::json!({"op": "NOT", "args": [{"op": op, "args": [a, b]}]});
+                let direct = serde_json::json!({"op": complement, "args": [a, b]});
+                let dsl = document(STRATEGY_DSL_VERSION_V2, negated, direct);
+                if validate_strategy_dsl(&dsl).ok {
+                    let signals = build_dsl_signals(&candles, &dsl).unwrap();
+                    assert_eq!(signals.entry, signals.exit, "{dsl}");
+                    p2_checked += 1;
+                }
+            }
+        }
+        assert!(
+            p1_checked >= 200,
+            "only {p1_checked} random documents were admitted"
+        );
+        assert!(
+            p2_checked >= 800,
+            "only {p2_checked} complement pairs were admitted"
+        );
     }
 
     #[test]

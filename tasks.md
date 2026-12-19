@@ -425,7 +425,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
     - Existing v1 and unmarked results stay as they are.
     - Proven property P1: a DSL document without `NOT` gives identical signals under both rules.
   - **Design delivered** by [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273): head `5b39b8e`, merge `df13fb0`. Workflow 50461021943 ran seven exact-head jobs, all successful, and Codex had no findings.
-  - **Decisions accepted 2026-12-19** (design §9):
+  - **Decisions accepted 2026-12-19** (design §9; recorded by [#274](https://github.com/yoyoCadence/AlphaFactorForge/pull/274): head `8c7fbea`, merge `575df79`, workflow 50512640452, seven exact-head jobs all successful, no Codex findings):
     - D1: Kleene three-valued logic.
     - D2: `strategy-dsl-v2`, plus a code-only `codeLogic` marker.
     - D3: new runs of v1 documents containing `NOT` are refused.
@@ -433,7 +433,14 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   - **Request to the P13c owner (other account's agent):** in `original_lineage/semantics.rs` `contracts()`, accept `"strategy-dsl-v2"` as a `strategyDsl` pin, changing the version string only.
     - Until then, v2 runs fail closed at confirmation: they are refused, never accepted by mistake. S1 therefore does not wait for this and does not touch that file.
   - **Implementation**, one PR each:
-    - [ ] S1: DSL v2.
+    - [ ] S1: DSL v2. Locally verified; delivery pending ([handoff](handoffs/2026-12-19-dsl-warmup-not-s1-v2-v1.md)):
+      - `strategy-dsl-v2` with Kleene logic through ONE evaluator per language, so v1 is exactly the same evaluator with unknown spelled `false`.
+      - The config pin `strategyDsl` accepts v1 or v2 and must match every DSL base.
+      - The v2 fixture is authored by an independent Python reference and pins both the v2 and the legacy v1 signals.
+      - P1 and P2 are tested on fixtures and on seeded random trees; all 26 mutants (13 Rust, 13 TS) are caught.
+      - Codex P2 fix: the trend-window scan returns at a known `false`, so n = 399 over 250k bars takes 54–92 ms instead of 614–778 ms.
+      - Tests: Rust 1255 passed (1 ignored); TS 1246 passed.
+      - Design amendment: a cross is the Kleene AND of its two bars.
     - [ ] S2: code-mode marker. This touches identity, so it is high risk.
     - [ ] S3: admission.
 

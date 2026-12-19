@@ -11,7 +11,7 @@
 // See docs/discovery-config-contract.md for the recorded conventions.
 
 import { DATASET_HASH_VERSION, STRATEGY_HASH_VERSION } from '../core/hashing';
-import { STRATEGY_DSL_VERSION, type StrategyDSL } from '../core/strategy-dsl/schema';
+import { STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSIONS, type StrategyDSL, type StrategyDslVersion } from '../core/strategy-dsl/schema';
 import { validateDSL } from '../core/strategy-dsl/validator';
 import { DEFAULT_GATE_CONFIG, GATE_CONTRACT_VERSION, type GateConfig } from './gate';
 import { DEFAULT_SCORE_CONFIG, SCORE_FORMULA_VERSION, type ScoreConfig } from './score';
@@ -56,13 +56,19 @@ export const DISCOVERY_CONTRACT_VERSIONS_V2 = {
   enumeration: DISCOVERY_ENUMERATION_VERSION_V2,
   strategyDsl: STRATEGY_DSL_VERSION,
 } as const;
-export type DiscoveryContractVersionsV2 = typeof DISCOVERY_CONTRACT_VERSIONS_V2;
+/** `strategyDsl` pins either DSL version (DSL-WARMUP-NOT-001); the constant
+ *  above keeps pinning v1 so existing configs stay byte-for-byte unchanged. */
+export type DiscoveryContractVersionsV2 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V2, 'strategyDsl'> & {
+  strategyDsl: StrategyDslVersion;
+};
 export const DISCOVERY_CONTRACT_VERSIONS_V3 = {
   ...DISCOVERY_CONTRACT_VERSIONS_V2,
   walkForward: 'research-walk-forward-v1',
   walkForwardEvidence: 'walk-forward-evidence-v1',
 } as const;
-export type DiscoveryContractVersionsV3 = typeof DISCOVERY_CONTRACT_VERSIONS_V3;
+export type DiscoveryContractVersionsV3 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V3, 'strategyDsl'> & {
+  strategyDsl: StrategyDslVersion;
+};
 
 /** Resolution D2 caps. The default is the UI-facing budget; the hard cap may
  *  only move with a config-contract bump plus performance evidence. */
@@ -745,8 +751,18 @@ export function parseDiscoveryConfig(
 
   const contractsObject = requireObject(object.contracts, `${path}.contracts`);
   requireExactKeys(contractsObject, `${path}.contracts`, contractKeys);
+  // DSL-WARMUP-NOT-001: `strategyDsl` pins either DSL version; every DSL base
+  // must carry the pinned version (checked after the bases).
+  let dslPin: StrategyDslVersion | null = null;
   for (const key of contractKeys) {
     const recorded = requireString(contractsObject, `${path}.contracts`, key);
+    if (key === 'strategyDsl') {
+      if (!(STRATEGY_DSL_VERSIONS as readonly string[]).includes(recorded)) {
+        fail(`${path}.contracts.strategyDsl must be one of ${STRATEGY_DSL_VERSIONS.join(', ')} (recorded "${recorded}")`);
+      }
+      dslPin = recorded as StrategyDslVersion;
+      continue;
+    }
     const expected = expectedContracts[key as keyof typeof expectedContracts];
     if (recorded !== expected) {
       fail(
@@ -774,6 +790,9 @@ export function parseDiscoveryConfig(
   const baseIds = new Set<string>();
   for (let index = 0; index < rawBases.length; index++) {
     const base = parseBase(rawBases[index], `${path}.bases[${index}]`, envelopeVersion);
+    if (base.strategy.mode === 'dsl' && base.strategy.dsl.version !== dslPin) {
+      fail(`${path}.bases[${index}].strategy.dsl.version must equal ${path}.contracts.strategyDsl ("${dslPin ?? ''}")`);
+    }
     if (baseIds.has(base.id)) fail(`${path}.bases[${index}] repeats base id "${base.id}"`);
     baseIds.add(base.id);
     bases.push(base);
@@ -870,7 +889,7 @@ export function parseDiscoveryConfig(
 
   const resolvedConfig = {
     envelopeVersion,
-    contracts: { ...expectedContracts },
+    contracts: dslPin === null ? { ...expectedContracts } : { ...expectedContracts, strategyDsl: dslPin },
     dataset: { id: datasetId, contentHash },
     bases,
     embargo: { holdingAllowanceBars },
