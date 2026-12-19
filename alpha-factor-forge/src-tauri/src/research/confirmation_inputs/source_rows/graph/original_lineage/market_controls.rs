@@ -22,6 +22,8 @@ mod negatives;
 mod preparation;
 #[path = "market_trial_boundaries.rs"]
 mod trial_boundaries;
+#[path = "pinning_controls.rs"]
+mod pinning_controls;
 
 const ORACLE: &str =
     include_str!("../../../../../../../fixtures/research/original-market-consumer-v2.json");

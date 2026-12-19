@@ -3,6 +3,8 @@
 Status: design only (docs and unconsumed data). Baseline `main` @ `6dc93e5`.
 Decision 2026-12-15 (maintainer, option 3): a limit for each kind of input plus one joint
 limit, with the numbers measured when this contract is written.
+Amended 2026-12-16 (4b-3a): raw files take all four media types of
+`provenance::RAW_MEDIA_TYPES`; `text/plain` (`.txt`) was missing from §3 and the fixture.
 
 This contract freezes how the confirmation side reads the bytes and candles that the sealed
 row graph only names, and what it may claim about them afterwards. It follows the scope note
@@ -106,7 +108,8 @@ Rules:
 - `measure` checks every selected row before any I/O. Result artifact rows must have a
   64-lower-hex `sha256`, `kind` `candidate-result-v1` or `candidate-result-v2`,
   `relative_path` exactly `<sha256[..2]>/<sha256>.json`, and `0 ≤ byte_len`. Raw rows keep
-  the market consumer's checks (allowed media type, path `<sha[..2]>/<sha>.<json|csv|zip>`).
+  the market consumer's checks (a media type in `RAW_MEDIA_TYPES`, path
+  `<sha[..2]>/<sha>.<json|csv|zip|txt>`).
   Rows that share a path must agree on hash and length.
 - Stages 1 and 2 open no file, read no candle and allocate no pinned buffer.
 - The pinning returns one static diagnostic, `original_input_pin_invalid`, for every
@@ -220,7 +223,7 @@ identity fixture, both pinned by LF SHA-256.
 
 The fixture freezes the limits, twelve source facts found again in the baseline text, the
 `dataset-content-v2` preimage (it reproduces the committed hash, and negative zero hashes as
-zero), fourteen path cases, the stage order and refusal stages, the measurements in §2.1,
+zero), fifteen path cases, the stage order and refusal stages, the measurements in §2.1,
 and nine budget recipes:
 
 | Recipe | Files | `n` | `Pin` | Expected |

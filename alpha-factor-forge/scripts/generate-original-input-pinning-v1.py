@@ -30,7 +30,7 @@ SOURCE_FACTS = [
     ('fieldMappingVersion', 'identity.rs', r'pub const DATASET_FIELD_MAPPING_VERSION: &str =\s*"([^"]+)";', 'ohlcv(timestamp:i64-ms,open:f64,high:f64,low:f64,close:f64,volume:f64)-v1'),
     ('candidateResultV1', 'research/mod.rs', r'pub const CANDIDATE_RESULT_VERSION: &str = "([^"]+)";', 'candidate-result-v1'),
     ('candidateResultV2', 'research/mod.rs', r'pub const CANDIDATE_RESULT_VERSION_V2: &str = "([^"]+)";', 'candidate-result-v2'),
-    ('rawMediaTypes', 'market/provenance.rs', r'(\("application/json", "json"\),\s*\("text/csv", "csv"\),\s*\("application/zip", "zip"\),)', None),
+    ('rawMediaTypes', 'market/provenance.rs', r'pub const RAW_MEDIA_TYPES: \[\(&str, &str\); 4\] = \[\s*(\("application/json", "json"\),\s*\("text/csv", "csv"\),\s*\("application/zip", "zip"\),\s*\("text/plain", "txt"\),)\s*\];', None),
     ('resultExtension', 'research/artifacts.rs', r'const FILE_EXTENSION: &str = "([^"]+)";', 'json'),
     ('marketCoverageCountRange', 'research/confirmation_inputs/source_rows/graph/original_lineage/market/verify.rs', r'\((1\.\.=1_000_000)\)\.contains\(&count\)', '1..=1_000_000'),
 ]
@@ -44,7 +44,7 @@ CANDLE_BYTES = 48
 LIMITS = {'fileBytes': F, 'jointPinnedBytes': J, 'rawFiles': MAX_RAW, 'resultArtifacts': MAX_RESULTS,
           'candlesMin': 1, 'candlesMax': MAX_CANDLES, 'candleBytes': CANDLE_BYTES,
           'expectedTimestampsMax': MAX_CANDLES, 'metadataTextBytesEach': 4096}
-RAW_EXT = {'application/json': 'json', 'text/csv': 'csv', 'application/zip': 'zip'}
+RAW_EXT = {'application/json': 'json', 'text/csv': 'csv', 'application/zip': 'zip', 'text/plain': 'txt'}
 RESULT_KINDS = ['candidate-result-v1', 'candidate-result-v2']
 STAGES = ['measure', 'gate', 'candles', 'occupied_support', 'files', 'finish']
 REASONS = {
@@ -158,6 +158,7 @@ def path_cases():
         ('raw zip', 'raw', a, f'ab/{a}.zip', 'application/zip', True),
         ('raw csv', 'raw', a, f'ab/{a}.csv', 'text/csv', True),
         ('raw json', 'raw', b, f'0f/{b}.json', 'application/json', True),
+        ('raw txt', 'raw', b, f'0f/{b}.txt', 'text/plain', True),
         ('result v1', 'result', a, f'ab/{a}.json', 'candidate-result-v1', True),
         ('result v2', 'result', b, f'0f/{b}.json', 'candidate-result-v2', True),
         ('raw media not allowed', 'raw', a, f'ab/{a}.parquet', 'application/x-parquet', False),
