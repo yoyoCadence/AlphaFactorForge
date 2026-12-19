@@ -424,12 +424,18 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
     - Code mode encodes "unknown" as `NaN`, behind a code-only `codeLogic` marker.
     - Existing v1 and unmarked results stay as they are.
     - Proven property P1: a DSL document without `NOT` gives identical signals under both rules.
-  - **Decisions needed** (design §8):
-    - D1: the semantics.
-    - D2: the versioning (DSL v2; a code-only marker).
-    - D3: refuse new runs of v1 documents that contain `NOT`.
-    - D4: the P13c `semantics.rs` line goes to the other account's agent.
-  - **Then** implementation slices S1 (DSL v2), S2 (code-mode marker; identity, high risk) and S3 (admission), one PR each.
+  - **Design delivered** by [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273): head `5b39b8e`, merge `df13fb0`. Workflow 50461021943 ran seven exact-head jobs, all successful, and Codex had no findings.
+  - **Decisions accepted 2026-12-19** (design §9):
+    - D1: Kleene three-valued logic.
+    - D2: `strategy-dsl-v2`, plus a code-only `codeLogic` marker.
+    - D3: new runs of v1 documents containing `NOT` are refused.
+    - D4: the P13c line goes to its owner.
+  - **Request to the P13c owner (other account's agent):** in `original_lineage/semantics.rs` `contracts()`, accept `"strategy-dsl-v2"` as a `strategyDsl` pin, changing the version string only.
+    - Until then, v2 runs fail closed at confirmation: they are refused, never accepted by mistake. S1 therefore does not wait for this and does not touch that file.
+  - **Implementation**, one PR each:
+    - [ ] S1: DSL v2.
+    - [ ] S2: code-mode marker. This touches identity, so it is high risk.
+    - [ ] S3: admission.
 
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
