@@ -6,12 +6,12 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
-- **SCORE-AGENT-001 search cost of agent evaluations locally verified** (2026-12-19; baseline #270 `c171fee`; [design](docs/plans/score-agent-001-v1.md)):
+- **SCORE-AGENT-001 search cost of agent evaluations delivered** (2026-12-19; baseline #270 `c171fee`; [design](docs/plans/score-agent-001-v1.md)):
   - **What.** A completed, gate-passing `evaluation.run` now returns a `search` block (`agent-search-cost-v1`): score-v1 with its data-mining N raised to max(N, K), K being the dataset's current effective trial count. The new read-only `evaluation.searchCost {validationRecordId}` re-measures any earlier record at today's K. The catalog now has 33 commands, and the MCP tool `evaluation_searchCost` follows from it.
   - **Boundaries.** It is non-authoritative and computed when read: never in the record or `outcomeDigest`, never used to rank or gate. Weight and cap come from the record's own breakdown, and the breakdown must reproduce its data-mining term and total, bit for bit, before anything is derived. Gate, score column and breakdown must agree, or the read is refused. B7 applies to `searchCost`.
   - **Amendment.** `scoreAtSearch` is recomputed in score-v1's own summation order instead of subtracted, so it equals score-v1 at N = max(N, K) bit for bit (design §3.1 records this).
   - **Results.** 1251 Rust tests pass (1 ignored; +5 unit, +3 workspace). All 8 mutants were caught: K instead of max(N, K), no clamp, sign flip, `search` written into the record, weight hardcoded to 1, and the three consistency checks removed. Clippy adds no warning.
-  - **Status.** Delivery pending. [Handoff](handoffs/2026-12-19-score-agent-001-search-cost-v1.md).
+  - **Status.** Delivered by [#271](https://github.com/yoyoCadence/AlphaFactorForge/pull/271) (head `3d24e26`/merge `86c680d`, workflow 50457736340, seven exact-head jobs all successful; the Codex review had no findings). [Handoff](handoffs/2026-12-19-score-agent-001-search-cost-v1.md).
 
 - **P13c-4b-2c-5b-design-2b bounded trial consumer delivered** (2026-12-13; baseline #261 `a9b9be5`): one composed operation with the lineage, warmup and market consumers measures the whole registry capture and target, joins the joint preparation gate and whole-stage reservation, then checks every event and batch and the corpus links after warmup and market verification, with one static diagnostic. Each split identity is reserved at its widest form because its exact size needs the embargo that warmup derives after the gate (maintainer decision 2026-12-13, option 1); registry capacity is about 4652 events. Controls run on the unchanged original producers: 4 positives, 12 coherent refusals at their stage and reason, a guard test with a frozen snapshot of counted work, a copy-overrun mutation control and 13 source mutants. Contract §6 exact/+1 runs cover every ceiling; §6.1 records three premises that did not hold (no registry in market recipes, unreachable exact copy and analysis on the coupled base, no clone recipe). Delivered by [#262](https://github.com/yoyoCadence/AlphaFactorForge/pull/262) (head `b072b39`/merge `5b8fc61`, workflow 49070137341, seven exact-head jobs all successful; Codex's P2 finding fixed in the PR) and [#263](https://github.com/yoyoCadence/AlphaFactorForge/pull/263) (head `ab41243`/merge `1708c56`, workflow 49104815662, seven exact-head jobs all successful; Codex had no findings). Local service suite 905 passed. Design-2 is complete; 4b-3, action/cost originals and 4d stay mandatory before any `RegisteredSource`. [Handoff](handoffs/2026-12-13-p13c4b2c5b-trial-consumer-v1.md).
 - **P13c-4b-2c-5b-design-2b trial consumer joint work contract locally verified** (2026-12-12; baseline #260 `49cb3d0`): docs and unconsumed data only. One fixed 14-stage order with every trial refusal after the single reservation and one static diagnostic; full global validation over every event and batch, never filtered; field-by-field target reconstruction with no second payload or enumeration. Exact Pt/Wt/Ct/At/Qt/Ot for all 4 coupled positives and 12 coherent refusals compose with warmup and market work under the unchanged ceilings. The trial pass uses audited coefficients (4/16 per byte, 64 per node, 256 per row) instead of the market's, so a registry holds about 4656 events instead of about 296; the maintainer chose these coefficients on 2026-12-12 with a required guard test that counts the trial path's actual work and fails on any overrun or drift. The independent Node verifier passes with 7 source pins and 9 wrong-model controls. 27417 LF bytes, SHA-256 `f008c71c`. Delivered by [#261](https://github.com/yoyoCadence/AlphaFactorForge/pull/261) (head `85d1f57`/merge `a9b9be5`, workflow 48986465551 ran seven exact-head jobs, all successful, and the automated Codex review had no findings). [Contract](docs/plans/research-original-trial-consumer-v1.md), [handoff](handoffs/2026-12-12-p13c4b2c5b-design2b-trial-work-contract-v1.md).
@@ -64,7 +64,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   - **Output.** Train/Validation evidence, gate and score, and the dataset's trial-ledger count (B4 is built in: every run registers `Variant` trials).
   - **Record.** An `agent-evaluation-record-v1` reproducibility record with `outcomeDigest`, committed under `research-runs/agent/` (N2).
   - **Queries.** Result and validation queries use a fail-closed key allowlist (B1/B7).
-  - **Residual risk R1.** The score's data-mining penalty stays per-run, so cross-run counts are reported but not penalized. A `SCORE-AGENT-001` design is proposed.
+  - **Residual risk R1.** The score's data-mining penalty stays per-run, so cross-run counts are reported but not penalized. A `SCORE-AGENT-001` design is proposed. (Addressed 2026-12-19 by SCORE-AGENT-001, #270/#271: a non-authoritative `search` block; score-v1 unchanged.)
   - **Status.** Delivery pending. [Contract](docs/plans/agent-api-evaluation-v1.md), [handoff](handoffs/2026-12-09-agent-api-5-design-v1.md).
 
 - **AGENT-API-4 agent strategy commands locally verified** (2026-12-09; baseline #250 `c83b367`):
@@ -417,15 +417,6 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 - Historical context: `HISTORY.md` and `CONVERSATION_HISTORY.md`.
 
 ## Next
-
-- [ ] **SCORE-AGENT-001 - Search cost of repeated agent evaluations** (2026-12-19, at the maintainer's request).
-  - **Ownership.** The P13c line, from 4b-3 onward, is driven by the other account's agent ([#269](https://github.com/yoyoCadence/AlphaFactorForge/pull/269)). This session takes SCORE-AGENT-001 so the two never build the same slice.
-  - **Design** (Mode A, docs only; [design](docs/plans/score-agent-001-v1.md), [handoff](handoffs/2026-12-19-score-agent-001-design-v1.md)):
-    - score-v1 stays a pure function. Changing it (option A) would break B8 reproducibility and TS/Rust parity.
-    - The statistical multiple-testing correction stays in confirmation (P13). It already uses the ledger's family trial count.
-    - Agents get a non-authoritative `search` block on `evaluation.run`, plus a new read-only `evaluation.searchCost`. Each states what the score would be if the data-mining N were max(N, the dataset's current trial count), computed at read time and kept out of the record digest.
-  - **Design delivered** by [#270](https://github.com/yoyoCadence/AlphaFactorForge/pull/270) (head `61cd280`/merge `c171fee`, workflow 50455973292, seven exact-head jobs all successful; the Codex review had no findings).
-  - **Implementation locally verified**; delivery pending ([handoff](handoffs/2026-12-19-score-agent-001-search-cost-v1.md)). See the Current Snapshot.
 
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
@@ -877,6 +868,18 @@ These were named inside the UI port entry and must not be buried by closing it. 
 - [ ] Full closed-loop AI automation. (Specification: ABC-14.)
 
 ## Done
+
+- [x] **SCORE-AGENT-001 - Search cost of repeated agent evaluations** (2026-12-19, at the maintainer's request).
+  - **Ownership.** The P13c line, from 4b-3 onward, is driven by the other account's agent ([#269](https://github.com/yoyoCadence/AlphaFactorForge/pull/269)). This session took SCORE-AGENT-001 so the two never build the same slice.
+  - **Design** delivered by [#270](https://github.com/yoyoCadence/AlphaFactorForge/pull/270): head `61cd280`, merge `c171fee`. Workflow 50455973292 ran seven exact-head jobs, all successful, and the Codex review had no findings. ([Design](docs/plans/score-agent-001-v1.md), [handoff](handoffs/2026-12-19-score-agent-001-design-v1.md).)
+    - score-v1 stays a pure function.
+    - The multiple-testing correction stays in confirmation (P13).
+    - Agents get a non-authoritative `search` block.
+  - **Implementation** delivered by [#271](https://github.com/yoyoCadence/AlphaFactorForge/pull/271): head `3d24e26`, merge `86c680d`. Workflow 50457736340 ran seven exact-head jobs, all successful, and the Codex review had no findings. ([Handoff](handoffs/2026-12-19-score-agent-001-search-cost-v1.md).)
+    - `evaluation.run` returns `search`.
+    - `evaluation.searchCost` is new.
+    - The catalog has 33 commands.
+    - 1251 Rust tests pass, and all 8 mutants were caught.
 
 - [x] **P13c-4b-2c-5b-1 - Bounded original trial registry rows capture** (2026-12-08): delivered [#247](https://github.com/yoyoCadence/AlphaFactorForge/pull/247), head `4298941`/base `6c70a89`/merge `d92f0e5`. Workflow 48062455159 ran six exact-head jobs, all successful; the Windows `cargo-check` lane ran all 17 new controls. The automated Codex review had no findings.
   - **Capture.** `TrialLedger::capture_original_trial_rows` is private, takes zero arguments and runs one owned DEFERRED snapshot on the actual handle. A main-qualified 12-table/56-column gate and a global R pass precede guarded B/J-charged reads through the unchanged `OriginalJson` carrier.
