@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import fixtureV1 from '../../../fixtures/rs-core/strategy-dsl-v1.json';
 import fixtureV2 from '../../../fixtures/rs-core/strategy-dsl-v2.json';
-import { evaluateDSL } from './evaluator';
+import { evaluateDSL, kleeneEvery } from './evaluator';
 import { STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSION_V2 } from './schema';
 import { validateDSL } from './validator';
 
@@ -57,5 +57,19 @@ describe('strategy-dsl-v2 three-valued parity fixture', () => {
     expect(validateDSL(asVersion(first.dsl, 'strategy-dsl-v3')).errors).toContain(
       'DSL.version must be "strategy-dsl-v1" or "strategy-dsl-v2"',
     );
+  });
+});
+
+describe('three-valued window scan', () => {
+  it('stops at a known false but not at an unknown', () => {
+    const values = [true, null, false];
+    const stops = kleeneEvery(10, (index) => {
+      if (index >= values.length) throw new Error('scanned past a known false');
+      return values[index];
+    });
+    expect(stops).toBe(false);
+    expect(kleeneEvery(3, (index) => [null, true, false][index])).toBe(false);
+    expect(kleeneEvery(2, (index) => [true, null][index])).toBe(null);
+    expect(kleeneEvery(2, () => true)).toBe(true);
   });
 });

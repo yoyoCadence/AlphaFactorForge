@@ -32,6 +32,22 @@ function kleeneAnd(left: Logical, right: Logical): Logical {
   return left === true && right === true ? true : null;
 }
 
+/**
+ * Kleene AND over `count` values read by `at`. A known false decides it at
+ * once, so the scan returns there (long RISING/FALLING windows stay as cheap
+ * as v1's early return); an unknown must NOT stop the scan, because a later
+ * false still decides the result. Exported for its tests only.
+ */
+export function kleeneEvery(count: number, at: (index: number) => Logical): Logical {
+  let all: Logical = true;
+  for (let index = 0; index < count; index++) {
+    const value = at(index);
+    if (value === false) return false;
+    all = kleeneAnd(all, value);
+  }
+  return all;
+}
+
 /** Kleene OR: true wins, then unknown. */
 function kleeneOr(left: Logical, right: Logical): Logical {
   if (left === true || right === true) return true;
@@ -121,16 +137,13 @@ function evaluate(
         if (index < periods) return unknown;
         // Kleene AND over the window's pairs: one finite pair against the
         // direction is false even if another pair is unknown.
-        let window: Logical = true;
-        for (let offset = 0; offset < periods; offset++) {
+        return kleeneEvery(periods, (offset) => {
           const current = input[index - offset];
           const previous = input[index - offset - 1];
-          const pair = Number.isFinite(current) && Number.isFinite(previous)
+          return Number.isFinite(current) && Number.isFinite(previous)
             ? (node.op === 'RISING' ? current > previous : current < previous)
             : unknown;
-          window = kleeneAnd(window, pair);
-        }
-        return window;
+        });
       }),
     };
   }

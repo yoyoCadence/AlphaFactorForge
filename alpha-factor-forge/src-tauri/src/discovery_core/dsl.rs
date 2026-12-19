@@ -587,11 +587,16 @@ fn kleene_and(left: Logical, right: Logical) -> Logical {
     }
 }
 
-/// Kleene `AND` over a sequence. Not `try_fold`: an unknown must not stop the
-/// scan, because a later `false` still decides the result.
+/// Kleene `AND` over a sequence. A known `false` decides it at once, so the
+/// scan returns there (long `RISING`/`FALLING` windows stay as cheap as v1's
+/// early return); an unknown must NOT stop the scan, because a later `false`
+/// still decides the result, which is why this is not `try_fold`.
 fn kleene_all(values: impl Iterator<Item = Logical>) -> Logical {
     let mut all = Some(true);
     for value in values {
+        if value == Some(false) {
+            return Some(false);
+        }
         all = kleene_and(all, value);
     }
     all
@@ -1022,6 +1027,24 @@ mod tests {
                 .get("args")
                 .and_then(Value::as_array)
                 .is_some_and(|args| args.iter().any(has_not))
+    }
+
+    #[test]
+    fn a_window_stops_at_a_known_false_but_not_at_an_unknown() {
+        // Reading past a known false would panic: the scan must return there.
+        let stops = [Some(true), None, Some(false)]
+            .into_iter()
+            .chain(std::iter::from_fn(|| -> Option<Logical> {
+                panic!("scanned past a known false")
+            }));
+        assert_eq!(kleene_all(stops), Some(false));
+        // An unknown does not end it: the false behind it still decides.
+        assert_eq!(
+            kleene_all([None, Some(true), Some(false)].into_iter()),
+            Some(false)
+        );
+        assert_eq!(kleene_all([Some(true), None].into_iter()), None);
+        assert_eq!(kleene_all([Some(true), Some(true)].into_iter()), Some(true));
     }
 
     #[test]

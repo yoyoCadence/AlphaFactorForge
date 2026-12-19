@@ -55,8 +55,8 @@ under `NOT`. v1 is unchanged and P1 still holds.
     - the config pin rules.
 - **TS tests:** the same v2 fixture, P1, the version message, and the config pin rules.
   - Typecheck clean.
-- **Mutants.** 24, each applied alone and reverted, and all caught: 12 in Rust (R) and
-  12 in TS (T).
+- **Mutants.** 26, each applied alone and reverted, and all caught: 13 in Rust (R) and
+  13 in TS (T).
   - `NOT` maps unknown to true.
   - `AND` lets unknown beat false.
   - `OR` lets unknown beat true.
@@ -69,6 +69,17 @@ under `NOT`. v1 is unchanged and P1 still holds.
   - Bar 0 of a cross is false.
   - The root fires on unknown.
   - The config skips the base/pin match.
+  - The window scan no longer returns early at a known `false`.
+- **Performance (Codex review of `59d0e2b`, P2).** The first head scanned every pair of a
+  `RISING`/`FALLING` window even after a pair was already false; the old loop returned
+  there.
+  - The scan now returns at a known `false` (Kleene `AND` cannot change it) and still
+    continues past unknown. This applies to Rust `kleene_all` and TS `kleeneEvery`.
+  - Measured: `RISING`/`FALLING` with n = 399 over 250,000 bars went from 614–778 ms to
+    54–92 ms in TS.
+  - A unit test feeds each helper an input that panics or throws if it is read past a
+    known `false`.
+  - Two more mutants, removing the early return in each language, are caught.
 - **Two test gaps found by mutants.** The first run left the two `RISING` mutants alive.
   Each got a new fixture case: `not-over-rising-with-a-missing-pair` and
   `unknown-does-not-end-the-scan`. A third case name containing "window" was refused by

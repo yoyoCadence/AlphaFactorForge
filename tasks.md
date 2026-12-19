@@ -437,7 +437,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
       - `strategy-dsl-v2` with Kleene logic through ONE evaluator per language, so v1 is exactly the same evaluator with unknown spelled `false`.
       - The config pin `strategyDsl` accepts v1 or v2 and must match every DSL base.
       - The v2 fixture is authored by an independent Python reference and pins both the v2 and the legacy v1 signals.
-      - P1 and P2 are tested on fixtures and on seeded random trees; all 24 mutants (12 Rust, 12 TS) are caught.
+      - P1 and P2 are tested on fixtures and on seeded random trees; all 26 mutants (13 Rust, 13 TS) are caught.
+      - Codex P2 fix: the trend-window scan returns at a known `false`, so n = 399 over 250k bars takes 54–92 ms instead of 614–778 ms.
       - Tests: Rust 1255 passed (1 ignored); TS 1246 passed.
       - Design amendment: a cross is the Kleene AND of its two bars.
     - [ ] S2: code-mode marker. This touches identity, so it is high risk.
