@@ -5,7 +5,7 @@ Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `c171fee` (#270, the design)
 Design: [`docs/plans/score-agent-001-v1.md`](../docs/plans/score-agent-001-v1.md)
-Status: locally verified; the delivery PR records CI and merge
+Status: delivered (#271); see Resolution
 
 ## What changed
 
@@ -89,3 +89,12 @@ The tests check this against the engine itself.
 
 No follow-up is required by this slice. AGENT-API-3b stays blocked on the maintainer's
 network and settings decisions. The P13c line stays with the other account's agent.
+
+## Resolution
+
+- **Delivered** by [#271](https://github.com/yoyoCadence/AlphaFactorForge/pull/271): head
+  `3d24e26`, merge `86c680d`.
+- **CI.** Workflow 50457736340 ran seven exact-head jobs (typecheck, test, build, cargo-check,
+  e2e, native-smoke, headless-service), all successful.
+- **Review.** The automated Codex review of `3d24e26` had no findings.
+- **Board.** `tasks.md` moves SCORE-AGENT-001 to Done.
