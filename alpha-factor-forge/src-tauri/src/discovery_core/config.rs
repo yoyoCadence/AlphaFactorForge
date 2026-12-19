@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 
 use super::backtest::EXECUTION_CONTRACT_VERSION;
 use super::benchmarks::BENCHMARK_CONTRACT_VERSION;
-use super::dsl::{validate_strategy_dsl, STRATEGY_DSL_VERSION};
+use super::dsl::{validate_strategy_dsl, STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSIONS};
 use super::embargo::EMBARGO_CONTRACT_VERSION;
 use super::gate::{resolve_gate_config, GateConfig, GateConfigOverrides};
 use super::identity::{DATASET_HASH_VERSION, STRATEGY_HASH_VERSION};
@@ -1002,7 +1002,7 @@ pub fn parse_discovery_config(
         ));
     }
 
-    let contracts = discovery_contract_versions_for(envelope_version);
+    let mut contracts = discovery_contract_versions_for(envelope_version);
     let contracts_path = format!("{path}.contracts");
     let contracts_object = require_object(
         object.get("contracts").unwrap_or(&Value::Null),
@@ -1011,13 +1011,29 @@ pub fn parse_discovery_config(
     let entries = contract_entries(&contracts);
     let contract_keys: Vec<&str> = entries.iter().map(|(key, _)| *key).collect();
     require_exact_keys(contracts_object, &contracts_path, &contract_keys)?;
+    // DSL-WARMUP-NOT-001: `strategyDsl` pins either DSL version; every DSL base
+    // must carry the pinned version (checked below, after the bases).
+    let mut dsl_pin: Option<String> = None;
     for (key, expected) in &entries {
         let recorded = require_string(contracts_object, &contracts_path, key)?;
+        if *key == "strategyDsl" {
+            if !STRATEGY_DSL_VERSIONS.contains(&recorded) {
+                return fail(format!(
+                    "{contracts_path}.strategyDsl must be one of {} (recorded \"{recorded}\")",
+                    STRATEGY_DSL_VERSIONS.join(", ")
+                ));
+            }
+            dsl_pin = Some(recorded.to_owned());
+            continue;
+        }
         if recorded != *expected {
             return fail(format!(
                 "{contracts_path}.{key} must be \"{expected}\" (recorded \"{recorded}\")"
             ));
         }
+    }
+    if dsl_pin.is_some() {
+        contracts.strategy_dsl = dsl_pin.clone();
     }
 
     let dataset_path = format!("{path}.dataset");
@@ -1047,6 +1063,15 @@ pub fn parse_discovery_config(
     for (index, raw_base) in raw_bases.iter().enumerate() {
         let base_path = format!("{path}.bases[{index}]");
         let base = parse_base(raw_base, &base_path, envelope_version)?;
+        if raw_base["strategy"]["mode"] == "dsl" {
+            let version = raw_base["strategy"]["dsl"]["version"].as_str();
+            if version != dsl_pin.as_deref() {
+                return fail(format!(
+                    "{base_path}.strategy.dsl.version must equal {path}.contracts.strategyDsl (\"{}\")",
+                    dsl_pin.as_deref().unwrap_or("")
+                ));
+            }
+        }
         if bases.iter().any(|seen| seen.id == base.id) {
             return fail(format!("{base_path} repeats base id \"{}\"", base.id));
         }
@@ -1305,6 +1330,52 @@ mod tests {
         swept["bases"][0]["axes"] = serde_json::json!([{"key":"slPct","min":1,"max":2,"step":1}]);
         let error = parse_discovery_config(&swept, 8.0).unwrap_err();
         assert!(error.to_string().contains("axes must be empty"));
+    }
+
+    #[test]
+    fn the_dsl_pin_names_either_version_and_every_dsl_base_must_match_it() {
+        // DSL-WARMUP-NOT-001: v1 configs stay byte-for-byte valid; a v2
+        // document needs a v2 pin, and the pin never disagrees with a base.
+        use super::super::dsl::STRATEGY_DSL_VERSION_V2;
+        let v1 = dsl_config();
+        let mut v2 = v1.clone();
+        v2["contracts"]["strategyDsl"] = serde_json::json!(STRATEGY_DSL_VERSION_V2);
+        v2["bases"][0]["strategy"]["dsl"]["version"] = serde_json::json!(STRATEGY_DSL_VERSION_V2);
+        let resolved = parse_discovery_config(&v2, 8.0).unwrap();
+        assert_eq!(
+            resolved.contracts.strategy_dsl.as_deref(),
+            Some(STRATEGY_DSL_VERSION_V2)
+        );
+        assert_eq!(
+            parse_discovery_config(&v1, 8.0)
+                .unwrap()
+                .contracts
+                .strategy_dsl
+                .as_deref(),
+            Some(STRATEGY_DSL_VERSION)
+        );
+
+        let mut document_ahead = v1.clone();
+        document_ahead["bases"][0]["strategy"]["dsl"]["version"] =
+            serde_json::json!(STRATEGY_DSL_VERSION_V2);
+        let mut pin_ahead = v1.clone();
+        pin_ahead["contracts"]["strategyDsl"] = serde_json::json!(STRATEGY_DSL_VERSION_V2);
+        for mismatched in [document_ahead, pin_ahead] {
+            let error = parse_discovery_config(&mismatched, 8.0).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("must equal discoveryConfig.contracts.strategyDsl"),
+                "{error}"
+            );
+        }
+        let mut unknown = v2;
+        unknown["contracts"]["strategyDsl"] = serde_json::json!("strategy-dsl-v3");
+        let error = parse_discovery_config(&unknown, 8.0).unwrap_err();
+        assert!(
+            error.to_string().contains("strategyDsl must be one of"),
+            "{error}"
+        );
     }
 
     #[test]
