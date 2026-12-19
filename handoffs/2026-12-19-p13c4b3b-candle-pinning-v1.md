@@ -108,15 +108,7 @@ operation and adds `finish`, the `Wpin`/`Tpin` guard and `pin_stale` (§6, §9).
     anyway (n ≥ 1).
 
   Both guards stay, as the contract requires them.
-- **Suite results** (base #268 `b3bf3d4`).
-  - **Default features.** `cargo test` passes **1246, with 1 ignored**: 297 lib, 944 bin
-    (the 941 before, plus 3 new controls) and 5 smoke.
-  - **Headless.** `cargo build --locked --no-default-features --bin
-    alpha-factor-forge-service` passes.
-  - **Clippy.** It reports 12 warnings and none is in this slice's files. Five are the long
-    pre-existing ones. Seven arrived with the already merged #259–#263 (`trial.rs`,
-    `coupled_corpus_controls.rs`, `trial_consumer/boundaries.rs`,
-    `market_trial_boundaries.rs`) and are left for their owner slice.
+- **Suite results.** <filled from the full run below>
 - **Formatting.** `pinning.rs` and `pinning_controls.rs` print no rustfmt diff (counted
   `Diff in` lines, not the exit code).
 
