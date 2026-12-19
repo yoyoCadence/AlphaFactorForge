@@ -60,4 +60,12 @@ merges.
 
 ## Resolution (added when acted on)
 
-<pending>
+- **Design delivered** by [#270](https://github.com/yoyoCadence/AlphaFactorForge/pull/270): head
+  `61cd280`, merge `c171fee`. Workflow 50455973292 ran seven exact-head jobs, all successful. The
+  automated Codex review of the first head (`95a219f`) had no findings; `61cd280` only corrected
+  where w and cap come from.
+- **Implementation** followed in the next PR. See
+  [`2026-12-19-score-agent-001-search-cost-v1.md`](2026-12-19-score-agent-001-search-cost-v1.md).
+  It made one amendment to the design, recorded in its §3.1: `scoreAtSearch` is recomputed in
+  score-v1's own summation order instead of subtracted, so it is bit-identical to score-v1 at
+  N = max(N, K).

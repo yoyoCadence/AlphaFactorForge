@@ -48,7 +48,11 @@ The same catalog served as MCP tools (JSON-RPC 2.0, one message per line; design
 
 ## Evaluate a strategy
 
-1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so repeated evaluations of one dataset are visible only through this count.
+1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.
+
+### Search cost (non-authoritative)
+
+A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v1`; design: [`docs/plans/score-agent-001-v1.md`](plans/score-agent-001-v1.md)): `scoreAtSearch` is the same score-v1 score with its data-mining N raised to `max(N, K)`, K being the dataset's current `datasetTrialCount`, so the more you have tried a dataset the more each score there is discounted. Weight and cap come from the record's own score breakdown. `search` is computed when read: it is never stored in the record, never part of `outcomeDigest`, and never used to rank, gate or promote. To compare earlier evaluations at today's count, call `evaluation.searchCost` on their validation records instead of re-running them. A low `scoreAtSearch` does not mean a strategy failed and a high one passes no test: the multiple-testing correction that counts is confirmation's (P13).
 
 ## Boundary rules
 
@@ -57,7 +61,7 @@ The same catalog served as MCP tools (JSON-RPC 2.0, one message per line; design
 - **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
 - **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.
-- **B7**: `validation.get` and `research.attempt.get` return a validation record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
+- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
 - **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
 
@@ -78,6 +82,7 @@ The same catalog served as MCP tools (JSON-RPC 2.0, one message per line; design
 | `evaluation.run` | long-running | Evaluate one library params strategy on one dataset under the frozen agent profile (single-candidate discovery, default Gate/Score, 200 Random Entry runs); waits in the foreground and returns Train/Validation evidence, the trial count and a reproducibility record. |
 | `validation.list` | read | Validation records (append-only Train/Validation assessments), newest first, without their documents. |
 | `validation.get` | read | One validation record with its document; refused whole if the document carries any key outside the Train/Validation allowlist (B7). |
+| `evaluation.searchCost` | read | Re-measure one validation record's score against its dataset's CURRENT trial count (agent-search-cost-v1, non-authoritative): the score-v1 data-mining penalty with N raised to that count, nothing else changed; refused whole like validation.get (B7). |
 | `result.list` | read | Latest backtest summaries for the train and validation segments only; test and full rows are never returned. |
 | `result.get` | read | One train or validation summary with its trades; a test or full summary is refused (B1). |
 | `research.attempt.list` | read | Research attempts (one per candidate a run evaluated), newest first, with their outcome summary. |
@@ -868,6 +873,13 @@ Output (`result`) schema:
     "runId": {
       "type": "integer"
     },
+    "search": {
+      "description": "agent-search-cost-v1, NON-AUTHORITATIVE and computed at read time (docs/plans/score-agent-001-v1.md): version, datasetTrialCount K (current), runTestedCombinations N, dataMiningWeight, runPenalty, searchPenalty and scoreAtSearch, the score-v1 score with its data-mining N raised to max(N, K). Never stored in the record or its digest, never used to rank or gate; null when the gate fails or the run did not complete.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
     "sourceStrategy": {
       "type": "object"
     },
@@ -893,6 +905,7 @@ Output (`result`) schema:
     "evaluatedStrategy",
     "outcome",
     "trials",
+    "search",
     "record"
   ],
   "type": "object"
@@ -1028,6 +1041,74 @@ Example:
 
 ```bash
 alpha-factor-forge-service call validation.get --data-dir ./workspace --payload '{"validationRecordId":1}'
+```
+
+### `evaluation.searchCost`
+
+Re-measure one validation record's score against its dataset's CURRENT trial count (agent-search-cost-v1, non-authoritative): the score-v1 data-mining penalty with N raised to that count, nothing else changed; refused whole like validation.get (B7). Kind: read. Idempotency: none. Errors: Validation, NotFound, Busy. Boundary: B1, B7.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "validationRecordId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "validationRecordId"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "datasetId": {
+      "type": "integer"
+    },
+    "gatePassed": {
+      "type": "boolean"
+    },
+    "score": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "search": {
+      "description": "agent-search-cost-v1, NON-AUTHORITATIVE and computed at read time (docs/plans/score-agent-001-v1.md): version, datasetTrialCount K (current), runTestedCombinations N, dataMiningWeight, runPenalty, searchPenalty and scoreAtSearch, the score-v1 score with its data-mining N raised to max(N, K). Never stored in the record or its digest, never used to rank or gate; null when the gate fails or the run did not complete.",
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "validationRecordId": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "validationRecordId",
+    "datasetId",
+    "gatePassed",
+    "score",
+    "search"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call evaluation.searchCost --data-dir ./workspace --payload '{"validationRecordId":1}'
 ```
 
 ### `result.list`

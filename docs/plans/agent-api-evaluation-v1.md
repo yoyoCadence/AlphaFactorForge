@@ -140,6 +140,7 @@ B7 的實作規則是**允許清單，不是字串比對**：`record_json` 的�
 ## 5. 待維護者知悉的殘餘風險與決定
 
 - **R1，跨 run 的 data-mining（E6）。** 每次評估都登記在 trial ledger 並回報 `datasetTrialCount`，B4「計入、回報」已滿足。但 score v1 的 penalty 只看單一 run，agent 反覆評估不會降低 score。把 ledger 計數納入 score 需要修改 score 契約（高風險、parity 範圍），**不在本契約**。建議另開 `SCORE-AGENT-001` 設計任務；在那之前，審查者應把 `datasetTrialCount` 與 score 一起看。
+  （2026-12-19 補註：已由 SCORE-AGENT-001 處理，方式是不改 score，而在旁邊提供非權威的 `search` 區塊與 `evaluation.searchCost`，見 [設計](score-agent-001-v1.md)。）
 - **R2，unknown family（E2）。** agent 匯入的 dataset 沒有 instrument，trial 只記錄、不參與 confirmation admission。這符合「agent 結果停在 Train／Validation 證據」（計畫 B9），不需處理。
 - **R3，兩種 identity（E3）。** 紀錄同時保存 source 與 evaluated 兩個 hash，查詢時以 evaluated strategy 連結結果。若之後要讓 runner 直接使用策略庫的 identity，屬於 runner 契約的變更，不在本契約。
 

@@ -24,6 +24,8 @@
 mod boundary_tests;
 // AGENT-API-2: the in-process agent command line (`commands`, `call`).
 pub mod agent_cli;
+// SCORE-AGENT-001: the non-authoritative search cost view of an evaluation.
+pub mod agent_search_cost;
 // AGENT-API-7: the MCP stdio adapter over the same catalog (`mcp`).
 pub mod mcp;
 pub mod commands;

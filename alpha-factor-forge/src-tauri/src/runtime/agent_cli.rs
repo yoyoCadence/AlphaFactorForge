@@ -201,6 +201,14 @@ fn run_snapshot_output() -> Value {
 
 /// The complete agent catalog, in a fixed order. Every `research-command-v1`
 /// whitelist entry appears exactly once (checked by test).
+/// `agent-search-cost-v1` (docs/plans/score-agent-001-v1.md §3.1).
+fn search_schema() -> Value {
+    json!({
+        "type": ["object", "null"],
+        "description": "agent-search-cost-v1, NON-AUTHORITATIVE and computed at read time (docs/plans/score-agent-001-v1.md): version, datasetTrialCount K (current), runTestedCombinations N, dataMiningWeight, runPenalty, searchPenalty and scoreAtSearch, the score-v1 score with its data-mining N raised to max(N, K). Never stored in the record or its digest, never used to rank or gate; null when the gate fails or the run did not complete.",
+    })
+}
+
 pub fn catalog() -> Vec<Entry> {
     let discovery_config = json!({
         "type": "object",
@@ -447,9 +455,10 @@ pub fn catalog() -> Vec<Entry> {
                     "evaluatedStrategy": { "type": "object" },
                     "outcome": { "type": ["object", "null"], "description": "gatePassed, score (null when the gate fails), validationRecordId, train, validation; null unless completed. Never Test or full-range values." },
                     "trials": { "type": "object", "description": "datasetTrialCount (effective trials on this dataset in the bound registry, this one included) and this run's eventIds." },
+                    "search": search_schema(),
                     "record": { "type": ["object", "null"], "description": "agent-evaluation-record-v1 (docs/plans/agent-api-evaluation-v1.md §3); null unless completed." },
                 }),
-                &["runId", "status", "dataset", "sourceStrategy", "evaluatedStrategy", "outcome", "trials", "record"],
+                &["runId", "status", "dataset", "sourceStrategy", "evaluatedStrategy", "outcome", "trials", "search", "record"],
             ),
             errors: &["Validation", "NotFound", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &["B1", "B4", "B5", "B6", "B8"],
@@ -493,6 +502,29 @@ pub fn catalog() -> Vec<Entry> {
                     "record": { "type": "object" },
                 }),
                 &["validationRecordId", "strategyId", "datasetId", "gatePassed", "score", "createdAt", "record"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B1", "B7"],
+            example_payload: json!({ "validationRecordId": 1 }),
+        },
+        Entry {
+            name: "evaluation.searchCost",
+            kind: Kind::Read,
+            scope: Scope::Host,
+            summary: "Re-measure one validation record's score against its dataset's CURRENT trial count (agent-search-cost-v1, non-authoritative): the score-v1 data-mining penalty with N raised to that count, nothing else changed; refused whole like validation.get (B7).",
+            input_schema: object(
+                json!({ "validationRecordId": { "type": "integer", "minimum": 1 } }),
+                &["validationRecordId"],
+            ),
+            output_schema: object(
+                json!({
+                    "validationRecordId": { "type": "integer" },
+                    "datasetId": { "type": "integer" },
+                    "gatePassed": { "type": "boolean" },
+                    "score": { "type": ["number", "null"] },
+                    "search": search_schema(),
+                }),
+                &["validationRecordId", "datasetId", "gatePassed", "score", "search"],
             ),
             errors: &["Validation", "NotFound", "Busy"],
             boundary: &["B1", "B7"],
@@ -997,6 +1029,7 @@ pub fn call(
                 &payload,
                 payload_text,
                 workspace.discovery.artifact_store(),
+                workspace.discovery.trial_ledger(),
             )
         };
         return Ok(match result {
@@ -1211,6 +1244,7 @@ fn host_command(
     payload: &Value,
     payload_text: &str,
     artifacts: Option<&crate::research::artifacts::ArtifactStore>,
+    ledger: Option<&crate::research::trial_ledger::TrialLedger>,
 ) -> Result<Value, CommandError> {
     match command {
         "dataset.list" => {
@@ -1440,6 +1474,24 @@ fn host_command(
                 "score": row.score,
                 "createdAt": row.created_at,
                 "record": row.record,
+            }))
+        }
+        "evaluation.searchCost" => {
+            only_keys(payload, &["validationRecordId"])?;
+            let row = stored_validation_record(conn, positive_id(payload, "validationRecordId")?)?;
+            let dataset_hash = row.record["datasetHash"].as_str().ok_or_else(|| {
+                validation(format!(
+                    "validation record {} carries no datasetHash",
+                    row.id
+                ))
+            })?;
+            let search = search_view(&row, dataset_trial_count(ledger, dataset_hash)?)?;
+            Ok(json!({
+                "validationRecordId": row.id,
+                "datasetId": row.dataset_id,
+                "gatePassed": row.gate_passed,
+                "score": row.score,
+                "search": search,
             }))
         }
         "result.list" => {
@@ -1943,6 +1995,39 @@ fn stored_validation_record(
     Ok(stored)
 }
 
+/// B4's live count: effective trials on this dataset in the bound registry.
+fn dataset_trial_count(
+    ledger: Option<&crate::research::trial_ledger::TrialLedger>,
+    dataset_hash: &str,
+) -> Result<u64, CommandError> {
+    ledger
+        .ok_or_else(|| validation("this workspace is not bound to a trial registry"))?
+        .effective_dataset_trials(dataset_hash)
+        .map_err(|error| validation(format!("trial registry: {error}")))
+}
+
+/// SCORE-AGENT-001 §3.1: the `search` block of one stored record at the
+/// dataset's current trial count `k`; null when the gate failed (D3). The
+/// row, its document and the breakdown must agree, or nothing is returned.
+fn search_view(stored: &StoredRecord, k: u64) -> Result<Value, CommandError> {
+    let breakdown = &stored.record["score"];
+    let refuse = |why: String| {
+        validation(format!(
+            "validation record {}: {why}; no search cost is derived from it",
+            stored.id
+        ))
+    };
+    match (stored.gate_passed, stored.score, breakdown.is_null()) {
+        (false, None, true) => Ok(Value::Null),
+        (true, Some(score), false) if breakdown["score"].as_f64() == Some(score) => {
+            crate::runtime::agent_search_cost::search_cost(breakdown, k).map_err(refuse)
+        }
+        _ => Err(refuse(
+            "its gate verdict, score column and score breakdown disagree".into(),
+        )),
+    }
+}
+
 /// §2.1 default seed: the first four bytes (big-endian) of
 /// `sha256("agent-evaluation-seed-v1" ‖ 0x00 ‖ sourceStrategyHash ‖ 0x00 ‖ datasetHash)`.
 pub fn evaluation_root_seed(source_strategy_hash: &str, dataset_hash: &str) -> u32 {
@@ -2195,12 +2280,9 @@ fn evaluation_result(
             .map_err(sql_error)?;
         ids
     };
-    let dataset_trial_count = ledger
-        .ok_or_else(|| validation("this workspace is not bound to a trial registry"))?
-        .effective_dataset_trials(&plan.dataset_hash)
-        .map_err(|error| validation(format!("trial registry: {error}")))?;
+    let dataset_trial_count = dataset_trial_count(ledger, &plan.dataset_hash)?;
 
-    let (outcome, record) = if status == "completed" {
+    let (outcome, search, record) = if status == "completed" {
         let record_id = attempt
             .outcome
             .as_ref()
@@ -2228,15 +2310,17 @@ fn evaluation_result(
         });
         let mut outcome = evidence.clone();
         outcome["validationRecordId"] = json!(stored.id);
+        // SCORE-AGENT-001: beside the record, never inside it (§3.2).
+        let search = search_view(&stored, dataset_trial_count)?;
         let record = evaluation_record(
             plan,
             &evaluated.strategy_hash,
             evidence,
             dataset_trial_count,
         )?;
-        (outcome, record)
+        (outcome, search, record)
     } else {
-        (Value::Null, Value::Null)
+        (Value::Null, Value::Null, Value::Null)
     };
     Ok(json!({
         "runId": run_id,
@@ -2252,6 +2336,7 @@ fn evaluation_result(
         },
         "outcome": outcome,
         "trials": { "datasetTrialCount": dataset_trial_count, "eventIds": event_ids },
+        "search": search,
         "record": record,
     }))
 }
@@ -2737,14 +2822,19 @@ pub fn render_markdown() -> String {
     out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
     out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
-    out.push_str("Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so repeated evaluations of one dataset are visible only through this count.\n\n");
+    out.push_str("Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.\n\n");
+    out.push_str("### Search cost (non-authoritative)\n\n");
+    out.push_str("A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v1`; design: [`docs/plans/score-agent-001-v1.md`](plans/score-agent-001-v1.md)): `scoreAtSearch` is the same score-v1 score with its data-mining N raised to `max(N, K)`, K being the dataset's current `datasetTrialCount`, so the more you have tried a dataset the more each score there is discounted. ");
+    out.push_str("Weight and cap come from the record's own score breakdown. `search` is computed when read: it is never stored in the record, never part of `outcomeDigest`, and never used to rank, gate or promote. ");
+    out.push_str("To compare earlier evaluations at today's count, call `evaluation.searchCost` on their validation records instead of re-running them. ");
+    out.push_str("A low `scoreAtSearch` does not mean a strategy failed and a high one passes no test: the multiple-testing correction that counts is confirmation's (P13).\n\n");
     out.push_str("## Boundary rules\n\n");
     out.push_str("- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, `result.list` filters the `test` and `full` segments out in the database query, `result.get` refuses them, and research history (attempt outcomes and result documents) is read through fixed allowlists that refuse a row whole rather than filter it.\n");
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
     out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.\n");
-    out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
+    out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
     out.push_str("## Commands\n\n| Command | Kind | Summary |\n| --- | --- | --- |\n");
@@ -2848,6 +2938,7 @@ mod tests {
                 "evaluation.run",
                 "validation.list",
                 "validation.get",
+                "evaluation.searchCost",
                 "result.list",
                 "result.get",
                 "research.attempt.list",
@@ -2862,7 +2953,12 @@ mod tests {
             .collect();
         assert_eq!(
             b7,
-            ["validation.get", "research.attempt.get", "report.build"]
+            [
+                "validation.get",
+                "evaluation.searchCost",
+                "research.attempt.get",
+                "report.build"
+            ]
         );
         let b8: Vec<&str> = entries
             .iter()
@@ -2938,6 +3034,11 @@ mod tests {
             "a host-built run is still a request"
         );
         assert_eq!(of("validation.get"), "none");
+        assert_eq!(
+            of("evaluation.searchCost"),
+            "none",
+            "a read, though it reads a live count"
+        );
         let b6: Vec<&str> = entries
             .iter()
             .filter(|e| e.boundary.contains(&"B6"))
