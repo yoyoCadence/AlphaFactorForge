@@ -52,9 +52,9 @@ score-v1 的 data-mining 懲罰是 `clamp01(log10(N) / 4)`，N 是**單一 run**
 }
 ```
 
-定義（K = 讀取當下的 `datasetTrialCount`；N = 這次 run 的 `testedCombinations.n`；w 與 cap 取自**產生這筆 record 的 run 所解析出的 `scoreConfig`**（`discovery_runs.config_json` 的 `weights.dataMining`、`caps.dataMiningLog10`），不假設預設值；w 必須等於 record score breakdown 中 dataMining 項的 weight。沒有 run 的 record，例如桌面版手動存的，無法取得 cap，`search` 為 `null`）：
+定義（K = 讀取當下的 `datasetTrialCount`；N = record score breakdown 的 `testedCombinations.n`；w 與 cap 取自**這筆 record 自己的 score breakdown `config`**（`weights.dataMining`、`caps.dataMiningLog10`；`ScoreBreakdown` 本身就保存它算分時用的完整設定），不假設預設值，因此沒有 run 的 record（例如桌面版手動存的）也能計算）：
 
-- `runPenalty = w × clamp01(log10(N) / cap)`：與 score-v1 中原本的 dataMining 貢獻相同（檢查兩者相等）。
+- `runPenalty = w × clamp01(log10(N) / cap)`：必須與 breakdown 中 dataMining 項的 `contribution` 逐位相等；不相等時拒絕（`Validation`），不輸出半套結果。
 - `searchPenalty = w × clamp01(log10(max(N, K)) / cap)`。
 - `scoreAtSearch = score − (searchPenalty − runPenalty)`。score 是線性的，所以這正好等於「data-mining 的 N 改用 max(N, K)」時的 score，其餘項目都不變。
 - Gate 沒通過時 score 為 `null`，整個 `search` 區塊也是 `null`（沿用 D3）。

@@ -35,10 +35,15 @@ board's Next entry records this so the two never build the same slice again.
   `evaluation.run`, and a new read-only `evaluation.searchCost {validationRecordId}`:
   - `scoreAtSearch = score − (searchPenalty − runPenalty)`, with
     `searchPenalty = w·clamp01(log10(max(N, K))/cap)`;
-  - w and cap come from the run's resolved `scoreConfig`, and w is checked against the
-    record's score breakdown;
+  - w and cap come from the record's own score breakdown `config`, since `ScoreBreakdown`
+    stores the complete configuration that scored it. `runPenalty` must equal the
+    breakdown's dataMining contribution bit for bit, or the read is refused;
   - it is computed at read time with the current K, kept out of the record and the
-    digest, and is `null` when the gate fails or the record has no run.
+    digest, and is `null` when the gate fails.
+
+  A first draft took w and cap from the run's resolved config. That was corrected before
+  merge: the breakdown already carries the config, so records without a run are covered
+  too.
 
 ## Verification
 
