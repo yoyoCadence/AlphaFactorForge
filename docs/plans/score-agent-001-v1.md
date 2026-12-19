@@ -57,7 +57,13 @@ score-v1 的 data-mining 懲罰是 `clamp01(log10(N) / 4)`，N 是**單一 run**
 - `runPenalty = w × clamp01(log10(N) / cap)`：必須與 breakdown 中 dataMining 項的 `contribution` 逐位相等；不相等時拒絕（`Validation`），不輸出半套結果。
 - `searchPenalty = w × clamp01(log10(max(N, K)) / cap)`。
 - `scoreAtSearch = score − (searchPenalty − runPenalty)`。score 是線性的，所以這正好等於「data-mining 的 N 改用 max(N, K)」時的 score，其餘項目都不變。
-- Gate 沒通過時 score 為 `null`，整個 `search` 區塊也是 `null`（沿用 D3）。
+  （實作修訂，2026-12-19：上式是精確算術下的定義。實作改用 score-v1 自己的加總順序重算——components 由左至右加總，
+  減去 penalties 由左至右加總，dataMining 換成 `searchPenalty`——而不是做減法。浮點下兩者可能差一個 ulp；重算則保證
+  `scoreAtSearch` 與 score-v1 以 N = max(N, K) 算出的分數**逐位**相同，K ≤ N 時也逐位等於 `score`。
+  重算之前，先確認以 `runPenalty` 重算可以逐位還原 breakdown 自己的 `score`，否則拒絕。）
+- Gate 沒通過時 score 為 `null`，整個 `search` 區塊也是 `null`（沿用 D3）。run 沒有完成時同樣是 `null`。
+- 資料列的 gate 結果、`score` 欄位與 breakdown 三者必須一致（gate 通過 ⇔ 欄位與 breakdown 都有分數，且分數相等）；
+  不一致時拒絕（`Validation`），不輸出半套結果。
 
 ### 3.2 語意與界線
 

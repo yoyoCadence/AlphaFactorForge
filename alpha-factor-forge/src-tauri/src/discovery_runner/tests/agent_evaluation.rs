@@ -57,7 +57,7 @@ pub(super) fn has_key(value: &Value, keys: &[&str]) -> bool {
     }
 }
 
-fn digest(outcome: &Value) -> String {
+pub(super) fn digest(outcome: &Value) -> String {
     use sha2::{Digest, Sha256};
     let encoded = crate::identity::canonical_bytes(outcome).unwrap();
     format!("sha256:{}", hex::encode(Sha256::digest(encoded)))
