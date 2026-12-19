@@ -4,7 +4,7 @@ Date: 2026-12-19
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Design: [`docs/plans/dsl-warmup-not-v1.md`](../docs/plans/dsl-warmup-not-v1.md)
-Status: design (Mode A, docs only); implementation waits for the maintainer's decisions D1–D4
+Status: design delivered (#273); D1–D4 accepted 2026-12-19; implementation S1–S3 follows
 
 ## Why now
 
@@ -73,8 +73,25 @@ P1 was checked case by case against the v1 rules: comparisons, `CROSS_*`, `SHIFT
 ## Next
 
 The maintainer decides D1–D4 (design §8). Then S1, S2 and S3 follow, one PR each, in that
-order. S1 waits on D4.
+order. (Decided 2026-12-19; S1 does not wait on D4, see Resolution.)
 
 ## Resolution (added when acted on)
 
-<pending>
+- **Design delivered** by [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273): head
+  `5b39b8e`, merge `df13fb0`. Workflow 50461021943 ran seven exact-head jobs, all successful.
+  The automated Codex review had no findings.
+- **Decisions (2026-12-19).** The maintainer accepted D1–D4 as recommended:
+  - D1: Kleene logic;
+  - D2: `strategy-dsl-v2`, plus a code-only `codeLogic` marker;
+  - D3: refuse new runs of v1 documents that contain `NOT`;
+  - D4: the P13c line goes to its owner.
+  Recorded in the design §9.
+- **Sequencing refinement (design §9).** P13c `semantics.rs` `contracts()` refuses any
+  `strategyDsl` pin other than exactly `strategy-dsl-v1`. Once S1 merges, a v2 run therefore
+  fails closed at confirmation instead of being accepted by mistake. S1 does not touch that
+  file and does not wait for it. Until the P13c owner adds `strategy-dsl-v2` there, v2 runs
+  cannot enter confirmation.
+- **Request to the P13c owner (the other account's agent).** Accept `"strategy-dsl-v2"` as a
+  `strategyDsl` pin in `original_lineage/semantics.rs` `contracts()`, changing the version
+  string only. Details are in the design §9.
+- **Next.** S1 (DSL v2), then S2 (code-mode marker), then S3 (admission policy), one PR each.

@@ -168,3 +168,28 @@ Rust 的 `identity/manual_definition.rs` 必須接受這個欄位與它的確切
 | D2 | 版本化方式 | DSL：新的 `strategy-dsl-v2`，或維持 v1 只改評估。code 模式：只在 code 定義加 `codeLogic` 欄位，或把 `definitionVersion` 整體升到 v2 | DSL **升 v2**：改語意卻不改版本，會讓同一個 hash 對應到兩種結果。code 模式**只加 `codeLogic` 欄位**：整體升版會讓所有 params／blocks 策略的 hash 改變，而它們的語意並沒有變 |
 | D3 | 舊文件的新 run | 拒絕含 `NOT` 的 v1／全部拒絕 v1／全部接受但警告 | **只拒絕含 `NOT` 的 v1**（P1 保證其他 v1 文件結果相同） |
 | D4 | F11 的 P13c 語意檢查 | 交給另一個 agent 修改／由本 session 只改那一行並請對方審查 | **交給另一個 agent**，S1 等那一行合併後再開 |
+
+## 9. 維護者決定（2026-12-19）
+
+維護者接受 §8 的四項建議：
+
+| # | 決定 |
+| --- | --- |
+| D1 | 採用選項 A：Kleene 三值邏輯。 |
+| D2 | DSL 升為 `strategy-dsl-v2`；code 模式只在 code 定義加 `codeLogic` 欄位，`definitionVersion` 不動。 |
+| D3 | 新的 run 只拒絕含 `NOT` 的 v1 文件；其他 v1 文件照常接受。既有紀錄不改寫。 |
+| D4 | P13c `semantics.rs` 接受 `strategy-dsl-v2` 的那一行，交給 P13c 線的負責人（另一個帳號的 agent）修改。 |
+
+**D4 的順序修訂（決定之後查證）。** §8 原本寫「S1 等那一行合併後再開」。查證後，S1 不必等：
+
+- `semantics.rs` 的 `contracts()` 要求 `strategyDsl` 必須**正好**等於 `"strategy-dsl-v1"`，不符就以 `require` 拒絕。
+- 所以 S1 合併之後，釘住 v2 的 run 在 confirmation 會被拒絕（fail-closed），不會被誤收。
+- S1 也完全不碰 `semantics.rs`，D4 的目的（兩邊不同時修改同一個檔案）照樣成立。
+
+代價是：P13c 加上那一行之前，v2 的 run 不能進 confirmation。S1 的文件與錯誤訊息都要寫明這一點。
+
+**給 P13c 負責人的請求。** 在 `original_lineage/semantics.rs` 的 `contracts()` 中，讓 `strategyDsl` 也接受 `"strategy-dsl-v2"`。
+
+- 只需改版本字串：評估語意由 `discovery_core/dsl.rs` 依文件的 `version` 決定。
+- `engine.configContracts` 與 `raw.contracts` 必須相等的檢查照舊。
+- S1 合併之後再改即可；之前改也無妨，因為 S1 合併前不會有 v2 的 run。
