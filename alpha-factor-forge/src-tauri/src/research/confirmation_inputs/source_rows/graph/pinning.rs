@@ -1,4 +1,5 @@
-//! P13c-4b-3a bounded pinned file reader and P13c-4b-3b candle pinning
+//! P13c-4b-3 input pinning: the file reader (4b-3a), candle pinning (4b-3b), and the
+//! operation with its final recheck (4b-3c)
 //! (docs/plans/research-original-input-pinning-v1.md §2, §3, §4, §5).
 //!
 //! Reads the raw provenance files and the attempt result artifacts that the
@@ -30,9 +31,11 @@ use alpha_factor_forge::discovery_core::market_foundation::{
 use rusqlite::Connection;
 
 use super::SourceRowsObservation;
-use crate::db::repositories::{Candle, Dataset};
+use crate::db::repositories::Candle;
 use crate::error::{AppError, AppResult};
-use crate::identity::verify_dataset_identity;
+use crate::identity::{
+    normalize_dataset_candles, DATASET_FIELD_MAPPING_VERSION, DATASET_HASH_VERSION,
+};
 use crate::market::provenance::RAW_MEDIA_TYPES;
 use crate::research::artifacts::ArtifactStore;
 use crate::research::{CANDIDATE_RESULT_VERSION, CANDIDATE_RESULT_VERSION_V2};
@@ -54,7 +57,7 @@ fn invalid() -> AppError {
 
 // ------------------------------------------------------------ stages and tap
 
-/// The fixed stage order of §3 (`finish` belongs to the operation, 4b-3c).
+/// The fixed stage order of §3.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Stage {
     Measure,
@@ -62,6 +65,7 @@ pub(crate) enum Stage {
     Candles,
     OccupiedSupport,
     Files,
+    Finish,
 }
 
 impl Stage {
@@ -73,6 +77,7 @@ impl Stage {
             Stage::Candles => "candles",
             Stage::OccupiedSupport => "occupied_support",
             Stage::Files => "files",
+            Stage::Finish => "finish",
         }
     }
 }
@@ -125,6 +130,14 @@ mod count {
             c.set(v);
         });
     }
+    pub(super) fn hashed_dataset(_n: usize) {
+        #[cfg(test)]
+        super::probe::COUNTS.with(|c| {
+            let mut v = c.get();
+            v.hashed_dataset += _n;
+            c.set(v);
+        });
+    }
     pub(super) fn candle() {
         #[cfg(test)]
         super::probe::COUNTS.with(|c| {
@@ -146,13 +159,21 @@ pub(crate) mod probe {
         pub(crate) hashed: usize,
         /// Candle rows decoded from the workspace.
         pub(crate) candles: usize,
+        /// Bytes of the `dataset-content-v2` preimage hashed.
+        pub(crate) hashed_dataset: usize,
     }
 
     thread_local! {
         pub(crate) static STAGE: Cell<Option<super::Stage>> = const { Cell::new(None) };
         pub(crate) static REASON: Cell<Option<&'static str>> = const { Cell::new(None) };
         pub(crate) static COUNTS: Cell<Counts> = const {
-            Cell::new(Counts { opened: 0, allocated: 0, hashed: 0, candles: 0 })
+            Cell::new(Counts {
+                opened: 0,
+                allocated: 0,
+                hashed: 0,
+                candles: 0,
+                hashed_dataset: 0,
+            })
         };
     }
 
@@ -194,7 +215,92 @@ pub(crate) mod probe {
     }
 }
 
+/// Test builds only: the binary's allocator, counting this thread's live heap
+/// bytes while a measurement is on, so the guard measures scratch rather than
+/// computing it from a formula (§9). Off, it only forwards to the system.
+#[cfg(test)]
+pub(crate) mod scratch {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    struct Counting;
+
+    thread_local! {
+        static ON: Cell<bool> = const { Cell::new(false) };
+        static LIVE: Cell<i64> = const { Cell::new(0) };
+        static PEAK: Cell<i64> = const { Cell::new(0) };
+    }
+
+    fn track(delta: i64) {
+        let _ = ON.try_with(|on| {
+            if on.get() {
+                let _ = LIVE.try_with(|live| {
+                    let now = live.get() + delta;
+                    live.set(now);
+                    let _ = PEAK.try_with(|peak| peak.set(peak.get().max(now)));
+                });
+            }
+        });
+    }
+
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc(layout) };
+            if !p.is_null() {
+                track(layout.size() as i64);
+            }
+            p
+        }
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc_zeroed(layout) };
+            if !p.is_null() {
+                track(layout.size() as i64);
+            }
+            p
+        }
+        unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
+            unsafe { System.dealloc(p, layout) };
+            track(-(layout.size() as i64));
+        }
+        unsafe fn realloc(&self, p: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+            // A moving realloc holds both blocks at once; count that peak.
+            track(new_size as i64);
+            let q = unsafe { System.realloc(p, layout, new_size) };
+            if q.is_null() {
+                track(-(new_size as i64));
+            } else {
+                track(-(layout.size() as i64));
+            }
+            q
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: Counting = Counting;
+
+    /// Runs `f` with counting on: its result, the highest live heap bytes
+    /// reached above the start, and the bytes still live at the end.
+    pub(crate) fn measure<T>(f: impl FnOnce() -> T) -> (T, u64, i64) {
+        LIVE.with(|l| l.set(0));
+        PEAK.with(|p| p.set(0));
+        ON.with(|on| on.set(true));
+        let result = f();
+        ON.with(|on| on.set(false));
+        let peak = PEAK.with(Cell::get).max(0) as u64;
+        (result, peak, LIVE.with(Cell::get))
+    }
+}
+
 // ------------------------------------------------------------ measure and gate
+
+/// A captured row that names a pinned path (§6: "every row naming the path").
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(in crate::research::confirmation_inputs) enum RowName {
+    /// A `market_raw_provenance` row by id.
+    Raw(i64),
+    /// A `research_artifacts` row by id.
+    Result(i64),
+}
 
 /// One distinct pinned path, as every row naming it agrees.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -202,6 +308,7 @@ pub(in crate::research::confirmation_inputs) struct FileBinding {
     path: String,
     sha256: String,
     byte_len: u64,
+    names: Vec<RowName>,
 }
 
 impl FileBinding {
@@ -213,6 +320,10 @@ impl FileBinding {
     }
     pub(in crate::research::confirmation_inputs) fn byte_len(&self) -> u64 {
         self.byte_len
+    }
+    /// Every row naming the path, ascending.
+    pub(in crate::research::confirmation_inputs) fn names(&self) -> &[RowName] {
+        &self.names
     }
 }
 
@@ -254,20 +365,27 @@ fn store_path(sha256: &str, extension: &str, path: &str) -> bool {
     lower_hex64(sha256) && path == format!("{}/{}.{}", &sha256[..2], sha256, extension)
 }
 
+type Measured = BTreeMap<String, (String, u64, Vec<RowName>)>;
+
 fn bind(
-    files: &mut BTreeMap<String, (String, u64)>,
+    files: &mut Measured,
     path: &str,
     sha256: &str,
     byte_len: i64,
+    name: RowName,
 ) -> AppResult<()> {
     let byte_len = u64::try_from(byte_len).map_err(|_| refuse("pin_row_shape_invalid"))?;
-    match files.get(path) {
-        Some(existing) => require(
-            existing.0 == sha256 && existing.1 == byte_len,
-            "pin_row_shape_invalid",
-        ),
+    match files.get_mut(path) {
+        Some(existing) => {
+            require(
+                existing.0 == sha256 && existing.1 == byte_len,
+                "pin_row_shape_invalid",
+            )?;
+            existing.2.push(name);
+            Ok(())
+        }
         None => {
-            files.insert(path.to_owned(), (sha256.to_owned(), byte_len));
+            files.insert(path.to_owned(), (sha256.to_owned(), byte_len, vec![name]));
             Ok(())
         }
     }
@@ -279,7 +397,54 @@ pub(in crate::research::confirmation_inputs) fn plan_files(
     rows: &SourceRowsObservation,
 ) -> AppResult<FilePlan> {
     enter(Stage::Measure);
-    let mut files = BTreeMap::new();
+    let files = measure(rows)?;
+    let candles = rows.dataset.candle_count;
+
+    enter(Stage::Gate);
+    let over = || refuse("pin_budget_exceeded");
+    require(
+        rows.provenance.len() <= MAX_RAW_FILES
+            && rows.artifacts.len() <= MAX_RESULT_ARTIFACTS
+            && candles <= MAX_CANDLES,
+        "pin_budget_exceeded",
+    )?;
+    let mut file_bytes = 0u64;
+    for (_, byte_len, _) in files.values() {
+        require(*byte_len <= FILE_BYTES, "pin_budget_exceeded")?;
+        file_bytes = file_bytes.checked_add(*byte_len).ok_or_else(over)?;
+    }
+    let candle_count = candles as u64;
+    let pinned_bytes = candle_count
+        .checked_mul(CANDLE_BYTES)
+        .and_then(|c| c.checked_add(file_bytes))
+        .ok_or_else(over)?;
+    require(pinned_bytes <= JOINT_PINNED_BYTES, "pin_budget_exceeded")?;
+    Ok(FilePlan {
+        files: file_bindings(files),
+        file_bytes,
+        candle_count,
+        pinned_bytes,
+    })
+}
+
+fn file_bindings(files: Measured) -> Vec<FileBinding> {
+    files
+        .into_iter()
+        .map(|(path, (sha256, byte_len, mut names))| {
+            names.sort_unstable();
+            FileBinding {
+                path,
+                sha256,
+                byte_len,
+                names,
+            }
+        })
+        .collect()
+}
+
+/// The row checks of `measure`, shared with the final recheck.
+fn measure(rows: &SourceRowsObservation) -> AppResult<Measured> {
+    let mut files = Measured::new();
     for p in &rows.provenance {
         let extension = RAW_MEDIA_TYPES
             .iter()
@@ -294,6 +459,7 @@ pub(in crate::research::confirmation_inputs) fn plan_files(
             &p.raw_artifact_path,
             &p.raw_sha256,
             p.raw_byte_len,
+            RowName::Raw(p.id),
         )?;
     }
     for a in &rows.artifacts {
@@ -302,43 +468,16 @@ pub(in crate::research::confirmation_inputs) fn plan_files(
                 && store_path(&a.sha256, RESULT_EXTENSION, &a.relative_path),
             "pin_row_shape_invalid",
         )?;
-        bind(&mut files, &a.relative_path, &a.sha256, a.byte_len)?;
+        bind(
+            &mut files,
+            &a.relative_path,
+            &a.sha256,
+            a.byte_len,
+            RowName::Result(a.id),
+        )?;
     }
-    let candles = rows.dataset.candle_count;
-    require(candles >= 1, "pin_row_shape_invalid")?;
-
-    enter(Stage::Gate);
-    let over = || refuse("pin_budget_exceeded");
-    require(
-        rows.provenance.len() <= MAX_RAW_FILES
-            && rows.artifacts.len() <= MAX_RESULT_ARTIFACTS
-            && candles <= MAX_CANDLES,
-        "pin_budget_exceeded",
-    )?;
-    let mut file_bytes = 0u64;
-    for (_, byte_len) in files.values() {
-        require(*byte_len <= FILE_BYTES, "pin_budget_exceeded")?;
-        file_bytes = file_bytes.checked_add(*byte_len).ok_or_else(over)?;
-    }
-    let candle_count = candles as u64;
-    let pinned_bytes = candle_count
-        .checked_mul(CANDLE_BYTES)
-        .and_then(|c| c.checked_add(file_bytes))
-        .ok_or_else(over)?;
-    require(pinned_bytes <= JOINT_PINNED_BYTES, "pin_budget_exceeded")?;
-    Ok(FilePlan {
-        files: files
-            .into_iter()
-            .map(|(path, (sha256, byte_len))| FileBinding {
-                path,
-                sha256,
-                byte_len,
-            })
-            .collect(),
-        file_bytes,
-        candle_count,
-        pinned_bytes,
-    })
+    require(rows.dataset.candle_count >= 1, "pin_row_shape_invalid")?;
+    Ok(files)
 }
 
 // ------------------------------------------------------------ candles
@@ -355,7 +494,8 @@ pub(in crate::research::confirmation_inputs) struct Support<'a> {
 /// The dataset's normalized candles, read once and owned.
 #[derive(Debug)]
 pub(in crate::research::confirmation_inputs) struct PinnedCandles {
-    candles: Arc<[Candle]>,
+    // `Arc::from(Vec)` would copy every candle; wrapping the vector moves it.
+    candles: Arc<Vec<Candle>>,
 }
 
 impl PinnedCandles {
@@ -377,7 +517,7 @@ pub(in crate::research::confirmation_inputs) fn pin_candles(
     enter(Stage::OccupiedSupport);
     occupied_support(rows, &candles, support)?;
     Ok(PinnedCandles {
-        candles: Arc::from(candles),
+        candles: Arc::new(candles),
     })
 }
 
@@ -421,25 +561,84 @@ fn read_candles(conn: &Connection, rows: &SourceRowsObservation, n: u64) -> AppR
         decoded
     };
     require(decoded.len() == len, "pin_candle_count_mismatch")?;
-    let dataset = Dataset {
-        id: Some(d.id),
-        exchange: d.exchange.clone(),
-        symbol: d.symbol.clone(),
-        interval: d.interval.clone(),
-        start_time: d.start_time,
-        end_time: d.end_time,
-        candle_count: d.candle_count,
-        source: d.source.clone(),
-        dataset_hash: d.dataset_hash.clone(),
-    };
-    // `normalize_dataset_candles`, then the `dataset-content-v2` preimage of the
-    // captured row compared with its hash: a legacy or any other value is a
-    // mismatch. `identity.rs` is source-pinned, so its no-copy hash stays private
-    // and the normalized copy is held next to the decoded rows (4b-3c's scratch).
-    let normalized = verify_dataset_identity(&dataset, &decoded)
-        .map_err(|_| refuse("pin_dataset_hash_mismatch"))?;
+    // The original normalization; the decoded rows go before the hash.
+    let normalized =
+        normalize_dataset_candles(&decoded).map_err(|_| refuse("pin_dataset_hash_mismatch"))?;
     drop(decoded);
+    // A legacy or any other value is a mismatch with no special case.
+    let hash = dataset_content_hash(d, &normalized);
+    require(
+        hash.is_some_and(|h| h == d.dataset_hash),
+        "pin_dataset_hash_mismatch",
+    )?;
     Ok(normalized)
+}
+
+/// The `dataset-content-v2` hash of the captured dataset row over candles that
+/// `normalize_dataset_candles` already normalized, streamed into the hasher.
+/// `identity.rs` is source-pinned and builds the whole preimage in a growing
+/// vector (up to three times its size at once); streaming hashes the same bytes
+/// with no scratch. Every positive control compares it with the original hash.
+fn dataset_content_hash(d: &super::DatasetRow, normalized: &[Candle]) -> Option<String> {
+    struct Stream {
+        hasher: Sha256,
+        bytes: usize,
+    }
+    impl Stream {
+        fn put(&mut self, bytes: &[u8]) {
+            self.hasher.update(bytes);
+            self.bytes += bytes.len();
+        }
+        fn text(&mut self, value: &str) -> Option<()> {
+            self.put(&u32::try_from(value.len()).ok()?.to_be_bytes());
+            self.put(value.as_bytes());
+            Some(())
+        }
+        fn number(&mut self, value: f64) -> Option<()> {
+            if !value.is_finite() {
+                return None;
+            }
+            let value = if value == 0.0 { 0.0 } else { value };
+            self.put(&value.to_bits().to_be_bytes());
+            Some(())
+        }
+    }
+    for value in [&d.exchange, &d.symbol, &d.interval] {
+        if value.is_empty() || value.trim() != value.as_str() {
+            return None;
+        }
+    }
+    let (first, last) = (normalized.first()?, normalized.last()?);
+    if d.candle_count != normalized.len() as i64
+        || d.start_time != first.timestamp
+        || d.end_time != last.timestamp
+    {
+        return None;
+    }
+    let mut s = Stream {
+        hasher: Sha256::new(),
+        bytes: 0,
+    };
+    s.put(DATASET_HASH_VERSION.as_bytes());
+    s.put(&[0]);
+    s.text(DATASET_FIELD_MAPPING_VERSION)?;
+    s.text(&d.exchange)?;
+    s.text(&d.symbol)?;
+    s.text(&d.interval)?;
+    s.put(&d.start_time.to_be_bytes());
+    s.put(&d.end_time.to_be_bytes());
+    s.put(&u32::try_from(normalized.len()).ok()?.to_be_bytes());
+    for c in normalized {
+        s.put(&c.timestamp.to_be_bytes());
+        for value in [c.open, c.high, c.low, c.close, c.volume] {
+            s.number(value)?;
+        }
+    }
+    count::hashed_dataset(s.bytes);
+    Some(format!(
+        "{DATASET_HASH_VERSION}:{}",
+        hex::encode(s.hasher.finalize())
+    ))
 }
 
 fn occupied_support(
@@ -489,7 +688,8 @@ fn occupied_support(
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::research::confirmation_inputs) struct PinnedFile {
     sha256: String,
-    bytes: Arc<[u8]>,
+    // Moved, never copied: `Arc<[u8]>::from(Vec)` would hold the file twice.
+    bytes: Arc<Vec<u8>>,
 }
 
 impl PinnedFile {
@@ -541,6 +741,102 @@ pub(in crate::research::confirmation_inputs) fn pin_files(
     Ok(PinnedFiles { files })
 }
 
+// ------------------------------------------------------------ operation and recheck
+
+/// The dataset binding of §6: the `datasets` row the candles were pinned for.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(in crate::research::confirmation_inputs) struct DatasetBinding {
+    id: i64,
+    dataset_hash: String,
+    candle_count: i64,
+    start_time: i64,
+    end_time: i64,
+    exchange: String,
+    symbol: String,
+    interval: String,
+}
+
+impl DatasetBinding {
+    fn of(rows: &SourceRowsObservation) -> Self {
+        let d = &rows.dataset;
+        Self {
+            id: d.id,
+            dataset_hash: d.dataset_hash.clone(),
+            candle_count: d.candle_count,
+            start_time: d.start_time,
+            end_time: d.end_time,
+            exchange: d.exchange.clone(),
+            symbol: d.symbol.clone(),
+            interval: d.interval.clone(),
+        }
+    }
+}
+
+/// Every input pinned for one original source graph (§3 stage 6). Exists only
+/// after every stage passed; owned and never changed.
+#[derive(Debug)]
+pub(in crate::research::confirmation_inputs) struct PinnedInputs {
+    dataset: DatasetBinding,
+    bindings: Vec<FileBinding>,
+    candles: PinnedCandles,
+    files: PinnedFiles,
+    pinned_bytes: u64,
+}
+
+impl PinnedInputs {
+    pub(in crate::research::confirmation_inputs) fn candles(&self) -> &[Candle] {
+        self.candles.candles()
+    }
+    pub(in crate::research::confirmation_inputs) fn files(&self) -> &PinnedFiles {
+        &self.files
+    }
+    pub(in crate::research::confirmation_inputs) fn bindings(&self) -> &[FileBinding] {
+        &self.bindings
+    }
+    /// `Pin = Σ byte_len + 48n`, as gated.
+    pub(in crate::research::confirmation_inputs) fn pinned_bytes(&self) -> u64 {
+        self.pinned_bytes
+    }
+}
+
+/// The pinning operation: §3 stages 1 to 6 in their fixed order, after the
+/// original market consumer verified `rows` and handed over `support`. `conn`
+/// must not be inside a transaction; the caller holds no registry or writer
+/// lock. All or nothing, one static diagnostic.
+pub(in crate::research::confirmation_inputs) fn pin_inputs(
+    conn: &Connection,
+    store: &ArtifactStore,
+    rows: &SourceRowsObservation,
+    support: &Support<'_>,
+) -> AppResult<PinnedInputs> {
+    let plan = plan_files(rows)?;
+    let candles = pin_candles(conn, rows, &plan, support)?;
+    let files = pin_files(store, &plan)?;
+    enter(Stage::Finish);
+    Ok(PinnedInputs {
+        dataset: DatasetBinding::of(rows),
+        bindings: plan.files,
+        candles,
+        files,
+        pinned_bytes: plan.pinned_bytes,
+    })
+}
+
+/// §6, run by the composed final guard after `recheck_source_rows_in` accepted
+/// the recaptured graph: the pinned bindings must equal those derived from it.
+/// No file is re-hashed or re-stated and no candle reread.
+pub(in crate::research::confirmation_inputs) fn recheck_pinned(
+    pinned: &PinnedInputs,
+    rechecked: &SourceRowsObservation,
+) -> AppResult<()> {
+    let stale = |_| refuse("pin_stale");
+    let files = measure(rechecked).map_err(stale)?;
+    require(
+        DatasetBinding::of(rechecked) == pinned.dataset && file_bindings(files) == pinned.bindings,
+        "pin_stale",
+    )
+}
+
 #[cfg(all(
     target_os = "linux",
     any(target_arch = "x86_64", target_arch = "aarch64")
@@ -575,7 +871,7 @@ fn open_read(path: &Path) -> io::Result<File> {
     OpenOptions::new().read(true).open(path)
 }
 
-fn read_one(root: &Path, binding: &FileBinding) -> AppResult<Arc<[u8]>> {
+fn read_one(root: &Path, binding: &FileBinding) -> AppResult<Arc<Vec<u8>>> {
     let unavailable = |_| refuse("pin_file_unavailable");
     // The form check of `measure` leaves exactly two normal components.
     let (dir, name) = binding.path.split_once('/').ok_or_else(invalid)?;
@@ -616,5 +912,5 @@ fn read_one(root: &Path, binding: &FileBinding) -> AppResult<Arc<[u8]>> {
         hex::encode(Sha256::digest(&bytes)) == binding.sha256,
         "pin_file_hash_mismatch",
     )?;
-    Ok(Arc::from(bytes))
+    Ok(Arc::new(bytes))
 }
