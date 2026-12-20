@@ -95,6 +95,38 @@ fn pause_cancelled_message(run_id: i64) -> String {
     format!("discovery run {run_id} was cancelled while draining for pause")
 }
 
+/// DSL-WARMUP-NOT-001 S3 (docs/plans/dsl-warmup-not-v1.md §4.3, D3): a NEW
+/// run refuses any DSL base whose document is v1 and uses `NOT`. Only the
+/// start path calls this; resume re-reads the stored config without it, so a
+/// run created before this rule continues unchanged.
+fn refuse_legacy_negation(config: &ResolvedDiscoveryConfig) -> AppResult<()> {
+    #[cfg(test)]
+    if ADMIT_LEGACY_NEGATION_FOR_TESTS.with(std::cell::Cell::get) {
+        return Ok(());
+    }
+    for (index, base) in config.bases.iter().enumerate() {
+        if base.strategy["mode"] == "dsl"
+            && alpha_factor_forge::discovery_core::dsl::uses_legacy_negation(&base.strategy["dsl"])
+        {
+            return Err(other(format!(
+                "discoveryConfig.bases[{index}] (\"{}\") is a strategy-dsl-v1 document that uses NOT: \
+                 under v1, NOT turns warm-up and missing values into signals, so new runs refuse it \
+                 (DSL-WARMUP-NOT-001). Write it as strategy-dsl-v2 (same grammar, three-valued logic) \
+                 and pin contracts.strategyDsl to strategy-dsl-v2",
+                base.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Test seam only: lets a test create the kind of v1 run that existed
+    /// before S3, to prove that resume still continues it.
+    static ADMIT_LEGACY_NEGATION_FOR_TESTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn other(message: impl Into<String>) -> AppError {
     AppError::Other(message.into())
 }
@@ -625,6 +657,7 @@ impl DiscoveryRunner {
             parse_discovery_config(&raw_config, logical_cores as f64)
                 .map_err(|error| other(error.to_string()))?,
         );
+        refuse_legacy_negation(&config)?;
         let plan = enumerate_candidates(&config).map_err(|error| other(error.to_string()))?;
         let raw_config_json = serde_json::to_string(&raw_config)?;
 

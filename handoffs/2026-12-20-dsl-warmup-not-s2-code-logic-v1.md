@@ -102,3 +102,10 @@ Status: locally verified; the delivery PR records CI and merge
 ## Next
 
 S3: refuse new runs of v1 DSL documents that contain `NOT`, and make agents/AI produce v2.
+
+## Resolution
+
+- **Delivered** by [#277](https://github.com/yoyoCadence/AlphaFactorForge/pull/277): head
+  `7ed6303`, merge `52bac22`.
+- **CI.** Workflow 50581041020 ran seven exact-head jobs, all successful.
+- **Review.** The automated Codex review had no findings.

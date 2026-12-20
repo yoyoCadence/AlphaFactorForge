@@ -108,7 +108,14 @@ candidate uses `discovery-config-v2`, pins `enumeration: discovery-enumeration-v
 and uses `presetVersion: discovery-dsl-preset-v1`. `contracts.strategyDsl` pins
 `strategy-dsl-v1` or `strategy-dsl-v2`, and every DSL base's `dsl.version` must
 equal the pin; a mismatch is refused. P13c confirmation still accepts only the v1
-pin, so a v2 run is refused there, failing closed, until its owner adds v2:
+pin, so a v2 run is refused there, failing closed, until its owner adds v2.
+
+**Admission of new runs (DSL-WARMUP-NOT-001 S3).** Every new run (`discovery.start`,
+campaign starts) refuses a DSL base whose document is `strategy-dsl-v1` and uses `NOT`
+anywhere in its entry or exit, with an error that points to v2. This applies only to the
+start path: an existing run created before the rule resumes with its own v1 meaning, and
+stored v1 results replay unchanged. v1 documents without `NOT` stay admitted, because P1
+guarantees they fire identically under v2. Example envelope:
 
 ```jsonc
 {

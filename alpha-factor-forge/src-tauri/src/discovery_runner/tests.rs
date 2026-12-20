@@ -1061,6 +1061,136 @@ fn admitted_dsl_is_persisted_with_lineage_before_runner_execution() {
     assert_eq!(lineage, 1);
 }
 
+/// DSL-WARMUP-NOT-001 S3: `bases` DSL bases whose exit is `NOT(fast > slow)`,
+/// all in `version`, each with its own stop-loss so none deduplicate.
+fn negated_dsl_config(dataset_id: i64, dataset_hash: &str, version: &str, bases: usize) -> Value {
+    let mut input = dsl_runner_config(dataset_id, dataset_hash);
+    input["contracts"]["strategyDsl"] = json!(version);
+    let template = input["bases"][0].clone();
+    input["bases"] = Value::Array(
+        (0..bases)
+            .map(|index| {
+                let mut base = template.clone();
+                base["id"] = json!(format!("dsl-not-{index}"));
+                base["strategy"]["slPct"] = json!(2 + index);
+                let dsl = &mut base["strategy"]["dsl"];
+                dsl["version"] = json!(version);
+                // Exit once fast <= slow, written with NOT: it still trades
+                // like the plain cross-down exit.
+                dsl["exit"] = json!({"op": "NOT", "args": [{"op": "GT", "args": [
+                    {"ind": "SMA", "src": "CLOSE", "len": "$fast"},
+                    {"ind": "SMA", "src": "CLOSE", "len": "$slow"}
+                ]}]});
+                base
+            })
+            .collect(),
+    );
+    input
+}
+
+#[test]
+fn new_runs_refuse_v1_dsl_that_uses_not_and_write_nothing() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    let db = migrated_db();
+    let (dataset_id, dataset_hash) = import_dataset(&db, &candles);
+    let sink = Arc::new(RecordingSink::new(db.clone()));
+    let runner = DiscoveryRunner::default();
+
+    let refused = runner
+        .start(
+            db.clone(),
+            sink.clone(),
+            negated_dsl_config(dataset_id, &dataset_hash, "strategy-dsl-v1", 1),
+        )
+        .expect_err("a v1 document with NOT is refused for a new run");
+    let message = refused.to_string();
+    assert!(
+        message.contains("bases[0]")
+            && message.contains("strategy-dsl-v2")
+            && message.contains("NOT"),
+        "{message}"
+    );
+    for table in [
+        "discovery_runs",
+        "discovery_jobs",
+        "strategy_def",
+        "research_attempts",
+    ] {
+        assert_eq!(
+            table_count(&db, table),
+            0,
+            "{table}: a refused start writes nothing"
+        );
+    }
+
+    // The same tree as v2 is admitted and runs.
+    let run_id = runner
+        .start(
+            db.clone(),
+            sink.clone(),
+            negated_dsl_config(dataset_id, &dataset_hash, "strategy-dsl-v2", 1),
+        )
+        .expect("the v2 document starts");
+    wait_for_status(&runner, &db, run_id, RunStatus::Completed);
+    wait_for_coordinator_exit(&runner, run_id);
+}
+
+#[test]
+fn a_paused_v1_run_that_uses_not_still_resumes_after_the_rule() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    let db = migrated_db();
+    let (dataset_id, dataset_hash) = import_dataset(&db, &candles);
+    let config = negated_dsl_config(dataset_id, &dataset_hash, "strategy-dsl-v1", 2);
+    let sink = Arc::new(RecordingSink::new(db.clone()));
+    let (started_tx, started_rx) = mpsc::channel();
+    let gate = Arc::new(PermitGate::new());
+    let runner = runner_with_executor(Arc::new(PermittedProductionExecutor {
+        started: started_tx,
+        gate: gate.clone(),
+    }));
+
+    // A run created before the rule existed.
+    ADMIT_LEGACY_NEGATION_FOR_TESTS.with(|admit| admit.set(true));
+    let run_id = runner
+        .start(db.clone(), sink.clone(), config.clone())
+        .expect("a pre-rule v1 run");
+    ADMIT_LEGACY_NEGATION_FOR_TESTS.with(|admit| admit.set(false));
+    started_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("first candidate reached executor");
+    let (pause_tx, pause_rx) = mpsc::channel();
+    let pause_runner = runner.clone();
+    let pause_db = db.clone();
+    thread::spawn(move || {
+        let _ = pause_tx.send(pause_runner.pause(&pause_db, run_id));
+    });
+    wait_for_phase(&runner, run_id, ControlPhase::PauseRequested);
+    gate.release();
+    pause_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("pause acknowledgement")
+        .expect("pause succeeds after drain");
+    let paused = wait_for_status(&runner, &db, run_id, RunStatus::Paused);
+    assert_eq!(paused.counts.queued_candidates, 1);
+
+    // A new start of the same document is refused now...
+    let refused = runner
+        .start(db.clone(), sink.clone(), config)
+        .expect_err("a new run of it is refused");
+    assert!(refused.to_string().contains("strategy-dsl-v2"), "{refused}");
+    // ...but the existing run resumes and finishes with its own v1 meaning.
+    runner
+        .resume(db.clone(), sink.clone(), run_id)
+        .expect("the existing v1 run resumes");
+    started_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("queued candidate starts after resume");
+    gate.release();
+    let completed = wait_for_status(&runner, &db, run_id, RunStatus::Completed);
+    wait_for_coordinator_exit(&runner, run_id);
+    assert_eq!(completed.counts.completed_candidates, 2);
+}
+
 #[test]
 fn resume_rejects_a_paused_run_with_the_stale_metrics_contract_without_writes() {
     let candles = alternating_candles(240, 1_577_836_800_000);
