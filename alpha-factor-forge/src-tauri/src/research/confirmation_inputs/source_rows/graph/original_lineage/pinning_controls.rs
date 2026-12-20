@@ -4,9 +4,40 @@
 //! `history::insert_artifact` and `history::complete_candidate`, or from a
 //! directly inserted row where the row itself is the mutation.
 use super::*;
+use crate::db::repositories::{get_candles, Candle, Dataset};
 use crate::research::confirmation_inputs::source_rows::graph::pinning::{
-    self, probe, Stage, FILE_BYTES, JOINT_PINNED_BYTES,
+    self, probe, Stage, Support, FILE_BYTES, JOINT_PINNED_BYTES,
 };
+use alpha_factor_forge::discovery_core::market_foundation::{SessionCalendar, Suspension};
+
+/// The calendar and instrument fields that the verified market preparation
+/// holds, parsed here from the same original documents. Every family that uses
+/// it is first verified by the original market consumer.
+struct OwnedSupport {
+    calendar: SessionCalendar,
+    listed_from: Option<i64>,
+    delisted_at: Option<i64>,
+    suspensions: Vec<Suspension>,
+}
+impl OwnedSupport {
+    fn of(rows: &SourceRowsObservation) -> Self {
+        Self {
+            calendar: serde_json::from_slice(rows.calendar.definition_json.as_bytes()).unwrap(),
+            listed_from: rows.instrument.listed_from,
+            delisted_at: rows.instrument.delisted_at,
+            suspensions: serde_json::from_slice(rows.instrument.suspensions_json.as_bytes())
+                .unwrap(),
+        }
+    }
+    fn get(&self) -> Support<'_> {
+        Support {
+            calendar: &self.calendar,
+            listed_from: self.listed_from,
+            delisted_at: self.delisted_at,
+            suspensions: &self.suspensions,
+        }
+    }
+}
 
 const PINNING: &str =
     include_str!("../../../../../../../fixtures/research/original-input-pinning-v1.json");
@@ -78,16 +109,77 @@ fn run(
     probe::Counts,
 ) {
     let rows = f.capture();
+    let support = OwnedSupport::of(&rows);
     reset();
     let result = pinning::plan_files(&rows).and_then(|plan| {
         assert_eq!(
             probe::counts(),
             probe::Counts::default(),
-            "measure and gate touch no file"
+            "measure and gate touch no file and read no candle"
         );
+        let candles = pinning::pin_candles(f.conn(), &rows, &plan, &support.get())?;
+        assert_eq!(probe::counts().opened, 0, "no file before files");
+        assert_eq!(candles.candles().len() as u64, plan.candle_count());
         pinning::pin_files(&f.store, &plan)
     });
     (result, probe::stage(), probe::reason(), probe::counts())
+}
+
+/// Stages 1 to 4 on `rows` as given: a mutation of the candle table is made in
+/// the workspace before, a mutation of a captured value on `rows` itself.
+fn candles_of(
+    f: &Actual,
+    rows: &SourceRowsObservation,
+    support: &OwnedSupport,
+) -> (
+    AppResult<pinning::PinnedCandles>,
+    Option<Stage>,
+    Option<&'static str>,
+    probe::Counts,
+) {
+    reset();
+    let result = pinning::plan_files(rows).and_then(|plan| {
+        assert_eq!(probe::counts().candles, 0);
+        pinning::pin_candles(f.conn(), rows, &plan, &support.get())
+    });
+    (result, probe::stage(), probe::reason(), probe::counts())
+}
+
+fn candles_refused(
+    f: &Actual,
+    rows: &SourceRowsObservation,
+    support: &OwnedSupport,
+    stage: Stage,
+    reason: &str,
+) -> probe::Counts {
+    let (result, at, why, counts) = candles_of(f, rows, support);
+    match result {
+        Err(AppError::Other(code)) => assert_eq!(code, "original_input_pin_invalid"),
+        Err(e) => panic!("unexpected error: {e}"),
+        Ok(_) => panic!("expected {reason}"),
+    }
+    assert_eq!((at, why), (Some(stage), Some(reason)));
+    assert_eq!(counts.opened, 0, "candle refusals open no file");
+    counts
+}
+
+fn dataset_of(rows: &SourceRowsObservation) -> Dataset {
+    let d = &rows.dataset;
+    Dataset {
+        id: Some(d.id),
+        exchange: d.exchange.clone(),
+        symbol: d.symbol.clone(),
+        interval: d.interval.clone(),
+        start_time: d.start_time,
+        end_time: d.end_time,
+        candle_count: d.candle_count,
+        source: d.source.clone(),
+        dataset_hash: d.dataset_hash.clone(),
+    }
+}
+
+fn stored(f: &Actual, rows: &SourceRowsObservation) -> Vec<Candle> {
+    get_candles(f.conn(), rows.dataset.id, i64::MIN, i64::MAX).unwrap()
 }
 
 fn refused_at(f: &mut Actual, stage: Stage, reason: &str) -> probe::Counts {
@@ -485,5 +577,278 @@ fn pinning_joint_limit_exact_and_one_over() {
                 JOINT_PINNED_BYTES
             );
         }
+    }
+}
+
+#[test]
+fn pinning_candles_of_all_four_families() {
+    for c in oracle()["cases"].as_array().unwrap() {
+        let mut f = Actual::from_case(c);
+        let rows = f.capture();
+        market::observe(&rows).unwrap();
+        let support = OwnedSupport::of(&rows);
+        let n = rows.dataset.candle_count as usize;
+        let (result, at, why, counts) = candles_of(&f, &rows, &support);
+        let pinned = result.unwrap();
+        assert_eq!(
+            (at, why),
+            (Some(Stage::OccupiedSupport), None),
+            "{}",
+            c["id"]
+        );
+        assert_eq!(counts.candles, n, "each candle row decoded once");
+        assert_eq!(counts.opened, 0);
+        let expected =
+            crate::identity::verify_dataset_identity(&dataset_of(&rows), &stored(&f, &rows))
+                .unwrap();
+        assert_eq!(pinned.candles().len(), n);
+        for (a, b) in pinned.candles().iter().zip(&expected) {
+            assert_eq!(
+                (
+                    a.timestamp,
+                    a.open.to_bits(),
+                    a.high.to_bits(),
+                    a.low.to_bits(),
+                    a.close.to_bits(),
+                    a.volume.to_bits()
+                ),
+                (
+                    b.timestamp,
+                    b.open.to_bits(),
+                    b.high.to_bits(),
+                    b.low.to_bits(),
+                    b.close.to_bits(),
+                    b.volume.to_bits()
+                )
+            );
+        }
+        // the whole order, files after candles
+        let (files, at, _, counts) = run(&mut f);
+        files.unwrap();
+        assert_eq!(at, Some(Stage::Files));
+        assert_eq!(counts.candles, n);
+    }
+}
+
+#[test]
+fn pinning_candle_refusals_reach_their_stage() {
+    let c = case("captured-old-revision");
+
+    // a caller's open transaction is never extended
+    {
+        let f = Actual::from_case(&c);
+        let mut f = f;
+        let rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        f.conn().execute_batch("BEGIN IMMEDIATE").unwrap();
+        let counts = candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::Candles,
+            "pin_candles_unavailable",
+        );
+        assert_eq!(counts.candles, 0);
+        f.conn().execute_batch("ROLLBACK").unwrap();
+    }
+    // a value the original decoding cannot read
+    {
+        let mut f = Actual::from_case(&c);
+        let rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        let mid = stored(&f, &rows)[1].timestamp;
+        f.conn()
+            .execute(
+                "UPDATE candles SET open='x' WHERE dataset_id=? AND timestamp=?",
+                rusqlite::params![rows.dataset.id, mid],
+            )
+            .unwrap();
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::Candles,
+            "pin_candles_unavailable",
+        );
+    }
+    // an extra row outside the dataset's bounds is seen, not filtered away
+    {
+        let mut f = Actual::from_case(&c);
+        let rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        let last = stored(&f, &rows).last().unwrap().clone();
+        f.conn()
+            .execute(
+                "INSERT INTO candles(dataset_id,timestamp,open,high,low,close,volume) VALUES(?,?,?,?,?,?,?)",
+                rusqlite::params![rows.dataset.id, rows.dataset.end_time + 1, last.open, last.high, last.low, last.close, last.volume],
+            )
+            .unwrap();
+        let counts = candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::Candles,
+            "pin_candle_count_mismatch",
+        );
+        assert_eq!(
+            counts.candles,
+            rows.dataset.candle_count as usize + 1,
+            "one row past n, then stop"
+        );
+    }
+    // a missing candle
+    {
+        let mut f = Actual::from_case(&c);
+        let rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        let mid = stored(&f, &rows)[1].timestamp;
+        f.conn()
+            .execute(
+                "DELETE FROM candles WHERE dataset_id=? AND timestamp=?",
+                rusqlite::params![rows.dataset.id, mid],
+            )
+            .unwrap();
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::Candles,
+            "pin_candle_count_mismatch",
+        );
+    }
+    // one value changed
+    {
+        let mut f = Actual::from_case(&c);
+        let rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        let mid = stored(&f, &rows)[1].timestamp;
+        f.conn()
+            .execute(
+                "UPDATE candles SET close=close+1 WHERE dataset_id=? AND timestamp=?",
+                rusqlite::params![rows.dataset.id, mid],
+            )
+            .unwrap();
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::Candles,
+            "pin_dataset_hash_mismatch",
+        );
+    }
+    // a legacy dataset hash has no special case
+    {
+        let mut f = Actual::from_case(&c);
+        let mut rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        rows.dataset.dataset_hash = "legacy-unversioned".into();
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::Candles,
+            "pin_dataset_hash_mismatch",
+        );
+    }
+    // a timestamp moved off the calendar, with the hash recomputed so that
+    // only the occupied support can see it
+    {
+        let mut f = Actual::from_case(&c);
+        let mut rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        let mid = stored(&f, &rows)[1].timestamp;
+        f.conn()
+            .execute(
+                "UPDATE candles SET timestamp=timestamp+1 WHERE dataset_id=? AND timestamp=?",
+                rusqlite::params![rows.dataset.id, mid],
+            )
+            .unwrap();
+        rows.dataset.dataset_hash =
+            crate::identity::dataset_content_hash(&dataset_of(&rows), &stored(&f, &rows)).unwrap();
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::OccupiedSupport,
+            "pin_occupied_support_mismatch",
+        );
+    }
+    // the same off-calendar timestamp with the coverage document rewritten to
+    // the report it now produces: only the timestamp equality can see it
+    {
+        use alpha_factor_forge::discovery_core::market_foundation::{
+            audit_coverage, expected_bar_starts, CoverageRequest, ExpectedRangeRequest,
+        };
+        let mut f = Actual::from_case(&c);
+        let mut rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        let mid = stored(&f, &rows)[1].timestamp;
+        f.conn()
+            .execute(
+                "UPDATE candles SET timestamp=timestamp+1 WHERE dataset_id=? AND timestamp=?",
+                rusqlite::params![rows.dataset.id, mid],
+            )
+            .unwrap();
+        let moved = stored(&f, &rows);
+        rows.dataset.dataset_hash =
+            crate::identity::dataset_content_hash(&dataset_of(&rows), &moved).unwrap();
+        let expected = expected_bar_starts(&ExpectedRangeRequest {
+            calendar: &support.calendar,
+            interval: &rows.snapshot.interval,
+            from_ms: rows.dataset.start_time,
+            to_ms_exclusive: rows.dataset.end_time + 1,
+            listed_from_ms: support.listed_from,
+            delisted_at_ms: support.delisted_at,
+            suspensions: &support.suspensions,
+        });
+        let observed: Vec<i64> = moved.iter().map(|c| c.timestamp).collect();
+        let report = audit_coverage(&CoverageRequest {
+            interval: &rows.snapshot.interval,
+            expected: &expected.timestamps,
+            observed: &observed,
+            as_of_ms: rows.snapshot.as_of,
+        });
+        let text = serde_json::to_vec(&report).unwrap();
+        rows.snapshot.coverage_json =
+            crate::research::confirmation_inputs::original_json::OriginalJson::parse(&text)
+                .unwrap();
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::OccupiedSupport,
+            "pin_occupied_support_mismatch",
+        );
+    }
+    // a coverage report that differs from the captured one (another data cut)
+    {
+        let mut f = Actual::from_case(&c);
+        let mut rows = f.capture();
+        let support = OwnedSupport::of(&rows);
+        rows.snapshot.as_of = rows.dataset.start_time;
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::OccupiedSupport,
+            "pin_occupied_support_mismatch",
+        );
+    }
+    // a calendar that expects other bars
+    {
+        let mut f = Actual::from_case(&c);
+        let rows = f.capture();
+        let mut support = OwnedSupport::of(&rows);
+        support.suspensions = vec![Suspension {
+            from_ms: rows.dataset.start_time,
+            to_ms_exclusive: rows.dataset.start_time + 1,
+        }];
+        candles_refused(
+            &f,
+            &rows,
+            &support,
+            Stage::OccupiedSupport,
+            "pin_occupied_support_mismatch",
+        );
     }
 }
