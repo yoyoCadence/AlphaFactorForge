@@ -154,7 +154,18 @@ The `validate_strategy_dsl` Tauri command returns the structured validation
 report for preview. `generate_strategy_dsl` and all provider/AI behavior remain
 P15; no P11 path automatically approves or queues model output.
 
-The inherited suspicious-token defence currently scans every string, including
-the display name. This can reject an otherwise harmless name containing words
-such as `window` or `process`; P15 must narrow or replace that heuristic before
-AI-authored names are admitted. P11 keeps the fail-closed behavior unchanged.
+The suspicious-token defence scans the whole payload, lowercased, for code, IO
+and network tokens, **except `name`** (DSL-NAME-FALSEPOS-001, 2026-12-20).
+`name` is the only free-text field; every other string is a whitelisted enum or
+an identifier. The word list refused ordinary names such as "Rolling window
+breakout" or "Process momentum", so `name` is scanned with code-shaped tokens
+only: calls and member access such as `eval(`, `fetch(`, `import(`, `window.`,
+`process.`, `fs.`, `.prototype`, plus `=>`, backtick, `__proto__`, `settimeout`
+and similar.
+
+Every name token contains a token of the general list, so the change only
+admits more: no document the old scan accepted is refused now. That matters
+because stored documents are re-validated on resume and execution. Both
+validators share `fixtures/rs-core/strategy-dsl-name-scan-v1.json`, which lists
+names now admitted and code-shaped names still refused. Parameter names are
+still scanned with the general list.
