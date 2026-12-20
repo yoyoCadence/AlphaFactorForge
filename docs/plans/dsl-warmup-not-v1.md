@@ -192,6 +192,9 @@ Rust 的 `identity/manual_definition.rs` 必須接受這個欄位與它的確切
 
 代價是：P13c 加上那一行之前，v2 的 run 不能進 confirmation。S1 的文件與錯誤訊息都要寫明這一點。
 
+**S3 實作（2026-12-20）。** 檢查放在 `DiscoveryRunner::start_inner`：所有新 run，包括 campaign 與之後才啟動的已存 campaign，都會經過它。
+resume 走另一條路徑重讀已存設定，不受影響。測試以僅限測試建置的旁路，建立一個規則生效前的 v1 run；暫停之後重新啟動同一份文件會被拒絕，但 resume 照常完成。
+
 **給 P13c 負責人的請求。** 在 `original_lineage/semantics.rs` 的 `contracts()` 中，讓 `strategyDsl` 也接受 `"strategy-dsl-v2"`。
 
 - 只需改版本字串：評估語意由 `discovery_core/dsl.rs` 依文件的 `version` 決定。

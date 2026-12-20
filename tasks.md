@@ -441,11 +441,13 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
       - Codex P2 fix: the trend-window scan returns at a known `false`, so n = 399 over 250k bars takes 54–92 ms instead of 614–778 ms.
       - Tests: Rust 1255 passed (1 ignored); TS 1246 passed.
       - Design amendment: a cross is the Kleene AND of its two bars.
-    - [ ] S2: code-mode marker. Locally verified; delivery pending ([handoff](handoffs/2026-12-20-dsl-warmup-not-s2-code-logic-v1.md)):
+    - [x] S2: code-mode marker. Delivered by [#277](https://github.com/yoyoCadence/AlphaFactorForge/pull/277) (head `7ed6303`, merge `52bac22`, workflow 50581041020, seven exact-head jobs all successful; Codex had no findings) ([handoff](handoffs/2026-12-20-dsl-warmup-not-s2-code-logic-v1.md)):
       - `codeLogic: kleene-nan-v1` is present only on code-mode strategies, set by entering code mode, and written exactly as carried; Rust needs no change (TS/Rust hash cross-check).
       - Legacy code strategies stay legacy until the explicit "改用三值邏輯" action (design §4.3 amendment: no silent upgrade on save, so a result and its identity always use the same logic).
       - Parity fixtures changed only their source hashes; 14 mutants were caught; Playwright passed 98/98; TS 1257 and Rust 1259 tests passed.
-    - [ ] S3: admission.
+    - [ ] S3: admission. Locally verified; delivery pending ([handoff](handoffs/2026-12-20-dsl-warmup-not-s3-admission-v1.md)):
+      - `start_inner` refuses a new run with any `strategy-dsl-v1` base that uses `NOT`, before any write; resume is untouched, so a pre-rule run continues.
+      - Tests: the helper over the v1 fixture, a refused start that writes nothing while v2 starts, and a paused pre-rule run that still resumes; 5 mutants were caught; Rust 1262 tests passed.
 
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.

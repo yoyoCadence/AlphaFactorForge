@@ -886,6 +886,24 @@ fn evaluate(
     Ok(Evaluated::Number(output))
 }
 
+fn contains_not(node: &Value) -> bool {
+    node.get("op").and_then(Value::as_str) == Some("NOT")
+        || node
+            .get("args")
+            .and_then(Value::as_array)
+            .is_some_and(|args| args.iter().any(contains_not))
+}
+
+/// DSL-WARMUP-NOT-001 S3: a v1 document whose entry or exit uses `NOT`, which
+/// v1 evaluates with the warm-up bug (an unknown comparison negated into a
+/// signal). New runs refuse these; resume and replay of existing runs do not,
+/// so stored v1 results stay reproducible. v1 documents without `NOT` give the
+/// same signals under v1 and v2 (P1) and stay admitted.
+pub fn uses_legacy_negation(dsl: &Value) -> bool {
+    dsl.get("version").and_then(Value::as_str) == Some(STRATEGY_DSL_VERSION)
+        && (contains_not(&dsl["entry"]) || contains_not(&dsl["exit"]))
+}
+
 pub fn build_dsl_signals(candles: &[Candle], dsl: &Value) -> Result<Signals, DslError> {
     let report = validate_strategy_dsl(dsl);
     if !report.ok {
@@ -1027,6 +1045,40 @@ mod tests {
                 .get("args")
                 .and_then(Value::as_array)
                 .is_some_and(|args| args.iter().any(has_not))
+    }
+
+    #[test]
+    fn only_v1_documents_that_use_not_carry_the_legacy_negation() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/rs-core/strategy-dsl-v1.json"
+        ))
+        .unwrap();
+        let flagged: Vec<&str> = fixture["validCases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|case| uses_legacy_negation(&case["dsl"]))
+            .map(|case| case["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            flagged,
+            ["one-bar-shift-and-trend"],
+            "only the v1 case with NOT"
+        );
+        let case = &fixture["validCases"][4]["dsl"];
+        assert!(uses_legacy_negation(case));
+        assert!(!uses_legacy_negation(&as_version(
+            case,
+            STRATEGY_DSL_VERSION_V2
+        )));
+        // NOT deep inside the exit counts too.
+        let mut deep = cross_dsl();
+        deep["exit"] = serde_json::json!({"op": "AND", "args": [
+            {"op": "GT", "args": [{"ind": "CLOSE"}, {"op": "CONST", "v": 1}]},
+            {"op": "NOT", "args": [deep["exit"].clone()]}
+        ]});
+        assert!(uses_legacy_negation(&deep));
+        assert!(!uses_legacy_negation(&cross_dsl()));
     }
 
     #[test]
