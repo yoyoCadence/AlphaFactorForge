@@ -93,6 +93,43 @@ const SUSPICIOUS: [&str; 26] = [
     "`",
 ];
 
+/// DSL-NAME-FALSEPOS-001: `name` is the payload's only free text; every other
+/// string is a whitelisted enum or an identifier. Scanning it with the word
+/// list above refused ordinary names ("rolling window", "process momentum"),
+/// so `name` is scanned with code-shaped tokens only. Each contains a token of
+/// SUSPICIOUS, so no name the old scan admitted is refused now (stored
+/// documents are re-validated on resume, so admission must never tighten).
+const NAME_SUSPICIOUS: [&str; 28] = [
+    "eval(",
+    "function(",
+    "new function",
+    "import(",
+    "require(",
+    "fetch(",
+    "xmlhttp",
+    "process.",
+    "child_process",
+    "fs.",
+    "readfile",
+    "writefile",
+    "localstorage",
+    "sessionstorage",
+    "document.",
+    "window.",
+    "globalthis",
+    "=>",
+    "while(",
+    "for(",
+    ".constructor",
+    "constructor(",
+    "__proto__",
+    ".prototype",
+    "prototype.",
+    "settimeout",
+    "setinterval",
+    "`",
+];
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DslValidationReport {
@@ -438,12 +475,45 @@ pub fn validate_strategy_dsl(input: &Value) -> DslValidationReport {
         depth: 0,
         max_lookback: 0,
     };
-    let encoded = input.to_string().to_lowercase();
-    for token in SUSPICIOUS {
-        if encoded.contains(token) {
+    // The general scan covers everything but `name`, which gets its own list.
+    // It reads each root key and value on its own instead of cloning the
+    // payload to blank `name`: no token contains JSON punctuation, so the
+    // pieces match exactly what the whole serialized payload would, and no
+    // extra `Value` clone is made (callers such as the original warmup
+    // consumer reserve one clone per DSL, the one `CandidateStrategy::parse`
+    // makes).
+    let name = input.get("name").and_then(Value::as_str);
+    let mut found = [false; SUSPICIOUS.len()];
+    let mut scan = |text: &str| {
+        let lower = text.to_lowercase();
+        for (hit, token) in found.iter_mut().zip(SUSPICIOUS) {
+            *hit |= lower.contains(token);
+        }
+    };
+    match input.as_object() {
+        Some(object) => {
+            for (key, value) in object {
+                scan(key);
+                if !(key == "name" && value.is_string()) {
+                    scan(&value.to_string());
+                }
+            }
+        }
+        None => scan(&input.to_string()),
+    }
+    for (hit, token) in found.iter().zip(SUSPICIOUS) {
+        if *hit {
             validator
                 .errors
                 .push(format!("suspicious token in payload: \"{token}\""));
+        }
+    }
+    let lower_name = name.map(str::to_lowercase).unwrap_or_default();
+    for token in NAME_SUSPICIOUS {
+        if lower_name.contains(token) {
+            validator
+                .errors
+                .push(format!("suspicious token in name: \"{token}\""));
         }
     }
 
@@ -1045,6 +1115,129 @@ mod tests {
                 .get("args")
                 .and_then(Value::as_array)
                 .is_some_and(|args| args.iter().any(has_not))
+    }
+
+    #[test]
+    fn the_piecewise_payload_scan_matches_scanning_the_blanked_payload() {
+        // The validator scans root keys and values one by one (no Value
+        // clone); this pins that it finds exactly what scanning a clone with
+        // `name` blanked would.
+        let blanked = |dsl: &Value| -> Vec<String> {
+            let mut copy = dsl.clone();
+            if copy.get("name").is_some_and(Value::is_string) {
+                copy["name"] = Value::String(String::new());
+            }
+            let raw = copy.to_string().to_lowercase();
+            SUSPICIOUS
+                .iter()
+                .filter(|token| raw.contains(*token))
+                .map(|token| format!("suspicious token in payload: \"{token}\""))
+                .collect()
+        };
+        let payload_errors = |dsl: &Value| -> Vec<String> {
+            validate_strategy_dsl(dsl)
+                .errors
+                .into_iter()
+                .filter(|error| error.starts_with("suspicious token in payload"))
+                .collect()
+        };
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/rs-core/strategy-dsl-v1.json"
+        ))
+        .unwrap();
+        let mut cases: Vec<Value> = ["validCases", "invalidCases"]
+            .iter()
+            .flat_map(|key| {
+                fixture[*key]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|case| case["dsl"].clone())
+            })
+            .collect();
+        let mut smuggled = cross_dsl();
+        smuggled["params"] = serde_json::json!({"process": 2, "window": 3});
+        smuggled["eval(x)"] = serde_json::json!("fetch(y) => `z`");
+        smuggled["name"] = serde_json::json!("window.location");
+        cases.push(smuggled);
+        let mut numeric_name = cross_dsl();
+        numeric_name["name"] = serde_json::json!(["settimeout", 1]);
+        cases.push(numeric_name);
+        let mut nameless = cross_dsl();
+        nameless.as_object_mut().unwrap().remove("name");
+        cases.push(nameless);
+        cases.push(serde_json::json!(["eval", "window.", "fs.readfile"]));
+        cases.push(serde_json::json!("for(;;) => `x`"));
+        let mut rng = Rng(0x5EED_5CA9_0001);
+        for _ in 0..200 {
+            let mut dsl = document(
+                STRATEGY_DSL_VERSION,
+                random_logic(&mut rng, 3),
+                random_logic(&mut rng, 3),
+            );
+            dsl["params"] = serde_json::json!({ ["process", "fs", "window", "period"][rng.below(4) as usize]: 2 });
+            cases.push(dsl);
+        }
+        for case in &cases {
+            assert_eq!(payload_errors(case), blanked(case), "{case}");
+        }
+    }
+
+    #[test]
+    fn the_name_scan_admits_ordinary_text_and_refuses_code_shapes() {
+        // DSL-NAME-FALSEPOS-001: the shared fixture pins TS/Rust parity.
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/rs-core/strategy-dsl-name-scan-v1.json"
+        ))
+        .unwrap();
+        let named = |name: &str, version: &str| {
+            let mut dsl = cross_dsl();
+            dsl["version"] = Value::String(version.into());
+            dsl["name"] = Value::String(name.into());
+            dsl
+        };
+        let old_scan_refuses = |dsl: &Value| {
+            let raw = dsl.to_string().to_lowercase();
+            SUSPICIOUS.iter().any(|token| raw.contains(token))
+        };
+        for name in fixture["admitted"].as_array().unwrap() {
+            let name = name.as_str().unwrap();
+            for version in STRATEGY_DSL_VERSIONS {
+                let report = validate_strategy_dsl(&named(name, version));
+                assert!(report.ok, "{version} {name}: {:?}", report.errors);
+            }
+            assert!(
+                old_scan_refuses(&named(name, STRATEGY_DSL_VERSION)),
+                "{name}"
+            );
+        }
+        for case in fixture["refused"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let expected = format!(
+                "suspicious token in name: \"{}\"",
+                case["token"].as_str().unwrap()
+            );
+            let report = validate_strategy_dsl(&named(name, STRATEGY_DSL_VERSION_V2));
+            assert!(
+                report.errors.contains(&expected),
+                "{name}: {:?}",
+                report.errors
+            );
+        }
+        // Every name token contains a general token, so no name the old scan
+        // admitted is refused now.
+        for token in NAME_SUSPICIOUS {
+            assert!(
+                SUSPICIOUS.iter().any(|general| token.contains(general)),
+                "{token}"
+            );
+        }
+        // Everything but the name is still scanned with the general list.
+        let mut smuggled = cross_dsl();
+        smuggled["params"] = serde_json::json!({"process": 2});
+        assert!(validate_strategy_dsl(&smuggled)
+            .errors
+            .contains(&"suspicious token in payload: \"process\"".to_string()));
     }
 
     #[test]

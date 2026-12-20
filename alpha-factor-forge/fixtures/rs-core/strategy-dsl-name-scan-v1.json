@@ -1,0 +1,68 @@
+{
+  "fixtureVersion": "strategy-dsl-name-scan-v1",
+  "purpose": "DSL-NAME-FALSEPOS-001: names the old payload-wide word scan refused but that are ordinary text (now admitted), and code-shaped names that stay refused, with the name token that refuses them. Both validators (TS validator.ts, Rust dsl.rs) must agree. Applies to strategy-dsl-v1 and -v2 alike.",
+  "admitted": [
+    "Rolling window breakout",
+    "Process momentum",
+    "Import/export flow",
+    "Document-driven RSI",
+    "Trend while volume rises",
+    "Volatility as a function of range",
+    "Fetch the dip",
+    "Eval set B",
+    "Require two closes",
+    "Constructor-style ladder",
+    "Prototype 3",
+    "取消 window 濾網"
+  ],
+  "refused": [
+    {
+      "name": "eval(fetch('remote'))",
+      "token": "eval("
+    },
+    {
+      "name": "window.location",
+      "token": "window."
+    },
+    {
+      "name": "process.env.KEY",
+      "token": "process."
+    },
+    {
+      "name": "x => y",
+      "token": "=>"
+    },
+    {
+      "name": "`whoami`",
+      "token": "`"
+    },
+    {
+      "name": "fs.readFile",
+      "token": "fs."
+    },
+    {
+      "name": "for(;;)",
+      "token": "for("
+    },
+    {
+      "name": "setTimeout loop",
+      "token": "settimeout"
+    },
+    {
+      "name": "a __proto__ b",
+      "token": "__proto__"
+    },
+    {
+      "name": "import('x')",
+      "token": "import("
+    },
+    {
+      "name": "obj.constructor",
+      "token": ".constructor"
+    },
+    {
+      "name": "Array.prototype hack",
+      "token": ".prototype"
+    }
+  ]
+}
