@@ -433,7 +433,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   - **Request to the P13c owner (other account's agent):** in `original_lineage/semantics.rs` `contracts()`, accept `"strategy-dsl-v2"` as a `strategyDsl` pin, changing the version string only.
     - Until then, v2 runs fail closed at confirmation: they are refused, never accepted by mistake. S1 therefore does not wait for this and does not touch that file.
   - **Implementation**, one PR each:
-    - [ ] S1: DSL v2. Locally verified; delivery pending ([handoff](handoffs/2026-12-19-dsl-warmup-not-s1-v2-v1.md)):
+    - [x] S1: DSL v2. Delivered by [#275](https://github.com/yoyoCadence/AlphaFactorForge/pull/275) (head `e882492`, merge `bc5bf66`, workflow 50577690247, seven exact-head jobs all successful; Codex's P2 performance finding fixed in the PR) ([handoff](handoffs/2026-12-19-dsl-warmup-not-s1-v2-v1.md)):
       - `strategy-dsl-v2` with Kleene logic through ONE evaluator per language, so v1 is exactly the same evaluator with unknown spelled `false`.
       - The config pin `strategyDsl` accepts v1 or v2 and must match every DSL base.
       - The v2 fixture is authored by an independent Python reference and pins both the v2 and the legacy v1 signals.
@@ -441,7 +441,10 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
       - Codex P2 fix: the trend-window scan returns at a known `false`, so n = 399 over 250k bars takes 54–92 ms instead of 614–778 ms.
       - Tests: Rust 1255 passed (1 ignored); TS 1246 passed.
       - Design amendment: a cross is the Kleene AND of its two bars.
-    - [ ] S2: code-mode marker. This touches identity, so it is high risk.
+    - [ ] S2: code-mode marker. Locally verified; delivery pending ([handoff](handoffs/2026-12-20-dsl-warmup-not-s2-code-logic-v1.md)):
+      - `codeLogic: kleene-nan-v1` is present only on code-mode strategies, set by entering code mode, and written exactly as carried; Rust needs no change (TS/Rust hash cross-check).
+      - Legacy code strategies stay legacy until the explicit "改用三值邏輯" action (design §4.3 amendment: no silent upgrade on save, so a result and its identity always use the same logic).
+      - Parity fixtures changed only their source hashes; 14 mutants were caught; Playwright passed 98/98; TS 1257 and Rust 1259 tests passed.
     - [ ] S3: admission.
 
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:

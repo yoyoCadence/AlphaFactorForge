@@ -350,6 +350,97 @@ function evaluate(node: ExprNode, series: Record<string, number[]>, i: number): 
   }
 }
 
+// ---------- three-valued evaluator (DSL-WARMUP-NOT-001 S2) ----------
+//
+// Used only for strategies marked `codeLogic: kleene-nan-v1`. Values stay
+// numbers; "unknown" is NaN, so arithmetic carries it along and the hidden
+// negations of the legacy evaluator ((a > b) == 0, 1 - (a > b), ...) stay
+// unknown too. A comparison on a non-finite value is unknown; `!`, `&&` and
+// `||` follow Kleene logic; a cross is the Kleene AND of the previous and the
+// current bar's comparisons. The final signal is unchanged: isTruthy.
+
+const UNKNOWN = Number.NaN;
+
+/** A known false is a finite 0; a known true is finite and non-zero. */
+function knownFalse(v: number): boolean {
+  return Number.isFinite(v) && v === 0;
+}
+
+function kleeneAnd(l: number, r: number): number {
+  if (knownFalse(l) || knownFalse(r)) return 0;
+  return Number.isFinite(l) && Number.isFinite(r) ? 1 : UNKNOWN;
+}
+
+function kleeneOr(l: number, r: number): number {
+  if (isTruthy(l) || isTruthy(r)) return 1;
+  return Number.isFinite(l) && Number.isFinite(r) ? 0 : UNKNOWN;
+}
+
+function kleeneCompare(op: string, l: number, r: number): number {
+  if (!Number.isFinite(l) || !Number.isFinite(r)) return UNKNOWN;
+  switch (op) {
+    case '>':
+      return l > r ? 1 : 0;
+    case '<':
+      return l < r ? 1 : 0;
+    case '>=':
+      return l >= r ? 1 : 0;
+    case '<=':
+      return l <= r ? 1 : 0;
+    case '==':
+      return l === r ? 1 : 0;
+    default:
+      return l !== r ? 1 : 0;
+  }
+}
+
+function evaluateKleene(node: ExprNode, series: Record<string, number[]>, i: number): number {
+  switch (node.kind) {
+    case 'num':
+      return node.value;
+    case 'var':
+      return valueAt(series, node.name, i);
+    case 'unary': {
+      const v = evaluateKleene(node.arg, series, i);
+      if (node.op === '-') return -v;
+      return Number.isFinite(v) ? (v === 0 ? 1 : 0) : UNKNOWN;
+    }
+    case 'binary': {
+      const l = evaluateKleene(node.left, series, i);
+      const r = evaluateKleene(node.right, series, i);
+      switch (node.op) {
+        case '&&':
+          return kleeneAnd(l, r);
+        case '||':
+          return kleeneOr(l, r);
+        case '+':
+          return l + r;
+        case '-':
+          return l - r;
+        case '*':
+          return l * r;
+        case '/':
+          return l / r;
+        default:
+          return kleeneCompare(node.op, l, r);
+      }
+    }
+    case 'call': {
+      if (node.name === 'prev') return evaluateKleene(node.args[0], series, i - 1);
+      const ai = evaluateKleene(node.args[0], series, i);
+      const bi = evaluateKleene(node.args[1], series, i);
+      const ap = evaluateKleene(node.args[0], series, i - 1);
+      const bp = evaluateKleene(node.args[1], series, i - 1);
+      return node.name === 'crossUp'
+        ? kleeneAnd(kleeneCompare('<=', ap, bp), kleeneCompare('>', ai, bi))
+        : kleeneAnd(kleeneCompare('>=', ap, bp), kleeneCompare('<', ai, bi));
+    }
+  }
+}
+
+/** Which evaluation rule a compiled expression uses (see CODE_LOGIC_KLEENE). */
+export type ExpressionLogic = 'legacy' | 'kleene';
+
 /**
  * Parse + validate an expression against the whitelist and caps, returning a
  * compiled evaluator. Throws `Error` (message prefixed "invalid expression:")
@@ -359,6 +450,7 @@ export function compileExpression(
   src: string,
   allowedVars: readonly string[],
   limits: InterpreterLimits = DEFAULT_LIMITS,
+  logic: ExpressionLogic = 'legacy',
 ): CompiledExpr {
   if (src.length > limits.maxLen) fail(`expression too long (> ${limits.maxLen} chars)`);
   const toks = tokenize(src);
@@ -368,6 +460,8 @@ export function compileExpression(
   if (nodes > limits.maxNodes) fail(`expression has too many nodes (> ${limits.maxNodes})`);
   return {
     ast,
-    evaluate: (series, i) => evaluate(ast, series, i),
+    evaluate: logic === 'kleene'
+      ? (series, i) => evaluateKleene(ast, series, i)
+      : (series, i) => evaluate(ast, series, i),
   };
 }

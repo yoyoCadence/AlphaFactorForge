@@ -10,6 +10,8 @@
 import React from 'react';
 import {
   OPERAND_IDS,
+  withCodeLogic,
+  withMode,
   type ParamsStrategy,
   type SignalId,
   type Rule,
@@ -229,7 +231,7 @@ export function StrategySection({
               key={mode}
               data-testid={`strategy-mode-${mode}`}
               aria-pressed={strat.mode === mode}
-              onClick={() => onStratChange((s) => ({ ...s, mode }))}
+              onClick={() => onStratChange((s) => withMode(s, mode))}
               style={{
                 ...S.btnGhost,
                 padding: '3px 10px',
@@ -328,6 +330,25 @@ export function StrategySection({
           <div style={{ fontSize: 10, color: t.color.muted, marginTop: 4 }}>
             code 模式為手動專用，AI 不會使用；以安全直譯器求值（無 eval）。
           </div>
+          {/* DSL-WARMUP-NOT-001 S2: which logic the run (and the saved identity) uses. */}
+          {strat.codeLogic === undefined ? (
+            <div data-testid="code-logic-legacy" style={{ fontSize: 10, color: t.color.warn, marginTop: 4, lineHeight: 1.5 }}>
+              此策略使用舊版邏輯：指標暖機或缺值時比較視為「否」，經 ! 取反後會發出訊號。
+              <button
+                data-testid="code-logic-upgrade"
+                onClick={() => onStratChange((s) => withCodeLogic(s))}
+                style={{ ...S.btnGhost, padding: '1px 8px', marginLeft: 6, fontSize: 10 }}
+              >
+                改用三值邏輯
+              </button>
+              <br />
+              改用後策略識別碼會改變，暖機與缺值期間的結果可能不同。
+            </div>
+          ) : (
+            <div data-testid="code-logic-kleene" style={{ fontSize: 10, color: t.color.muted, marginTop: 4 }}>
+              三值邏輯：指標暖機或缺值時條件為「未知」，不會發出訊號。
+            </div>
+          )}
         </div>
       )}
 

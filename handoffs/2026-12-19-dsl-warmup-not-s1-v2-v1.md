@@ -108,3 +108,13 @@ under `NOT`. v1 is unchanged and P1 still holds.
 
 - S2 (code mode).
 - S3 (refuse new runs of v1 documents that contain `NOT`, and make agent/AI output v2).
+
+## Resolution
+
+- **Delivered** by [#275](https://github.com/yoyoCadence/AlphaFactorForge/pull/275): head
+  `e882492`, merge `bc5bf66`.
+- **CI.** Workflow 50577690247 ran seven exact-head jobs, all successful.
+- **Review.** Codex's one finding on `59d0e2b` (P2: the window scan visited every pair
+  after a known `false`) was fixed in `d8484bd` and its thread resolved.
+- **Branch update.** `main` was merged into the branch once (`e882492`) after the other
+  agent's #269; there were no conflicts.

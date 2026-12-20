@@ -7,6 +7,7 @@
 import type { PreparedSavedStrategy, StrategyDef } from '../tauri-client/commands';
 import { manualNumericPolicy } from './manualStrategyDefinition';
 import {
+  CODE_LOGIC_KLEENE,
   defaultStrategy,
   OPERAND_IDS,
   type OperandId,
@@ -95,6 +96,13 @@ export function strategyFromDef(def: StrategyDef): ParamsStrategy {
   const entryCode = canRestoreLegacyCode ? defaults.entryCode : value.entryCode as string;
   const exitCode = canRestoreLegacyCode ? defaults.exitCode : value.exitCode as string;
 
+  // DSL-WARMUP-NOT-001 S2: only a code strategy may carry the marker, and only
+  // the one known value; absent keeps the legacy meaning.
+  const hasCodeLogic = Object.prototype.hasOwnProperty.call(value, 'codeLogic');
+  if (hasCodeLogic && (value.mode !== 'code' || value.codeLogic !== CODE_LOGIC_KLEENE)) {
+    throw new Error('策略 codeLogic 僅限 code 模式且必須是 kleene-nan-v1');
+  }
+
   if (!isOneOf(value.fillMode, ['close', 'nextOpen'] as const)) throw new Error('策略成交模式無效');
   if (!isOneOf(value.direction, ['long', 'short', 'both'] as const)) throw new Error('策略方向無效');
 
@@ -107,6 +115,7 @@ export function strategyFromDef(def: StrategyDef): ParamsStrategy {
     exitRules,
     entryCode,
     exitCode,
+    ...(hasCodeLogic ? { codeLogic: CODE_LOGIC_KLEENE } : {}),
     fillMode: value.fillMode,
     direction: value.direction,
   };
