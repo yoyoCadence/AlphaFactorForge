@@ -1,4 +1,7 @@
-// `strategy-dsl-v1`: the executable, data-only strategy expression contract.
+// `strategy-dsl-v1` / `strategy-dsl-v2`: the executable, data-only strategy
+// expression contract. Both versions share every grammar, admission and
+// lookback rule; v2 changes only what a comparison on a non-finite value means
+// (DSL-WARMUP-NOT-001, docs/plans/dsl-warmup-not-v1.md).
 //
 // The executable whitelist is intentionally the intersection of the current
 // TypeScript and Rust indicator cores. Multi-output indicators (MACD and
@@ -6,6 +9,10 @@
 // languages. The tree has no calls, loops, IO, imports, or source strings.
 
 export const STRATEGY_DSL_VERSION = 'strategy-dsl-v1' as const;
+/** DSL-WARMUP-NOT-001: v1's grammar with three-valued (Kleene) logic. */
+export const STRATEGY_DSL_VERSION_V2 = 'strategy-dsl-v2' as const;
+export const STRATEGY_DSL_VERSIONS = [STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSION_V2] as const;
+export type StrategyDslVersion = (typeof STRATEGY_DSL_VERSIONS)[number];
 
 export const INDICATOR_WHITELIST = [
   'EMA', 'SMA', 'WMA', 'RSI', 'ROC', 'ATR', 'STDDEV', 'HIGHEST', 'LOWEST',
@@ -48,7 +55,7 @@ export interface ParamSpec {
 }
 
 export interface StrategyDSL {
-  version: typeof STRATEGY_DSL_VERSION;
+  version: StrategyDslVersion;
   name: string;
   params: Record<string, ParamSpec | number>;
   entry: ExprNode;
