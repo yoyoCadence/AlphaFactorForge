@@ -4,7 +4,7 @@ Date: 2026-12-16
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/p13c-4b3a-file-reader
 Board item: P13c-4b-3a
-Status: verified locally; delivery pending.
+Status: delivered by #268.
 
 ## Summary
 
@@ -74,4 +74,7 @@ the operation and its recheck.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#268](https://github.com/yoyoCadence/AlphaFactorForge/pull/268), merged by
+Yoyo on 2026-12-19: head `a46a6d3`, merge `b3bf3d4`, workflow 49699893786 ran seven
+exact-head jobs, all successful; Codex had no findings at `85a94d0`. Next:
+[4b-3b candle pinning](2026-12-19-p13c4b3b-candle-pinning-v1.md).
