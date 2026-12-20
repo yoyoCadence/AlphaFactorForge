@@ -54,14 +54,34 @@ fixture case. P15's AI-authored names would hit it constantly.
 - **Full suites.**
   - TS `npm test`: 1261 passed; typecheck and build pass.
   - Rust `cargo test --locked`: 304 (1 ignored) + 954 + 5 = 1263 passed, every P13c test
-    included.
+    included. After the Codex fix: 305 + 954 + 5 = 1264 passed.
   - Clippy shows no warning in `dsl.rs`. The headless build passes. `rustfmt` adds no new
     diff.
+
+## Codex review of `27cc16e` (P2), fixed in the PR
+
+- **The finding.** The first head blanked `name` by cloning the whole payload, a second
+  `Value` clone per DSL. `CandidateStrategy::parse` already clones the DSL once, and P13c's
+  original warmup consumer reserves exactly that one clone (`clones: n` in
+  `original_lineage/warmup.rs`) against an enforced whole-stage limit. So the extra clone
+  broke that bound. Verified in the code.
+- **The fix.** The general scan now reads each root key and value separately, skipping a
+  string `name`, and clones nothing.
+  - No token contains JSON punctuation, so the pieces match exactly what the whole
+    serialized payload would.
+  - `the_piecewise_payload_scan_matches_scanning_the_blanked_payload` pins this
+    equivalence over the v1 fixture, smuggled keys, parameters and unknown fields,
+    non-string and missing names, non-object input, and 200 random trees.
+  - Three more mutants are caught: keys not scanned, a non-string `name` skipped, a string
+    `name` scanned too.
+- **What no test pins.** Behavior tests cannot count clones. The code comment states the
+  one-clone budget, so a reviewer has to keep it that way.
 
 ## Note for the P13c owner
 
 `docs/plans/research-original-warmup-consumer-v1.md` charges DSL validation as "all 26
-suspicious-token scans" plus textual copies within 16·J. Validation now also clones the
-payload once, serializes it, and scans the lowercased name (≤ J) with 28 tokens. That is
-still O(J); this session estimates it stays inside the 16·J copy allowance. The contract
-text is that owner's to update.
+suspicious-token scans" plus textual copies within 16·J. After the Codex fix, validation
+makes **no extra `Value` clone**. It serializes each root value separately (about J bytes
+in total, as before), and also scans the lowercased name (≤ J) with 28 tokens. The textual
+work is still O(J); this session estimates it stays inside the 16·J copy allowance. The
+contract wording "26 scans" is that owner's to update.
