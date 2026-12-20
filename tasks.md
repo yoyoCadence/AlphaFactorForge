@@ -6,6 +6,11 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Current Snapshot
 
+- **DSL-WARMUP-NOT-001 delivered** (2026-12-20). `NOT`/`!` no longer turns warm-up or missing values into signals in DSL v2 or in marked code mode; legacy documents keep their meaning and replay unchanged.
+  - Design [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273); decisions [#274](https://github.com/yoyoCadence/AlphaFactorForge/pull/274).
+  - S1 `strategy-dsl-v2` [#275](https://github.com/yoyoCadence/AlphaFactorForge/pull/275); S2 code-mode `codeLogic` [#277](https://github.com/yoyoCadence/AlphaFactorForge/pull/277); S3 admission [#278](https://github.com/yoyoCadence/AlphaFactorForge/pull/278).
+  - Open outside this session: the P13c owner's acceptance of the v2 pin (design §9 request), and P15 emitting v2 once built. Existing code strategies upgrade only via the editor's "改用三值邏輯". [Design](docs/plans/dsl-warmup-not-v1.md).
+
 - **SCORE-AGENT-001 search cost of agent evaluations delivered** (2026-12-19; baseline #270 `c171fee`; [design](docs/plans/score-agent-001-v1.md)):
   - **What.** A completed, gate-passing `evaluation.run` now returns a `search` block (`agent-search-cost-v1`): score-v1 with its data-mining N raised to max(N, K), K being the dataset's current effective trial count. The new read-only `evaluation.searchCost {validationRecordId}` re-measures any earlier record at today's K. The catalog now has 33 commands, and the MCP tool `evaluation_searchCost` follows from it.
   - **Boundaries.** It is non-authoritative and computed when read: never in the record or `outcomeDigest`, never used to rank or gate. Weight and cap come from the record's own breakdown, and the breakdown must reproduce its data-mining term and total, bit for bit, before anything is derived. Gate, score column and breakdown must agree, or the read is refused. B7 applies to `searchCost`.
@@ -418,37 +423,6 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Next
 
-- [ ] **DSL-WARMUP-NOT-001 - Logical negation over warm-up and missing values** (2026-12-19; the maintainer chose it as the next item).
-  - **Design** (Mode A, docs only; [design](docs/plans/dsl-warmup-not-v1.md), [handoff](handoffs/2026-12-19-dsl-warmup-not-design-v1.md)):
-    - Kleene three-valued logic for `strategy-dsl-v2`, with grammar, admission and lookback unchanged.
-    - Code mode encodes "unknown" as `NaN`, behind a code-only `codeLogic` marker.
-    - Existing v1 and unmarked results stay as they are.
-    - Proven property P1: a DSL document without `NOT` gives identical signals under both rules.
-  - **Design delivered** by [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273): head `5b39b8e`, merge `df13fb0`. Workflow 50461021943 ran seven exact-head jobs, all successful, and Codex had no findings.
-  - **Decisions accepted 2026-12-19** (design §9; recorded by [#274](https://github.com/yoyoCadence/AlphaFactorForge/pull/274): head `8c7fbea`, merge `575df79`, workflow 50512640452, seven exact-head jobs all successful, no Codex findings):
-    - D1: Kleene three-valued logic.
-    - D2: `strategy-dsl-v2`, plus a code-only `codeLogic` marker.
-    - D3: new runs of v1 documents containing `NOT` are refused.
-    - D4: the P13c line goes to its owner.
-  - **Request to the P13c owner (other account's agent):** in `original_lineage/semantics.rs` `contracts()`, accept `"strategy-dsl-v2"` as a `strategyDsl` pin, changing the version string only.
-    - Until then, v2 runs fail closed at confirmation: they are refused, never accepted by mistake. S1 therefore does not wait for this and does not touch that file.
-  - **Implementation**, one PR each:
-    - [x] S1: DSL v2. Delivered by [#275](https://github.com/yoyoCadence/AlphaFactorForge/pull/275) (head `e882492`, merge `bc5bf66`, workflow 50577690247, seven exact-head jobs all successful; Codex's P2 performance finding fixed in the PR) ([handoff](handoffs/2026-12-19-dsl-warmup-not-s1-v2-v1.md)):
-      - `strategy-dsl-v2` with Kleene logic through ONE evaluator per language, so v1 is exactly the same evaluator with unknown spelled `false`.
-      - The config pin `strategyDsl` accepts v1 or v2 and must match every DSL base.
-      - The v2 fixture is authored by an independent Python reference and pins both the v2 and the legacy v1 signals.
-      - P1 and P2 are tested on fixtures and on seeded random trees; all 26 mutants (13 Rust, 13 TS) are caught.
-      - Codex P2 fix: the trend-window scan returns at a known `false`, so n = 399 over 250k bars takes 54–92 ms instead of 614–778 ms.
-      - Tests: Rust 1255 passed (1 ignored); TS 1246 passed.
-      - Design amendment: a cross is the Kleene AND of its two bars.
-    - [x] S2: code-mode marker. Delivered by [#277](https://github.com/yoyoCadence/AlphaFactorForge/pull/277) (head `7ed6303`, merge `52bac22`, workflow 50581041020, seven exact-head jobs all successful; Codex had no findings) ([handoff](handoffs/2026-12-20-dsl-warmup-not-s2-code-logic-v1.md)):
-      - `codeLogic: kleene-nan-v1` is present only on code-mode strategies, set by entering code mode, and written exactly as carried; Rust needs no change (TS/Rust hash cross-check).
-      - Legacy code strategies stay legacy until the explicit "改用三值邏輯" action (design §4.3 amendment: no silent upgrade on save, so a result and its identity always use the same logic).
-      - Parity fixtures changed only their source hashes; 14 mutants were caught; Playwright passed 98/98; TS 1257 and Rust 1259 tests passed.
-    - [ ] S3: admission. Locally verified; delivery pending ([handoff](handoffs/2026-12-20-dsl-warmup-not-s3-admission-v1.md)):
-      - `start_inner` refuses a new run with any `strategy-dsl-v1` base that uses `NOT`, before any write; resume is untouched, so a pre-rule run continues.
-      - Tests: the helper over the v1 fixture, a refused start that writes nothing while v2 starts, and a paused pre-rule run that still resumes; 5 mutants were caught; Rust 1262 tests passed.
-
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
   2. [x] **AGENT-API-2** (done 2026-12-09: [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249), head `0c33e71`/merge `17218eb`, workflow 48068574249 ran seven exact-head jobs, all successful; both automated-review findings (JSON output on argument errors, catalog never touching a workspace) were fixed in the PR and resolved; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
@@ -657,7 +631,7 @@ Evidence, reproduction steps and options: [review handoff](handoffs/2026-10-13-p
 
 Correctness and contracts:
 
-- [ ] **DSL-WARMUP-NOT-001 (P2, decision)** — `NOT` / `!` turns a warm-up comparison (false because an operand is NaN) into true, so a signal fires before its indicator exists. Code mode and `strategy-dsl-v1`, TypeScript and Rust alike. Needs a versioned evaluation rule before P15. → moved to Next 2026-12-19 (design in progress).
+- [x] **DSL-WARMUP-NOT-001 (P2, decision)** — `NOT` / `!` turns a warm-up comparison (false because an operand is NaN) into true, so a signal fires before its indicator exists. Code mode and `strategy-dsl-v1`, TypeScript and Rust alike. Needs a versioned evaluation rule before P15. → moved to Next 2026-12-19; delivered 2026-12-20 by #273/#274/#275/#277/#278 (see Done).
 - [ ] **TRADE-REASON-001 (P3, decision)** — the engine computes the exit reason and drops it; `trades.reason` and the explorer's column stay empty. Adding it changes the trade shape and the parity fixtures.
 - [ ] **DSL-NAME-FALSEPOS-001 (P3, decision)** — the suspicious-token scan covers the DSL `name`, so a name containing `window`, `process`, `import` or `document` is rejected.
 - [ ] **EXECUTION-TIMING-DECISION-001 (decision)** — the default fill is the signal bar's own close; decide and version the default (2026-08-07 review).
@@ -900,6 +874,37 @@ These were named inside the UI port entry and must not be buried by closing it. 
 - [ ] Full closed-loop AI automation. (Specification: ABC-14.)
 
 ## Done
+
+- [x] **DSL-WARMUP-NOT-001 - Logical negation over warm-up and missing values** (2026-12-19; the maintainer chose it as the next item).
+  - **Design** (Mode A, docs only; [design](docs/plans/dsl-warmup-not-v1.md), [handoff](handoffs/2026-12-19-dsl-warmup-not-design-v1.md)):
+    - Kleene three-valued logic for `strategy-dsl-v2`, with grammar, admission and lookback unchanged.
+    - Code mode encodes "unknown" as `NaN`, behind a code-only `codeLogic` marker.
+    - Existing v1 and unmarked results stay as they are.
+    - Proven property P1: a DSL document without `NOT` gives identical signals under both rules.
+  - **Design delivered** by [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273): head `5b39b8e`, merge `df13fb0`. Workflow 50461021943 ran seven exact-head jobs, all successful, and Codex had no findings.
+  - **Decisions accepted 2026-12-19** (design §9; recorded by [#274](https://github.com/yoyoCadence/AlphaFactorForge/pull/274): head `8c7fbea`, merge `575df79`, workflow 50512640452, seven exact-head jobs all successful, no Codex findings):
+    - D1: Kleene three-valued logic.
+    - D2: `strategy-dsl-v2`, plus a code-only `codeLogic` marker.
+    - D3: new runs of v1 documents containing `NOT` are refused.
+    - D4: the P13c line goes to its owner.
+  - **Request to the P13c owner (other account's agent):** in `original_lineage/semantics.rs` `contracts()`, accept `"strategy-dsl-v2"` as a `strategyDsl` pin, changing the version string only.
+    - Until then, v2 runs fail closed at confirmation: they are refused, never accepted by mistake. S1 therefore does not wait for this and does not touch that file.
+  - **Implementation**, one PR each:
+    - [x] S1: DSL v2. Delivered by [#275](https://github.com/yoyoCadence/AlphaFactorForge/pull/275) (head `e882492`, merge `bc5bf66`, workflow 50577690247, seven exact-head jobs all successful; Codex's P2 performance finding fixed in the PR) ([handoff](handoffs/2026-12-19-dsl-warmup-not-s1-v2-v1.md)):
+      - `strategy-dsl-v2` with Kleene logic through ONE evaluator per language, so v1 is exactly the same evaluator with unknown spelled `false`.
+      - The config pin `strategyDsl` accepts v1 or v2 and must match every DSL base.
+      - The v2 fixture is authored by an independent Python reference and pins both the v2 and the legacy v1 signals.
+      - P1 and P2 are tested on fixtures and on seeded random trees; all 26 mutants (13 Rust, 13 TS) are caught.
+      - Codex P2 fix: the trend-window scan returns at a known `false`, so n = 399 over 250k bars takes 54–92 ms instead of 614–778 ms.
+      - Tests: Rust 1255 passed (1 ignored); TS 1246 passed.
+      - Design amendment: a cross is the Kleene AND of its two bars.
+    - [x] S2: code-mode marker. Delivered by [#277](https://github.com/yoyoCadence/AlphaFactorForge/pull/277) (head `7ed6303`, merge `52bac22`, workflow 50581041020, seven exact-head jobs all successful; Codex had no findings) ([handoff](handoffs/2026-12-20-dsl-warmup-not-s2-code-logic-v1.md)):
+      - `codeLogic: kleene-nan-v1` is present only on code-mode strategies, set by entering code mode, and written exactly as carried; Rust needs no change (TS/Rust hash cross-check).
+      - Legacy code strategies stay legacy until the explicit "改用三值邏輯" action (design §4.3 amendment: no silent upgrade on save, so a result and its identity always use the same logic).
+      - Parity fixtures changed only their source hashes; 14 mutants were caught; Playwright passed 98/98; TS 1257 and Rust 1259 tests passed.
+    - [x] S3: admission. Delivered by [#278](https://github.com/yoyoCadence/AlphaFactorForge/pull/278) (head `7889474`, merge `49afb97`, workflow 50604592651, seven exact-head jobs all successful; Codex had no findings) ([handoff](handoffs/2026-12-20-dsl-warmup-not-s3-admission-v1.md)):
+      - `start_inner` refuses a new run with any `strategy-dsl-v1` base that uses `NOT`, before any write; resume is untouched, so a pre-rule run continues.
+      - Tests: the helper over the v1 fixture, a refused start that writes nothing while v2 starts, and a paused pre-rule run that still resumes; 5 mutants were caught; Rust 1262 tests passed.
 
 - [x] **SCORE-AGENT-001 - Search cost of repeated agent evaluations** (2026-12-19, at the maintainer's request).
   - **Ownership.** The P13c line, from 4b-3 onward, is driven by the other account's agent ([#269](https://github.com/yoyoCadence/AlphaFactorForge/pull/269)). This session took SCORE-AGENT-001 so the two never build the same slice.
