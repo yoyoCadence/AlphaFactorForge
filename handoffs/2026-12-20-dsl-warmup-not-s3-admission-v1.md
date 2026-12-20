@@ -68,3 +68,11 @@ The DSL-WARMUP-NOT-001 implementation is complete. What remains is outside this 
 scope:
 - the P13c owner's one-line acceptance of the v2 pin;
 - making P15's AI emit v2 when P15 is built.
+
+## Resolution
+
+- **Delivered** by [#278](https://github.com/yoyoCadence/AlphaFactorForge/pull/278): head
+  `7889474`, merge `49afb97`.
+- **CI.** Workflow 50604592651 ran seven exact-head jobs, all successful.
+- **Review.** The automated Codex review had no findings.
+- **Board.** DSL-WARMUP-NOT-001 moves to Done in `tasks.md`.
