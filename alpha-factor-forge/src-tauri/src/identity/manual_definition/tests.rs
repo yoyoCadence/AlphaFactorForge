@@ -302,3 +302,34 @@ fn unresolved_sources_cannot_be_prepared_or_used_to_authorize_a_copy() {
         .to_string()
         .contains("not found"));
 }
+
+/// DSL-WARMUP-NOT-001 S2: the TypeScript editor's marked code definition
+/// (`src/services/codeLogic.test.ts` pins the same text and hash). Rust needs
+/// no change for the marker: identity covers the whole document, and
+/// preparation hands every key back.
+const MARKED_CODE_DEFINITION_JSON: &str = r#"{"mode":"code","fastMA":9,"slowMA":21,"emaPeriod":50,"rsiPeriod":14,"rsiBuy":30,"rsiSell":70,"macdFast":12,"macdSlow":26,"macdSignal":9,"bbPeriod":20,"bbMult":2,"entrySig":"maCrossUp","exitSig":"maCrossDown","entryRules":[{"l":"maFast","op":"crossUp","r":"maSlow"}],"exitRules":[{"l":"maFast","op":"crossDown","r":"maSlow"}],"entryCode":"!(rsi > 70)","exitCode":"rsi < 30","slPct":0,"tpPct":0,"feePct":0.05,"slipPct":0.02,"sizePct":100,"fillMode":"close","direction":"long","codeLogic":"kleene-nan-v1","definitionVersion":"manual-strategy-definition-v1","numericPolicy":"json-f64-roundtrip-v1"}"#;
+const MARKED_CODE_HASH: &str =
+    "strategy-v2:ccd071ceb23e174222e37e4f1aa059aab4817e72e0116172ba0faef34ce286bd";
+
+#[test]
+fn a_marked_code_definition_hashes_like_typescript_and_prepares_with_its_marker() {
+    assert_eq!(
+        strategy_hash_from_definition_json(MARKED_CODE_DEFINITION_JSON).unwrap(),
+        MARKED_CODE_HASH
+    );
+    let conn = database();
+    let mut code = row(MARKED_CODE_DEFINITION_JSON);
+    code.kind = "code".into();
+    assert_eq!(code.strategy_hash, MARKED_CODE_HASH);
+    let id = repositories::insert_verified_strategy(&conn, &code).unwrap();
+    let prepared = repositories::prepare_saved_strategy(&conn, id).unwrap();
+    let interpreted: Value = serde_json::from_str(&prepared.interpreted_definition_json).unwrap();
+    assert_eq!(interpreted["codeLogic"], "kleene-nan-v1");
+    assert_eq!(prepared.source_strategy_hash, MARKED_CODE_HASH);
+    // Dropping the marker is a different identity, never the same row.
+    let legacy = MARKED_CODE_DEFINITION_JSON.replace(r#""codeLogic":"kleene-nan-v1","#, "");
+    assert_ne!(
+        strategy_hash_from_definition_json(&legacy).unwrap(),
+        MARKED_CODE_HASH
+    );
+}
