@@ -85,3 +85,11 @@ makes **no extra `Value` clone**. It serializes each root value separately (abou
 in total, as before), and also scans the lowercased name (≤ J) with 28 tokens. The textual
 work is still O(J); this session estimates it stays inside the 16·J copy allowance. The
 contract wording "26 scans" is that owner's to update.
+
+## Resolution
+
+- **Delivered** by [#280](https://github.com/yoyoCadence/AlphaFactorForge/pull/280): head
+  `936b52d`, merge `8f9cf3b`.
+- **CI.** Workflow 50633684332 ran seven exact-head jobs, all successful.
+- **Review.** Codex's P2 finding (an extra payload clone breaking P13c's clone reservation)
+  was fixed in `936b52d`, and its thread was resolved.
