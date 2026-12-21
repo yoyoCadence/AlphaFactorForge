@@ -1,0 +1,601 @@
+period,id,symbol,name,eligible,reported_close,mapping_status,mapping_reason
+2020-03-01,92214X106,VREX,Varex Imaging Corp,True,29.81,ok,
+2020-03-01,04965G109,Atreca Inc,Atreca Inc,True,15.469999999999999,missing,no US equity for CUSIP
+2020-03-01,243537107,DECK,Deckers Outdoor Corp,True,168.86,ok,
+2020-03-01,45773Y105,InnerWorkings Inc,InnerWorkings Inc,True,5.51,missing,no US equity for CUSIP
+2020-03-01,637215104,NPK,National Presto Industries Inc,True,88.39,ok,
+2020-03-01,825704109,SIBN,SI-BONE Inc,True,21.5,ok,
+2020-03-01,56155L108,TUSK,Mammoth Energy Services Inc,True,2.1999999999999997,ok,
+2020-03-01,816120307,Select Interior Concepts Inc,Select Interior Concepts Inc,True,8.99,missing,no US equity for CUSIP
+2020-03-01,926613100,Viela Bio Inc,Viela Bio Inc,True,27.150000000000002,missing,no US equity for CUSIP
+2020-03-01,68404L102,Option Care Health Inc,Option Care Health Inc,True,3.7300000000000004,missing,no US equity for CUSIP
+2020-03-01,13089P101,CALA,Calithera Biosciences Inc,True,5.71,ok,
+2020-03-01,73754Y100,Potbelly Corp,Potbelly Corp,True,4.22,missing,no US equity for CUSIP
+2020-03-01,231082801,Cumulus Media Inc,Cumulus Media Inc,True,17.57,missing,no US equity for CUSIP
+2020-03-01,23131L107,Curo Group Holdings Corp,Curo Group Holdings Corp,True,12.18,missing,no US equity for CUSIP
+2020-03-01,42222N103,HSTM,HealthStream Inc,True,27.200000000000003,ok,
+2020-03-01,048269203,Atlantic Capital Bancshares Inc,Atlantic Capital Bancshares Inc,True,18.349999999999998,missing,no US equity for CUSIP
+2020-03-01,74727A104,QCRH,QCR Holdings Inc,True,43.86,ok,
+2020-03-01,07272M107,BCML,Baycom Corp,True,22.740000000000002,ok,
+2020-03-01,45675Y104,III,Information Services Group Inc,True,2.53,ok,
+2020-03-01,32043P106,FGBI,First Guaranty Bancshares Inc,True,21.77,ok,
+2020-03-01,529043101,Lexington Realty Trust,Lexington Realty Trust,True,10.620000000000001,missing,no US equity for CUSIP
+2020-03-01,46121Y102,IPI,Intrepid Potash Inc,True,2.7100000000000004,ok,
+2020-03-01,45845P108,Intercept Pharmaceuticals Inc,Intercept Pharmaceuticals Inc,True,123.92,missing,no US equity for CUSIP
+2020-03-01,57165B106,Marrone Bio Innovations Inc,Marrone Bio Innovations Inc,True,1.01,missing,no US equity for CUSIP
+2020-03-01,723561106,PBFS,Pioneer Bancorp Inc/NY,True,15.309999999999999,ok,
+2020-03-01,204149108,CTBI,Community Trust Bancorp Inc,True,46.64,ok,
+2020-03-01,918284100,VSEC,VSE Corp,True,38.04,ok,
+2020-03-01,680033107,Old National Bancorp/IN,Old National Bancorp/IN,True,18.29,missing,no US equity for CUSIP
+2020-03-01,398231100,Griffin Industrial Realty Inc,Griffin Industrial Realty Inc,True,39.55,missing,no US equity for CUSIP
+2020-03-01,35803L108,Frequency Therapeutics Inc,Frequency Therapeutics Inc,True,17.529999999999998,missing,no US equity for CUSIP
+2020-03-01,79546E104,SBH,Sally Beauty Holdings Inc,True,18.25,ok,
+2020-03-01,05351X101,Avaya Holdings Corp,Avaya Holdings Corp,True,13.5,missing,no US equity for CUSIP
+2020-03-01,319383204,BUSE,First Busey Corp,True,27.5,ok,
+2020-03-01,90041L105,TPB,Turning Point Brands Inc,True,28.6,ok,
+2020-03-01,88033G407,THC,Tenet Healthcare Corp,True,38.03,ok,
+2020-03-01,92823T108,VirnetX Holding Corp,VirnetX Holding Corp,True,3.8,missing,no US equity for CUSIP
+2020-03-01,87918A105,TDOC,Teladoc Health Inc,True,83.72000000000001,ok,
+2020-03-01,172922106,CZNC,Citizens & Northern Corp,True,28.25,ok,
+2020-03-01,75902K106,RM,Regional Management Corp,True,30.03,ok,
+2020-03-01,87266M107,TRTX,TPG RE Finance Trust Inc,True,20.27,ok,
+2020-03-01,31154R109,FPI,Farmland Partners Inc,True,6.78,ok,
+2020-03-01,826917106,SIGA,SIGA Technologies Inc,True,4.7700000000000005,ok,
+2020-03-01,743187106,Progenics Pharmaceuticals Inc,Progenics Pharmaceuticals Inc,True,5.09,missing,no US equity for CUSIP
+2020-03-01,19249H103,CHRS,Coherus Biosciences Inc,True,18.00500000353633,ok,
+2020-03-01,156504300,CCS,Century Communities Inc,True,27.349999999999998,ok,
+2020-03-01,029683109,American Software Inc/GA,American Software Inc/GA,True,14.879999999999999,missing,no US equity for CUSIP
+2020-03-01,00770F104,Aegion Corp,Aegion Corp,True,22.37,missing,no US equity for CUSIP
+2020-03-01,390607109,Great Lakes Dredge & Dock Corp,Great Lakes Dredge & Dock Corp,True,11.33,missing,no US equity for CUSIP
+2020-03-01,92686J106,VKTX,Viking Therapeutics Inc,True,8.02,ok,
+2020-03-01,350392106,Foundation Building Materials Inc,Foundation Building Materials Inc,True,19.35,missing,no US equity for CUSIP
+2020-03-01,62914B100,NIC Inc,NIC Inc,True,22.35,missing,no US equity for CUSIP
+2020-03-01,011311107,ALG,Alamo Group Inc,True,125.55,ok,
+2020-03-01,021369103,Altair Engineering Inc,Altair Engineering Inc,True,35.91,missing,no US equity for CUSIP
+2020-03-01,91325V108,UNIT,Uniti Group Inc,True,8.209999999999999,ok,
+2020-03-01,14070T102,Capstar Financial Holdings Inc,Capstar Financial Holdings Inc,True,16.65,missing,no US equity for CUSIP
+2020-03-01,761299106,Retrophin Inc,Retrophin Inc,True,14.2,missing,no US equity for CUSIP
+2020-03-01,53803X105,LOB,Live Oak Bancshares Inc,True,19.01,ok,
+2020-03-01,624580106,MOV,Movado Group Inc,True,21.74,ok,
+2020-03-01,760416107,FRBKQ,Republic First Bancorp Inc,True,4.18,ok,
+2020-03-01,76133Q102,Retail Value Inc,Retail Value Inc,True,36.8,missing,no US equity for CUSIP
+2020-03-01,21676P103,CPS,Cooper-Standard Holdings Inc,True,33.16,ok,
+2020-03-01,00739L101,Aduro Biotech Inc,Aduro Biotech Inc,True,1.18,missing,no US equity for CUSIP
+2020-03-01,501147102,KRYS,Krystal Biotech Inc,True,55.379999999999995,ok,
+2020-03-01,489170100,KMT,Kennametal Inc,True,36.89,ok,
+2020-03-01,675232102,OII,Oceaneering International Inc,True,14.909999999999998,ok,
+2020-03-01,78413T103,SB One Bancorp,SB One Bancorp,True,24.919999999999998,missing,no US equity for CUSIP
+2020-03-01,40624Q203,Hallmark Financial Services Inc,Hallmark Financial Services Inc,True,17.57,missing,no US equity for CUSIP
+2020-03-01,82710M100,Silk Road Medical Inc,Silk Road Medical Inc,True,40.38,missing,no US equity for CUSIP
+2020-03-01,72919P202,PLUG,Plug Power Inc,True,3.16,ok,
+2020-03-01,806882106,Schnitzer Steel Industries Inc,Schnitzer Steel Industries Inc,True,21.680000000000003,missing,no US equity for CUSIP
+2020-03-01,83545G102,SAH,Sonic Automotive Inc,True,31.0,ok,
+2020-03-01,913259107,UTL,Unitil Corp,True,61.82,ok,
+2020-03-01,42226A107,HQY,HealthEquity Inc,True,74.07,ok,
+2020-03-01,232109108,Cutera Inc,Cutera Inc,True,35.81,missing,no US equity for CUSIP
+2020-03-01,637870106,National Storage Affiliates Trust,National Storage Affiliates Trust,True,33.620000000000005,missing,no US equity for CUSIP
+2020-03-01,74758T303,QLYS,Qualys Inc,True,83.36999999999999,ok,
+2020-03-01,00165C104,AMC Entertainment Holdings Inc,AMC Entertainment Holdings Inc,True,7.24,missing,no US equity for CUSIP
+2020-03-01,91704F104,UE,Urban Edge Properties,True,19.18,ok,
+2020-03-01,488360207,KEMET Corp,KEMET Corp,True,27.05,missing,no US equity for CUSIP
+2020-03-01,20369C106,CHCT,Community Healthcare Trust Inc,True,42.86000000000001,ok,
+2020-03-01,87266J104,TPI Composites Inc,TPI Composites Inc,True,18.51,missing,no US equity for CUSIP
+2020-03-01,20563P101,CIX,CompX International Inc,True,14.59,ok,
+2020-03-01,29272C103,Energous Corp,Energous Corp,True,1.77,missing,no US equity for CUSIP
+2020-03-01,268158201,Dynavax Technologies Corp,Dynavax Technologies Corp,True,5.72,missing,no US equity for CUSIP
+2020-03-01,00847G705,Agenus Inc,Agenus Inc,True,4.07,missing,no US equity for CUSIP
+2020-03-01,262077100,Drive Shack Inc,Drive Shack Inc,True,3.66,missing,no US equity for CUSIP
+2020-03-01,093712107,BE,Bloom Energy Corp,True,7.470000000000001,ok,
+2020-03-01,25456K101,Diplomat Pharmacy Inc,Diplomat Pharmacy Inc,True,4.0,missing,no US equity for CUSIP
+2020-03-01,457030104,IMKTA,Ingles Markets Inc,True,47.510000000000005,ok,
+2020-03-01,391416104,Great Western Bancorp Inc,Great Western Bancorp Inc,True,34.74,missing,no US equity for CUSIP
+2020-03-01,577345101,MLP,Maui Land & Pineapple Co Inc,True,11.25,ok,
+2020-03-01,163092109,CHGG,Chegg Inc,True,37.910000000000004,ok,
+2020-03-01,46116X101,Intra-Cellular Therapies Inc,Intra-Cellular Therapies Inc,True,34.31,missing,no US equity for CUSIP
+2020-03-01,74965L101,RLJ,RLJ Lodging Trust,True,17.72,ok,
+2020-03-01,039380407,Arch Coal Inc,Arch Coal Inc,True,71.74,missing,no US equity for CUSIP
+2020-03-01,433323102,HIFS,Hingham Institution for Savings,True,210.2,ok,
+2020-03-01,191098102,COKE,Coca-Cola Consolidated Inc,True,284.05,ok,
+2020-03-01,879080109,TRC,Tejon Ranch Co,True,15.98,ok,
+2020-03-01,55405Y100,MTSI,MACOM Technology Solutions Holdings Inc,True,26.6,ok,
+2020-03-01,30052C107,EOLS,Evolus Inc,True,12.17,ok,
+2021-03-01,92214X106,VREX,Varex Imaging Corp,True,16.68,ok,
+2021-03-01,04965G109,Atreca Inc,Atreca Inc,True,16.15,missing,no US equity for CUSIP
+2021-03-01,50216C108,LYTS,LSI Industries Inc,True,8.56,ok,
+2021-03-01,243537107,DECK,Deckers Outdoor Corp,True,286.78,ok,
+2021-03-01,75321W103,PACK,Ranpak Holdings Corp,True,13.44,ok,
+2021-03-01,637215104,NPK,National Presto Industries Inc,True,88.42999999999999,ok,
+2021-03-01,825704109,SIBN,SI-BONE Inc,True,29.9,ok,
+2021-03-01,926613100,Viela Bio Inc,Viela Bio Inc,True,35.97,missing,no US equity for CUSIP
+2021-03-01,13089P101,CALA,Calithera Biosciences Inc,True,4.91,ok,
+2021-03-01,23131L107,Curo Group Holdings Corp,Curo Group Holdings Corp,True,14.33,missing,no US equity for CUSIP
+2021-03-01,42222N103,HSTM,HealthStream Inc,True,21.84,ok,
+2021-03-01,048269203,Atlantic Capital Bancshares Inc,Atlantic Capital Bancshares Inc,True,15.92,missing,no US equity for CUSIP
+2021-03-01,74727A104,QCRH,QCR Holdings Inc,True,39.589999999999996,ok,
+2021-03-01,07272M107,BCML,BayCom Corp,True,15.17,ok,
+2021-03-01,45675Y104,III,Information Services Group Inc,True,3.28,ok,
+2021-03-01,32043P106,FGBI,First Guaranty Bancshares Inc,True,17.77,ok,
+2021-03-01,529043101,Lexington Realty Trust,Lexington Realty Trust,True,10.620000000000001,missing,no US equity for CUSIP
+2021-03-01,45845P108,Intercept Pharmaceuticals Inc,Intercept Pharmaceuticals Inc,True,24.7,missing,no US equity for CUSIP
+2021-03-01,57165B106,Marrone Bio Innovations Inc,Marrone Bio Innovations Inc,True,1.25,missing,no US equity for CUSIP
+2021-03-01,723561106,PBFS,Pioneer Bancorp Inc/NY,True,10.57,ok,
+2021-03-01,204149108,CTBI,Community Trust Bancorp Inc,True,37.050000000000004,ok,
+2021-03-01,02875D109,AOUT,American Outdoor Brands Inc,True,17.03,ok,
+2021-03-01,918284100,VSEC,VSE Corp,True,38.49,ok,
+2021-03-01,680033107,Old National Bancorp/IN,Old National Bancorp/IN,True,16.560000000000002,missing,no US equity for CUSIP
+2021-03-01,398231100,Indus Realty Trust Inc,Indus Realty Trust Inc,True,62.5,missing,no US equity for CUSIP
+2021-03-01,35803L108,Frequency Therapeutics Inc,Frequency Therapeutics Inc,True,35.26,missing,no US equity for CUSIP
+2021-03-01,79546E104,SBH,Sally Beauty Holdings Inc,True,13.04,ok,
+2021-03-01,05351X101,Avaya Holdings Corp,Avaya Holdings Corp,True,19.15,missing,no US equity for CUSIP
+2021-03-01,319383204,BUSE,First Busey Corp,True,21.55,ok,
+2021-03-01,91829F104,VOXX International Corp,VOXX International Corp,True,12.76,missing,no US equity for CUSIP
+2021-03-01,90041L105,TPB,Turning Point Brands Inc,True,44.559999999999995,ok,
+2021-03-01,88033G407,THC,Tenet Healthcare Corp,True,39.93,ok,
+2021-03-01,92823T108,VirnetX Holding Corp,VirnetX Holding Corp,True,5.04,missing,no US equity for CUSIP
+2021-03-01,172922106,CZNC,Citizens & Northern Corp,True,19.84,ok,
+2021-03-01,75902K106,RM,Regional Management Corp,True,29.86,ok,
+2021-03-01,87266M107,TRTX,TPG RE Finance Trust Inc,True,10.620000000000001,ok,
+2021-03-01,872381108,TELA,Tela Bio Inc,True,15.04,ok,
+2021-03-01,31154R109,FPI,Farmland Partners Inc,True,8.7,ok,
+2021-03-01,826917106,SIGA,SIGA Technologies Inc,True,7.27,ok,
+2021-03-01,19249H103,CHRS,Coherus Biosciences Inc,True,17.38,ok,
+2021-03-01,156504300,CCS,Century Communities Inc,True,43.78,ok,
+2021-03-01,029683109,American Software Inc/GA,American Software Inc/GA,True,17.17,missing,no US equity for CUSIP
+2021-03-01,00770F104,Aegion Corp,Aegion Corp,True,18.990000000000002,missing,no US equity for CUSIP
+2021-03-01,390607109,Great Lakes Dredge & Dock Corp,Great Lakes Dredge & Dock Corp,True,13.169999999999998,missing,no US equity for CUSIP
+2021-03-01,92686J106,VKTX,Viking Therapeutics Inc,True,5.630000000000001,ok,
+2021-03-01,350392106,Foundation Building Materials Inc,Foundation Building Materials Inc,True,19.21,missing,no US equity for CUSIP
+2021-03-01,62914B100,NIC Inc,NIC Inc,True,25.83,missing,no US equity for CUSIP
+2021-03-01,011311107,ALG,Alamo Group Inc,True,137.95,ok,
+2021-03-01,021369103,Altair Engineering Inc,Altair Engineering Inc,True,58.18,missing,no US equity for CUSIP
+2021-03-01,91325V108,UNIT,Uniti Group Inc,True,11.73,ok,
+2021-03-01,14070T102,Capstar Financial Holdings Inc,Capstar Financial Holdings Inc,True,14.75,missing,no US equity for CUSIP
+2021-03-01,74065P101,PRLD,Prelude Therapeutics Inc,True,71.55,ok,
+2021-03-01,53803X105,LOB,Live Oak Bancshares Inc,True,47.46,ok,
+2021-03-01,624580106,MOV,Movado Group Inc,True,16.62,ok,
+2021-03-01,760416107,FRBKQ,Republic First Bancorp Inc,True,2.8499999999999996,ok,
+2021-03-01,76133Q102,Retail Value Inc,Retail Value Inc,True,14.87,missing,no US equity for CUSIP
+2021-03-01,21676P103,CPS,Cooper-Standard Holdings Inc,True,34.67,ok,
+2021-03-01,501147102,KRYS,Krystal Biotech Inc,True,60.0,ok,
+2021-03-01,489170100,KMT,Kennametal Inc,True,36.239999999999995,ok,
+2021-03-01,675232102,OII,Oceaneering International Inc,True,7.949999999999999,ok,
+2021-03-01,01167P101,Alaska Communications Systems Group Inc,Alaska Communications Systems Group Inc,True,3.6900000000000004,missing,no US equity for CUSIP
+2021-03-01,82710M100,Silk Road Medical Inc,Silk Road Medical Inc,True,62.980000000000004,missing,no US equity for CUSIP
+2021-03-01,72919P202,PLUG,Plug Power Inc,True,33.91,ok,
+2021-03-01,806882106,Schnitzer Steel Industries Inc,Schnitzer Steel Industries Inc,True,31.909999999999997,missing,no US equity for CUSIP
+2021-03-01,83545G102,SAH,Sonic Automotive Inc,True,38.57,ok,
+2021-03-01,913259107,UTL,Unitil Corp,True,44.269999999999996,ok,
+2021-03-01,42226A107,HQY,HealthEquity Inc,True,69.71,ok,
+2021-03-01,232109108,Cutera Inc,Cutera Inc,True,24.11,missing,no US equity for CUSIP
+2021-03-01,637870106,National Storage Affiliates Trust,National Storage Affiliates Trust,True,36.03,missing,no US equity for CUSIP
+2021-03-01,74758T303,QLYS,Qualys Inc,True,121.87,ok,
+2021-03-01,00165C104,AMC ENTERTAINMENT HOLDINGS INC,AMC ENTERTAINMENT HOLDINGS INC,True,2.12,missing,no US equity for CUSIP
+2021-03-01,91704F104,UE,Urban Edge Properties,True,12.94,ok,
+2021-03-01,86800U104,Super Micro Computer Inc,Super Micro Computer Inc,True,31.66,missing,no US equity for CUSIP
+2021-03-01,20369C106,CHCT,Community Healthcare Trust Inc,True,47.11,ok,
+2021-03-01,87266J104,TPI Composites Inc,TPI Composites Inc,True,52.78000000000001,missing,no US equity for CUSIP
+2021-03-01,20563P101,CIX,CompX International Inc,True,14.23,ok,
+2021-03-01,00847L100,Agile Therapeutics Inc,Agile Therapeutics Inc,True,2.8699999999999997,missing,no US equity for CUSIP
+2021-03-01,971378104,WSC,WillScot Mobile Mini Holdings Corp,True,23.17,ok,
+2021-03-01,675607105,OFED,Oconee Federal Financial Corp,True,25.3,ok,
+2021-03-01,268158201,Dynavax Technologies Corp,Dynavax Technologies Corp,True,4.449999999999999,missing,no US equity for CUSIP
+2021-03-01,00847G705,Agenus Inc,Agenus Inc,True,3.18,missing,no US equity for CUSIP
+2021-03-01,093712107,BE,Bloom Energy Corp,True,28.66,ok,
+2021-03-01,457030104,IMKTA,Ingles Markets Inc,True,42.66,ok,
+2021-03-01,391416104,Great Western Bancorp Inc,Great Western Bancorp Inc,True,20.900000000000002,missing,no US equity for CUSIP
+2021-03-01,00181T107,A-Mark Precious Metals Inc,A-Mark Precious Metals Inc,True,25.65,missing,"identity mismatch A-Mark Precious Metals Inc vs Gold.com, Inc. 0.08"
+2021-03-01,577345101,MLP,Maui Land & Pineapple Co Inc,True,11.53,ok,
+2021-03-01,46116X101,Intra-Cellular Therapies Inc,Intra-Cellular Therapies Inc,True,31.8,missing,no US equity for CUSIP
+2021-03-01,00164V103,AMC Networks Inc,AMC Networks Inc,True,35.77,missing,identity mismatch AMC Networks Inc vs AMC Global Media Inc. 0.32
+2021-03-01,74965L101,RLJ,RLJ Lodging Trust,True,14.15,ok,
+2021-03-01,70213Q108,Partners Bancorp,Partners Bancorp,True,6.5,missing,no US equity for CUSIP
+2021-03-01,433323102,HIFS,Hingham Institution For Savings The,True,216.0,ok,
+2021-03-01,191098102,COKE,Coca-Cola Consolidated Inc,True,266.27,ok,
+2021-03-01,879080109,TRC,Tejon Ranch Co,True,14.45,ok,
+2021-03-01,55405Y100,MTSI,MACOM Technology Solutions Holdings Inc,True,55.040000000000006,ok,
+2021-03-01,30052C107,EOLS,Evolus Inc,True,3.36,ok,
+2021-03-01,05350V106,AVANOS MEDICAL INC,AVANOS MEDICAL INC,True,45.88,missing,no US equity for CUSIP
+2021-03-01,76129W105,RVP,Retractable Technologies Inc,True,10.74,ok,
+2021-03-01,69329Y104,PDL BioPharma Inc,PDL BioPharma Inc,True,2.47,missing,no US equity for CUSIP
+2021-03-01,811904101,SEACOR Holdings Inc,SEACOR Holdings Inc,True,41.45,missing,no US equity for CUSIP
+2021-03-01,50060P106,KOP,Koppers Holdings Inc,True,31.16,ok,
+2022-03-01,92214X106,VREX,Varex Imaging Corp,True,31.549999999999997,ok,
+2022-03-01,04965G109,Atreca Inc,Atreca Inc,True,3.0300000000000002,missing,no US equity for CUSIP
+2022-03-01,75321W103,PACK,Ranpak Holdings Corp,True,37.58,ok,
+2022-03-01,637215104,NPK,National Presto Industries Inc,True,82.03,ok,
+2022-03-01,825704109,SIBN,SI-BONE Inc,True,22.21,ok,
+2022-03-01,98985X100,Zymergen Inc,Zymergen Inc,True,6.6899999999999995,missing,no US equity for CUSIP
+2022-03-01,00175J107,AMMO Inc,AMMO Inc,True,5.45,missing,identity mismatch AMMO Inc vs Outdoor Holding Company 0.18
+2022-03-01,674215207,Oasis Petroleum Inc,Oasis Petroleum Inc,True,125.99,missing,identity mismatch Oasis Petroleum Inc vs Chord Energy Corporation 0.24
+2022-03-01,33830T103,FSBC,Five Star Bancorp,True,30.0,ok,
+2022-03-01,45175G108,Ikena Oncology Inc,Ikena Oncology Inc,True,12.54,missing,no US equity for CUSIP
+2022-03-01,70434P103,Paya Holdings Inc,Paya Holdings Inc,True,6.34,missing,no US equity for CUSIP
+2022-03-01,23131L107,Curo Group Holdings Corp,Curo Group Holdings Corp,True,16.01,missing,no US equity for CUSIP
+2022-03-01,42222N103,HSTM,HealthStream Inc,True,26.360000000000003,ok,
+2022-03-01,048269203,Atlantic Capital Bancshares Inc,Atlantic Capital Bancshares Inc,True,28.77,missing,no US equity for CUSIP
+2022-03-01,74727A104,QCRH,QCR Holdings Inc,True,56.0,ok,
+2022-03-01,529043101,LXP Industrial Trust,LXP Industrial Trust,True,15.62,missing,no US equity for CUSIP
+2022-03-01,45845P108,Intercept Pharmaceuticals Inc,Intercept Pharmaceuticals Inc,True,16.290000000000003,missing,no US equity for CUSIP
+2022-03-01,57165B106,Marrone Bio Innovations Inc,Marrone Bio Innovations Inc,True,0.7201999987200355,missing,no US equity for CUSIP
+2022-03-01,723561106,PBFS,Pioneer Bancorp Inc/NY,True,11.32,ok,
+2022-03-01,204149108,CTBI,Community Trust Bancorp Inc,True,43.61,ok,
+2022-03-01,02875D109,AOUT,American Outdoor Brands Inc,True,19.93,ok,
+2022-03-01,918284100,VSEC,VSE Corp,True,60.94,ok,
+2022-03-01,680033107,Old National Bancorp/IN,Old National Bancorp/IN,True,18.12,missing,no US equity for CUSIP
+2022-03-01,35803L108,Frequency Therapeutics Inc,Frequency Therapeutics Inc,True,5.13,missing,no US equity for CUSIP
+2022-03-01,79546E104,SBH,Sally Beauty Holdings Inc,True,18.46,ok,
+2022-03-01,05351X101,Avaya Holdings Corp,Avaya Holdings Corp,True,19.8,missing,no US equity for CUSIP
+2022-03-01,319383204,BUSE,First Busey Corp,True,27.12,ok,
+2022-03-01,91829F104,VOXX International Corp,VOXX International Corp,True,10.17,missing,no US equity for CUSIP
+2022-03-01,36254L209,GTBP,GT Biopharma Inc,True,3.05,ok,
+2022-03-01,898349204,TRST,TrustCo Bank Corp NY,True,33.31,ok,
+2022-03-01,90041L105,TPB,Turning Point Brands Inc,True,37.78,ok,
+2022-03-01,88033G407,THC,Tenet Healthcare Corp,True,81.69,ok,
+2022-03-01,92823T108,VirnetX Holding Corp,VirnetX Holding Corp,True,2.6,missing,no US equity for CUSIP
+2022-03-01,172922106,CZNC,Citizens & Northern Corp,True,26.12,ok,
+2022-03-01,22207T101,Couchbase Inc,Couchbase Inc,True,24.96,missing,no US equity for CUSIP
+2022-03-01,75902K106,RM,Regional Management Corp,True,57.46,ok,
+2022-03-01,87266M107,TRTX,TPG RE Finance Trust Inc,True,12.319999999999999,ok,
+2022-03-01,31154R109,FPI,Farmland Partners Inc,True,11.95,ok,
+2022-03-01,826917106,SIGA,SIGA Technologies Inc,True,7.5200000000000005,ok,
+2022-03-01,19249H103,CHRS,Coherus Biosciences Inc,True,15.96,ok,
+2022-03-01,156504300,CCS,Century Communities Inc,True,81.79,ok,
+2022-03-01,029683109,American Software Inc/GA,American Software Inc/GA,True,26.169999999999998,missing,no US equity for CUSIP
+2022-03-01,390607109,Great Lakes Dredge & Dock Corp,Great Lakes Dredge & Dock Corp,True,15.719999999999999,missing,no US equity for CUSIP
+2022-03-01,92686J106,VKTX,Viking Therapeutics Inc,True,4.6,ok,
+2022-03-01,03836A101,Apria Inc,Apria Inc,True,32.6,missing,no US equity for CUSIP
+2022-03-01,67080N101,NUVB,Nuvation Bio Inc,True,8.5,ok,
+2022-03-01,87424L108,Talis Biomedical Corp,Talis Biomedical Corp,True,4.01,missing,no US equity for CUSIP
+2022-03-01,011311107,ALG,Alamo Group Inc,True,147.18,ok,
+2022-03-01,021369103,Altair Engineering Inc,Altair Engineering Inc,True,77.32,missing,no US equity for CUSIP
+2022-03-01,34962G109,Forte Biosciences Inc,Forte Biosciences Inc,True,2.14,missing,no US equity for CUSIP
+2022-03-01,91325V108,UNIT,Uniti Group Inc,True,14.01,ok,
+2022-03-01,14070T102,Capstar Financial Holdings Inc,Capstar Financial Holdings Inc,True,21.03,missing,no US equity for CUSIP
+2022-03-01,74065P101,PRLD,Prelude Therapeutics Inc,True,12.450000000000001,ok,
+2022-03-01,53803X105,LOB,Live Oak Bancshares Inc,True,87.29,ok,
+2022-03-01,624580106,MOV,Movado Group Inc,True,41.83,ok,
+2022-03-01,760416107,FRBKQ,Republic First Bancorp Inc,True,3.7199999999999998,ok,
+2022-03-01,76133Q102,Retail Value Inc,Retail Value Inc,True,6.42,missing,no US equity for CUSIP
+2022-03-01,21676P103,CPS,Cooper-Standard Holdings Inc,True,22.41,ok,
+2022-03-01,384313508,GrafTech International Ltd,GrafTech International Ltd,True,11.83,missing,no US equity for CUSIP
+2022-03-01,501147102,KRYS,Krystal Biotech Inc,True,69.95,ok,
+2022-03-01,45784A104,INNV,Innovage Holding Corp,True,5.0,ok,
+2022-03-01,489170100,KMT,Kennametal Inc,True,35.91,ok,
+2022-03-01,675232102,OII,Oceaneering International Inc,True,11.31,ok,
+2022-03-01,92337R101,VERA,Vera Therapeutics Inc,True,26.72,ok,
+2022-03-01,29977X105,EVCM,EverCommerce Inc,True,15.75,ok,
+2022-03-01,34630N106,Forian Inc,Forian Inc,True,9.02,missing,no US equity for CUSIP
+2022-03-01,82710M100,Silk Road Medical Inc,Silk Road Medical Inc,True,42.61,missing,no US equity for CUSIP
+2022-03-01,11135E203,BNL,Broadstone Net Lease Inc,True,24.82,ok,
+2022-03-01,806882106,Schnitzer Steel Industries Inc,Schnitzer Steel Industries Inc,True,51.92,missing,no US equity for CUSIP
+2022-03-01,374396406,GEVO,Gevo Inc,True,4.28,ok,
+2022-03-01,35243J101,FBRT,Franklin BSP Realty Trust Inc,True,14.940000000000001,ok,
+2022-03-01,83545G102,SAH,Sonic Automotive Inc,True,49.449999999999996,ok,
+2022-03-01,918905209,VHI,Valhi Inc,True,28.75,ok,
+2022-03-01,913259107,UTL,Unitil Corp,True,45.99,ok,
+2022-03-01,42226A107,HQY,HealthEquity Inc,True,44.239999999999995,ok,
+2022-03-01,232109108,Cutera Inc,Cutera Inc,True,41.31999999999999,missing,no US equity for CUSIP
+2022-03-01,637870106,National Storage Affiliates Trust,National Storage Affiliates Trust,True,69.2,missing,no US equity for CUSIP
+2022-03-01,74758T303,QLYS,Qualys Inc,True,137.22,ok,
+2022-03-01,00165C104,AMC ENTERTAINMENT HOLDINGS INC,AMC ENTERTAINMENT HOLDINGS INC,True,27.2,missing,no US equity for CUSIP
+2022-03-01,88422P109,Third Coast Bancshares Inc,Third Coast Bancshares Inc,True,25.98,missing,no US equity for CUSIP
+2022-03-01,91704F104,UE,Urban Edge Properties,True,19.0,ok,
+2022-03-01,86800U104,Super Micro Computer Inc,Super Micro Computer Inc,True,43.95,missing,no US equity for CUSIP
+2022-03-01,20369C106,CHCT,Community Healthcare Trust Inc,True,47.269999999999996,ok,
+2022-03-01,165167735,Chesapeake Energy Corp,Chesapeake Energy Corp,True,64.52,missing,identity mismatch Chesapeake Energy Corp vs Expand Energy Corporation 0.57
+2022-03-01,03783T103,AppHarvest Inc,AppHarvest Inc,True,3.8899999999999997,missing,no US equity for CUSIP
+2022-03-01,87266J104,TPI Composites Inc,TPI Composites Inc,True,14.96,missing,no US equity for CUSIP
+2022-03-01,20563P101,CIX,CompX International Inc,True,22.47,ok,
+2022-03-01,971378104,WSC,WillScot Mobile Mini Holdings Corp,True,40.84,ok,
+2022-03-01,268158201,Dynavax Technologies Corp,Dynavax Technologies Corp,True,14.070000000000002,missing,no US equity for CUSIP
+2022-03-01,00847G705,Agenus Inc,Agenus Inc,True,3.22,missing,no US equity for CUSIP
+2022-03-01,262077100,Drive Shack Inc,Drive Shack Inc,True,1.43,missing,no US equity for CUSIP
+2022-03-01,093712107,BE,Bloom Energy Corp,True,21.93,ok,
+2022-03-01,92556D106,VIA RENEWABLES INC,VIA RENEWABLES INC,True,11.43,missing,"identity mismatch VIA RENEWABLES INC vs Via Transportation, Inc. 0.40"
+2022-03-01,01625V104,ALHC,Alignment Healthcare Inc,True,14.06,ok,
+2022-03-01,457030104,IMKTA,Ingles Markets Inc,True,86.34,ok,
+2022-03-01,391416104,Great Western Bancorp Inc,Great Western Bancorp Inc,True,33.96,missing,no US equity for CUSIP
+2022-03-01,76010Y103,RENT,Rent the Runway Inc,True,8.15,ok,
+2022-03-01,00181T107,A-Mark Precious Metals Inc,A-Mark Precious Metals Inc,True,61.1,missing,"identity mismatch A-Mark Precious Metals Inc vs Gold.com, Inc. 0.08"
+2022-03-01,00091E109,ABSI,Absci Corp,True,8.2,ok,
+2022-03-01,46116X101,Intra-Cellular Therapies Inc,Intra-Cellular Therapies Inc,True,52.34,missing,no US equity for CUSIP
+2023-03-01,92214X106,VREX,Varex Imaging Corp.,True,20.3,ok,
+2023-03-01,75321W103,PACK,Ranpak Holdings Corp.,True,5.77,ok,
+2023-03-01,637215104,NPK,"National Presto Industries, Inc.",True,68.46,ok,
+2023-03-01,825704109,SIBN,"SI-BONE, Inc.",True,13.6,ok,
+2023-03-01,00175J107,"AMMO, Inc.","AMMO, Inc.",True,1.73,missing,identity mismatch AMMO Inc vs Outdoor Holding Company 0.18
+2023-03-01,674215207,Chord Energy Corp.,Chord Energy Corp.,True,136.81,missing,identity mismatch Oasis Petroleum Inc vs Chord Energy Corporation 0.24
+2023-03-01,33830T103,FSBC,Five Star Bancorp,True,27.240000000000002,ok,
+2023-03-01,98422E103,XERS,"Xeris Biopharma Holdings, Inc.",True,1.33,ok,
+2023-03-01,231082801,"Cumulus Media, Inc.","Cumulus Media, Inc.",True,6.21,missing,no US equity for CUSIP
+2023-03-01,70434P103,"Paya Holdings, Inc.","Paya Holdings, Inc.",True,7.87,missing,no US equity for CUSIP
+2023-03-01,23131L107,Curo Group Holdings Corp.,Curo Group Holdings Corp.,True,3.5500000000000003,missing,no US equity for CUSIP
+2023-03-01,42222N103,HSTM,"HealthStream, Inc.",True,24.84,ok,
+2023-03-01,74727A104,QCRH,"QCR Holdings, Inc.",True,49.64000000000001,ok,
+2023-03-01,07272M107,BCML,BayCom Corp.,True,18.98,ok,
+2023-03-01,45675Y104,III,"Information Services Group, Inc.",True,4.6,ok,
+2023-03-01,32043P106,FGBI,"First Guaranty Bancshares, Inc.",True,23.45,ok,
+2023-03-01,529043101,LXP Industrial Trust,LXP Industrial Trust,True,10.02,missing,no US equity for CUSIP
+2023-03-01,45845P108,"Intercept Pharmaceuticals, Inc.","Intercept Pharmaceuticals, Inc.",True,12.37,missing,no US equity for CUSIP
+2023-03-01,723561106,PBFS,"Pioneer Bancorp, Inc.",True,11.4,ok,
+2023-03-01,204149108,CTBI,"Community Trust Bancorp, Inc.",True,45.93,ok,
+2023-03-01,918284100,VSEC,VSE Corp.,True,46.88,ok,
+2023-03-01,77634L105,"R1 RCM, Inc.","R1 RCM, Inc.",True,10.95,missing,no US equity for CUSIP
+2023-03-01,680033107,Old National Bancorp,Old National Bancorp,True,17.98,missing,no US equity for CUSIP
+2023-03-01,79546E104,SBH,"Sally Beauty Holdings, Inc.",True,12.52,ok,
+2023-03-01,05351X101,Avaya Holdings Corp.,Avaya Holdings Corp.,True,0.19600000090918265,missing,no US equity for CUSIP
+2023-03-01,60471A101,MIR,"Mirion Technologies, Inc.",True,6.609999999999999,ok,
+2023-03-01,319383204,BUSE,First Busey Corp.,True,24.72,ok,
+2023-03-01,898349204,TRST,TrustCo Bank Corp.,True,37.589999999999996,ok,
+2023-03-01,90041L105,TPB,"Turning Point Brands, Inc.",True,21.63,ok,
+2023-03-01,172922106,CZNC,Citizens & Northern Corp.,True,22.86,ok,
+2023-03-01,22207T101,"Couchbase, Inc.","Couchbase, Inc.",True,13.259999999999998,missing,no US equity for CUSIP
+2023-03-01,75902K106,RM,Regional Management Corp.,True,28.080000000000002,ok,
+2023-03-01,87266M107,TRTX,"TPG RE Finance Trust, Inc.",True,6.79,ok,
+2023-03-01,773122106,RKLB,"Rocket Lab USA, Inc.",True,3.77,ok,
+2023-03-01,31154R109,FPI,"Farmland Partners, Inc.",True,12.459999999999999,ok,
+2023-03-01,826917106,SIGA,"SIGA Technologies, Inc.",True,7.36,ok,
+2023-03-01,19249H103,CHRS,"Coherus Biosciences, Inc.",True,7.92,ok,
+2023-03-01,156504300,CCS,"Century Communities, Inc.",True,50.01,ok,
+2023-03-01,029683109,"American Software, Inc.","American Software, Inc.",True,14.68,missing,no US equity for CUSIP
+2023-03-01,77664L207,ROOT,"Root, Inc.",True,4.49,ok,
+2023-03-01,390607109,Great Lakes Dredge & Dock Corp.,Great Lakes Dredge & Dock Corp.,True,5.95,missing,no US equity for CUSIP
+2023-03-01,77936F103,"Rover Group, Inc.","Rover Group, Inc.",True,3.67,missing,no US equity for CUSIP
+2023-03-01,67080N101,NUVB,"Nuvation Bio, Inc.",True,1.9200000000000002,ok,
+2023-03-01,011311107,ALG,"Alamo Group, Inc.",True,141.6,ok,
+2023-03-01,021369103,"Altair Engineering, Inc.","Altair Engineering, Inc.",True,45.47,missing,no US equity for CUSIP
+2023-03-01,91325V108,UNIT,"Uniti Group, Inc.",True,5.53,ok,
+2023-03-01,14070T102,"Capstar Financial Holdings, Inc.","Capstar Financial Holdings, Inc.",True,17.66,missing,no US equity for CUSIP
+2023-03-01,53803X105,LOB,"Live Oak Bancshares, Inc.",True,30.2,ok,
+2023-03-01,624580106,MOV,"Movado Group, Inc.",True,32.25,ok,
+2023-03-01,760416107,FRBKQ,"Republic First Bancorp, Inc.",True,2.15,ok,
+2023-03-01,384313508,GrafTech International Ltd.,GrafTech International Ltd.,True,4.76,missing,no US equity for CUSIP
+2023-03-01,501147102,KRYS,"Krystal Biotech, Inc.",True,79.22,ok,
+2023-03-01,45784A104,INNV,Innovage Holding Corp.,True,7.180000000000001,ok,
+2023-03-01,489170100,KMT,"Kennametal, Inc.",True,24.06,ok,
+2023-03-01,675232102,OII,"Oceaneering International, Inc.",True,17.49,ok,
+2023-03-01,92337R101,VERA,"Vera Therapeutics, Inc.",True,19.349999999999998,ok,
+2023-03-01,29977X105,EVCM,"EverCommerce, Inc.",True,7.4399999999999995,ok,
+2023-03-01,82710M100,"Silk Road Medical, Inc.","Silk Road Medical, Inc.",True,52.85,missing,no US equity for CUSIP
+2023-03-01,11135E203,BNL,"Broadstone Net Lease, Inc.",True,16.21,ok,
+2023-03-01,57142B104,MQ,"Marqeta, Inc.",True,6.11,ok,
+2023-03-01,806882106,"Schnitzer Steel Industries, Inc.","Schnitzer Steel Industries, Inc.",True,30.650000000000002,missing,no US equity for CUSIP
+2023-03-01,374396406,GEVO,"Gevo, Inc.",True,1.9,ok,
+2023-03-01,35243J101,FBRT,"Franklin BSP Realty Trust, Inc.",True,12.9,ok,
+2023-03-01,808644108,"Science 37 Holdings, Inc.","Science 37 Holdings, Inc.",True,0.41520000181565364,missing,no US equity for CUSIP
+2023-03-01,83545G102,SAH,"Sonic Automotive, Inc.",True,49.269999999999996,ok,
+2023-03-01,918905209,VHI,"Valhi, Inc.",True,22.0,ok,
+2023-03-01,913259107,UTL,Unitil Corp.,True,51.36000000000001,ok,
+2023-03-01,42226A107,HQY,"HealthEquity, Inc.",True,61.64,ok,
+2023-03-01,232109108,"Cutera, Inc.","Cutera, Inc.",True,44.22,missing,no US equity for CUSIP
+2023-03-01,74758T303,QLYS,"Qualys, Inc.",True,112.22999999999999,ok,
+2023-03-01,88422P109,"Third Coast Bancshares, Inc.","Third Coast Bancshares, Inc.",True,18.43,missing,no US equity for CUSIP
+2023-03-01,91704F104,UE,Urban Edge Properties,True,14.089999999999998,ok,
+2023-03-01,86800U104,"Super Micro Computer, Inc.","Super Micro Computer, Inc.",True,82.1,missing,no US equity for CUSIP
+2023-03-01,20369C106,CHCT,"Community Healthcare Trust, Inc.",True,35.8,ok,
+2023-03-01,03783T103,"AppHarvest, Inc.","AppHarvest, Inc.",True,0.5674000010574904,missing,no US equity for CUSIP
+2023-03-01,87266J104,"TPI Composites, Inc.","TPI Composites, Inc.",True,10.14,missing,no US equity for CUSIP
+2023-03-01,20563P101,CIX,"CompX International, Inc.",True,18.48,ok,
+2023-03-01,15673X101,"Cepton, Inc.","Cepton, Inc.",True,1.2699999999999998,missing,no US equity for CUSIP
+2023-03-01,44862P109,HYMC,Hycroft Mining Holding Corp.,True,0.5320999992937773,ok,
+2023-03-01,98956A105,ZETA,Zeta Global Holdings Corp.,True,8.17,ok,
+2023-03-01,268158201,Dynavax Technologies Corp.,Dynavax Technologies Corp.,True,10.639999999999999,missing,no US equity for CUSIP
+2023-03-01,00847G705,"Agenus, Inc.","Agenus, Inc.",True,2.4,missing,no US equity for CUSIP
+2023-03-01,093712107,BE,Bloom Energy Corp.,True,19.119999999999997,ok,
+2023-03-01,92556D106,"Via Renewables, Inc.","Via Renewables, Inc.",True,5.11,missing,"identity mismatch VIA RENEWABLES INC vs Via Transportation, Inc. 0.40"
+2023-03-01,01625V104,ALHC,"Alignment Healthcare, Inc.",True,11.76,ok,
+2023-03-01,457030104,IMKTA,"Ingles Markets, Inc.",True,96.46000000000001,ok,
+2023-03-01,76010Y103,RENT,"Rent the Runway, Inc.",True,3.05,ok,
+2023-03-01,00181T107,"A-Mark Precious Metals, Inc.","A-Mark Precious Metals, Inc.",True,34.73,missing,"identity mismatch A-Mark Precious Metals Inc vs Gold.com, Inc. 0.08"
+2023-03-01,00091E109,ABSI,Absci Corp.,True,2.0999999999999996,ok,
+2023-03-01,163092109,CHGG,"Chegg, Inc.",True,25.27,ok,
+2023-03-01,46116X101,"Intra-Cellular Therapies, Inc.","Intra-Cellular Therapies, Inc.",True,52.92,missing,no US equity for CUSIP
+2023-03-01,03237H101,AMLX,"Amylyx Pharmaceuticals, Inc.",True,36.95,ok,
+2023-03-01,00164V103,"AMC Networks, Inc.","AMC Networks, Inc.",True,15.67,missing,identity mismatch AMC Networks Inc vs AMC Global Media Inc. 0.32
+2023-03-01,74965L101,RLJ,RLJ Lodging Trust,True,10.59,ok,
+2023-03-01,55003A108,LVLU,"Lulu's Fashion Lounge Holdings, Inc.",True,2.51,ok,
+2023-03-01,433323102,HIFS,Hingham Institution for Savings (The),True,275.96,ok,
+2023-03-01,29283F103,"EngageSmart, Inc.","EngageSmart, Inc.",True,17.599999999999998,missing,no US equity for CUSIP
+2023-03-01,191098102,COKE,"Coca-Cola Consolidated, Inc.",True,512.36,ok,
+2023-03-01,879080109,TRC,Tejon Ranch Co.,True,18.840000000000003,ok,
+2023-03-01,55405Y100,MTSI,"MACOM Technology Solutions Holdings, Inc.",True,62.980000000000004,ok,
+2024-03-01,78646V107,SAFE,"Safehold, Inc.",True,23.400000000000002,ok,
+2024-03-01,92214X106,VREX,Varex Imaging Corp.,True,20.5,ok,
+2024-03-01,50216C108,LYTS,"LSI Industries, Inc.",True,14.08,ok,
+2024-03-01,517125100,LRMR,"Larimar Therapeutics, Inc.",True,4.550000000000001,ok,
+2024-03-01,444097109,"Hudson Pacific Properties, Inc.","Hudson Pacific Properties, Inc.",True,9.31,missing,no US equity for CUSIP
+2024-03-01,75321W103,PACK,Ranpak Holdings Corp.,True,5.819999999999999,ok,
+2024-03-01,637215104,NPK,"National Presto Industries, Inc.",True,80.28,ok,
+2024-03-01,825704109,SIBN,"SI-BONE, Inc.",True,20.990000000000002,ok,
+2024-03-01,56155L108,TUSK,"Mammoth Energy Services, Inc.",True,4.46,ok,
+2024-03-01,00175J107,"AMMO, Inc.","AMMO, Inc.",True,2.1,missing,identity mismatch AMMO Inc vs Outdoor Holding Company 0.18
+2024-03-01,674215207,Chord Energy Corp.,Chord Energy Corp.,True,166.23,missing,identity mismatch Oasis Petroleum Inc vs Chord Energy Corporation 0.24
+2024-03-01,33830T103,FSBC,Five Star Bancorp,True,26.18,ok,
+2024-03-01,45175G108,"Ikena Oncology, Inc.","Ikena Oncology, Inc.",True,1.97,missing,no US equity for CUSIP
+2024-03-01,98422E103,XERS,"Xeris Biopharma Holdings, Inc.",True,2.35,ok,
+2024-03-01,337655104,"FiscalNote Holdings, Inc.","FiscalNote Holdings, Inc.",True,1.14,missing,no US equity for CUSIP
+2024-03-01,73754Y100,Potbelly Corp.,Potbelly Corp.,True,10.42,missing,no US equity for CUSIP
+2024-03-01,42222N103,HSTM,"HealthStream, Inc.",True,27.03,ok,
+2024-03-01,74727A104,QCRH,"QCR Holdings, Inc.",True,58.39,ok,
+2024-03-01,07272M107,BCML,BayCom Corp.,True,23.59,ok,
+2024-03-01,45675Y104,III,"Information Services Group, Inc.",True,4.71,ok,
+2024-03-01,529043101,LXP Industrial Trust,LXP Industrial Trust,True,9.920000000000002,missing,no US equity for CUSIP
+2024-03-01,723561106,PBFS,"Pioneer Bancorp, Inc.",True,10.01,ok,
+2024-03-01,204149108,CTBI,"Community Trust Bancorp, Inc.",True,43.86,ok,
+2024-03-01,918284100,VSEC,VSE Corp.,True,64.61,ok,
+2024-03-01,26145B106,DFLI,Dragonfly Energy Holdings Corp.,True,0.5417999987714158,ok,
+2024-03-01,680033107,Old National Bancorp,Old National Bancorp,True,16.89,missing,no US equity for CUSIP
+2024-03-01,79546E104,SBH,"Sally Beauty Holdings, Inc.",True,13.28,ok,
+2024-03-01,60471A101,MIR,"Mirion Technologies, Inc.",True,10.25,ok,
+2024-03-01,319383204,BUSE,First Busey Corp.,True,24.82,ok,
+2024-03-01,91829F104,VOXX International Corp.,VOXX International Corp.,True,10.68,missing,no US equity for CUSIP
+2024-03-01,898349204,TRST,TrustCo Bank Corp.,True,31.05,ok,
+2024-03-01,90041L105,TPB,"Turning Point Brands, Inc.",True,26.32,ok,
+2024-03-01,172922106,CZNC,Citizens & Northern Corp.,True,22.43,ok,
+2024-03-01,22207T101,"Couchbase, Inc.","Couchbase, Inc.",True,22.52,missing,no US equity for CUSIP
+2024-03-01,75902K106,RM,Regional Management Corp.,True,25.08,ok,
+2024-03-01,87266M107,TRTX,"TPG RE Finance Trust, Inc.",True,6.5,ok,
+2024-03-01,773122106,RKLB,"Rocket Lab USA, Inc.",True,5.53,ok,
+2024-03-01,872381108,TELA,"Tela Bio, Inc.",True,6.62,ok,
+2024-03-01,31154R109,FPI,"Farmland Partners, Inc.",True,12.48,ok,
+2024-03-01,826917106,SIGA,"SIGA Technologies, Inc.",True,5.6,ok,
+2024-03-01,19249H103,CHRS,"Coherus Biosciences, Inc.",True,3.3299999999999996,ok,
+2024-03-01,156504300,CCS,"Century Communities, Inc.",True,91.14,ok,
+2024-03-01,029683109,"American Software, Inc.","American Software, Inc.",True,11.299999999999999,missing,no US equity for CUSIP
+2024-03-01,390607109,Great Lakes Dredge & Dock Corp.,Great Lakes Dredge & Dock Corp.,True,7.680000000000001,missing,no US equity for CUSIP
+2024-03-01,77936F103,"Rover Group, Inc.","Rover Group, Inc.",True,10.879999999999999,missing,no US equity for CUSIP
+2024-03-01,92686J106,VKTX,"Viking Therapeutics, Inc.",True,18.61,ok,
+2024-03-01,67080N101,NUVB,"Nuvation Bio, Inc.",True,1.51,ok,
+2024-03-01,011311107,ALG,"Alamo Group, Inc.",True,210.19,ok,
+2024-03-01,021369103,"Altair Engineering, Inc.","Altair Engineering, Inc.",True,84.15,missing,no US equity for CUSIP
+2024-03-01,91325V108,UNIT,"Uniti Group, Inc.",True,5.78,ok,
+2024-03-01,14070T102,"Capstar Financial Holdings, Inc.","Capstar Financial Holdings, Inc.",True,18.740000000000002,missing,no US equity for CUSIP
+2024-03-01,74065P101,PRLD,"Prelude Therapeutics, Inc.",True,4.27,ok,
+2024-03-01,53803X105,LOB,"Live Oak Bancshares, Inc.",True,45.5,ok,
+2024-03-01,624580106,MOV,"Movado Group, Inc.",True,30.15,ok,
+2024-03-01,21676P103,CPS,"Cooper-Standard Holdings, Inc.",True,19.54,ok,
+2024-03-01,384313508,GrafTech International Ltd.,GrafTech International Ltd.,True,2.19,missing,no US equity for CUSIP
+2024-03-01,501147102,KRYS,"Krystal Biotech, Inc.",True,124.06,ok,
+2024-03-01,45784A104,INNV,Innovage Holding Corp.,True,6.0,ok,
+2024-03-01,489170100,KMT,"Kennametal, Inc.",True,25.79,ok,
+2024-03-01,675232102,OII,"Oceaneering International, Inc.",True,21.28,ok,
+2024-03-01,92337R101,VERA,"Vera Therapeutics, Inc.",True,15.38,ok,
+2024-03-01,29977X105,EVCM,"EverCommerce, Inc.",True,11.03,ok,
+2024-03-01,82710M100,"Silk Road Medical, Inc.","Silk Road Medical, Inc.",True,12.27,missing,no US equity for CUSIP
+2024-03-01,11135E203,BNL,"Broadstone Net Lease, Inc.",True,17.220000000000002,ok,
+2024-03-01,57142B104,MQ,"Marqeta, Inc.",True,6.98,ok,
+2024-03-01,806882106,"Schnitzer Steel Industries, Inc.","Schnitzer Steel Industries, Inc.",True,30.16,missing,no US equity for CUSIP
+2024-03-01,374396406,GEVO,"Gevo, Inc.",True,1.16,ok,
+2024-03-01,35243J101,FBRT,"Franklin BSP Realty Trust, Inc.",True,13.510000000000002,ok,
+2024-03-01,83545G102,SAH,"Sonic Automotive, Inc.",True,56.21,ok,
+2024-03-01,918905209,VHI,"Valhi, Inc.",True,15.19,ok,
+2024-03-01,913259107,UTL,Unitil Corp.,True,52.57,ok,
+2024-03-01,42226A107,HQY,"HealthEquity, Inc.",True,66.3,ok,
+2024-03-01,232109108,"Cutera, Inc.","Cutera, Inc.",True,3.525,missing,no US equity for CUSIP
+2024-03-01,74758T303,QLYS,"Qualys, Inc.",True,196.28,ok,
+2024-03-01,88422P109,"Third Coast Bancshares, Inc.","Third Coast Bancshares, Inc.",True,19.87,missing,no US equity for CUSIP
+2024-03-01,91704F104,UE,Urban Edge Properties,True,18.3,ok,
+2024-03-01,86800U104,"Super Micro Computer, Inc.","Super Micro Computer, Inc.",True,284.26,missing,no US equity for CUSIP
+2024-03-01,20369C106,CHCT,"Community Healthcare Trust, Inc.",True,26.639999999999997,ok,
+2024-03-01,87266J104,"TPI Composites, Inc.","TPI Composites, Inc.",True,4.14,missing,no US equity for CUSIP
+2024-03-01,20563P101,CIX,"CompX International, Inc.",True,25.279999999999998,ok,
+2024-03-01,98956A105,ZETA,Zeta Global Holdings Corp.,True,8.82,ok,
+2024-03-01,268158201,Dynavax Technologies Corp.,Dynavax Technologies Corp.,True,13.98,missing,no US equity for CUSIP
+2024-03-01,14216R101,CARM,"Carisma Therapeutics, Inc.",True,2.93,ok,
+2024-03-01,00847G705,"Agenus, Inc.","Agenus, Inc.",True,0.827900000068747,missing,no US equity for CUSIP
+2024-03-01,093712107,BE,Bloom Energy Corp.,True,14.8,ok,
+2024-03-01,01625V104,ALHC,"Alignment Healthcare, Inc.",True,8.610000000000001,ok,
+2024-03-01,457030104,IMKTA,"Ingles Markets, Inc.",True,86.37,ok,
+2024-03-01,76010Y103,RENT,"Rent the Runway, Inc.",True,0.5275000038029349,ok,
+2024-03-01,00181T107,"A-Mark Precious Metals, Inc.","A-Mark Precious Metals, Inc.",True,30.25,missing,"identity mismatch A-Mark Precious Metals Inc vs Gold.com, Inc. 0.08"
+2024-03-01,577345101,MLP,"Maui Land & Pineapple Co., Inc.",True,15.89,ok,
+2024-03-01,163092109,CHGG,"Chegg, Inc.",True,11.36,ok,
+2024-03-01,46116X101,"Intra-Cellular Therapies, Inc.","Intra-Cellular Therapies, Inc.",True,71.62,missing,no US equity for CUSIP
+2024-03-01,03237H101,AMLX,"Amylyx Pharmaceuticals, Inc.",True,14.72,ok,
+2024-03-01,00164V103,"AMC Networks, Inc.","AMC Networks, Inc.",True,18.79,missing,identity mismatch AMC Networks Inc vs AMC Global Media Inc. 0.32
+2024-03-01,74965L101,RLJ,RLJ Lodging Trust,True,11.719999999999999,ok,
+2024-03-01,558256103,MSGE,Madison Square Garden Entertainment Corp.,True,31.79,ok,
+2024-03-01,83001A102,Six Flags Entertainment Corp.,Six Flags Entertainment Corp.,True,25.08,missing,no US equity for CUSIP
+2024-03-01,433323102,HIFS,Hingham Institution for Savings (The),True,194.4,ok,
+2024-03-01,29283F103,"EngageSmart, Inc.","EngageSmart, Inc.",True,22.900000000000002,missing,no US equity for CUSIP
+2024-03-01,191098102,COKE,"Coca-Cola Consolidated, Inc.",True,928.4000000000001,ok,
+2025-03-01,78646V107,SAFE,"Safehold, Inc.",True,18.48,ok,
+2025-03-01,92214X106,VREX,Varex Imaging Corp.,True,14.59,ok,
+2025-03-01,50216C108,LYTS,"LSI Industries, Inc.",True,19.42,ok,
+2025-03-01,517125100,LRMR,"Larimar Therapeutics, Inc.",True,3.87,ok,
+2025-03-01,444097109,"Hudson Pacific Properties, Inc.","Hudson Pacific Properties, Inc.",True,3.03,missing,no US equity for CUSIP
+2025-03-01,75321W103,PACK,Ranpak Holdings Corp.,True,6.88,ok,
+2025-03-01,637215104,NPK,"National Presto Industries, Inc.",True,98.42,ok,
+2025-03-01,825704109,SIBN,"SI-BONE, Inc.",True,14.02,ok,
+2025-03-01,56155L108,TUSK,"Mammoth Energy Services, Inc.",True,3.0,ok,
+2025-03-01,16934Q802,CIM,Chimera Investment Corp.,True,14.0,ok,
+2025-03-01,00175J107,"AMMO, Inc.","AMMO, Inc.",True,1.0999999999999999,missing,identity mismatch AMMO Inc vs Outdoor Holding Company 0.18
+2025-03-01,33830T103,FSBC,Five Star Bancorp,True,30.09,ok,
+2025-03-01,98422E103,XERS,"Xeris Biopharma Holdings, Inc.",True,3.3899999999999997,ok,
+2025-03-01,337655104,"FiscalNote Holdings, Inc.","FiscalNote Holdings, Inc.",True,1.07,missing,no US equity for CUSIP
+2025-03-01,73754Y100,Potbelly Corp.,Potbelly Corp.,True,9.42,missing,no US equity for CUSIP
+2025-03-01,42222N103,HSTM,"HealthStream, Inc.",True,31.8,ok,
+2025-03-01,74727A104,QCRH,"QCR Holdings, Inc.",True,80.64,ok,
+2025-03-01,07272M107,BCML,BayCom Corp.,True,26.84,ok,
+2025-03-01,45675Y104,III,"Information Services Group, Inc.",True,3.34,ok,
+2025-03-01,529043101,LXP Industrial Trust,LXP Industrial Trust,True,8.12,missing,no US equity for CUSIP
+2025-03-01,723561106,PBFS,"Pioneer Bancorp, Inc.",True,11.52,ok,
+2025-03-01,204149108,CTBI,"Community Trust Bancorp, Inc.",True,53.03,ok,
+2025-03-01,918284100,VSEC,VSE Corp.,True,95.1,ok,
+2025-03-01,680033107,Old National Bancorp,Old National Bancorp,True,21.705,missing,no US equity for CUSIP
+2025-03-01,79546E104,SBH,"Sally Beauty Holdings, Inc.",True,10.450000000000001,ok,
+2025-03-01,60471A101,MIR,"Mirion Technologies, Inc.",True,17.450000000000003,ok,
+2025-03-01,319383204,BUSE,First Busey Corp.,True,23.57,ok,
+2025-03-01,898349204,TRST,TrustCo Bank Corp.,True,33.31,ok,
+2025-03-01,531914109,LWAY,"Lifeway Foods, Inc.",True,24.799999999999997,ok,
+2025-03-01,90041L105,TPB,"Turning Point Brands, Inc.",True,60.099999999999994,ok,
+2025-03-01,87918A105,TDOC,"Teladoc Health, Inc.",True,9.09,ok,
+2025-03-01,172922106,CZNC,Citizens & Northern Corp.,True,18.599999999999998,ok,
+2025-03-01,22207T101,"Couchbase, Inc.","Couchbase, Inc.",True,15.59,missing,no US equity for CUSIP
+2025-03-01,75902K106,RM,Regional Management Corp.,True,33.98,ok,
+2025-03-01,87266M107,TRTX,"TPG RE Finance Trust, Inc.",True,8.5,ok,
+2025-03-01,773122106,RKLB,"Rocket Lab USA, Inc.",True,25.47,ok,
+2025-03-01,31154R109,FPI,"Farmland Partners, Inc.",True,11.76,ok,
+2025-03-01,826917106,SIGA,"SIGA Technologies, Inc.",True,6.010000000000001,ok,
+2025-03-01,19249H103,CHRS,"Coherus Biosciences, Inc.",True,1.3800000000000001,ok,
+2025-03-01,156504300,CCS,"Century Communities, Inc.",True,73.36,ok,
+2025-03-01,029683109,"Logility Supply Chain Solutions, Inc.","Logility Supply Chain Solutions, Inc.",True,11.08,missing,no US equity for CUSIP
+2025-03-01,77664L207,ROOT,"Root, Inc.",True,72.59,ok,
+2025-03-01,390607109,Great Lakes Dredge & Dock Corp.,Great Lakes Dredge & Dock Corp.,True,11.29,missing,no US equity for CUSIP
+2025-03-01,67080N101,NUVB,"Nuvation Bio, Inc.",True,2.66,ok,
+2025-03-01,05637B105,BLZE,"Backblaze, Inc.",True,6.0200000000000005,ok,
+2025-03-01,714157203,PESI,"Perma-Fix Environmental Services, Inc.",True,11.07,ok,
+2025-03-01,011311107,ALG,"Alamo Group, Inc.",True,185.91,ok,
+2025-03-01,021369103,"Altair Engineering, Inc.","Altair Engineering, Inc.",True,109.11,missing,no US equity for CUSIP
+2025-03-01,91325V108,UNIT,"Uniti Group, Inc.",True,5.5,ok,
+2025-03-01,74065P101,PRLD,"Prelude Therapeutics, Inc.",True,1.2750000000000001,ok,
+2025-03-01,53803X105,LOB,"Live Oak Bancshares, Inc.",True,39.550000000000004,ok,
+2025-03-01,624580106,MOV,"Movado Group, Inc.",True,19.68,ok,
+2025-03-01,21676P103,CPS,"Cooper-Standard Holdings, Inc.",True,13.559999999999999,ok,
+2025-03-01,384313508,GrafTech International Ltd.,GrafTech International Ltd.,True,1.73,missing,no US equity for CUSIP
+2025-03-01,501147102,KRYS,"Krystal Biotech, Inc.",True,156.66,ok,
+2025-03-01,45784A104,INNV,Innovage Holding Corp.,True,3.9299999999999997,ok,
+2025-03-01,489170100,KMT,"Kennametal, Inc.",True,24.02,ok,
+2025-03-01,675232102,OII,"Oceaneering International, Inc.",True,26.08,ok,
+2025-03-01,92337R101,VERA,"Vera Therapeutics, Inc.",True,42.29,ok,
+2025-03-01,29977X105,EVCM,"EverCommerce, Inc.",True,11.01,ok,
+2025-03-01,11135E203,BNL,"Broadstone Net Lease, Inc.",True,15.86,ok,
+2025-03-01,57142B104,MQ,"Marqeta, Inc.",True,3.7899999999999996,ok,
+2025-03-01,72919P202,PLUG,"Plug Power, Inc.",True,2.13,ok,
+2025-03-01,806882106,"Radius Recycling, Inc.","Radius Recycling, Inc.",True,15.219999999999999,missing,no US equity for CUSIP
+2025-03-01,35243J101,FBRT,"Franklin BSP Realty Trust, Inc.",True,12.54,ok,
+2025-03-01,83545G102,SAH,"Sonic Automotive, Inc.",True,63.35,ok,
+2025-03-01,09263B207,BKSY,"BlackSky Technology, Inc.",True,10.790000000000001,ok,
+2025-03-01,918905209,VHI,"Valhi, Inc.",True,23.39,ok,
+2025-03-01,913259107,UTL,Unitil Corp.,True,54.190000000000005,ok,
+2025-03-01,42226A107,HQY,"HealthEquity, Inc.",True,95.95,ok,
+2025-03-01,74758T303,QLYS,"Qualys, Inc.",True,140.22,ok,
+2025-03-01,88422P109,"Third Coast Bancshares, Inc.","Third Coast Bancshares, Inc.",True,33.95,missing,no US equity for CUSIP
+2025-03-01,91704F104,UE,Urban Edge Properties,True,21.5,ok,
+2025-03-01,20369C106,CHCT,"Community Healthcare Trust, Inc.",True,19.21,ok,
+2025-03-01,87266J104,"TPI Composites, Inc.","TPI Composites, Inc.",True,1.8900000000000001,missing,no US equity for CUSIP
+2025-03-01,20563P101,CIX,"CompX International, Inc.",True,26.150000000000002,ok,
+2025-03-01,53216B104,LFMD,"LifeMD, Inc.",True,4.95,ok,
+2025-03-01,98956A105,ZETA,Zeta Global Holdings Corp.,True,17.990000000000002,ok,
+2025-03-01,268158201,Dynavax Technologies Corp.,Dynavax Technologies Corp.,True,12.77,missing,no US equity for CUSIP
+2025-03-01,093712107,BE,Bloom Energy Corp.,True,22.21,ok,
+2025-03-01,01625V104,ALHC,"Alignment Healthcare, Inc.",True,11.25,ok,
+2025-03-01,457030104,IMKTA,"Ingles Markets, Inc.",True,64.44,ok,
+2025-03-01,00181T107,"A-Mark Precious Metals, Inc.","A-Mark Precious Metals, Inc.",True,27.4,missing,"identity mismatch A-Mark Precious Metals Inc vs Gold.com, Inc. 0.08"
+2025-03-01,577345101,MLP,"Maui Land & Pineapple Co., Inc.",True,21.979999999999997,ok,
+2025-03-01,00091E109,ABSI,Absci Corp.,True,2.62,ok,
+2025-03-01,163092109,CHGG,"Chegg, Inc.",True,1.6099999999999999,ok,
+2025-03-01,28623U101,"Elevation Oncology, Inc.","Elevation Oncology, Inc.",True,0.562599998696826,missing,no US equity for CUSIP
+2025-03-01,00164V103,"AMC Networks, Inc.","AMC Networks, Inc.",True,9.9,missing,identity mismatch AMC Networks Inc vs AMC Global Media Inc. 0.32
+2025-03-01,74965L101,RLJ,RLJ Lodging Trust,True,10.21,ok,
+2025-03-01,558256103,MSGE,Madison Square Garden Entertainment Corp.,True,35.599999999999994,ok,
+2025-03-01,433323102,HIFS,Hingham Institution for Savings (The),True,254.14000000000001,ok,
+2025-03-01,879080109,TRC,Tejon Ranch Co.,True,15.899999999999999,ok,
+2025-03-01,30052C107,EOLS,"Evolus, Inc.",True,11.040000000000001,ok,
+2025-03-01,05350V106,"Avanos Medical, Inc.","Avanos Medical, Inc.",True,15.919999999999998,missing,no US equity for CUSIP
+2025-03-01,44486Q103,HUMA,"Humacyte, Inc.",True,5.05,ok,
+2025-03-01,69329Y104,"PDL BioPharma, Inc.","PDL BioPharma, Inc.",True,1.0124019235636547e-05,missing,no US equity for CUSIP
+2025-03-01,396879108,GLSI,"Greenwich Lifesciences, Inc.",True,11.23,ok,
+2025-03-01,50060P106,KOP,"Koppers Holdings, Inc.",True,32.4,ok,
+2025-03-01,00218A105,ASPI,"ASP Isotopes, Inc.",True,4.53,ok,
+2025-03-01,75383L102,RAPP,"Rapport Therapeutics, Inc.",True,17.74,ok,

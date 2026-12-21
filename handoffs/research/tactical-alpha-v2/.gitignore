@@ -1,0 +1,11 @@
+/tw/
+/crypto/
+/us/
+/snap/
+/tw.zip
+/bench.csv
+/probe_sec*
+/nav_*.csv
+/trades_*.csv
+/events_*.csv
+/__pycache__/
