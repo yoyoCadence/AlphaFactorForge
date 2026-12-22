@@ -134,6 +134,12 @@ Binance 封存是「一個 entry 的 ZIP」。本 adapter 自己讀 local file h
 
 ## 6. 操作入口
 
+桌面版（PARITY-002，2026-12-22）：資料集區塊的「從 Binance 下載」，可選 BTCUSDT／ETHUSDT 與 15m／1h／4h／1d。
+它呼叫同一個 `ingest`，等同下列指令不加 `--cost-profile`；起訖日都包含在內。只有在桌面版自己持有工作區時可用，
+背景模式中請先切回。網路請求期間不佔用資料庫，取消後已取得的檔案會留給下一次使用。
+
+命令列：
+
 ```
 alpha-factor-forge-service fetch --instrument crypto:binance:BTCUSDT --interval 1h \
     --from 2025-01-01 --to 2026-01-01 [--no-rest] [--cost-profile <version>] [--json] [--data-dir <dir>]

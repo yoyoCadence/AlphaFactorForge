@@ -597,6 +597,7 @@ export function BacktestPanel(): React.ReactElement {
             onSelectDataset={selectDataset}
             onLoadSample={loadSample}
             onRefresh={() => refresh().catch((e) => setErr(String(e)))}
+            onDownloaded={refresh}
             onDelete={deleteDataset}
             onImport={importCandles}
             onImportError={setErr}

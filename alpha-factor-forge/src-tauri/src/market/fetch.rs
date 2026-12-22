@@ -9,8 +9,10 @@
 //! schedules retrievals, to ask the service to do it.
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use chrono::{NaiveDate, TimeZone, Utc};
+use rusqlite::Connection;
 
 use crate::db::ownership::HolderKind;
 use crate::db::DB_FILE_NAME;
@@ -18,7 +20,7 @@ use crate::error::{AppError, AppResult};
 use crate::research::artifacts::ArtifactStore;
 use crate::runtime;
 
-use super::http::UreqFetcher;
+use super::http::{HttpFetcher, UreqFetcher};
 use super::ingest::{self, IngestReport, IngestRequest};
 
 /// What the command line asks for. Dates are UTC days: `from` is inclusive
@@ -56,16 +58,38 @@ fn start_of_day_ms(date: NaiveDate) -> AppResult<i64> {
 
 /// Own the workspace at `data_dir`, retrieve the requested range, release.
 pub fn fetch(data_dir: &Path, options: &FetchOptions) -> AppResult<IngestReport> {
+    let as_of_ms = Utc::now().timestamp_millis();
+    plan(options, as_of_ms)?; // before the workspace is touched
+    let workspace = runtime::open_workspace(&data_dir.join(DB_FILE_NAME), HolderKind::Service)?;
+    retrieve(&workspace.db, data_dir, &UreqFetcher::for_binance(), options, as_of_ms)
+}
+
+/// The retrieval, for a caller that already owns the workspace.
+pub fn retrieve(
+    db: &Mutex<Connection>,
+    data_dir: &Path,
+    fetcher: &dyn HttpFetcher,
+    options: &FetchOptions,
+    as_of_ms: i64,
+) -> AppResult<IngestReport> {
+    let request = plan(options, as_of_ms)?;
+    {
+        let conn = db.lock().map_err(|_| AppError::Other("db lock poisoned".into()))?;
+        register_known_instrument(&conn, &options.instrument_id)?;
+    }
+    ingest::ingest(db, &ArtifactStore::in_data_dir(data_dir), fetcher, &request)
+}
+
+fn plan(options: &FetchOptions, as_of_ms: i64) -> AppResult<IngestRequest> {
     let from_ms = start_of_day_ms(options.from)?;
     let to_ms_exclusive = start_of_day_ms(options.to_exclusive)?;
     if to_ms_exclusive <= from_ms {
         return Err(AppError::Other("--to must be after --from".into()));
     }
-    let as_of_ms = Utc::now().timestamp_millis();
     if from_ms > as_of_ms {
         return Err(AppError::Other("--from is in the future".into()));
     }
-    let request = IngestRequest {
+    Ok(IngestRequest {
         instrument_id: options.instrument_id.clone(),
         interval: options.interval.clone(),
         from_ms,
@@ -74,20 +98,7 @@ pub fn fetch(data_dir: &Path, options: &FetchOptions) -> AppResult<IngestReport>
         as_of_ms,
         cost_profile_version: options.cost_profile_version.clone(),
         allow_rest: options.allow_rest,
-    };
-
-    let workspace = runtime::open_workspace(&data_dir.join(DB_FILE_NAME), HolderKind::Service)?;
-    let store = ArtifactStore::in_data_dir(data_dir);
-    let fetcher = UreqFetcher::for_binance();
-    let mut guard = workspace
-        .db
-        .lock()
-        .map_err(|_| AppError::Other("db lock poisoned".into()))?;
-    register_known_instrument(&guard, &options.instrument_id)?;
-    let report = ingest::ingest(&mut guard, &store, &fetcher, &request);
-    drop(guard);
-    drop(workspace);
-    report
+    })
 }
 
 /// Register an instrument this adapter can describe from the contract
@@ -98,7 +109,7 @@ pub fn fetch(data_dir: &Path, options: &FetchOptions) -> AppResult<IngestReport>
 /// spec-less draft would add a newer revision that *loses* it. An
 /// instrument the adapter does not know stays unregistered, and the ingest
 /// says so rather than inventing one.
-fn register_known_instrument(conn: &rusqlite::Connection, instrument_id: &str) -> AppResult<()> {
+fn register_known_instrument(conn: &Connection, instrument_id: &str) -> AppResult<()> {
     use super::registry;
     if registry::latest_instrument(conn, instrument_id)?.is_some() {
         return Ok(());

@@ -19,6 +19,8 @@
 //! Nothing here widens what a snapshot means: a gap still blocks, and an
 //! unconfirmed cost profile still leaves it degraded.
 
+use std::sync::{Mutex, MutexGuard};
+
 use chrono::{Datelike, NaiveDate, TimeZone, Utc};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -272,7 +274,7 @@ struct Accepted {
 
 /// Fetch, verify, parse, and record one archive unit.
 fn retrieve_archive_unit(
-    conn: &Connection,
+    db: &Mutex<Connection>,
     store: &ArtifactStore,
     fetcher: &dyn HttpFetcher,
     request: &IngestRequest,
@@ -296,7 +298,8 @@ fn retrieve_archive_unit(
 
     // Already retrieved and accepted by an earlier run? Then the bytes are
     // in the artifact store and the source does not get asked again.
-    if let Some((row, bytes)) = cached_bytes(conn, store, &request.instrument_id, &request.interval, &url)? {
+    let cached = cached_bytes(&*locked(db)?, store, &request.instrument_id, &request.interval, &url)?;
+    if let Some((row, bytes)) = cached {
         return match parse_archive_bytes(&bytes) {
             Ok(parsed) => Ok((
                 outcome(UnitStatus::Cached { bars: parsed.rows.len(), provenance_id: row.id }),
@@ -339,7 +342,7 @@ fn retrieve_archive_unit(
         // Preserve the publisher's original response, not just its parsed
         // digest. Every ZIP attempt below links to this exact observation.
         let checksum_id = record_observation(
-            conn, store, request, binance::SOURCE_ARCHIVE, checksum_scope,
+            db, store, request, binance::SOURCE_ARCHIVE, checksum_scope,
             &checksum_time, Some(checksum_time.clone()),
             parsed.as_ref().map(|_| ()), &digest_bytes, "text/plain",
         )?;
@@ -373,7 +376,7 @@ fn retrieve_archive_unit(
         // Store failures before retrying: a successful second attempt must
         // not erase the first response or the checksum it was tested against.
         let provenance_id = record_observation(
-            conn, store, request, binance::SOURCE_ARCHIVE, scope,
+            db, store, request, binance::SOURCE_ARCHIVE, scope,
             &archive_time, Some(archive_time.clone()),
             parsed.as_ref().map(|_| ()), &bytes, "application/zip",
         )?;
@@ -435,7 +438,7 @@ fn unit_period_end(unit: &Unit) -> String {
 /// One REST page. Unlike the archive there is no published checksum, so the
 /// evidence is the response itself: the exact request and the exact bytes.
 fn retrieve_rest_page(
-    conn: &Connection,
+    db: &Mutex<Connection>,
     store: &ArtifactStore,
     fetcher: &dyn HttpFetcher,
     request: &IngestRequest,
@@ -470,7 +473,7 @@ fn retrieve_rest_page(
             scope["sourceTimeUnit"] = json!(parsed.source_time_unit.as_str());
             scope["convertedToMilliseconds"] = json!(parsed.converted_to_milliseconds);
             let provenance_id = record_observation(
-                conn,
+                db,
                 store,
                 request,
                 binance::SOURCE_REST,
@@ -494,7 +497,7 @@ fn retrieve_rest_page(
         }
         Err(error) => {
             let provenance_id = record_observation(
-                conn,
+                db,
                 store,
                 request,
                 binance::SOURCE_REST,
@@ -519,7 +522,7 @@ fn retrieve_rest_page(
 
 #[allow(clippy::too_many_arguments)]
 fn record_observation(
-    conn: &Connection,
+    db: &Mutex<Connection>,
     store: &ArtifactStore,
     request: &IngestRequest,
     source: &str,
@@ -543,7 +546,7 @@ fn record_observation(
         revision_of: None,
         media_type: media_type.to_string(),
     };
-    Ok(provenance::record_raw(conn, store, &observation, bytes)?.0)
+    Ok(provenance::record_raw(&*locked(db)?, store, &observation, bytes)?.0)
 }
 
 /// An accepted record of the same URL from an earlier run, with its bytes.
@@ -647,9 +650,17 @@ fn merge_rows(accepted: &[Accepted]) -> Result<Vec<Kline>, (i64, Vec<i64>)> {
 
 // ----------------------------------------------------------------- entry
 
+/// The connection, for one step.
+fn locked(db: &Mutex<Connection>) -> AppResult<MutexGuard<'_, Connection>> {
+    db.lock().map_err(|_| AppError::Other("db lock poisoned".into()))
+}
+
 /// Retrieve `request`'s range for one instrument.
+///
+/// The connection is taken for each step and never held during a request: a
+/// long range takes minutes, and the app needs the connection meanwhile.
 pub fn ingest(
-    conn: &mut Connection,
+    db: &Mutex<Connection>,
     store: &ArtifactStore,
     fetcher: &dyn HttpFetcher,
     request: &IngestRequest,
@@ -660,7 +671,7 @@ pub fn ingest(
     if request.to_ms_exclusive <= request.from_ms {
         return Err(AppError::Other("the requested range ends before it starts".into()));
     }
-    let instrument = registry::latest_instrument(conn, &request.instrument_id)?.ok_or_else(|| {
+    let instrument = registry::latest_instrument(&*locked(db)?, &request.instrument_id)?.ok_or_else(|| {
         AppError::Other(format!(
             "instrument {} is not registered; register it before retrieving its data",
             request.instrument_id
@@ -679,7 +690,7 @@ pub fn ingest(
     for (year, month) in months_in_range(request.from_ms, request.to_ms_exclusive)? {
         let monthly = Unit::Monthly { year, month };
         let (outcome, rows) =
-            retrieve_archive_unit(conn, store, fetcher, request, &symbol, &monthly)?;
+            retrieve_archive_unit(db, store, fetcher, request, &symbol, &monthly)?;
         let published = !matches!(outcome.status, UnitStatus::NotPublished);
         units.push(outcome);
         if let Some(rows) = rows {
@@ -693,7 +704,7 @@ pub fn ingest(
         for date in days_of_month_in_range(year, month, request.from_ms, request.to_ms_exclusive) {
             let daily = Unit::Daily { date };
             let (outcome, rows) =
-                retrieve_archive_unit(conn, store, fetcher, request, &symbol, &daily)?;
+                retrieve_archive_unit(db, store, fetcher, request, &symbol, &daily)?;
             let published = !matches!(outcome.status, UnitStatus::NotPublished);
             units.push(outcome);
             if let Some(rows) = rows {
@@ -711,7 +722,7 @@ pub fn ingest(
                 let page_end =
                     (cursor + cadence * binance::REST_MAX_LIMIT as i64).min(closed_end);
                 let (outcome, rows) =
-                    retrieve_rest_page(conn, store, fetcher, request, &symbol, cursor, page_end)?;
+                    retrieve_rest_page(db, store, fetcher, request, &symbol, cursor, page_end)?;
                 let progressed = match &rows {
                     Some(rows) if !rows.rows.is_empty() => {
                         rows.rows.last().map(|last| last.open_time_ms + cadence).unwrap_or(page_end)
@@ -757,8 +768,9 @@ pub fn ingest(
                 "reason": "two retrievals describe the same bar differently; both are kept",
             }))
             .with_range(timestamp, timestamp, 1);
-            let id = provenance::record_quality_event(conn, &event)?;
-            let events = provenance::list_quality_events(conn, &request.instrument_id, &request.interval, 1)?
+            let conn = locked(db)?;
+            let id = provenance::record_quality_event(&conn, &event)?;
+            let events = provenance::list_quality_events(&conn, &request.instrument_id, &request.interval, 1)?
                 .into_iter()
                 .filter(|row| row.id == id)
                 .collect();
@@ -796,6 +808,8 @@ pub fn ingest(
     // only ever answers for the dataset's own bounds, so a retrieval that
     // stopped early would look complete without this.
     let observed: Vec<i64> = candles.iter().map(|candle| candle.timestamp).collect();
+    let mut conn = locked(db)?; // for everything that is left
+    let conn = &mut *conn;
     let range = audit_requested_range(conn, &instrument, request, &observed)?;
     report.range_coverage = serde_json::to_value(&range)?;
     let range_events = if range.blocking {
@@ -968,6 +982,19 @@ mod tests {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         let dir = std::env::temp_dir().join(format!("aff-ingest-test-{}-{n}", std::process::id()));
         (ArtifactStore::in_data_dir(&dir), TempDir(dir))
+    }
+
+    /// These tests read the connection between two runs.
+    fn ingest(
+        conn: &mut Connection,
+        store: &ArtifactStore,
+        fetcher: &dyn HttpFetcher,
+        request: &IngestRequest,
+    ) -> AppResult<IngestReport> {
+        let db = Mutex::new(std::mem::replace(conn, Connection::open_in_memory().unwrap()));
+        let report = super::ingest(&db, store, fetcher, request);
+        *conn = db.into_inner().unwrap();
+        report
     }
 
     fn workspace() -> Connection {

@@ -137,6 +137,10 @@ pub fn get_host_status(state: State<'_, AppState>) -> Result<HostStatus, Command
 /// blocking closure reaches the managed state through its own app handle.
 #[tauri::command]
 pub async fn enter_background_mode(app: AppHandle, state: State<'_, AppState>) -> Result<HostStatus, CommandError> {
+    // The hand-over would wait for it, for a minute, and then give up.
+    if state.downloads.progress().is_some() {
+        return Err(CommandError::busy("candles are being downloaded; wait for that or cancel it first"));
+    }
     let switched = tauri::async_runtime::spawn_blocking({
         let app = app.clone();
         move || {
