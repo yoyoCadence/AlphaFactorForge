@@ -101,6 +101,27 @@ jobs:
       - name: Run backend tests
         run: cargo test --locked
 
+  # SEC-RUST-001 — the Rust crates are part of what users run, so a known
+  # vulnerability in one fails this job. Exceptions and their reasons are in
+  # src-tauri/.cargo/audit.toml; what to do is in docs/security-audit-cargo.md.
+  cargo-audit:
+    name: cargo-audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alpha-factor-forge/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit the Rust dependencies
+        run: cargo audit
+
   # AGENT-API-1 — agents build and run the headless service in their own clean
   # Linux containers, which have no WebView/GTK packages. Without the default
   # `desktop` feature the package must build there and the real service binary
