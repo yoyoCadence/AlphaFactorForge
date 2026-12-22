@@ -92,7 +92,7 @@ fn an_agent_runs_the_whole_flow_through_mcp_tools() {
     let dataset_id = imported["result"]["datasetId"].as_i64().unwrap();
 
     // M5: a number token survives JSON-RPC exactly (AGENT-API-4's case).
-    const LITERAL: &str = "0.0036944444444444438";
+    const LITERAL: &str = "0.00369444444444000169";
     let mut strategy = params_strategy();
     strategy["feePct"] = json!("__FEE__");
     let strategy_text = strategy.to_string().replace("\"__FEE__\"", LITERAL);

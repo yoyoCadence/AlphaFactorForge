@@ -73,4 +73,12 @@ PR.
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-21: the design merged as [#282](https://github.com/yoyoCadence/AlphaFactorForge/pull/282)
+  (head `f0929b3`, merge `2b862ad`, workflow 50791097515, seven exact-head jobs all
+  successful, no Codex findings).
+- 2026-12-22: the maintainer accepted D1 (guard C), D2 (agent saves refuse too) and D3
+  (close the parent after 002b-1; option B becomes a separate task).
+- 2026-12-22: 002b-1 implemented; see
+  [its handoff](2026-12-22-numeric-json-002b1-guard-v1.md). It corrects this handoff in two
+  places: a failed multi-candidate start did leave orphan `strategy_def` rows, and ordinary
+  fractional sweeps fail too, not only 17-digit decimals (design §9).

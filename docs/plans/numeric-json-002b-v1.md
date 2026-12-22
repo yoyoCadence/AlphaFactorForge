@@ -2,6 +2,7 @@
 
 > 撰寫日期：2026-12-21。基準：`main` @ `8f9cf3b`（serde_json 鎖在 1.0.150，未啟用 `float_roundtrip`）。
 > 性質：設計（AGENTS.md §1 Mode A），不含程式。§8 的決定由維護者做出之後，實作才依本文件進行。
+> 決定：2026-12-22 維護者接受 D1–D3 的建議。002b-1 的實作結果與對本文件的更正見 §9。
 > 來源：[NUMERIC-JSON-001 稽核](../numeric-json-identity-audit-v1.md)、[手動策略數值政策 v1](../manual-strategy-numeric-policy-v1.md)（NUMERIC-JSON-002a，#166）。
 
 ---
@@ -102,3 +103,22 @@ run 會以比 TS 意圖差一個 ULP 的值執行，數值影響可以忽略，�
 | D1 | 修正方式 | C 守門／B 有版本的正確捨入契約／兩者都做 | **先做 C**，B 等有實際需要再做 |
 | D2 | agent `strategy.save` 是否也拒絕無法評估的數值 | 拒絕／只在 `evaluation.run` 拒絕 | **拒絕**：讓失敗提早出現，在 agent 能修正的地方 |
 | D3 | NUMERIC-JSON-002 母任務 | 002b-1 合併後關閉（idempotency、dataset、artifact 依 F8–F10 判定不需改）／保持開啟直到 B | **關閉**，B 另開新任務 |
+
+## 9. 實作紀錄與更正（002b-1，2026-12-22）
+
+維護者於 2026-12-22 接受 D1（C 守門）、D2（agent 存檔也拒絕）、D3（合併後關閉母任務，B 另開）。
+
+實作時在真正的 runner 上重測，發現三件事需要更正或補充：
+
+| # | 內容 | 對設計的影響 |
+| --- | --- | --- |
+| F11 | **一般的小數 sweep 今天就會失敗。** axis 的值是 `min + i × step`，會算出 `1.9000000000000001` 這類值。`slPct 0.5..2 step 0.1` 與 `slPct 1..2 step 0.05` 在 main 上都以 "strategy identity mismatch" 無法 start。臨時 probe（1～3 位小數的 min 與 step，每個 axis 20 個值，共 59,400 個 axis）：10.1% 的值會漂移，**84% 的 axis 至少有一個值會漂移**。 | §3 低估了影響範圍：不只是 17 位長小數。C 讓這種 sweep 得到清楚的錯誤，但**仍不能執行**，而且「最多 15 位有效數字」對算出來的值沒有用，所以錯誤訊息改為要求調整 axis 的 `min` 或 `step`。真正的修復另開 NUMERIC-SWEEP-001。 |
+| F12 | **失敗的 start 會留下孤兒策略。** 候選逐一寫入、各自 commit；第 n 個失敗時，前面的已經留在 `strategy_def`（上述兩個 sweep 分別留下 11 與 5 列）。 | F3 的「五張表都沒有寫入」只對單一候選成立。守門在任何寫入之前，所以同時修好這一點。 |
+| F13 | **F7 已重現。** 只出現在設定的 axis `max` 漂移時，start 成功，但暫停後 resume 以 "input fingerprint changed before resume" 失敗，run 從此卡住。 | F7 從推論變成事實；檢查二有必要。 |
+
+與 §4.1 的差異：
+
+- **先檢查整份設定，再檢查候選。** 設定的路徑（例如 `discoveryConfig.bases[0].strategy.feePct`）就是使用者寫的欄位；設定通過之後，候選只可能因 axis 算出的值而不同。
+- **agent `strategy.validate` 也做同樣的檢查**（params 與 DSL）。否則 validate 會說可以，save 或 start 卻拒絕。
+
+F1 的補充：15 位以內的十進位數，在一般量級（小於約 9e14）全部通過；更大的值會寫成 `….0`，仍可能被讀錯。

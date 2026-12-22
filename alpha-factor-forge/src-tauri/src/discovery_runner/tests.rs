@@ -21,6 +21,7 @@ mod agent_search_cost;
 mod agent_research;
 mod agent_mcp;
 mod host;
+mod numeric_admission_controls;
 mod ownership;
 mod projection_controls;
 
