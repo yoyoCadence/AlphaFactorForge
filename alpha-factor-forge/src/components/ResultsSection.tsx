@@ -25,7 +25,9 @@ import { useRemembered } from './RememberedState';
 import { fmtPct } from '../services/resultsExplorer';
 import { MonthlyReturns, RunTrades } from './RunDetails';
 import { monthlyGrid } from '../services/monthlyGrid';
-import { TradeStress } from './TradeStress';
+import { RiskFlags } from './RiskFlags';
+import { TradeStress, useTradeStress } from './TradeStress';
+import { assessOverfitRisk, type SweepEvidence } from '../services/overfitRisk';
 import { EquityChart } from '../charts/EquityChart';
 import { buildEquityCurve } from '../charts/equityCurve';
 import { AnnualizationNote } from './AnnualizationNote';
@@ -40,6 +42,8 @@ export interface ResultsSectionProps {
   /** True when a run HAS completed but its inputs have since changed — the
    *  metrics disappeared on purpose and the user needs to be told why. */
   stale: boolean;
+  /** The last finished sweep, which may belong to other inputs. */
+  sweep: SweepEvidence | null;
   /** Current strategy name (used to label the exported JSON report). A display
    *  label only: it changes neither the result nor the durable strategy
    *  identity, so renaming after a run must not force a re-run. */
@@ -50,12 +54,13 @@ export interface ResultsSectionProps {
   /** The panel's setErr / setMsg (stable). */
   onError: (message: string | null) => void;
   onMessage: (message: string | null) => void;
-  help: { metrics: string; save: string; equity: string; monthly: string };
+  help: { metrics: string; save: string; equity: string; monthly: string; risk: string };
 }
 
 export function ResultsSection({
   artifact,
   stale,
+  sweep,
   stratName,
   saving,
   saveAsNewVersion = false,
@@ -104,6 +109,7 @@ export function ResultsSection({
     const returns = artifact?.result.metrics.monthlyReturns ?? {};
     return Object.keys(returns).length > 1 ? monthlyGrid(returns) : [];
   }, [artifact]);
+  const stress = useTradeStress(artifact?.result ?? null, artifact?.baseline.startEquity ?? 0);
   const metricsWindowSnapshotRef = useRef(metricsWindowSnapshot);
   metricsWindowSnapshotRef.current = metricsWindowSnapshot;
 
@@ -217,6 +223,7 @@ export function ResultsSection({
                 <EquityChart curve={equityCurve} splitIndex={artifact.context.range.holdout?.splitIndex ?? null} />
               </div>
             )}
+            <RiskFlags flags={assessOverfitRisk(artifact, sweep, stress)} help={help.risk} />
             {metricsWindowSnapshot && equityCurve && (
               <KpiTiles data={metricsWindowSnapshot} buyHoldReturn={fmtPct(equityCurve.buyHold[equityCurve.buyHold.length - 1])} />
             )}
@@ -238,8 +245,8 @@ export function ResultsSection({
               </div>
             )}
             <TradeStress
-              result={artifact.result}
-              startEquity={artifact.baseline.startEquity}
+              outcome={stress}
+              actual={artifact.result.metrics}
               open={stressOpen}
               onOpenChange={setStressOpen}
             />

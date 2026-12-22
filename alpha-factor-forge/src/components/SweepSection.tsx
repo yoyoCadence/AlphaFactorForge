@@ -19,6 +19,7 @@ import {
   countSweepCombos,
   SWEEP_PARAM_KEYS,
   SWEEP_METRIC_IDS,
+  SWEEP_METRIC_LABEL,
   SWEEP_MAX_COMBOS,
   type SweepAxisConfig,
   type SweepBest,
@@ -47,14 +48,11 @@ import { useTheme } from '../theme/ThemeProvider';
 import { divergingHeat, heatColor, heatTextColor } from '../charts/chartPaint';
 import { gridMove, type GridCell } from '../services/gridKeys';
 import { shadedValue, strongestFromNeutral, sweepNeutral } from '../services/sweepHeat';
-import { DEFAULT_MIN_TRADES, neighbourhoodFloor, stabilityView, type NeighbourhoodGap } from '../services/sweepStability';
+import { GAP_LABEL, neighbourhoodFloor, stabilityView } from '../services/sweepStability';
 
 const SWEEP_PARAM_LABEL: Record<SweepParamKey, string> = {
   fastMA: '快線MA', slowMA: '慢線MA', emaPeriod: 'EMA週期', rsiPeriod: 'RSI週期',
   rsiBuy: 'RSI買', rsiSell: 'RSI賣', macdFast: 'MACD快', macdSlow: 'MACD慢', bbPeriod: '布林週期',
-};
-const SWEEP_METRIC_LABEL: Record<SweepMetricId, string> = {
-  net: '淨報酬', sharpe: '夏普', pf: '獲利因子', winRate: '勝率', calmar: '卡瑪', dd: '最小回撤',
 };
 
 /** Sweep metrics stored as ratios/percent (net/winRate/dd) render as %. */
@@ -64,13 +62,6 @@ function fmtSweepMetric(metric: SweepMetricId, v: number | null): string {
     ? `${(v * 100).toFixed(1)}%`
     : v.toFixed(2);
 }
-
-/** What to say when the neighbours of a combination cannot be judged. */
-const GAP_LABEL: Record<NeighbourhoodGap, string> = {
-  edge: '在掃描範圍的邊緣，外側沒有測過',
-  failed: '有鄰格無法回測',
-  trades: '有鄰格的交易太少',
-};
 
 /** 「快線MA=12 · 慢線MA=30」. */
 function comboLabel(r: SweepResult, { x, y }: { x: number; y: number | null }): string {
@@ -320,6 +311,12 @@ export interface SweepSectionProps {
   onApplyCombo: (patch: Partial<Record<SweepParamKey, number>>, keys: SweepParamKey[], message: string) => void;
   /** Clear the panel's applied-key highlight (on sweep clear / rerun). */
   onClearApplied: () => void;
+  /** The last finished sweep and the trades each of its cells needs. The panel
+   *  owns both, because the risk flags of a backtest read them too. */
+  completedSweep: CompletedSweep | null;
+  onCompletedSweep: (sweep: CompletedSweep | null) => void;
+  minTrades: number;
+  onMinTrades: (minTrades: number) => void;
   /** A sweep finished; how many combinations it tested. */
   onSwept: (combos: number) => void;
   /** Bump to clear the shown sweep result + applied cell (e.g. a strategy was
@@ -333,6 +330,10 @@ export function SweepSection({
   ensureCandles,
   onApplyCombo,
   onClearApplied,
+  completedSweep,
+  onCompletedSweep: setCompletedSweep,
+  minTrades,
+  onMinTrades: setMinTrades,
   onSwept,
   resetSignal,
   help,
@@ -344,12 +345,8 @@ export function SweepSection({
   const [sweepY, setSweepY] = useState<SweepAxisConfig>({ key: 'slowMA', min: 20, max: 40, step: 2 });
   const [sweepUse2d, setSweepUse2d] = useState(false);
   const [sweepMetric, setSweepMetric] = useState<SweepMetricId>('net');
-  // BUG-SWEEP-CONTEXT-001 — a finished sweep is kept as an immutable artifact
-  // bound to the inputs it optimised over, never as a bare grid.
-  const [completedSweep, setCompletedSweep] = useState<CompletedSweep | null>(null);
   const [sweepErr, setSweepErr] = useState<string | null>(null);
   const [appliedCell, setAppliedCell] = useState<{ x: number; y: number | null } | null>(null);
-  const [minTrades, setMinTrades] = useState(DEFAULT_MIN_TRADES);
   const [showFloors, setShowFloors] = useState(false);
 
   // One monotonically increasing token plus an owner ref, the same shape the
