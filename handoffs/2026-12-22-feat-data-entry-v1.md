@@ -4,7 +4,8 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `0e73b23` (#296)
-Status: implemented and verified locally; delivery pending. Deleting a dataset is not part of it.
+Status: implemented and verified locally; delivery pending. Deleting a dataset is S2, in
+`2026-12-22-feat-data-entry-s2-delete-v1.md`.
 
 ## Why
 
@@ -55,11 +56,6 @@ gave wrong CAGR, Sharpe, Sortino and Calmar without a message.
 - A 525,600-row, 37 MB CSV was read and checked in about 1.4 s in Node.
 - The form was looked at in all ten skins.
 - Not run in the packaged desktop app beyond the CI `native-smoke` job, which pastes JSON.
-
-## Not done
-
-- Deleting a dataset. Saved backtests and discovery jobs go with it (`ON DELETE CASCADE`), while
-  validation records, research attempts and market snapshots block it. Next slice.
 
 ## Resolution (added when acted on)
 

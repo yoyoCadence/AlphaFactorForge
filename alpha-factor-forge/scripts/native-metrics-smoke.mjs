@@ -94,7 +94,15 @@ export async function verifyMetricsWindows(page, context, artifactDirectory, err
   await expect.poll(() => metricRows(child)).toEqual(fullYearRows);
   await child.screenshot({ path: path.join(artifactDirectory, 'native-metrics-full-year.png') });
   await expect(page.getByTestId('status-error')).toHaveCount(0);
+
+  // The real delete command: nothing was saved for this dataset, so it goes
+  // and the earlier one is selected again.
+  await page.getByTestId('delete-dataset').click();
+  await page.getByTestId('delete-dataset-confirm').click();
+  await expect(page.getByTestId('status-message')).toHaveText(/已刪除「NATIVE-METRICS · 1d · 365 根」/);
+  await expect(page.getByLabel('資料集', { exact: true }).locator('option')).toHaveText(['NATIVE-METRICS · 1d · 600 根']);
   return {
+    datasetDeleted: true,
     status: 'passed', childUrl: child.url(), holdoutRows, holdoutNote, fullYearRows,
     nonFiniteColumns: 3, invalidationCleared: true, updated: true,
     listenerReloaded: true, existingWindowReused: true, osCloseReopen: 'not exercised',

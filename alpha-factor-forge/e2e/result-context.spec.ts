@@ -132,8 +132,8 @@ test('a failed dataset load cannot reuse the previous candles/result', async ({ 
   test.setTimeout(60_000);
   // Each mock page starts with dataset ids at 1. The sample is #1 and the
   // imported dataset is #2, whose candle read deterministically rejects after
-  // a short delay so both the loading and failed states are observable.
-  await page.goto('/?mock=1&candleDelay=250&candleFailId=2', { waitUntil: 'domcontentloaded' });
+  // a delay long enough to observe the loading state on a busy machine too.
+  await page.goto('/?mock=1&candleDelay=1500&candleFailId=2', { waitUntil: 'domcontentloaded' });
 
   const run = page.getByTestId('run-backtest');
   await page.getByTestId('load-sample').click();

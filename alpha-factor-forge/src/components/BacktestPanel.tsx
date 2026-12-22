@@ -25,6 +25,7 @@ import {
 } from '../services/runArtifact';
 import { toCoreCandles } from '../services/candleAdapter';
 import { firstMarketDataIssue } from '../core/market-data/quality';
+import { datasetName, describeDatasetUses } from '../services/datasetText';
 import { makeSampleCandles } from '../services/sampleData';
 import { buildStrategyDef } from '../services/strategyRecord';
 import { strategyFromPrepared } from '../services/strategyLibrary';
@@ -47,7 +48,7 @@ import type { Candle as CoreCandle } from '../core/backtest';
 // Slice 5c — short explanations shown by the "?" HelpTip markers. Kept as one
 // map so the copy is easy to review/edit without hunting through the JSX.
 const HELP: Record<string, string> = {
-  dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。回測與掃描都以此資料為輸入。',
+  dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。有回測摘要、驗證紀錄或探索依賴的資料集不能刪除。回測與掃描都以此資料為輸入。',
   strategy: '定義進出場邏輯。參數＝挑現成訊號；積木＝用運算元組規則；程式碼＝手動撰寫安全運算式（AI 不會使用此模式）。',
   exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價（當根收盤或次根開盤）。',
   holdout: '把最後 N% 的 K 線留作樣本外（out-of-sample）。回測會同時列出全期／樣本內／樣本外，用來檢查是否過度擬合。',
@@ -197,6 +198,7 @@ export function BacktestPanel(): React.ReactElement {
     const ds = await db.getDatasets();
     setDatasets(ds);
     setSelId((prev) => prev ?? ds[0]?.id ?? null);
+    return ds;
   }, []);
 
   const refreshStrategies = useCallback(async () => {
@@ -349,6 +351,28 @@ export function BacktestPanel(): React.ReactElement {
     } catch (e) {
       setErr(String(e));
       return false;
+    } finally {
+      setBusyData(false);
+    }
+  }
+
+  async function deleteDataset(dataset: Dataset) {
+    if (dataset.id == null) return;
+    const name = datasetName(dataset);
+    setBusyData(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const uses = await db.deleteDataset(dataset.id);
+      if (uses.length > 0) {
+        setErr(`沒有刪除「${name}」，因為還有資料依賴它：${describeDatasetUses(uses)}`);
+        return;
+      }
+      const rest = await refresh();
+      selectDataset(rest[0]?.id ?? null);
+      setMsg(`已刪除「${name}」`);
+    } catch (e) {
+      setErr(String(e));
     } finally {
       setBusyData(false);
     }
@@ -530,6 +554,7 @@ export function BacktestPanel(): React.ReactElement {
             onSelectDataset={selectDataset}
             onLoadSample={loadSample}
             onRefresh={() => refresh().catch((e) => setErr(String(e)))}
+            onDelete={deleteDataset}
             onImport={importCandles}
             onImportError={setErr}
           />
