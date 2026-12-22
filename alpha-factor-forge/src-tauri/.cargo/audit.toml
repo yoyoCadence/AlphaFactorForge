@@ -1,8 +1,4 @@
 # Read by `cargo audit` in src-tauri. Every entry needs a reason and a board item
 # (docs/security-audit-cargo.md).
 [advisories]
-ignore = [
-    # The bundled SQLite can leak process memory when it opens a crafted database
-    # and -wal file. The fix needs a major rusqlite upgrade: SEC-RUST-SQLITE-001.
-    "RUSTSEC-2026-0459",
-]
+ignore = []
