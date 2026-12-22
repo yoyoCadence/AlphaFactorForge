@@ -50,6 +50,7 @@ use crate::db::{
     self,
     ownership::{HolderKind, HEARTBEAT_PERIOD},
 };
+use crate::discovery_runner::numeric_admission::{first_unstorable_number, STORABLE_NUMBER_ADVICE};
 use crate::discovery_runner::{DiscoveryEvent, DiscoveryEventSink};
 use crate::identity::manual_definition::{MANUAL_DEFINITION_VERSION, ROUNDED_NUMERIC_POLICY};
 
@@ -1733,6 +1734,7 @@ fn validate_strategy(strategy: &Value, raw: &str) -> Value {
                     object.remove("numericPolicy");
                 }
                 validate_params_strategy(&definition).and_then(|()| {
+                    refuse_unstorable_strategy_number(&definition)?;
                     strategy_hash(&text)
                         .map(Some)
                         .map_err(|error| ConfigError(error.message))
@@ -1740,7 +1742,9 @@ fn validate_strategy(strategy: &Value, raw: &str) -> Value {
             }
             Err(error) => Err(ConfigError(error.message)),
         },
-        Some("dsl") => validate_dsl_strategy(strategy).map(|()| None),
+        Some("dsl") => validate_dsl_strategy(strategy)
+            .and_then(|()| refuse_unstorable_strategy_number(strategy))
+            .map(|()| None),
         Some(other) => Err(ConfigError(format!(
             "strategy.mode {other} is not available to agents (B6: params or dsl only)"
         ))),
@@ -1751,6 +1755,18 @@ fn validate_strategy(strategy: &Value, raw: &str) -> Value {
         Err(error) => {
             json!({ "valid": false, "mode": mode, "errors": [error.0], "strategyHash": null })
         }
+    }
+}
+
+/// NUMERIC-JSON-002b-1 (D2): the runner stores and re-reads a strategy with
+/// serde_json's default float parse, so a number that round trip changes could
+/// be saved here but never evaluated. Same check as a new run's own guard.
+fn refuse_unstorable_strategy_number(strategy: &Value) -> Result<(), ConfigError> {
+    match first_unstorable_number(strategy).map_err(|error| ConfigError(error.to_string()))? {
+        Some(number) => Err(ConfigError(format!(
+            "strategy.{number}: {STORABLE_NUMBER_ADVICE}"
+        ))),
+        None => Ok(()),
     }
 }
 
@@ -2833,7 +2849,7 @@ pub fn render_markdown() -> String {
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
-    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001).\n");
+    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).\n");
     out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");

@@ -11,6 +11,7 @@
 //! `runtime::boundary_tests` asserts no `tauri` symbol re-enters here.
 
 pub(crate) mod execution;
+pub(crate) mod numeric_admission;
 /// RUNNER-UI-001a: asserts the emitted `discovery-event-v1` JSON against the
 /// authored fixture the TypeScript client parses. Test-only; no runtime effect.
 #[cfg(test)]
@@ -659,6 +660,7 @@ impl DiscoveryRunner {
         );
         refuse_legacy_negation(&config)?;
         let plan = enumerate_candidates(&config).map_err(|error| other(error.to_string()))?;
+        numeric_admission::refuse_unstorable_numbers(&raw_config, &plan.candidates)?;
         let raw_config_json = serde_json::to_string(&raw_config)?;
 
         let (run_id, prepared) = {

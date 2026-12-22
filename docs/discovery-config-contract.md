@@ -196,6 +196,15 @@ An axis is `{ key, min, max, step }`:
   differently once a float step is involved, and both languages must produce
   bit-identical values. The parity fixture locks a case whose third value is
   `0.30000000000000004`, not `0.3`.
+- **Storage admission (NUMERIC-JSON-002b).** The runner writes the config and
+  every candidate with `serde_json::to_string` and later reads them back with
+  serde_json's default parser, which is not always correctly rounded. A new run
+  is refused, before anything is written, when any number of the config or of a
+  candidate would come back as a different binary64. The error names the field
+  and value. Write numbers with at most 15 significant digits. An axis can also
+  compute such a value: `0.5 + 14 * 0.1` is `1.9000000000000001`, which is read
+  back as another number; then change that axis's `min` or `step`. This applies
+  to new starts only: resume never applies it.
 - At most 64 values per axis (matching the recorded parameter-sweep v1
   convention). Above that, or if any generated value leaves its key's domain,
   the config is rejected.
