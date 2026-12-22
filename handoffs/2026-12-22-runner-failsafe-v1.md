@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `ab5a18f`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #319
 
 ## Why
 
@@ -43,4 +43,5 @@ entries that repeated the mistake are corrected.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#319](https://github.com/yoyoCadence/AlphaFactorForge/pull/319): head `4f267d22898762601bffa5aaa199f6fc9257440e`, merge `0a23a910165e58824a436793b2f0fc4103434bf9`, workflow 51179441019.
+All jobs passed on that head; the Codex review had no findings.
