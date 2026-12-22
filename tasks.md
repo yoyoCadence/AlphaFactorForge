@@ -701,7 +701,7 @@ Engineering:
 - [x] **TEST-NO-LOOKAHEAD-001** — property test: signals computed from the first k bars equal the first k signals computed from all bars.
   - 2026-12-22: implemented in TypeScript (73 tests) and Rust (4 tests) for every indicator, params signal and DSL operator, plus blocks and code mode in TypeScript. No look-ahead was found. All 28 mutants that read a later bar are caught. Order timing is outside this test: the engine still fills at the signal bar's own close by default (EXECUTION-TIMING-DECISION-001). [Handoff](handoffs/2026-12-22-test-no-lookahead-v1.md). Delivered by [#289](https://github.com/yoyoCadence/AlphaFactorForge/pull/289) (head `b15e7a3`, merge `51503eb`, workflow 50957068655, seven exact-head jobs all successful).
 - [x] **AGENT-IMPORT-INTERVAL-001** — `dataset.import` accepts any interval label, so an agent can file daily bars under `1h` and get wrong annualised metrics without a warning.
-  - 2026-12-22: an unsupported interval, or one that is not the most common distance between the bars, is refused before any write. [Handoff](handoffs/2026-12-22-agent-import-interval-v1.md). Delivery pending.
+  - 2026-12-22: an unsupported interval, or one that is not the most common distance between the bars, is refused before any write. [Handoff](handoffs/2026-12-22-agent-import-interval-v1.md). Delivered by [#300](https://github.com/yoyoCadence/AlphaFactorForge/pull/300) (head `df4ad14`/merge `4c3754e`, workflow 51051267578, seven exact-head jobs all successful; the Codex review had no findings).
 - [ ] **DB-CANDLE-INDEX-001 (low)** — `candles` has both `UNIQUE(dataset_id, timestamp)` and an index on the same columns; drop the duplicate in a new migration.
 - [ ] **SEC-NPM-DEV-001** — full `npm audit` reports one high advisory (`source-map-js` 1.2.1 through `vite → postcss`, GHSA-68fv-2mgg-jv7q); the production audit is 0. Triage by hand per `docs/security-audit-npm.md`; this is the case SEC-NPM-AUDIT-SCHEDULE-001 describes.
 - [ ] **DOC-TASKS-ARCHIVE-001 (decision)** — this file is about 367 KB with 88 snapshot bullets; move Done and historical snapshot entries to `docs/history/` and require review follow-ups to enter Backlog in the same PR.
@@ -831,8 +831,11 @@ The detailed evidence, shortest reproductions, contract cautions, and per-task a
 - **DOC-STATE-002 (P2)** — completed locally 2026-10-05; root/local READMEs, module map and verification guide reconciled without contract/product edits. See Done and [handoff](handoffs/2026-10-05-current-doc-state-v1.md).
 - [ ] **TOOLCHAIN-001 (P3)** — pin the supported Rust toolchain in repository/CI and either prove the declared MSRV in a lane or update the claim; keep the native Tauri dependency floor explicit.
 - [ ] **CI-RUSTFMT-001 (P3)** — format the existing `db_commands.rs` drift and add repo-wide `cargo fmt --all -- --check` to CI without mixing unrelated Rust cleanup.
+  - 2026-12-22, measured: the drift is in 64 files, not one. Some are pinned by hash in `fixtures/research/*.json`, and open PRs change others. Do it when no Rust PR is open, and decide first what happens to the pinned files.
 - [ ] **DB-MIGRATION-DIAGNOSTIC-001 (P3)** — replace migration existence-query `unwrap_or(false)` with `OptionalExtension`-style not-found handling while propagating real SQLite errors; add the diagnostic regression without changing append-only migration semantics.
-- [ ] **SEC-RUST-001 (P3)** — add a pinned Rust advisory scan to CI or document the chosen equivalent; the 2026-07-31 audit could not run `cargo audit` because it was not installed.
+- [x] **SEC-RUST-001 (P3)** — add a pinned Rust advisory scan to CI or document the chosen equivalent; the 2026-07-31 audit could not run `cargo audit` because it was not installed.
+  - 2026-12-22: the first scan found 14 vulnerabilities in crates that ship with the app. 13 are fixed by compatible updates; the scan now runs on every PR. [Audit](docs/security-audit-cargo.md). Delivery pending.
+- [ ] **SEC-RUST-SQLITE-001 (P2)** — upgrade the bundled SQLite to 3.54.0 or later (RUSTSEC-2026-0459) with a major `rusqlite` upgrade from 0.31. It changes the engine under every stored result: compare the stored values and the migrations before and after, then remove the entry in `src-tauri/.cargo/audit.toml`.
 
 #### Accepted contracts requiring an explicit decision before code changes
 
