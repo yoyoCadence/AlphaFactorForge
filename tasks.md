@@ -659,7 +659,7 @@ Correctness and contracts:
 - [ ] **METRIC-ANNUALIZATION-001** — annualization uses bar count and interval, not elapsed time; settle a missing-candle policy together with INTERVAL-CONTRACT-001 (2026-08-07 review).
 - [ ] **BENCH-RANDOM-CONTRACT-001**, **PERSIST-RESULT-HISTORY-001**, **RUNNER-FAILSAFE-001** — 2026-08-07 review items that never reached this file and were not re-verified on 2026-10-13; check the current state before scheduling.
 - [x] **TEST-HIDDEN-TEST-001 (low)** — the Rust runner already stops at the Validation end; align the TypeScript reference `validationRun.ts`, which still builds signals over the full array.
-  - 2026-12-22: the reference now passes only the bars up to the Validation end. No result changes. A test in all three strategy modes throws if a later bar is read. [Handoff](handoffs/2026-12-22-test-hidden-test-v1.md). Delivery pending.
+  - 2026-12-22: the reference now passes only the bars up to the Validation end. No result changes. A test in all three strategy modes throws if a later bar is read. [Handoff](handoffs/2026-12-22-test-hidden-test-v1.md). Delivered by [#292](https://github.com/yoyoCadence/AlphaFactorForge/pull/292) (head `6d49ddd`/merge `f87144b`, workflow 50968007425, seven exact-head jobs all successful; the Codex review had no findings).
 
 Desktop and UI:
 

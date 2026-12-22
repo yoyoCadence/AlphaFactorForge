@@ -23,6 +23,7 @@
 
 import { canonicalize } from '../core/hashing';
 import type { BacktestResult } from '../core/backtest';
+import type { EquityPoint } from '../core/metrics';
 import { holdoutSplitIndex } from './holdout';
 import type { ParamsStrategy } from './strategy';
 import type { StrategyDef } from '../tauri-client/commands';
@@ -71,6 +72,17 @@ export interface RunHoldoutResult {
   outSample: BacktestResult;
 }
 
+/** The account every manual run starts with. The engine's own default, stated
+ *  here because the chart needs the number the returns are measured from. */
+export const RUN_START_EQUITY = 10_000;
+
+/** Buy-and-hold over the same bars, money and costs as the run, for the equity
+ *  chart. Display only: it is not saved, exported, or part of the context. */
+export interface RunBaseline {
+  startEquity: number;
+  buyHold: EquityPoint[];
+}
+
 /** A backtest bound to the inputs that produced it. Frozen end to end. */
 export interface CompletedRun {
   context: RunContext;
@@ -82,6 +94,7 @@ export interface CompletedRun {
   sourceStrategy?: StrategyDef | null;
   result: BacktestResult;
   holdoutResult: RunHoldoutResult | null;
+  baseline: RunBaseline;
 }
 
 export interface DescribeRunContextInput {
@@ -97,6 +110,7 @@ export interface CreateRunArtifactInput {
   sourceStrategy?: StrategyDef | null;
   result: BacktestResult;
   holdoutResult: RunHoldoutResult | null;
+  baseline: RunBaseline;
 }
 
 /** Stable key for "the candles currently loaded belong to THIS dataset".
@@ -167,6 +181,7 @@ export function createRunArtifact(input: CreateRunArtifactInput): CompletedRun {
     ...(input.sourceStrategy !== undefined ? { sourceStrategy: cloneDeep(input.sourceStrategy) } : {}),
     result: cloneDeep(input.result),
     holdoutResult: input.holdoutResult == null ? null : cloneDeep(input.holdoutResult),
+    baseline: cloneDeep(input.baseline),
   });
 }
 

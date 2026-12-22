@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `e7e8bed` (#291)
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#292](https://github.com/yoyoCadence/AlphaFactorForge/pull/292)
 
 ## What changed
 
@@ -24,4 +24,5 @@ TypeScript suite and typecheck pass.
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#292](https://github.com/yoyoCadence/AlphaFactorForge/pull/292) (head `6d49ddd`, merge `f87144b`, workflow
+  50968007425, seven exact-head jobs all successful). Codex reviewed `6d49ddd` without findings.

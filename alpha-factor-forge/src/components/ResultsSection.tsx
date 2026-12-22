@@ -10,7 +10,7 @@
 // exports all come from that artifact's snapshots — never from the live editor
 // or the live dataset selection, which may already describe a different run.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { files } from '../tauri-client/dataClient';
 import { popoutWindows, type MetricsWindowSnapshot } from '../tauri-client/windowBridge';
 import { reportToJson, suggestedFilename, tradesToCsv } from '../services/reportExport';
@@ -20,6 +20,8 @@ import { barsPerYear } from '../services/backtestRunner';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
 import { MetricsTable } from './MetricsTable';
+import { EquityChart } from '../charts/EquityChart';
+import { buildEquityCurve } from '../charts/equityCurve';
 import { AnnualizationNote } from './AnnualizationNote';
 import { PoppedOutNote } from './PoppedOutNote';
 import { makeStyles } from './panelStyles';
@@ -42,7 +44,7 @@ export interface ResultsSectionProps {
   /** The panel's setErr / setMsg (stable). */
   onError: (message: string | null) => void;
   onMessage: (message: string | null) => void;
-  help: { metrics: string; save: string };
+  help: { metrics: string; save: string; equity: string };
 }
 
 export function ResultsSection({
@@ -83,6 +85,10 @@ export function ResultsSection({
       }
     : null;
   const sampleColumns = metricsSampleColumns(metricsWindowSnapshot?.samples, artifact?.holdoutResult != null);
+  const equityCurve = useMemo(
+    () => artifact && buildEquityCurve(artifact.result.equity, artifact.baseline.buyHold, artifact.baseline.startEquity),
+    [artifact],
+  );
   const metricsWindowSnapshotRef = useRef(metricsWindowSnapshot);
   metricsWindowSnapshotRef.current = metricsWindowSnapshot;
 
@@ -187,6 +193,15 @@ export function ResultsSection({
         )}
         {artifact && (
           <>
+            {equityCurve && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <h3 style={{ ...S.label, margin: 0 }}>權益曲線與回撤</h3>
+                  <HelpTip id="equity" label="權益曲線與回撤" text={help.equity} />
+                </div>
+                <EquityChart curve={equityCurve} splitIndex={artifact.context.range.holdout?.splitIndex ?? null} />
+              </div>
+            )}
             {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && <MetricsTable data={metricsWindowSnapshot} fontSize={12} />}
             <AnnualizationNote columns={sampleColumns} />
 
