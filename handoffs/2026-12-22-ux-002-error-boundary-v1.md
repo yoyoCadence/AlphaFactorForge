@@ -5,7 +5,7 @@ Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `51503eb` (#289)
 Spec: [`docs/improvement-backlog.md`](../docs/improvement-backlog.md) UX-002
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#290](https://github.com/yoyoCadence/AlphaFactorForge/pull/290)
 
 ## What changed
 
@@ -34,4 +34,5 @@ section (both non-goals in the spec).
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#290](https://github.com/yoyoCadence/AlphaFactorForge/pull/290) (head `3d641be`, merge `96f4d25`, workflow
+  50959962046, seven exact-head jobs all successful). Codex reviewed `3d641be` without findings.
