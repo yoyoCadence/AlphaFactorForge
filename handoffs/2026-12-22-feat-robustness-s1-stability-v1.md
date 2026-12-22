@@ -31,8 +31,10 @@ sweep itself, its worker and its result are unchanged.
 
 ## Verification
 
-- 7 unit tests, 2 E2E tests. 13 deliberate faults in the calculation were all caught.
+- 8 unit tests, 2 E2E tests. 13 deliberate faults in the calculation were all caught.
 - Looked at in all ten skins.
+- The Codex review found that a two-parameter sweep with a single value of the second one was treated
+  as a one-parameter sweep and got a "most stable" combination. Such a sweep is now all edge.
 
 ## Remaining
 

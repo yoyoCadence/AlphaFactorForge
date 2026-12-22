@@ -25,6 +25,12 @@ describe('neighbourhoodFloor', () => {
     expect(neighbourhoodFloor(sweep([[1, 2, 3]]).grid, 0, 0, 10)).toEqual({ gap: 'edge' });
     expect(neighbourhoodFloor(sweep([[1, 2, 3]]).grid, 0, 2, 10)).toEqual({ gap: 'edge' });
   });
+  it('is unknown throughout a two-parameter sweep that tried one value of the second', () => {
+    const { grid } = sweep([[1, 2, 3]]);
+    const single = grid.map((row) => row.map((cell) => ({ ...cell, y: 20 })));
+    expect(neighbourhoodFloor(grid, 0, 1, 10)).toEqual({ worst: 1 });
+    expect(neighbourhoodFloor(single, 0, 1, 10)).toEqual({ gap: 'edge' });
+  });
   it('is unknown when a combination failed or traded too little', () => {
     expect(neighbourhoodFloor(sweep([[1, 2, null]]).grid, 0, 1, 10)).toEqual({ gap: 'failed' });
     const few = sweep([[1, 2, 3]], [[0, 2]]);

@@ -19,8 +19,9 @@ export function neighbourhoodFloor(
   col: number,
   minTrades: number,
 ): { worst: number } | { gap: NeighbourhoodGap } {
-  // A sweep of one parameter has a single row, and so no neighbours above or below.
-  const rows = grid.length === 1 ? [0] : [row - 1, row, row + 1];
+  // A sweep of one parameter has no neighbours above or below. One that varies a
+  // second parameter over a single value also has one row, but there it is an edge.
+  const rows = grid[row][col].y === null ? [row] : [row - 1, row, row + 1];
   const cells: (SweepCell | undefined)[] = rows.flatMap((r) => [col - 1, col, col + 1].map((c) => grid[r]?.[c]));
   // What lies outside the swept range was never tested. Judging an edge by fewer
   // neighbours would also favour it, because fewer cells can be bad.
