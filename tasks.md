@@ -674,7 +674,7 @@ Desktop and UI:
 Features, in the order the maintainer chose on 2026-10-13 (result visualization first):
 
 - [x] **FEAT-RESULT-VIZ-001** — equity curve with underwater drawdown (Holdout boundary, buy-and-hold overlay), KPI tiles instead of the long table, a trade table inside the run result, a monthly-return heatmap. `result.equity`, `result.trades` and `metrics.monthlyReturns` are already computed.
-  - 2026-12-22: all parts implemented in one PR with one commit per slice. Not run in the packaged desktop app; the metrics pop-outs still show the table only. Delivery pending.
+  - 2026-12-22: all parts implemented in one PR with one commit per slice. In the built desktop app only the metrics table and its window are covered (CI `native-smoke`); the metrics pop-outs still show the table only. Delivery pending.
     - S1: equity curve against buy-and-hold, underwater drawdown and the Holdout boundary. [Handoff](handoffs/2026-12-22-feat-result-viz-s1-equity-v1.md).
     - S2: monthly-return table and trade list. [Handoff](handoffs/2026-12-22-feat-result-viz-s2-details-v1.md).
     - S3: six headline tiles; the 12-row table folds under 「全部指標」. [Handoff](handoffs/2026-12-22-feat-result-viz-s3-kpi-v1.md).

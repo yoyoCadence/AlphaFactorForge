@@ -30,10 +30,17 @@ short-sample warning stays visible outside the folded part, because Sharpe is an
 `holdout.spec.ts` and `annualization-samples.spec.ts` open 「全部指標」 before looking for the table's
 columns. Their assertions are otherwise the same, with one added for the tiles.
 
+`scripts/native-metrics-smoke.mjs` needed the same step and was missed at first, so the PR's first
+`native-smoke` run failed on the hidden 樣本外 column. The desktop app was behaving as designed. When
+a change moves or folds something, search `scripts/native-*.mjs` as well as `e2e/`.
+
 ## Verification
 
 - Three component tests, one new E2E test, and a check by eye in all ten skins and at 380 px.
-- Not run in the packaged desktop app.
+- The corrected native script passes from start to end in Chromium against a stand-in for the Tauri
+  window and event bridge; the old one fails there exactly as in CI. The stand-in was not committed.
+- The built desktop app is exercised only by CI's `native-smoke` job, which covers the metrics table
+  and its window. The chart, monthly returns and trade list have not been looked at there.
 
 With this slice every part of FEAT-RESULT-VIZ-001 is done.
 

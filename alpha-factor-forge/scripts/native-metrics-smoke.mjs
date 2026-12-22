@@ -37,6 +37,8 @@ export async function verifyMetricsWindows(page, context, artifactDirectory, err
   await page.getByLabel('滑價 %', { exact: true }).fill('0');
   await page.getByTestId('holdout-toggle').check();
   await page.getByTestId('run-backtest').click();
+  // The full table is folded by default and stays open across later runs.
+  await page.getByTestId('all-metrics').locator('summary').click();
   await expect(page.getByTestId('col-樣本外')).toBeVisible();
   await expectInfiniteRatios(page, 3);
   const note = page.getByTestId('annualization-note');
