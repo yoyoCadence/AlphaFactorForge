@@ -260,6 +260,16 @@ export function makeMockClient() {
   const validationRecords: ValidationRecordRow[] = [];
   let nextId = 1;
   let download: (DownloadProgress & { cancelled: boolean }) | null = null;
+  // `?downloadEarlier=1`: one that began before the page was loaded and runs until it is cancelled.
+  if (mockSearchParam('downloadEarlier') === '1') {
+    const earlier = { requests: 7, file: 'BTCUSDT-1h-2023-07.zip', cancelled: false };
+    download = earlier;
+    const timer = globalThis.setInterval(() => {
+      if (!earlier.cancelled) return;
+      globalThis.clearInterval(timer);
+      download = null;
+    }, 50);
+  }
   const detailDelayMs = mockDetailDelayMs();
   let replaceBeforeDetail = mockReplaceBeforeDetail();
   let failNextResultsRead = mockExplorerFailOnce();

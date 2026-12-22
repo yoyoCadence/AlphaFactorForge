@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `e2638cd`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #317
 
 ## Why
 
@@ -55,4 +55,5 @@ which the headless build now also compiles.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#317](https://github.com/yoyoCadence/AlphaFactorForge/pull/317): head `850c93b1ddbecef85e3479da0515bc48b010b717`, merge `c311879b1dc00fef0905b155261e97d189c236fa`, workflow 51173097720.
+All jobs passed on that head; the Codex review had no findings.

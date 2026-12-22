@@ -1,7 +1,7 @@
 // PARITY-002 — download BTC or ETH candles from Binance through the backend.
 // It can take minutes, so the rest of the page stays usable meanwhile, and the
 // page does not switch to the new data by itself.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   describeDownload, DOWNLOAD_INTERVALS, DOWNLOAD_PAIRS, FIRST_DAY, lastYear, rangeProblem, utcDay,
 } from '../services/candleDownload';
@@ -35,15 +35,51 @@ export function DownloadPanel({ available, selId, onDownloaded, onSelect }: Down
   const today = utcDay(Date.now());
   const problem = rangeProblem(range.from, range.to, today);
   const busy = running !== 'no';
+  const panel = useRef<HTMLDetailsElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const stop = useRef<HTMLButtonElement>(null);
+  /** Started before this page loaded, so its answer does not come here. */
+  const earlier = useRef(false);
+  const refocus = useRef(false);
 
   useEffect(() => {
-    if (!busy) return;
+    if (!available) return;
+    db.getDownloadProgress().then((now) => {
+      if (now === null) return;
+      earlier.current = true;
+      setRunning((current) => (current === 'no' ? 'yes' : current));
+      setProgress(now);
+      if (panel.current) panel.current.open = true;
+    }, () => undefined);
+  }, [available]);
+
+  useEffect(() => {
+    if (!busy) {
+      // The cancel button is gone, and the keyboard would start from the top.
+      if (refocus.current && document.activeElement === document.body) start.current?.focus();
+      refocus.current = false;
+      return;
+    }
     const timer = globalThis.setInterval(() => {
       // A missed reading does not matter: the next one follows.
-      db.getDownloadProgress().then((now) => now && setProgress(now), () => undefined);
+      db.getDownloadProgress().then((now) => {
+        if (now !== null) setProgress(now);
+        else if (earlier.current) {
+          earlier.current = false;
+          void onDownloaded().catch(() => undefined).then(() => {
+            setAnswer({ kind: 'ok', text: '先前的下載已經結束，有下載到的資料會在資料集清單裡', datasetId: null });
+            ended();
+          });
+        }
+      }, () => undefined);
     }, POLL_MS);
     return () => globalThis.clearInterval(timer);
   }, [busy]);
+
+  function ended() {
+    refocus.current ||= stop.current !== null && document.activeElement === stop.current;
+    setRunning('no');
+  }
 
   async function download() {
     setRunning('yes');
@@ -62,11 +98,12 @@ export function DownloadPanel({ available, selId, onDownloaded, onSelect }: Down
     } catch (error) {
       setAnswer({ kind: 'error', text: `下載失敗：${error instanceof Error ? error.message : String(error)}`, datasetId: null });
     } finally {
-      setRunning('no');
+      ended();
     }
   }
 
   async function cancel() {
+    refocus.current = true;
     setRunning('cancelling');
     try {
       await db.cancelDownload();
@@ -102,7 +139,7 @@ export function DownloadPanel({ available, selId, onDownloaded, onSelect }: Down
   );
 
   return (
-    <details data-testid="download-panel" style={{ marginBottom: 8, fontSize: 11 }}>
+    <details ref={panel} data-testid="download-panel" style={{ marginBottom: 8, fontSize: 11 }}>
       <summary style={{ cursor: 'pointer' }}>從 Binance 下載</summary>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>
         {field('商品', choice(pair, DOWNLOAD_PAIRS, setPair))}
@@ -112,11 +149,11 @@ export function DownloadPanel({ available, selId, onDownloaded, onSelect }: Down
       </div>
       {problem !== null && <div role="alert" style={{ color: t.color.danger, marginBottom: 6 }}>{problem}</div>}
       <div style={{ color: t.color.muted, marginBottom: 6 }}>下載的資料會附上來源紀錄，之後不能刪除。</div>
-      <button type="button" style={S.btnGhost} onClick={download} disabled={busy || problem !== null || !available} aria-busy={busy}>
+      <button ref={start} type="button" style={S.btnGhost} onClick={download} disabled={busy || problem !== null || !available} aria-busy={busy}>
         {busy ? '下載中…' : '下載'}
       </button>
       {busy && (
-        <button type="button" style={{ ...S.btnGhost, marginLeft: 6 }} onClick={cancel} disabled={running === 'cancelling'}>
+        <button ref={stop} type="button" style={{ ...S.btnGhost, marginLeft: 6 }} onClick={cancel} disabled={running === 'cancelling'}>
           {running === 'cancelling' ? '取消中…' : '取消下載'}
         </button>
       )}
