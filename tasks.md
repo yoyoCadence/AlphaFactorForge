@@ -584,6 +584,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Backlog
 
+- **Open decisions** (2026-12-22): 14 questions for the maintainer, each with a recommendation. [Handoff](handoffs/2026-12-22-open-decisions-v1.md).
+
 
 
 - [x] **E2E-COLD-NAVIGATION-001 — Diagnose first mock-page navigation near the test deadline (P3)** (2026-10-30): local captured-range verification first annualization case times out at30s, other97 pass; unchanged exact-case trace passes with22.99s navigation/61.97ms fill/no page errors, then unchanged full98 passes/no retries. Frontend/E2E/config blobs are unchanged. Collect Vite readiness/navigation timing evidence in a separate bounded task before choosing a test-harness fix; preserve original deadline/assertions and do not reorder current product work. [Evidence](handoffs/2026-10-30-p13c4b2c4c1-captured-range-v1.md#local-verification).
@@ -666,7 +668,7 @@ Correctness and contracts:
 - [ ] **BENCH-RANDOM-CONTRACT-001 (decision)** — 2026-08-07 review item, re-verified 2026-12-22. The random benchmark shortens a trade that does not fit before the end and drops the later ones. That is documented, but it makes the comparison uneven for strategies that are nearly always in the market: at 95% exposure and 30 trades in 500 bars it drops 6.5% of the trades and holds 92% of the bars; at 50% it drops none. Changing it changes the Gate, so it needs a new version.
 - [x] **PERSIST-RESULT-HISTORY-001** — 2026-08-07 review item, re-verified 2026-12-22: solved by P05. `0007_research_history.sql` keeps every attempt and its result; `backtest_summary` is only the latest one.
 - [x] **RUNNER-FAILSAFE-001 (low)** — 2026-08-07 review item, re-verified 2026-12-22. Failed thread starts and panics in workers are handled.
-  - 2026-12-22: the rest is done. A panic in the coordinator fails its run, where before the run stayed `running` until the app restarted. [Handoff](handoffs/2026-12-22-runner-failsafe-v1.md). Delivery pending.
+  - 2026-12-22: the rest is done. A panic in the coordinator fails its run, where before the run stayed `running` until the app restarted. [Handoff](handoffs/2026-12-22-runner-failsafe-v1.md). Delivered by [#319](https://github.com/yoyoCadence/AlphaFactorForge/pull/319) (head `4f267d2`/merge `0a23a91`, workflow 51179441019, all exact-head jobs successful; the Codex review had no findings).
 - [x] **One-bar Holdout** — item 6 of the 2026-08-07 review, re-verified 2026-12-22. With 20 bars or fewer, 5% out of sample is one bar, which cannot hold a trade. This is no longer silent: the results show 0 trades there, and the decay flag says it cannot judge.
 - [x] **TEST-HIDDEN-TEST-001 (low)** — the Rust runner already stops at the Validation end; align the TypeScript reference `validationRun.ts`, which still builds signals over the full array.
   - 2026-12-22: the reference now passes only the bars up to the Validation end. No result changes. A test in all three strategy modes throws if a later bar is read. [Handoff](handoffs/2026-12-22-test-hidden-test-v1.md). Delivered by [#292](https://github.com/yoyoCadence/AlphaFactorForge/pull/292) (head `6d49ddd`/merge `f87144b`, workflow 50968007425, seven exact-head jobs all successful; the Codex review had no findings).
