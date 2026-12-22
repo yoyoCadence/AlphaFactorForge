@@ -261,6 +261,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+    use crate::test_dir::TestDir;
     use crate::db::ownership::lease_is_stale;
 
     /// A unique, never-shared path under the OS temp dir. The directory does
@@ -274,24 +275,10 @@ mod tests {
             .join(db::DB_FILE_NAME)
     }
 
-    /// Removes the test's temp root on drop. Every test drops its workspace
-    /// (and with it the SQLite connection and the lock) BEFORE this guard
-    /// runs, otherwise Windows refuses to delete the open files; a failed
-    /// removal is reported instead of silently leaving directories behind
-    /// (P02 review).
-    struct TempRoot(PathBuf);
-
-    impl Drop for TempRoot {
-        fn drop(&mut self) {
-            if self.0.exists() {
-                std::fs::remove_dir_all(&self.0)
-                    .unwrap_or_else(|error| panic!("temp root {} not removed: {error}", self.0.display()));
-            }
-        }
-    }
-
-    fn temp_root_of(db_path: &Path) -> TempRoot {
-        TempRoot(db_path.parent().unwrap().parent().unwrap().to_path_buf())
+    /// The workspace directory, then the one that holds it.
+    fn temp_root_of(db_path: &Path) -> [TestDir; 2] {
+        let workspace = db_path.parent().unwrap();
+        [workspace, workspace.parent().unwrap()].map(|dir| TestDir::at(dir.to_path_buf()))
     }
 
     fn pragma<T: rusqlite::types::FromSql>(conn: &rusqlite::Connection, name: &str) -> T {

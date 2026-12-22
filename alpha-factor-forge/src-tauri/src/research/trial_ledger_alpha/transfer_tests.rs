@@ -626,7 +626,7 @@ fn a_new_collision_representative_preserves_older_conflict_ids() {
             record.reservation_id().to_string(),
             ledger.export_alpha_projection_for_test().unwrap(),
         ));
-        owners.push((dirs, ledger));
+        owners.push((ledger, dirs));
     }
     archives.sort_by(|a, b| a.0.cmp(&b.0));
     let dirs = Dirs::new();

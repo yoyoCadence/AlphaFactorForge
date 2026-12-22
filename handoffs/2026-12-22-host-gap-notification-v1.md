@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `386ff26`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #312
 
 ## What changed
 
@@ -24,4 +24,5 @@ gap appears; that is a third fact and a valid third notification. It happened in
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#312](https://github.com/yoyoCadence/AlphaFactorForge/pull/312): head `575865fe42bd44ba2e536b50852b68cdb61a112b`, merge `05ef7343631e662940f4b04a38330f8e4abf963f`, workflow 51116978117.
+All jobs passed on that head; the Codex review had no findings.

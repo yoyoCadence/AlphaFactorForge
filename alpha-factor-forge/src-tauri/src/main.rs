@@ -13,6 +13,8 @@ mod market;
 mod research;
 mod runtime;
 mod single_instance;
+#[cfg(test)]
+mod test_dir;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

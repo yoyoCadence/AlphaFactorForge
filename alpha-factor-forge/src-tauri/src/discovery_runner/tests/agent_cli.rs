@@ -3,33 +3,17 @@
 //! the foreground for a started run to stop, replay by request id, refuse with
 //! structured errors, enforce the agent profile (B5), and release.
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 use crate::db::ownership::HolderKind;
 use crate::error::AppError;
 use crate::runtime::agent_cli::{self, CallOutput, EXIT_OK, EXIT_REFUSED};
 use crate::runtime::open_workspace;
+use crate::test_dir::TestDir;
 
-pub(super) struct TempDir(PathBuf);
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        if self.0.exists() {
-            if let Err(error) = std::fs::remove_dir_all(&self.0) {
-                if !std::thread::panicking() {
-                    panic!("temp dir {} not removed: {error}", self.0.display());
-                }
-            }
-        }
-    }
-}
-
-pub(super) fn workspace_with_dataset() -> (TempDir, PathBuf, i64, String) {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("aff-agent-cli-test-{}-{n}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let guard = TempDir(dir.clone());
+pub(super) fn workspace_with_dataset() -> (TestDir, PathBuf, i64, String) {
+    let guard = TestDir::new("agent-cli-test");
+    let dir = guard.to_path_buf();
     let conn = crate::db::open_at(&dir.join(crate::db::DB_FILE_NAME)).unwrap();
     let db: SharedDb = Arc::new(Mutex::new(conn));
     let (dataset_id, dataset_hash) =
