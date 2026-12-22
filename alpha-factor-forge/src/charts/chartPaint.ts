@@ -56,6 +56,86 @@ export function paintGrid(
   g.restore();
 }
 
+/** Vertical grid lines with their time labels underneath, and the time zone in
+ *  the corner under the prices. */
+export function paintTimeAxis(
+  g: CanvasRenderingContext2D,
+  C: ChartTheme,
+  ticks: { x: number; label: string }[],
+  box: { left: number; right: number; top: number; bottom: number },
+): void {
+  g.save();
+  g.strokeStyle = C.grid;
+  g.lineWidth = 1;
+  g.fillStyle = C.label;
+  g.font = "9px 'IBM Plex Mono', monospace";
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  for (const tick of ticks) {
+    const x = Math.round(tick.x) + 0.5;
+    g.setLineDash(C.dash ?? []);
+    g.beginPath();
+    g.moveTo(x, box.top);
+    g.lineTo(x, box.bottom);
+    g.stroke();
+    g.fillText(tick.label, tick.x, box.bottom + 9);
+  }
+  g.textAlign = 'left';
+  g.fillText('UTC', box.right + 8, box.bottom + 9);
+  g.restore();
+}
+
+/** Tint behind the bars while a position was open: `up` for long, `down` for
+ *  short, the colours of the marker that opened it. */
+export function paintHoldings(
+  g: CanvasRenderingContext2D,
+  C: ChartTheme,
+  spans: { x: number; width: number; side: 'LONG' | 'SHORT' }[],
+  box: { top: number; bottom: number },
+): void {
+  g.save();
+  g.globalAlpha = 0.12;
+  for (const span of spans) {
+    g.fillStyle = span.side === 'LONG' ? C.up : C.down;
+    g.fillRect(span.x, box.top, span.width, box.bottom - box.top);
+  }
+  g.restore();
+}
+
+/** Room the 樣本外 label needs to the right of the split. */
+const SPLIT_LABEL_W = 48;
+
+/** The start of out-of-sample, drawn as on the equity chart. The label sits
+ *  below the zoom controls, which float over the top right corner. */
+export function paintSplit(
+  g: CanvasRenderingContext2D,
+  C: ChartTheme,
+  x: number,
+  box: { right: number; top: number; bottom: number },
+): void {
+  const fits = x + SPLIT_LABEL_W < box.right;
+  g.save();
+  g.strokeStyle = C.label;
+  g.lineWidth = 1;
+  g.setLineDash([6, 4]);
+  g.beginPath();
+  g.moveTo(Math.round(x) + 0.5, box.top);
+  g.lineTo(Math.round(x) + 0.5, box.bottom);
+  g.stroke();
+  g.font = "9.5px 'IBM Plex Mono', monospace";
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  const label = '樣本外 →';
+  const labelW = g.measureText(label).width;
+  const labelX = fits ? x + 5 : x - 5 - labelW;
+  // A plate, because the holding tint would push the text below 4.5:1.
+  g.fillStyle = C.bg;
+  g.fillRect(labelX - 2, box.top + 33, labelW + 4, 14);
+  g.fillStyle = C.label;
+  g.fillText(label, labelX, box.top + 40);
+  g.restore();
+}
+
 /** Whole-series renderers ('line' / 'area'). Call INSTEAD of paintBars when
  *  `C.style` is one of them — those skins show no per-bar marks at all. */
 export function paintSeries(
@@ -231,6 +311,22 @@ export function heatTextColor(C: ChartTheme, t: number): string {
   return contrastRatio(fill, HEAT_INK_DARK) >= contrastRatio(fill, HEAT_INK_LIGHT)
     ? HEAT_INK_DARK.hex
     : HEAT_INK_LIGHT.hex;
+}
+
+/** Colours for a value read against a neutral point such as zero: above it the
+ *  cell shades from the skin's neutral surface toward `up`, below it toward
+ *  `down`. `strongest` is the largest distance from neutral on the map, shared by
+ *  both sides, so equal shades mean equal distances. Anything beyond it, as an
+ *  infinite ratio may be even when `strongest` is 0, takes the full colour. */
+export function divergingHeat(
+  C: ChartTheme,
+  value: number,
+  neutral: number,
+  strongest: number,
+): { background: string; color: string } {
+  const ramp = { ...C, accent: value >= neutral ? C.up : C.down };
+  const strength = value === neutral ? 0 : strongest > 0 ? Math.abs(value - neutral) / strongest : 1;
+  return { background: heatColor(ramp, strength), color: heatTextColor(ramp, strength) };
 }
 
 /** The two inks a heat cell may use. Deliberately not tokens: they have to

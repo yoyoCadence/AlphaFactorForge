@@ -43,11 +43,29 @@ export function computeChartSeries(candles: Candle[], periods: OverlayPeriods, o
   };
 }
 
-/** Entry/exit legs mapped to candle indices by exact open time; a leg whose
- *  time is not in `candles` is dropped (as the chart always did). */
-export function tradeMarkers(candles: Candle[], trades: ClosedTrade[] | undefined): TradeLeg[] {
-  if (!trades || trades.length === 0) return [];
+/** The bars a position was open, from its entry bar to its exit bar. */
+export interface HoldingSpan {
+  from: number;
+  to: number;
+  side: ClosedTrade['side'];
+}
+
+export interface TradeMarks {
+  legs: TradeLeg[];
+  spans: HoldingSpan[];
+}
+
+/** Entry/exit legs and holding spans mapped to candle indices by exact open
+ *  time; one whose time is not in `candles` is dropped (as the chart always did). */
+export function tradeMarks(candles: Candle[], trades: ClosedTrade[] | undefined): TradeMarks {
+  if (!trades || trades.length === 0) return { legs: [], spans: [] };
   const timeToIndex = new Map<number, number>();
   for (let i = 0; i < candles.length; i++) timeToIndex.set(candles[i].t, i);
-  return tradeLegs(trades, timeToIndex);
+  const spans: HoldingSpan[] = [];
+  for (const trade of trades) {
+    const from = timeToIndex.get(trade.entryTime);
+    const to = timeToIndex.get(trade.exitTime);
+    if (from != null && to != null) spans.push({ from, to, side: trade.side });
+  }
+  return { legs: tradeLegs(trades, timeToIndex), spans };
 }

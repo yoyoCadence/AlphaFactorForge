@@ -28,6 +28,8 @@ export interface ChartWindowSnapshot {
   strat: ParamsStrategy;
   show: OverlayToggles;
   trades: ClosedTrade[];
+  /** First out-of-sample bar, or null without a Holdout. */
+  splitIndex: number | null;
   upto?: number;
 }
 

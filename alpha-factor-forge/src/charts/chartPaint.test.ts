@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SKIN_ORDER, THEMES } from '../theme/theme';
-import { heatColor, heatTextColor } from './chartPaint';
+import { divergingHeat, heatColor, heatTextColor } from './chartPaint';
 
 // The sweep heatmap fills each cell by mixing the skin's `surface2` toward its
 // `accent`. `accent` is near-black in some skins and a bright green or cyan in
@@ -52,5 +52,27 @@ describe.each(SKIN_ORDER)('skin %s heatmap', (id) => {
 
   it('the ramp actually moves between its ends', () => {
     expect(heatColor(C, 0)).not.toEqual(heatColor(C, 1));
+  });
+
+  it.each(RAMP_POSITIONS)('text is readable at %s of either side of break-even', (t) => {
+    for (const value of [1 + t, 1 - t]) {
+      const { background, color } = divergingHeat(C, value, 1, 1);
+      expect(contrast(background, color), `${background} on ${color}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    }
+  });
+
+  it('shades away from break-even in two different colours', () => {
+    const at = (value: number, strongest = 2) => divergingHeat(C, value, 1, strongest).background;
+    expect(at(1)).toBe(heatColor(C, 0));
+    expect(at(3)).toBe(heatColor({ ...C, accent: C.up }, 1));
+    expect(at(-1)).toBe(heatColor({ ...C, accent: C.down }, 1));
+    expect(at(2)).toBe(heatColor({ ...C, accent: C.up }, 0.5));
+    expect(at(0)).toBe(heatColor({ ...C, accent: C.down }, 0.5));
+    // All cells at break-even, and one beyond the shared range.
+    expect(at(1, 0)).toBe(heatColor(C, 0));
+    // An infinite ratio does not count toward the range, so it can be the only
+    // cell away from break-even; it must not look like break-even.
+    expect(at(99, 0)).toBe(at(3));
+    expect(at(99)).toBe(at(3));
   });
 });

@@ -40,7 +40,8 @@ import { HelpTip } from './HelpTip';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
-import { heatColor, heatTextColor } from '../charts/chartPaint';
+import { divergingHeat, heatColor, heatTextColor } from '../charts/chartPaint';
+import { shadedValue, strongestFromNeutral, sweepNeutral } from '../services/sweepHeat';
 
 const SWEEP_PARAM_LABEL: Record<SweepParamKey, string> = {
   fastMA: '快線MA', slowMA: '慢線MA', emaPeriod: 'EMA週期', rsiPeriod: 'RSI週期',
@@ -88,7 +89,9 @@ function AxisEditor({ title, axis, onChange }: { title: string; axis: SweepAxisC
   );
 }
 
-/** Red→yellow→green heatmap of a sweep grid. Every cell is clickable to apply
+/** Heatmap of a sweep grid. A metric with a break-even point shades away from it
+ *  in both directions, so a map of losing combos cannot look like a good one.
+ * Every cell is clickable to apply
  *  its param combo; the best cell is outlined (★) and the applied cell is ringed
  *  (✓), so the user always sees which combo is currently on the strategy. */
 function SweepHeatmap({
@@ -104,6 +107,11 @@ function SweepHeatmap({
   const { xs, ys, grid, best, lo, hi, metric, xKey, yKey } = result;
   const is2d = yKey != null;
   const span = hi - lo;
+  const neutral = sweepNeutral(metric);
+  const strongest = neutral === null ? 0 : strongestFromNeutral(grid, neutral);
+  const swatch = (background: string) => (
+    <span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, margin: '0 3px 0 6px', verticalAlign: '-1px', background, border: `1px solid ${t.chart.axis}` }} />
+  );
   const cell: React.CSSProperties = {
     padding: '4px 6px', textAlign: 'center', fontFamily: t.font.mono, fontSize: 11, minWidth: 48,
   };
@@ -113,7 +121,15 @@ function SweepHeatmap({
       <div style={{ fontSize: 11, color: t.color.muted, marginBottom: 6 }}>
         {/* 色階已由紅→黃→綠改為 token 單色階（冷 surface2 → 熱 accent），
             「越綠越佳」在多數皮膚會是錯的敘述，故改為描述強度。 */}
-        熱力圖 · 顏色越強烈越佳（{SWEEP_METRIC_LABEL[metric]}）；橫軸 {SWEEP_PARAM_LABEL[xKey]}
+        {neutral === null ? <>熱力圖 · 顏色越強烈越佳（{SWEEP_METRIC_LABEL[metric]}）；</> : (
+          <span data-testid="sweep-heat-legend">
+            熱力圖（{SWEEP_METRIC_LABEL[metric]}）
+            {swatch(divergingHeat(t.chart, neutral - 1, neutral, 1).background)}低於 {neutral}
+            {swatch(t.chart.surface2)}{neutral}
+            {swatch(divergingHeat(t.chart, neutral + 1, neutral, 1).background)}高於 {neutral}，顏色越深離 {neutral} 越遠；
+          </span>
+        )}
+        橫軸 {SWEEP_PARAM_LABEL[xKey]}
         {is2d ? `、縱軸 ${SWEEP_PARAM_LABEL[yKey]}` : ''}。每格為指標值，括號為交易次數。
         {/* 「藍框」原本描述寫死的 #2f6df0；accent 現在隨皮膚變色，故移除顏色字眼。 */}
         <b>點任一格</b>即套用該組合 · <span style={{ color: t.color.ink }}>★ 最佳</span> · <span style={{ color: t.color.accent }}>✓ 已套用</span>。
@@ -136,11 +152,13 @@ function SweepHeatmap({
                 const ratio = c.metric == null ? 0 : span > 0 ? (c.metric - lo) / span : 1;
                 // 色階改由 chartPaint 的 token 版本產生：冷格 chart.surface2、熱格 chart.accent，
                 // 明暗皮膚共用同一組。空值格直接用冷端（= surface2），不再是寫死的灰。
-                const bg = c.metric == null ? t.chart.surface2 : heatColor(t.chart, ratio);
+                const shaded = neutral === null ? null : shadedValue(c, neutral);
+                const heat = neutral !== null && shaded !== null ? divergingHeat(t.chart, shaded, neutral, strongest) : null;
+                const bg = heat ? heat.background : c.metric == null ? t.chart.surface2 : heatColor(t.chart, ratio);
                 // The hot end of the ramp IS chart.accent, which in several skins
                 // is as dark as `ink` — the cell text has to flip with the fill or
                 // the best combos become unreadable.
-                const fg = c.metric == null ? t.chart.label : heatTextColor(t.chart, ratio);
+                const fg = heat ? heat.color : c.metric == null ? t.chart.label : heatTextColor(t.chart, ratio);
                 return (
                   <td
                     key={ci}

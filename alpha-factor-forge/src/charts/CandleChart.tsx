@@ -1,16 +1,17 @@
 // Slice 3 — candlestick canvas with indicator overlays.
 //
 // Fit-to-width / wheel-zoom render of the latest `maxBars` candles: price pane
-// (candles + MA fast/slow + EMA + Bollinger), a volume strip, and an RSI
-// subpanel. Indicators come from core/indicators (computed over the full series
+// (candles + MA fast/slow + EMA + Bollinger), a volume strip, an RSI subpanel
+// and a time axis. Indicators come from core/indicators (computed over the full series
 // so warm-up is correct, then drawn over the visible window). An optional `upto`
 // cursor clips the window to bars [.., upto] for bar replay (a dashed playhead
 // marks it). Slice 10 adds cursor-anchored wheel zoom, reset, and drag-pan with
 // replay-safe bounds. Pure drawing — no IO.
 //
 // PERF-CHART-COMPUTE-001: the full-series indicators and trade-marker indices
-// are memoized on data/periods/toggles (chartSeries.ts), so hover, replay,
-// zoom and pan repaints only paint. Pointer moves are coalesced to at most one
+// are memoized on data/periods/toggles (chartSeries.ts), so replay, zoom and pan
+// repaints only paint. Hover repaints nothing: Crosshair.tsx sits on top, and
+// both read their positions from chartLayout.ts. Pointer moves are coalesced to at most one
 // per animation frame (frameThrottle.ts), always the latest position.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,9 +20,12 @@ import type { Series } from '../core/indicators';
 import type { Candle as CoreCandle } from '../core/backtest';
 import type { ClosedTrade } from '../core/metrics';
 import type { ParamsStrategy } from '../services/strategy';
-import { extentOf, padExtent, priceDecimals, priceGutterWidth, valueToY, replayWindow, barAtX, reconcileBarWindow, zoomBarWindow, panBarWindow, type BarWindow, type TradeLeg } from './scale';
-import { paintGrid, paintBars, paintSeries, paintLine, type Bar, type Geom } from './chartPaint';
-import { computeChartSeries, tradeMarkers, type ChartSeries } from './chartSeries';
+import { valueToY, replayWindow, barAtX, reconcileBarWindow, zoomBarWindow, panBarWindow, type BarWindow } from './scale';
+import { paintGrid, paintHoldings, paintSplit, paintTimeAxis, paintBars, paintSeries, paintLine, type Bar, type Geom } from './chartPaint';
+import { computeChartSeries, tradeMarks, type ChartSeries, type TradeMarks } from './chartSeries';
+import { barX, chartLayout, visibleSpans, type ChartLayout } from './chartLayout';
+import { barInterval, barTimeText, timeTicks, type TimeTick } from './timeAxis';
+import { Crosshair } from './Crosshair';
 import { animationFrames, createFrameThrottle } from './frameThrottle';
 import { useTheme } from '../theme/ThemeProvider';
 import type { ChartTheme } from '../theme/theme';
@@ -44,8 +48,11 @@ export interface CandleChartProps {
   candles: CoreCandle[];
   strat: ParamsStrategy;
   show: OverlayToggles;
-  /** entry/exit markers from the latest backtest (drawn when show.trades). */
+  /** Trades of the latest backtest: entry/exit markers, and a tint over the bars
+   *  each position was open (drawn when show.trades). */
   trades?: ClosedTrade[];
+  /** First out-of-sample bar of the current Holdout setting, or null without one. */
+  splitIndex?: number | null;
   /** Bar-replay cursor: when set, draw only candles up to this index (inclusive)
    *  and mark it as the current bar. Undefined = show the latest bars (no replay). */
   upto?: number;
@@ -60,21 +67,21 @@ export interface CandleChartProps {
  *  the last-price tag cannot drift apart. Matches the design mock. */
 const AXIS_FONT = "9px 'IBM Plex Mono', monospace";
 
-export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, height = 360, maxBars = 500 }: CandleChartProps): React.ReactElement {
+export function CandleChart({ candles, strat, show, trades, splitIndex = null, upto, onHoverBar, height = 360, maxBars = 500 }: CandleChartProps): React.ReactElement {
   const C = useTheme().chart;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [hover, setHoverAt] = useState<HoverPoint | null>(null);
   const [viewWindow, setViewWindow] = useState<BarWindow | null>(null);
   const [followReplay, setFollowReplay] = useState(true);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{ pointerId: number; startX: number; window: BarWindow; barWidth: number; moved: boolean } | null>(null);
-  // Latest bar geometry, written by draw(), read by the hover handler to map a
-  // mouse x back to a bar index (avoids re-deriving the layout on every move).
-  const layoutRef = useRef<Layout | null>(null);
-  // The hover index as last set, read by handlers that may run before the
-  // re-render that would refresh `hoverIndex` (a flushed pointer frame).
+  // Latest bar geometry, read by the native wheel listener and the pointer
+  // handlers to map a mouse x back to a bar index.
+  const layoutRef = useRef<ChartLayout | null>(null);
+  // The hovered bar as last set, read by handlers that may run before the
+  // re-render that would refresh `hover` (a flushed pointer frame).
   const hoverRef = useRef<number | null>(null);
 
   // Full-series data depends only on these inputs — not on hover, replay,
@@ -85,7 +92,9 @@ export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, he
     () => computeChartSeries(candles, { fastMA, slowMA, emaPeriod, bbPeriod, bbMult, rsiPeriod }, { ma: show.ma, ema: show.ema, bb: show.bb, rsi: show.rsi }),
     [candles, fastMA, slowMA, emaPeriod, bbPeriod, bbMult, rsiPeriod, show.ma, show.ema, show.bb, show.rsi],
   );
-  const markers = useMemo(() => (show.trades ? tradeMarkers(candles, trades) : []), [candles, trades, show.trades]);
+  const times = useMemo(() => candles.map((c) => c.t), [candles]);
+  const barMs = useMemo(() => barInterval(times), [times]);
+  const marks = useMemo(() => tradeMarks(candles, show.trades ? trades : undefined), [candles, trades, show.trades]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -118,27 +127,34 @@ export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, he
     : fittedWindow;
   const visibleCount = Math.max(0, visibleWindow.end - visibleWindow.start + 1);
 
+  const { start, end } = visibleWindow;
+  const layout = useMemo(
+    () => (width > 0 && candles.length > 0
+      ? chartLayout({ width, height, candles, series, show: { vol: show.vol, rsi: show.rsi }, window: { start, end } })
+      : null),
+    [width, height, candles, series, show.vol, show.rsi, start, end],
+  );
+  layoutRef.current = layout;
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || width <= 0 || candles.length === 0) {
-      layoutRef.current = null;
-      return;
-    }
-    layoutRef.current = draw(canvas, width, height, candles, series, show, visibleWindow, markers, upto, hoverIndex, C);
-  }, [candles, series, show, width, height, markers, upto, hoverIndex, visibleWindow.start, visibleWindow.end, C]);
+    if (!canvas || !layout) return;
+    draw(canvas, width, height, candles, series, show, layout, timeTicks(times, layout, barMs, layout.plotW), marks, splitIndex, upto, C);
+  }, [candles, series, show, width, height, layout, times, barMs, marks, splitIndex, upto, C]);
 
-  const setHover = (idx: number | null) => {
-    if (idx === hoverRef.current) return;
-    hoverRef.current = idx;
-    setHoverIndex(idx);
-    onHoverBar?.(idx);
+  const setHover = (point: HoverPoint | null) => {
+    setHoverAt(point);
+    const index = point?.index ?? null;
+    if (index === hoverRef.current) return;
+    hoverRef.current = index;
+    onHoverBar?.(index);
   };
-  const updateHover = (clientX: number) => {
+  const updateHover = (clientX: number, clientY: number) => {
     const lay = layoutRef.current;
     const canvas = canvasRef.current;
     if (!lay || !canvas) return;
-    const x = clientX - canvas.getBoundingClientRect().left;
-    setHover(barAtX(x, lay.padL, lay.plotW, lay.start, lay.n));
+    const box = canvas.getBoundingClientRect();
+    setHover({ index: barAtX(clientX - box.left, lay.padL, lay.plotW, lay.start, lay.n), y: clientY - box.top });
   };
   const handleLeave = () => setHover(null);
 
@@ -159,15 +175,15 @@ export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, he
   // One pointer position: hover, or pan once a drag crosses the 4px threshold.
   // Reassigned every render so a frame always runs the current handler.
   const applyMoveRef = useRef<(move: PointerMove) => void>(() => undefined);
-  applyMoveRef.current = ({ clientX, pointerId }) => {
+  applyMoveRef.current = ({ clientX, clientY, pointerId }) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== pointerId) {
-      updateHover(clientX);
+      updateHover(clientX, clientY);
       return;
     }
     const dx = clientX - drag.startX;
     if (!drag.moved && Math.abs(dx) < 4) {
-      updateHover(clientX);
+      updateHover(clientX, clientY);
       return;
     }
     if (!drag.moved) {
@@ -191,7 +207,7 @@ export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, he
     // preventDefault belongs to the event itself; the move is applied later.
     const drag = dragRef.current;
     if (drag && drag.pointerId === e.pointerId && (drag.moved || Math.abs(e.clientX - drag.startX) >= 4)) e.preventDefault();
-    pointerMoves.schedule({ clientX: e.clientX, pointerId: e.pointerId });
+    pointerMoves.schedule({ clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId });
   };
 
   const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled = false) => {
@@ -204,7 +220,7 @@ export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, he
     dragRef.current = null;
     setDragging(false);
     if (cancelled) handleLeave();
-    else updateHover(e.clientX);
+    else updateHover(e.clientX, e.clientY);
   };
 
   useEffect(() => {
@@ -241,6 +257,9 @@ export function CandleChart({ candles, strat, show, trades, upto, onHoverBar, he
         onPointerLeave={() => { if (!dragRef.current) { pointerMoves.cancel(); handleLeave(); } }}
         style={{ width: '100%', height, display: 'block', cursor: dragging ? 'grabbing' : viewWindow != null ? 'grab' : 'crosshair', touchAction: 'none', userSelect: 'none' }}
       />
+      {layout && hover && hover.index >= start && hover.index <= end && (
+        <Crosshair layout={layout} width={width} height={height} index={hover.index} y={hover.y} timeText={barTimeText(times[hover.index], barMs)} />
+      )}
       <div style={{ position: 'absolute', top: 8, right: 62, display: 'flex', alignItems: 'center', gap: 5, padding: '2px 4px', background: C.bg, border: `1px solid ${C.grid}`, color: C.label, fontFamily: 'ui-monospace, monospace', fontSize: 10 }}>
         <span data-testid="chart-zoom-status" data-window-start={visibleWindow.start} data-window-end={visibleWindow.end} data-dragging={dragging} aria-live="polite">顯示 {visibleCount} 根</span>
         <button
@@ -284,16 +303,14 @@ function drawMarker(ctx: CanvasRenderingContext2D, x: number, apexY: number, dir
 /** The latest pointer position waiting for its animation frame. */
 interface PointerMove {
   clientX: number;
+  clientY: number;
   pointerId: number;
 }
 
-/** Bar geometry returned by draw() so the hover handler can invert x -> bar. */
-interface Layout {
-  padL: number;
-  plotW: number;
-  start: number;
-  end: number;
-  n: number;
+/** The hovered bar, and the pointer's height over the chart. */
+interface HoverPoint {
+  index: number;
+  y: number;
 }
 
 function draw(
@@ -303,65 +320,35 @@ function draw(
   candles: CoreCandle[],
   series: ChartSeries,
   show: OverlayToggles,
-  visibleWindow: BarWindow,
-  markers: TradeLeg[],
+  layout: ChartLayout,
+  ticks: TimeTick[],
+  marks: TradeMarks,
+  splitIndex: number | null,
   upto: number | undefined,
-  hoverIndex: number | null,
   C: ChartTheme,
-): Layout {
+): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
-  if (!ctx) return { padL: 0, plotW: 0, start: 0, end: -1, n: 0 };
+  if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, w, h);
 
-  const padL = 6;
-  const padTop = 6;
-  const padBottom = 6;
-  const gap = 6;
-
-  const volH = show.vol ? 46 : 0;
-  const rsiH = show.rsi ? 64 : 0;
-  const priceH = h - padTop - padBottom - (show.vol ? volH + gap : 0) - (show.rsi ? rsiH + gap : 0);
-  const priceTop = padTop;
-  const volTop = priceTop + priceH + gap;
-  const rsiTop = (show.vol ? volTop + volH : priceTop + priceH) + gap;
-
-  // Visible bar window is owned by the component's fit/zoom state. `end` is
-  // inclusive; the memoized indicators cover the full series.
-  const { start, end } = visibleWindow;
-  const n = end - start + 1;
+  // `end` is inclusive; the memoized indicators cover the full series.
+  const { padL, padR, plotW, start, end, n, axisTop } = layout;
+  const { top: priceTop, height: priceH, extent: ext, digits: priceDigits } = layout.price;
 
   const { maFast, maSlow, ema: emaArr, bb, rsi: rsiArr } = series;
 
-  // price extent over the visible window (candles + overlays)
-  const vals: number[] = [];
-  for (let i = start; i <= end; i++) {
-    vals.push(candles[i].h, candles[i].l);
-    for (const s of [maFast, maSlow, emaArr, bb?.upper, bb?.lower]) {
-      if (s && Number.isFinite(s[i])) vals.push(s[i]);
-    }
-  }
-  const ext = padExtent(extentOf(vals), 0.05);
   const py = (p: number) => valueToY(p, ext, priceTop, priceH);
-
-  // CHART-PRECISION-001: the decimals follow the visible price range, and the
-  // right gutter follows the label length, so a sub-cent instrument reads as
-  // its own prices instead of a column of 0.00. The horizontal layout is
-  // therefore derived after the extent.
-  const priceDigits = priceDecimals(ext.min, ext.max);
   const priceLabel = (value: number): string => value.toFixed(priceDigits);
-  const padR = priceGutterWidth(Math.max(priceLabel(ext.max).length, priceLabel(ext.min).length));
-  const plotW = w - padL - padR;
-  const bw = plotW / n;
-  const xc = (i: number) => padL + (i - start + 0.5) * bw;
+  const xc = (i: number) => barX(layout, i);
 
   // Bar geometry in the local (visible-window) index space the paint helpers use.
-  const bodyW = Math.max(1, bw * 0.7);
+  const bodyW = Math.max(1, (plotW / n) * 0.7);
   const geom: Geom = { x: (i) => xc(start + i), y: py, barWidth: bodyW };
   const visible: Bar[] = [];
   for (let i = start; i <= end; i++) visible.push({ open: candles[i].o, high: candles[i].h, low: candles[i].l, close: candles[i].c });
@@ -372,6 +359,8 @@ function draw(
   // price grid + right-axis labels, in the range's own decimals rather than
   // paintGrid's default whole numbers.
   ctx.textBaseline = 'middle';
+  paintHoldings(ctx, C, visibleSpans(marks.spans, layout), { top: priceTop, bottom: priceTop + priceH });
+  paintTimeAxis(ctx, C, ticks.map((tick) => ({ x: xc(tick.index), label: tick.label })), { left: padL, right: padL + plotW, top: priceTop, bottom: axisTop });
   paintGrid(ctx, C, { left: padL, right: padL + plotW, top: priceTop, bottom: priceTop + priceH }, ext.max, ext.min, 4, priceLabel);
   // paintGrid sets this same face inside a save/restore; repeat it so the
   // VOL / RSI / 30 / 70 labels below stay in one type with the price axis.
@@ -399,20 +388,17 @@ function draw(
   overlay(emaArr, C.ema);
 
   // trade markers: buy ▲ below the low (green), sell ▼ above the high (red)
-  if (show.trades && markers.length) {
-    for (const lg of markers) {
-      if (lg.index < start || lg.index > end) continue;
-      const c = candles[lg.index];
-      const x = xc(lg.index);
-      if (lg.kind === 'buy') drawMarker(ctx, x, py(c.l) + 4, 'up', C.up, C.bg);
-      else drawMarker(ctx, x, py(c.h) - 4, 'down', C.down, C.bg);
-    }
+  for (const lg of marks.legs) {
+    if (lg.index < start || lg.index > end) continue;
+    const c = candles[lg.index];
+    const x = xc(lg.index);
+    if (lg.kind === 'buy') drawMarker(ctx, x, py(c.l) + 4, 'up', C.up, C.bg);
+    else drawMarker(ctx, x, py(c.h) - 4, 'down', C.down, C.bg);
   }
 
   // volume strip
-  if (show.vol) {
-    let maxVol = 0;
-    for (let i = start; i <= end; i++) maxVol = Math.max(maxVol, candles[i].v);
+  if (layout.volume) {
+    const { top: volTop, height: volH, max: maxVol } = layout.volume;
     if (maxVol > 0) {
       // 0.85 for the skin's neutral fill (the design's value); the up/down tint
       // keeps its original 0.5 so it stays a backdrop to the price pane.
@@ -430,7 +416,8 @@ function draw(
   }
 
   // RSI subpanel
-  if (show.rsi && rsiArr) {
+  if (layout.rsi && rsiArr) {
+    const { top: rsiTop, height: rsiH } = layout.rsi;
     const ry = (v: number) => rsiTop + (1 - v / 100) * rsiH;
     ctx.save();
     ctx.strokeStyle = C.grid;
@@ -482,6 +469,12 @@ function draw(
     ctx.textAlign = 'left';
   }
 
+  // Out-of-sample begins at the left edge of its first bar. During replay `end`
+  // is the cursor, so the line appears only once that bar has been reached.
+  if (splitIndex != null && splitIndex > start && splitIndex <= end) {
+    paintSplit(ctx, C, padL + ((splitIndex - start) * plotW) / n, { right: padL + plotW, top: priceTop, bottom: axisTop });
+  }
+
   // replay playhead: draw only when the actual cursor is inside a panned window.
   const playhead = upto == null ? null : Math.max(0, Math.min(candles.length - 1, Math.floor(upto)));
   if (playhead != null && playhead >= start && playhead <= end) {
@@ -492,26 +485,9 @@ function draw(
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
-    ctx.moveTo(x, padTop);
-    ctx.lineTo(x, h - padBottom);
+    ctx.moveTo(x, priceTop);
+    ctx.lineTo(x, axisTop);
     ctx.stroke();
     ctx.restore();
   }
-
-  // hover crosshair: a dashed vertical guide at the bar under the mouse
-  if (hoverIndex != null && hoverIndex >= start && hoverIndex <= end) {
-    const x = xc(hoverIndex);
-    ctx.save();
-    ctx.strokeStyle = C.label;
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath();
-    ctx.moveTo(x, padTop);
-    ctx.lineTo(x, h - padBottom);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  return { padL, plotW, start, end, n };
 }

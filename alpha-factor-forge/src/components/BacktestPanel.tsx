@@ -532,6 +532,7 @@ export function BacktestPanel(): React.ReactElement {
         candles={candles}
         strat={strat}
         result={artifact?.result ?? null}
+        splitIndex={liveContext?.range.holdout?.splitIndex ?? null}
         selected={selected}
         loadingCandles={loadingCandles}
         appliedKeys={appliedKeys}
