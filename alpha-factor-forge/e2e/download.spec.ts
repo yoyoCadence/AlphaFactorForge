@@ -45,6 +45,7 @@ test('a download can be cancelled, and then started again', async ({ page }) => 
   await panel.getByRole('button', { name: '下載' }).click();
   await panel.getByRole('button', { name: '取消下載' }).click();
   await expect(panel.getByTestId('download-answer')).toContainText('已取消');
+  await expect(panel.getByRole('button', { name: '下載' })).toBeFocused();
   await expect(page.getByLabel('資料集', { exact: true })).toContainText('尚無資料集');
   await panel.getByLabel('開始日期').fill('2024-12-01');
   await panel.getByRole('button', { name: '下載' }).click();
@@ -60,4 +61,30 @@ test('a failure gives its reason, and an impossible range cannot be sent', async
   await panel.getByLabel('結束日期').fill('2023-12-31');
   await expect(panel.getByRole('alert')).toHaveText('開始日期不能晚於結束日期');
   await expect(button).toBeDisabled();
+});
+
+test('the keyboard stays where it is when a download ends', async ({ page }) => {
+  const panel = await fill(page, '&downloadStep=600', '2024-01-01', '2024-01-10');
+  const start = panel.getByRole('button', { name: '下載' });
+  const cancel = panel.getByRole('button', { name: '取消下載' });
+  await start.click();
+  await cancel.focus();
+  await expect(panel.getByTestId('download-answer')).toContainText('已下載 240 根');
+  await expect(start).toBeFocused();
+
+  await start.click();
+  const sample = page.getByTestId('load-sample');
+  await sample.focus();
+  await expect(cancel).toHaveCount(0);
+  await expect(sample).toBeFocused();
+});
+
+test('a download from before the page loaded is shown and can be cancelled', async ({ page }) => {
+  await page.goto('/?mock=1&downloadEarlier=1');
+  const panel = page.getByTestId('download-panel');
+  await expect(panel.getByTestId('download-progress')).toHaveText('已送出 7 次請求，目前：BTCUSDT-1h-2023-07.zip');
+  await expect(panel.getByRole('button', { name: '下載中…' })).toBeDisabled();
+  await panel.getByRole('button', { name: '取消下載' }).click();
+  await expect(panel.getByTestId('download-answer')).toHaveText('先前的下載已經結束，有下載到的資料會在資料集清單裡');
+  await expect(panel.getByRole('button', { name: '下載' })).toBeEnabled();
 });
