@@ -669,12 +669,13 @@ Desktop and UI:
   - 2026-12-22: implemented for the main window, both pop-outs and the theme provider. A render failure now shows its copyable text and a reload button. Four unit tests and three E2E tests, which all fail without the boundary. Not run in the packaged desktop app. [Handoff](handoffs/2026-12-22-ux-002-error-boundary-v1.md). Delivered by [#290](https://github.com/yoyoCadence/AlphaFactorForge/pull/290) (head `3d641be`/merge `96f4d25`, workflow 50959962046, seven exact-head jobs all successful; the Codex review had no findings).
 - [ ] **A11Y-SEMANTICS-001** — clickable table rows and heatmap cells are not keyboard-operable, there are no alert roles, and icon-only buttons rely on `title` (2026-08-07 review).
 - [ ] **IMPORT-UX-001 (P3)** — import accepts only pasted object-array JSON; untrimmed symbols and second-resolution timestamps surface raw internal errors.
-- [ ] **FAVICON-001 (low)** — browser mode requests a missing `/favicon.ico` (2026-08-07 review).
+- [x] **FAVICON-001 (low)** — browser mode requests a missing `/favicon.ico` (2026-08-07 review).
+  - 2026-12-22: `index.html` links the existing `src-tauri/icons/32x32.png`, which Vite serves in development and copies into the build. `e2e/favicon.spec.ts` checks that it loads. Delivery pending.
 
 Features, in the order the maintainer chose on 2026-10-13 (result visualization first):
 
 - [x] **FEAT-RESULT-VIZ-001** — equity curve with underwater drawdown (Holdout boundary, buy-and-hold overlay), KPI tiles instead of the long table, a trade table inside the run result, a monthly-return heatmap. `result.equity`, `result.trades` and `metrics.monthlyReturns` are already computed.
-  - 2026-12-22: all parts implemented in one PR with one commit per slice. In the built desktop app only the metrics table and its window are covered (CI `native-smoke`); the metrics pop-outs still show the table only. Delivery pending.
+  - 2026-12-22: all parts implemented in one PR with one commit per slice. In the built desktop app only the metrics table and its window are covered (CI `native-smoke`); the metrics pop-outs still show the table only. Delivered by [#293](https://github.com/yoyoCadence/AlphaFactorForge/pull/293) (head `84dde33`/merge `59cbffc`, workflow 50987704728, seven exact-head jobs all successful; the Codex review of `2fb4211` had no findings, and `84dde33` only adds the missed native-smoke step).
     - S1: equity curve against buy-and-hold, underwater drawdown and the Holdout boundary. [Handoff](handoffs/2026-12-22-feat-result-viz-s1-equity-v1.md).
     - S2: monthly-return table and trade list. [Handoff](handoffs/2026-12-22-feat-result-viz-s2-details-v1.md).
     - S3: six headline tiles; the 12-row table folds under 「全部指標」. [Handoff](handoffs/2026-12-22-feat-result-viz-s3-kpi-v1.md).

@@ -5,7 +5,7 @@ Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `f87144b` (#292)
 Previous slice: [S1 equity chart](2026-12-22-feat-result-viz-s1-equity-v1.md)
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#293](https://github.com/yoyoCadence/AlphaFactorForge/pull/293)
 
 ## What changed
 
@@ -42,4 +42,6 @@ Both read the completed run. Nothing new is computed by the engine, saved or exp
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#293](https://github.com/yoyoCadence/AlphaFactorForge/pull/293) (head `84dde33`, merge `59cbffc`, workflow
+  50987704728, seven exact-head jobs all successful). Codex reviewed `2fb4211` without findings;
+  `84dde33` only adds the step that `native-metrics-smoke.mjs` needed.
