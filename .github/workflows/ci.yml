@@ -84,9 +84,8 @@ jobs:
         run: npm run build
 
   # CI-RUST-SPLIT-001 — the backend checks in parts that run at the same time.
-  # One module holds more than half of the test time, so it has its own part. The
-  # two test parts use the same text, once to select and once to skip, so
-  # together they always run every test exactly once.
+  # The last part skips exactly what the other test parts select, so together they
+  # always run every test once. To add a part, add its text to the skips too.
   backend:
     name: backend (${{ matrix.part }})
     runs-on: windows-latest
@@ -98,8 +97,10 @@ jobs:
             command: "cargo check --locked"
           - part: confirmation-inputs tests
             command: "cargo test --locked -- research::confirmation_inputs"
+          - part: trial-ledger tests
+            command: "cargo test --locked -- research::trial_ledger"
           - part: other tests
-            command: "cargo test --locked -- --skip research::confirmation_inputs"
+            command: "cargo test --locked -- --skip research::confirmation_inputs --skip research::trial_ledger"
     defaults:
       run:
         working-directory: alpha-factor-forge/src-tauri
