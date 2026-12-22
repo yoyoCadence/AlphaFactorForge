@@ -117,20 +117,7 @@ pub fn open_migrated(db_path: &Path) -> AppResult<Connection> {
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
-    let has_table: bool = conn
-        .query_row(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
-            [],
-            |_| Ok(true),
-        )
-        .unwrap_or(false);
-    let applied: Vec<String> = if has_table {
-        let mut stmt = conn.prepare("SELECT version FROM schema_migrations ORDER BY version")?;
-        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
-        rows
-    } else {
-        Vec::new()
-    };
+    let applied = applied_versions(&conn)?;
     let unknown: Vec<&str> = applied
         .iter()
         .map(String::as_str)
@@ -155,6 +142,21 @@ pub fn open_migrated(db_path: &Path) -> AppResult<Connection> {
         )));
     }
     Ok(conn)
+}
+
+/// The recorded migrations, none if there is no record yet. A database that cannot
+/// be read is an error, never "nothing applied": that would report the wrong
+/// problem, or apply a migration a second time.
+pub(crate) fn applied_versions(conn: &Connection) -> AppResult<Vec<String>> {
+    let recorded = conn
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'")?
+        .exists([])?;
+    if !recorded {
+        return Ok(Vec::new());
+    }
+    let mut stmt = conn.prepare("SELECT version FROM schema_migrations ORDER BY version")?;
+    let versions = stmt.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(versions)
 }
 
 /// Apply ONE migration and record its version in the SAME transaction.
@@ -195,13 +197,10 @@ pub fn apply_migrations(conn: &Connection) -> AppResult<()> {
         );",
     )?;
 
-    let mut stmt = conn.prepare("SELECT version FROM schema_migrations ORDER BY version")?;
-    let applied = stmt
-        .query_map([], |r| r.get::<_, String>(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    drop(stmt);
-    let unknown: Vec<String> = applied
-        .into_iter()
+    let applied = applied_versions(conn)?;
+    let unknown: Vec<&str> = applied
+        .iter()
+        .map(String::as_str)
         .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
         .collect();
     if !unknown.is_empty() {
@@ -213,17 +212,9 @@ pub fn apply_migrations(conn: &Connection) -> AppResult<()> {
     }
 
     for (version, sql) in MIGRATIONS {
-        let already: bool = conn
-            .query_row(
-                "SELECT 1 FROM schema_migrations WHERE version = ?1",
-                [version],
-                |_| Ok(true),
-            )
-            .unwrap_or(false);
-        if already {
-            continue;
+        if !applied.iter().any(|done| done == version) {
+            apply_one_migration(conn, version, sql)?;
         }
-        apply_one_migration(conn, version, sql)?;
     }
     Ok(())
 }

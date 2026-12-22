@@ -694,7 +694,7 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
 - [x] **FEAT-UI-STATE-001** — persist non-sensitive workspace state through a typed `app_settings` wrapper.
   - 2026-12-22: the dataset, strategy draft, Holdout, chart overlays and open sections come back after a restart. The library lists the default strategy, and the crash screen can start from the defaults. [Handoff](handoffs/2026-12-22-feat-ui-state-v1.md). Delivered by [#305](https://github.com/yoyoCadence/AlphaFactorForge/pull/305) (head `e3004aa`/merge `b49055d`, workflow 51071040607, all exact-head jobs successful; the Codex review had no findings).
 - [x] **FEAT-DISCOVERY-UI-001** — more than one axis in the panel (the config already takes an array), a progress bar, result rows that open the matching record.
-  - 2026-12-22: done. The panel also counts only the combinations a run will test, and refuses more than 256 before anything is sent. [Handoff](handoffs/2026-12-22-feat-discovery-ui-v1.md). Delivery pending.
+  - 2026-12-22: done. The panel also counts only the combinations a run will test, and refuses more than 256 before anything is sent. [Handoff](handoffs/2026-12-22-feat-discovery-ui-v1.md). Delivered by [#306](https://github.com/yoyoCadence/AlphaFactorForge/pull/306) (head `f4a755b`/merge `dedffc6`, workflow 51073267836, all exact-head jobs successful; the Codex review had no findings).
 
 Engineering:
 
@@ -838,7 +838,8 @@ The detailed evidence, shortest reproductions, contract cautions, and per-task a
 - [ ] **TOOLCHAIN-001 (P3)** — pin the supported Rust toolchain in repository/CI and either prove the declared MSRV in a lane or update the claim; keep the native Tauri dependency floor explicit.
 - [ ] **CI-RUSTFMT-001 (P3)** — format the existing `db_commands.rs` drift and add repo-wide `cargo fmt --all -- --check` to CI without mixing unrelated Rust cleanup.
   - 2026-12-22, measured: the drift is in 64 files, not one. Some are pinned by hash in `fixtures/research/*.json`, and open PRs change others. Do it when no Rust PR is open, and decide first what happens to the pinned files.
-- [ ] **DB-MIGRATION-DIAGNOSTIC-001 (P3)** — replace migration existence-query `unwrap_or(false)` with `OptionalExtension`-style not-found handling while propagating real SQLite errors; add the diagnostic regression without changing append-only migration semantics.
+- [x] **DB-MIGRATION-DIAGNOSTIC-001 (P3)** — replace migration existence-query `unwrap_or(false)` with `OptionalExtension`-style not-found handling while propagating real SQLite errors; add the diagnostic regression without changing append-only migration semantics.
+  - 2026-12-22: done; both callers share one lookup that reports the real error. [Handoff](handoffs/2026-12-22-db-migration-diagnostic-v1.md). Delivery pending.
 - [x] **SEC-RUST-001 (P3)** — add a pinned Rust advisory scan to CI or document the chosen equivalent; the 2026-07-31 audit could not run `cargo audit` because it was not installed.
   - 2026-12-22: the first scan found 14 vulnerabilities in crates that ship with the app. 13 are fixed by compatible updates; the scan now runs on every PR. [Audit](docs/security-audit-cargo.md). Delivered by [#301](https://github.com/yoyoCadence/AlphaFactorForge/pull/301) (head `6358ac1`/merge `1e7dd45`, workflow 51055140879, all eight exact-head jobs successful; the Codex review had no findings).
 - [x] **SEC-RUST-SQLITE-001 (P2)** — upgrade the bundled SQLite to 3.54.0 or later (RUSTSEC-2026-0459) with a major `rusqlite` upgrade from 0.31. It changes the engine under every stored result: compare the stored values and the migrations before and after, then remove the entry in `src-tauri/.cargo/audit.toml`.

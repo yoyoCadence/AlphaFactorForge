@@ -1484,6 +1484,31 @@ fn a_run_that_produced_records_cannot_be_deleted() {
 }
 
 #[test]
+fn an_unreadable_database_is_an_error_not_an_empty_migration_record() {
+    let dir = std::env::temp_dir().join(format!("aff-unreadable-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("locked.sqlite3");
+    let _ = std::fs::remove_file(&path);
+    let reader = Connection::open(&path).unwrap();
+    reader.busy_timeout(std::time::Duration::ZERO).unwrap();
+    assert!(crate::db::applied_versions(&reader).unwrap().is_empty());
+
+    crate::db::apply_migrations(&reader).unwrap();
+    let applied = crate::db::applied_versions(&reader).unwrap();
+    assert_eq!(applied.len(), crate::db::MIGRATIONS.len());
+
+    // Another process holds the file. "Nothing applied" would be wrong here.
+    let writer = Connection::open(&path).unwrap();
+    writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    let error = crate::db::applied_versions(&reader).unwrap_err();
+    assert!(error.to_string().contains("locked"), "{error}");
+    writer.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(crate::db::applied_versions(&reader).unwrap(), applied);
+    drop((reader, writer));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_failed_migration_records_no_version_and_leaves_no_partial_schema() {
     // The DDL and its version row must commit together. Simulate a migration
     // whose second statement fails: without one transaction the first ALTER
