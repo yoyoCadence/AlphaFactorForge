@@ -20,6 +20,7 @@ use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};
 
 use super::agent_cli::{self, Kind};
+use super::agent_market;
 
 /// Protocol versions this server speaks, newest first (M8).
 pub const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -105,7 +106,7 @@ pub fn tools() -> Vec<Value> {
                     // id, so identical arguments without one act again.
                     "idempotentHint": idempotent_by_arguments(entry),
                     "destructiveHint": false,
-                    "openWorldHint": false,
+                    "openWorldHint": entry.name == agent_market::FETCH,
                 },
             })
         })
@@ -382,6 +383,10 @@ mod tests {
                 entry.kind == Kind::Read
             );
             assert_eq!(tool["annotations"]["destructiveHint"], false);
+            assert_eq!(
+                tool["annotations"]["openWorldHint"],
+                entry.name == "market.fetch"
+            );
             // A `requestId` command without its optional id acts again on
             // identical arguments, so it must not claim idempotency.
             assert_eq!(

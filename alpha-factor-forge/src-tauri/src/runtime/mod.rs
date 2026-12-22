@@ -26,6 +26,7 @@ mod boundary_tests;
 pub mod agent_cli;
 // AGENT-API-8: a complete example and schema of each payload an agent writes.
 pub mod agent_examples;
+pub mod agent_market;
 // SCORE-AGENT-001: the non-authoritative search cost view of an evaluation.
 pub mod agent_search_cost;
 // AGENT-API-7: the MCP stdio adapter over the same catalog (`mcp`).

@@ -22,7 +22,7 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 
 - `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.
 - Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.
-- Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.
+- Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`, `strategy.save`, `market.fetch`) do not act twice on the same content.
 - Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.
 - Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.
 - `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.
@@ -56,7 +56,7 @@ alpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload 
 
 Start both files from the example of their command below. Every example there runs as written: only the values marked `<…>` have to be filled in, from the command that the mark names, and the ids are those of a workspace whose first dataset is your own. `strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.
 
-No candles yet? `alpha-factor-forge-service fetch --instrument crypto:binance:BTCUSDT --interval 1h --from 2025-01-01 --to 2026-01-01 --json --data-dir ./workspace` downloads them from Binance into the workspace and prints the `datasetId` and, for a complete range, the `snapshotId`. It needs `data.binance.vision` to be reachable, and `api.binance.com` for the most recent days. Without them, ask the person for a file; invented candles say nothing about a strategy.
+No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","from":"2025-01-01","to":"2025-12-31"}'`. It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. Its snapshot serves no campaign: a maintainer has to confirm the cost model and the listing date first.
 
 The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.
 
@@ -85,6 +85,9 @@ A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v
 | `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content. |
 | `dataset.splitPlan` | read | The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results). |
 | `dataset.candles` | read | A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2). |
+| `market.instrument.list` | read | The instruments market.fetch can download and those this workspace has registered. |
+| `market.fetch` | mutating | Download candles from Binance as a dataset, checked against the published checksums. Needs data.binance.vision, and api.binance.com for about the last two days. Files that arrived are kept, so a repeated or interrupted download continues from them. |
+| `market.snapshot.list` | read | Market snapshots, newest first: which dataset is a complete series of which instrument, and as of when. |
 | `strategy.validate` | read | Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. |
 | `strategy.save` | mutating | Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged. |
 | `strategy.list` | read | Every library strategy's id, name, type, source, lifecycle and identity (no definitions). |
@@ -583,6 +586,374 @@ Example:
 
 ```bash
 alpha-factor-forge-service call dataset.candles --data-dir ./workspace --payload '{"datasetId":1,"from":0,"limit":500}'
+```
+
+### `market.instrument.list`
+
+The instruments market.fetch can download and those this workspace has registered. Kind: read. Idempotency: none. Errors: Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {},
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "instruments": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "downloadable": {
+            "type": "boolean"
+          },
+          "instrumentId": {
+            "type": "string"
+          },
+          "registration": {
+            "additionalProperties": false,
+            "description": "The newest registered revision; null until the first download registers it. A null listing date, lot size or price step was never confirmed.",
+            "properties": {
+              "assetType": {
+                "type": "string"
+              },
+              "delistedAtMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "listedAtMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "lotSize": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "minNotional": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "priceStep": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "revision",
+              "assetType",
+              "listedAtMs",
+              "delistedAtMs",
+              "lotSize",
+              "priceStep",
+              "minNotional"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "instrumentId",
+          "downloadable",
+          "registration"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "instruments"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call market.instrument.list --data-dir ./workspace --payload '{}'
+```
+
+### `market.fetch`
+
+Download candles from Binance as a dataset, checked against the published checksums. Needs data.binance.vision, and api.binance.com for about the last two days. Files that arrived are kept, so a repeated or interrupted download continues from them. Kind: mutating. Idempotency: content. Errors: Validation, NotFound, Busy. Boundary: B2.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "from": {
+      "description": "The first UTC day.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "type": "string"
+    },
+    "instrumentId": {
+      "description": "A downloadable one from market.instrument.list.",
+      "type": "string"
+    },
+    "interval": {
+      "enum": [
+        "1m",
+        "3m",
+        "5m",
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+      ]
+    },
+    "to": {
+      "description": "The last UTC day, included. Bars that have not closed yet are left out.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "instrumentId",
+    "interval",
+    "from",
+    "to"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "conflict": {
+      "description": "Two files give different values for one bar, so nothing was imported.",
+      "type": "boolean"
+    },
+    "dataset": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "agentVisibleBars": {
+              "type": "integer"
+            },
+            "candleCount": {
+              "type": "integer"
+            },
+            "datasetHash": {
+              "type": "string"
+            },
+            "datasetId": {
+              "type": "integer"
+            },
+            "endTime": {
+              "type": "integer"
+            },
+            "exchange": {
+              "type": "string"
+            },
+            "interval": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "startTime": {
+              "type": "integer"
+            },
+            "symbol": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "datasetId",
+            "exchange",
+            "symbol",
+            "interval",
+            "source",
+            "startTime",
+            "endTime",
+            "candleCount",
+            "datasetHash",
+            "agentVisibleBars"
+          ],
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null when nothing was imported."
+    },
+    "missing": {
+      "description": "Bars of the range that Binance does not have.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bars": {
+            "type": "integer"
+          },
+          "firstMs": {
+            "description": "Unix milliseconds, UTC.",
+            "type": "integer"
+          },
+          "lastMs": {
+            "description": "Unix milliseconds, UTC.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "firstMs",
+          "lastMs",
+          "bars"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "refused": {
+      "description": "Files whose checksum or content was wrong. They are not used.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "snapshotId": {
+      "description": "Null when the dataset has a gap.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "dataset",
+    "snapshotId",
+    "missing",
+    "refused",
+    "conflict"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call market.fetch --data-dir ./workspace --payload '{"from":"2024-07-15","instrumentId":"crypto:binance:BTCUSDT","interval":"1h","to":"2024-07-15"}'
+```
+
+### `market.snapshot.list`
+
+Market snapshots, newest first: which dataset is a complete series of which instrument, and as of when. Kind: read. Idempotency: none. Errors: Validation, Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "snapshots": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "asOfMs": {
+            "description": "Unix milliseconds, UTC.",
+            "type": "integer"
+          },
+          "campaignEligible": {
+            "description": "Whether a campaign may use it. One from market.fetch is not: a maintainer has to confirm the cost model and the listing date.",
+            "type": "boolean"
+          },
+          "datasetHash": {
+            "type": "string"
+          },
+          "datasetId": {
+            "type": "integer"
+          },
+          "instrumentId": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "snapshotId": {
+            "type": "string"
+          },
+          "status": {
+            "description": "`degraded`: something was not confirmed, for example the cost model.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshotId",
+          "instrumentId",
+          "interval",
+          "datasetId",
+          "datasetHash",
+          "asOfMs",
+          "status",
+          "campaignEligible"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "snapshots"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call market.snapshot.list --data-dir ./workspace --payload '{"limit":20}'
 ```
 
 ### `strategy.validate`
@@ -1748,7 +2119,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId printed by fetch --json>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
+alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
 ```
 
 ### `campaign.admission`
@@ -2591,7 +2962,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId printed by fetch --json>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
+alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
 ```
 
 ### `campaign.start`

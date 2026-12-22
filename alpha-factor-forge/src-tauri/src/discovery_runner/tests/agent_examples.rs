@@ -1,7 +1,8 @@
 //! AGENT-API-8: every example of the agent catalog runs as documented, in one
 //! workspace, in the order an agent would use them. Only the values marked
 //! `<…>` are filled in, from the results that the marks name.
-use super::agent_cli::{call, import_payload};
+use super::agent_cli::{call, call_from, import_payload};
+use super::agent_market::published_day;
 use super::*;
 use crate::runtime::agent_cli::{catalog, EXIT_OK, EXIT_REFUSED};
 use crate::runtime::agent_examples::{CAMPAIGN_ID, DATASET_HASH, SNAPSHOT_ID};
@@ -62,7 +63,8 @@ fn every_documented_example_runs() {
     let hash = imported.document["result"]["datasetHash"].as_str().unwrap();
     let mut marks = vec![
         (DATASET_HASH, hash.to_owned()),
-        // A real one needs a market download; tests/campaign.rs has one.
+        // The one that market.fetch makes serves no campaign; tests/campaign.rs
+        // has one that does.
         (SNAPSHOT_ID, "a".repeat(64)),
     ];
 
@@ -77,6 +79,9 @@ fn every_documented_example_runs() {
         ("dataset.list", "datasets"),
         ("dataset.splitPlan", "plan"),
         ("dataset.candles", "candles"),
+        ("market.instrument.list", "instruments"),
+        ("market.fetch", "snapshotId"),
+        ("market.snapshot.list", "snapshots"),
         ("strategy.validate", ""),
         ("strategy.save", ""),
         ("strategy.list", "strategies"),
@@ -105,6 +110,7 @@ fn every_documented_example_runs() {
         ("ownership.read", ""),
         ("events.read", ""),
     ];
+    let archive = published_day();
     let entries = catalog();
     let mut left: Vec<&str> = entries.iter().map(|entry| entry.name).collect();
     for (name, filled) in order {
@@ -112,7 +118,7 @@ fn every_documented_example_runs() {
         left.remove(position.unwrap_or_else(|| panic!("{name} is not in the catalog")));
         let entry = entries.iter().find(|entry| entry.name == name).unwrap();
         let payload = fill(&entry.example_payload, &marks);
-        let (output, _) = call(&dir, name, payload, None);
+        let (output, _) = call_from(&archive, &dir, name, payload, None);
         let document = &output.document;
         if let Some(reason) = filled.strip_prefix('!') {
             assert_eq!(output.exit_code, EXIT_REFUSED, "{name}: {document}");
