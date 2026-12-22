@@ -144,6 +144,8 @@ describe('runContextKey / sameRunContext', () => {
   });
 });
 
+const baseline = () => ({ startEquity: 10_000, buyHold: [{ time: 1, equity: 10_100 }] });
+
 describe('createRunArtifact', () => {
   it('keeps the snapshot immutable when the live strategy keeps changing', () => {
     const live = defaultStrategy();
@@ -152,6 +154,7 @@ describe('createRunArtifact', () => {
       strategyHash: 'strategy-v2:ff',
       result: result(),
       holdoutResult: null,
+      baseline: baseline(),
     });
 
     // The editor keeps mutating its own object (including the nested rule list).
@@ -175,6 +178,7 @@ describe('createRunArtifact', () => {
       strategyHash: 'strategy-v2:ff',
       result: source,
       holdoutResult: { inSample: result(0.1), outSample: result(0.4) },
+      baseline: baseline(),
     });
 
     source.metrics.netReturn = -1;
@@ -187,6 +191,16 @@ describe('createRunArtifact', () => {
     expect(artifact.result.metrics.profitFactor).toBe(Infinity);
   });
 
+  it('detaches the buy-and-hold curve too', () => {
+    const source = baseline();
+    const artifact = createRunArtifact({
+      context: context(), strategyHash: 'strategy-v2:ff', result: result(), holdoutResult: null, baseline: source,
+    });
+    source.buyHold[0].equity = 1;
+    expect(artifact.baseline).toEqual(baseline());
+    expect(Object.isFrozen(artifact.baseline.buyHold[0])).toBe(true);
+  });
+
   it('still describes the context it was built from', () => {
     const built = context({ holdout: true, holdoutPct: 30 });
     const artifact = createRunArtifact({
@@ -194,6 +208,7 @@ describe('createRunArtifact', () => {
       strategyHash: 'strategy-v2:ff',
       result: result(),
       holdoutResult: { inSample: result(), outSample: result() },
+      baseline: baseline(),
     });
     expect(sameRunContext(artifact.context, built)).toBe(true);
     expect(artifact.context.range.holdout).toEqual({ pct: 30, splitIndex: holdoutSplitIndex(600, 30) });
@@ -205,6 +220,7 @@ describe('createRunArtifact', () => {
       strategyHash: '',
       result: result(),
       holdoutResult: null,
+      baseline: baseline(),
     })).toThrow(/durable strategy identity/);
   });
 });

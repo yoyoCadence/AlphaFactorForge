@@ -10,7 +10,7 @@
 // exports all come from that artifact's snapshots — never from the live editor
 // or the live dataset selection, which may already describe a different run.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { files } from '../tauri-client/dataClient';
 import { popoutWindows, type MetricsWindowSnapshot } from '../tauri-client/windowBridge';
 import { reportToJson, suggestedFilename, tradesToCsv } from '../services/reportExport';
@@ -19,7 +19,13 @@ import { metricsSampleColumns } from '../services/sampleSpan';
 import { barsPerYear } from '../services/backtestRunner';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
-import { MetricsTable } from './MetricsTable';
+import { METRIC_ROWS, MetricsTable } from './MetricsTable';
+import { KpiTiles } from './KpiTiles';
+import { fmtPct } from '../services/resultsExplorer';
+import { MonthlyReturns, RunTrades } from './RunDetails';
+import { monthlyGrid } from '../services/monthlyGrid';
+import { EquityChart } from '../charts/EquityChart';
+import { buildEquityCurve } from '../charts/equityCurve';
 import { AnnualizationNote } from './AnnualizationNote';
 import { PoppedOutNote } from './PoppedOutNote';
 import { makeStyles } from './panelStyles';
@@ -42,7 +48,7 @@ export interface ResultsSectionProps {
   /** The panel's setErr / setMsg (stable). */
   onError: (message: string | null) => void;
   onMessage: (message: string | null) => void;
-  help: { metrics: string; save: string };
+  help: { metrics: string; save: string; equity: string; monthly: string };
 }
 
 export function ResultsSection({
@@ -61,6 +67,9 @@ export function ResultsSection({
   const [exporting, setExporting] = useState<'json' | 'csv' | null>(null);
   const [exportNotice, setExportNotice] = useState<{ kind: 'busy' | 'done'; text: string } | null>(null);
   const [poppedMetrics, setPoppedMetrics] = useState(false);
+  // Kept here, not in the lists, because those unmount on every run.
+  const [metricsOpen, setMetricsOpen] = useState(false);
+  const [tradesOpen, setTradesOpen] = useState(false);
   const [nativeMetricsOpened, setNativeMetricsOpened] = useState(false);
   const [openingNativeMetrics, setOpeningNativeMetrics] = useState(false);
 
@@ -83,6 +92,15 @@ export function ResultsSection({
       }
     : null;
   const sampleColumns = metricsSampleColumns(metricsWindowSnapshot?.samples, artifact?.holdoutResult != null);
+  const equityCurve = useMemo(
+    () => artifact && buildEquityCurve(artifact.result.equity, artifact.baseline.buyHold, artifact.baseline.startEquity),
+    [artifact],
+  );
+  // One month alone would only repeat the net return.
+  const months = useMemo(() => {
+    const returns = artifact?.result.metrics.monthlyReturns ?? {};
+    return Object.keys(returns).length > 1 ? monthlyGrid(returns) : [];
+  }, [artifact]);
   const metricsWindowSnapshotRef = useRef(metricsWindowSnapshot);
   metricsWindowSnapshotRef.current = metricsWindowSnapshot;
 
@@ -187,8 +205,36 @@ export function ResultsSection({
         )}
         {artifact && (
           <>
-            {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && <MetricsTable data={metricsWindowSnapshot} fontSize={12} />}
+            {equityCurve && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <h3 style={{ ...S.label, margin: 0 }}>權益曲線與回撤</h3>
+                  <HelpTip id="equity" label="權益曲線與回撤" text={help.equity} />
+                </div>
+                <EquityChart curve={equityCurve} splitIndex={artifact.context.range.holdout?.splitIndex ?? null} />
+              </div>
+            )}
+            {metricsWindowSnapshot && equityCurve && (
+              <KpiTiles data={metricsWindowSnapshot} buyHoldReturn={fmtPct(equityCurve.buyHold[equityCurve.buyHold.length - 1])} />
+            )}
+            {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && (
+              <details data-testid="all-metrics" style={{ marginTop: 10 }} open={metricsOpen} onToggle={(e) => setMetricsOpen(e.currentTarget.open)}>
+                <summary style={{ ...S.label, cursor: 'pointer' }}>全部指標（{METRIC_ROWS.length} 項）</summary>
+                <MetricsTable data={metricsWindowSnapshot} fontSize={12} />
+              </details>
+            )}
             <AnnualizationNote columns={sampleColumns} />
+
+            {months.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <h3 style={{ ...S.label, margin: 0 }}>每月報酬（%）</h3>
+                  <HelpTip id="monthly" label="每月報酬" text={help.monthly} />
+                </div>
+                <MonthlyReturns rows={months} />
+              </div>
+            )}
+            <RunTrades trades={artifact.result.trades} open={tradesOpen} onOpenChange={setTradesOpen} />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
               <button data-testid="export-json" style={S.btnGhost} onClick={() => exportResult('json')} disabled={exporting != null} aria-busy={exporting === 'json'}>

@@ -659,7 +659,7 @@ Correctness and contracts:
 - [ ] **METRIC-ANNUALIZATION-001** — annualization uses bar count and interval, not elapsed time; settle a missing-candle policy together with INTERVAL-CONTRACT-001 (2026-08-07 review).
 - [ ] **BENCH-RANDOM-CONTRACT-001**, **PERSIST-RESULT-HISTORY-001**, **RUNNER-FAILSAFE-001** — 2026-08-07 review items that never reached this file and were not re-verified on 2026-10-13; check the current state before scheduling.
 - [x] **TEST-HIDDEN-TEST-001 (low)** — the Rust runner already stops at the Validation end; align the TypeScript reference `validationRun.ts`, which still builds signals over the full array.
-  - 2026-12-22: the reference now passes only the bars up to the Validation end. No result changes. A test in all three strategy modes throws if a later bar is read. [Handoff](handoffs/2026-12-22-test-hidden-test-v1.md). Delivery pending.
+  - 2026-12-22: the reference now passes only the bars up to the Validation end. No result changes. A test in all three strategy modes throws if a later bar is read. [Handoff](handoffs/2026-12-22-test-hidden-test-v1.md). Delivered by [#292](https://github.com/yoyoCadence/AlphaFactorForge/pull/292) (head `6d49ddd`/merge `f87144b`, workflow 50968007425, seven exact-head jobs all successful; the Codex review had no findings).
 
 Desktop and UI:
 
@@ -673,7 +673,11 @@ Desktop and UI:
 
 Features, in the order the maintainer chose on 2026-10-13 (result visualization first):
 
-- [ ] **FEAT-RESULT-VIZ-001** — equity curve with underwater drawdown (Holdout boundary, buy-and-hold overlay), KPI tiles instead of the long table, a trade table inside the run result, a monthly-return heatmap. `result.equity`, `result.trades` and `metrics.monthlyReturns` are already computed.
+- [x] **FEAT-RESULT-VIZ-001** — equity curve with underwater drawdown (Holdout boundary, buy-and-hold overlay), KPI tiles instead of the long table, a trade table inside the run result, a monthly-return heatmap. `result.equity`, `result.trades` and `metrics.monthlyReturns` are already computed.
+  - 2026-12-22: all parts implemented in one PR with one commit per slice. In the built desktop app only the metrics table and its window are covered (CI `native-smoke`); the metrics pop-outs still show the table only. Delivery pending.
+    - S1: equity curve against buy-and-hold, underwater drawdown and the Holdout boundary. [Handoff](handoffs/2026-12-22-feat-result-viz-s1-equity-v1.md).
+    - S2: monthly-return table and trade list. [Handoff](handoffs/2026-12-22-feat-result-viz-s2-details-v1.md).
+    - S3: six headline tiles; the 12-row table folds under 「全部指標」. [Handoff](handoffs/2026-12-22-feat-result-viz-s3-kpi-v1.md).
 - [ ] **FEAT-CHART-AXES-001** — time axis, crosshair value labels, a diverging heatmap scale for signed metrics, Holdout boundary and position shading on the chart.
 - [ ] **FEAT-DATA-ENTRY-001** — file/CSV import with column mapping, dataset details with a gap/interval health badge and delete. UI download through the existing Binance adapter stays PARITY-002.
 - [ ] **FEAT-ROBUSTNESS-001** — overfit risk flags, sweep neighbourhood stability with a minimum-trade threshold, session run log, A/B compare, trade-order Monte Carlo (roadmap F2 / F5 / F3 / F7 / F6).

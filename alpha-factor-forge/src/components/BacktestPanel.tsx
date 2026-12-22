@@ -11,8 +11,10 @@ import { db, isTauri, importDataset } from '../tauri-client/dataClient';
 import type { Candle, Dataset, StrategyDef } from '../tauri-client/commands';
 import { defaultStrategy, type ParamsStrategy } from '../services/strategy';
 import { runParamsBacktest } from '../services/backtestRunner';
+import { runBuyHold } from '../services/buyHoldCurve';
 import { SWEEP_MAX_COMBOS } from '../services/paramSweep';
 import {
+  RUN_START_EQUITY,
   createRunArtifact,
   datasetCandleKey,
   describeRunContext,
@@ -49,6 +51,8 @@ const HELP: Record<string, string> = {
   exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價（當根收盤或次根開盤）。',
   holdout: '把最後 N% 的 K 線留作樣本外（out-of-sample）。回測會同時列出全期／樣本內／樣本外，用來檢查是否過度擬合。',
   metrics: '策略在此資料集上的表現：淨報酬、CAGR、最大回撤、Sharpe／Sortino／Calmar、勝率、交易數、獲利因子等。',
+  equity: '上圖是資金從回測起點算起的累積報酬，和同期、同手續費與滑價的「買進持有」比較。下圖是離前一個資金高點的跌幅。滑鼠移到圖上，或點選後按 ← →，可以讀每一根的數值。開啟 Holdout 時會畫出樣本外的起點；曲線是全期連續的一次回測，樣本外欄位則從分界點重新起算，所以兩者的報酬不會相同。',
+  monthly: '全期回測每個月的報酬，月份以 UTC 劃分；顏色越深代表漲跌幅越大。頭尾兩個月通常不是完整月份。「全年」是當年已回測月份的複利報酬。若獲利集中在一兩個月，整體績效就很依賴那段行情。',
   sweep: `自動改變 1–2 個參數掃過設定範圍，用熱力圖找較佳組合（上限 ${SWEEP_MAX_COMBOS} 組）。注意：歷史最佳常過度擬合，務必再用樣本外驗證。開啟 Holdout 時，掃描只使用樣本內資料（末段樣本外不參與最佳化）。`,
   run: '以目前策略與執行模型，在選定資料集上跑一次回測；結果顯示於右側「回測績效」。',
   save: '把策略、回測摘要與交易明細寫入資料庫（strategy_def + backtest_summary + trades，segment=full）。',
@@ -394,7 +398,11 @@ export function BacktestPanel(): React.ReactElement {
     try {
       const { strategy, dataset, range } = context;
       const interval = dataset.interval;
-      const result = runParamsBacktest({ candles, strat: strategy, interval });
+      const result = runParamsBacktest({ candles, strat: strategy, interval, startEquity: RUN_START_EQUITY });
+      const buyHold = runBuyHold({
+        candles, interval, startEquity: RUN_START_EQUITY,
+        costs: { feePct: strategy.feePct, slipPct: strategy.slipPct },
+      });
       const holdoutResult = range.holdout
         // Same candles (so indicators keep full history); from/to restrict which
         // bars are traded -> proper in-sample vs out-of-sample split.
@@ -409,7 +417,10 @@ export function BacktestPanel(): React.ReactElement {
       // Both halves of the guard: still the newest run, and the inputs it was
       // started for are still the live ones.
       if (runOwnerRef.current !== gen || !sameRunContext(context, liveContextRef.current)) return;
-      setCompleted(createRunArtifact({ context, strategyHash, sourceStrategy: source, result, holdoutResult }));
+      setCompleted(createRunArtifact({
+        context, strategyHash, sourceStrategy: source, result, holdoutResult,
+        baseline: { startEquity: RUN_START_EQUITY, buyHold: buyHold.equity },
+      }));
     } catch (e) {
       if (runOwnerRef.current !== gen) return;
       setErr(String(e));
@@ -587,7 +598,7 @@ export function BacktestPanel(): React.ReactElement {
           onSave={save}
           onError={setErr}
           onMessage={setMsg}
-          help={{ metrics: HELP.metrics, save: HELP.save }}
+          help={{ metrics: HELP.metrics, save: HELP.save, equity: HELP.equity, monthly: HELP.monthly }}
         />
       </div>
 
