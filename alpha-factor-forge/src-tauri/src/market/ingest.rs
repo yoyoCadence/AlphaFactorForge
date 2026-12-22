@@ -659,11 +659,15 @@ fn locked(db: &Mutex<Connection>) -> AppResult<MutexGuard<'_, Connection>> {
 ///
 /// The connection is taken for each step and never held during a request: a
 /// long range takes minutes, and the app needs the connection meanwhile.
+///
+/// `may_import` is asked once, when every file is stored and nothing has been
+/// imported: an error there ends the retrieval and keeps the files.
 pub fn ingest(
     db: &Mutex<Connection>,
     store: &ArtifactStore,
     fetcher: &dyn HttpFetcher,
     request: &IngestRequest,
+    may_import: &dyn Fn() -> AppResult<()>,
 ) -> AppResult<IngestReport> {
     let cadence = interval_ms(&request.interval).ok_or_else(|| {
         AppError::Other(format!("interval {:?} is not one this contract knows", request.interval))
@@ -737,6 +741,8 @@ pub fn ingest(
             }
         }
     }
+
+    may_import()?;
 
     let mut report = IngestReport {
         instrument_id: request.instrument_id.clone(),
@@ -992,7 +998,7 @@ mod tests {
         request: &IngestRequest,
     ) -> AppResult<IngestReport> {
         let db = Mutex::new(std::mem::replace(conn, Connection::open_in_memory().unwrap()));
-        let report = super::ingest(&db, store, fetcher, request);
+        let report = super::ingest(&db, store, fetcher, request, &|| Ok(()));
         *conn = db.into_inner().unwrap();
         report
     }

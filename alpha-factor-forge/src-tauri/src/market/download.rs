@@ -107,11 +107,18 @@ impl Downloads {
             .map(|running| running.progress.clone())
     }
 
-    /// Stops the running download before its next request.
+    /// Stops the running download before its next request, or before it
+    /// imports what the last request brought.
     pub fn cancel(&self) {
         if let Some(running) = self.running().as_mut() {
             running.cancelled = true;
         }
+    }
+
+    fn cancelled(&self) -> bool {
+        self.running()
+            .as_ref()
+            .is_some_and(|running| running.cancelled)
     }
 
     /// `None` when it was cancelled. The files it had by then stay stored, so
@@ -142,16 +149,15 @@ impl Downloads {
             &watched,
             &options,
             Utc::now().timestamp_millis(),
+            &|| {
+                if self.cancelled() {
+                    return Err(AppError::Other("the download was cancelled".into()));
+                }
+                Ok(())
+            },
         ) {
             Ok(report) => Ok(Some(report.into())),
-            Err(_)
-                if self
-                    .running()
-                    .as_ref()
-                    .is_some_and(|running| running.cancelled) =>
-            {
-                Ok(None)
-            }
+            Err(_) if self.cancelled() => Ok(None),
             Err(error) => Err(error),
         }
     }
@@ -390,6 +396,32 @@ mod tests {
             "{:?}",
             again.requested()
         );
+    }
+
+    #[test]
+    fn cancelling_during_the_last_file_imports_nothing_and_keeps_the_file() {
+        let (dir, db) = workspace();
+        let downloads = Downloads::default();
+        let day = request("2024-07-15", "2024-07-15");
+        let cancel_during_the_file = |url: &str| {
+            if url == DAY_ZIP {
+                downloads.cancel();
+            }
+        };
+        let fetcher = During(published_day(), &cancel_during_the_file);
+        assert_eq!(downloads.run(&db, &dir, &fetcher, &day).unwrap(), None);
+        assert_eq!(fetcher.0.requested().last().unwrap(), DAY_ZIP);
+        let datasets: i64 = db
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM datasets", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(datasets, 0);
+
+        let again = published_day();
+        let result = downloads.run(&db, &dir, &again, &day).unwrap().unwrap();
+        assert_eq!((result.dataset_id, result.bars), (Some(1), 24));
+        assert!(!again.requested().iter().any(|url| url == DAY_ZIP));
     }
 
     #[test]

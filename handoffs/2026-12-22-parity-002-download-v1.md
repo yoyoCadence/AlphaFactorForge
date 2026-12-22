@@ -44,11 +44,14 @@ Status: implemented and verified locally; delivery pending
 
 ## Verification
 
-- 979 Rust, 1,681 unit and 153 E2E tests pass, 12 of them unit, 6 Rust and 4 E2E tests for this. The Rust
+- 980 Rust, 1,681 unit and 153 E2E tests pass, 12 of them unit, 7 Rust and 4 E2E tests for this. The Rust
   ones also pass when open files cannot be removed, as on Windows.
-- 25 deliberate faults, each caught; the tests were extended for two of them.
+- 26 deliberate faults, each caught; the tests were extended for two of them.
 - Not covered by a test: that background mode and a download refuse each other. Those are two short checks in
   the desktop's commands.
+
+- Review of the PR found that a cancel during the last file was ignored: nothing asked again before the
+  import. It is asked now, after the file is stored.
 
 ## Resolution (added when acted on)
 

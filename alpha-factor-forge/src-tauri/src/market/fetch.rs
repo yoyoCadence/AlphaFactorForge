@@ -61,23 +61,25 @@ pub fn fetch(data_dir: &Path, options: &FetchOptions) -> AppResult<IngestReport>
     let as_of_ms = Utc::now().timestamp_millis();
     plan(options, as_of_ms)?; // before the workspace is touched
     let workspace = runtime::open_workspace(&data_dir.join(DB_FILE_NAME), HolderKind::Service)?;
-    retrieve(&workspace.db, data_dir, &UreqFetcher::for_binance(), options, as_of_ms)
+    retrieve(&workspace.db, data_dir, &UreqFetcher::for_binance(), options, as_of_ms, &|| Ok(()))
 }
 
-/// The retrieval, for a caller that already owns the workspace.
+/// The retrieval, for a caller that already owns the workspace. `may_import`
+/// is `ingest::ingest`'s.
 pub fn retrieve(
     db: &Mutex<Connection>,
     data_dir: &Path,
     fetcher: &dyn HttpFetcher,
     options: &FetchOptions,
     as_of_ms: i64,
+    may_import: &dyn Fn() -> AppResult<()>,
 ) -> AppResult<IngestReport> {
     let request = plan(options, as_of_ms)?;
     {
         let conn = db.lock().map_err(|_| AppError::Other("db lock poisoned".into()))?;
         register_known_instrument(&conn, &options.instrument_id)?;
     }
-    ingest::ingest(db, &ArtifactStore::in_data_dir(data_dir), fetcher, &request)
+    ingest::ingest(db, &ArtifactStore::in_data_dir(data_dir), fetcher, &request, may_import)
 }
 
 fn plan(options: &FetchOptions, as_of_ms: i64) -> AppResult<IngestRequest> {
