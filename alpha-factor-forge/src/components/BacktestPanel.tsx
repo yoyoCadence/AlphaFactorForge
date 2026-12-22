@@ -32,6 +32,7 @@ import { makeSampleCandles } from '../services/sampleData';
 import { sessionRun, type SessionRun } from '../services/sessionLog';
 import { buildStrategyDef } from '../services/strategyRecord';
 import { strategyFromPrepared } from '../services/strategyLibrary';
+import { validateStrategyParams } from '../services/strategyValidation';
 import { metricsToBacktestSummary } from '../services/metricsMapper';
 import { tradesToRows } from '../services/tradesMapper';
 import { useRemembered } from './RememberedState';
@@ -43,8 +44,9 @@ import { ResearchHistory } from './ResearchHistory';
 import { ChartSection } from './ChartSection';
 import { DatasetSection } from './DatasetSection';
 import { ResultsSection } from './ResultsSection';
+import { RunBar } from './RunBar';
 import { SessionLog } from './SessionLog';
-import { DEFAULT_STRATEGY_ID, StrategySection } from './StrategySection';
+import { DEFAULT_STRATEGY_ID, StrategySection, validateCodeExpressions } from './StrategySection';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import type { NumKey } from './panelTypes';
@@ -62,7 +64,7 @@ const HELP: Record<string, string> = {
   monthly: '全期回測每個月的報酬，月份以 UTC 劃分；顏色越深代表漲跌幅越大。頭尾兩個月通常不是完整月份。「全年」是當年已回測月份的複利報酬。若獲利集中在一兩個月，整體績效就很依賴那段行情。',
   risk: '列出不該太快相信這次結果的理由。各項規則按每一列的「?」查看。沒有綠燈，也沒有總分：「沒有發現」不代表可靠。模擬顯示，優勢已經消失的策略，約有一半不會觸發樣本外的警訊。',
   sweep: `自動改變 1–2 個參數掃過設定範圍，用熱力圖找較佳組合（上限 ${SWEEP_MAX_COMBOS} 組）。注意：歷史最佳常過度擬合，務必再用樣本外驗證。開啟 Holdout 時，掃描只使用樣本內資料（末段樣本外不參與最佳化）。`,
-  run: '以目前策略與執行模型，在選定資料集上跑一次回測；結果顯示於右側「回測績效」。',
+  run: '以目前策略與執行模型，在選定資料集上跑一次回測；結果顯示於「回測績效」。',
   save: '把策略、回測摘要與交易明細寫入資料庫（strategy_def + backtest_summary + trades，segment=full）。',
   runSweep: `對每個參數組合各回測一次並畫成熱力圖（上限 ${SWEEP_MAX_COMBOS} 組）；掃描期間畫面顯示「掃描中…」。`,
   applyBest: '把最佳組合的參數套回策略表單（也可直接點熱力圖任一格套用該格的組合）。',
@@ -332,6 +334,16 @@ export function BacktestPanel(): React.ReactElement {
   // so an edit invalidates those actions in the same render that accepts it.
   const artifact = completed != null && sameRunContext(completed.context, liveContext) ? completed : null;
   const staleResult = completed != null && artifact == null;
+
+  /** Why Run is off, for the bar: the cause can be far away on the page. */
+  function runBlocked(): string | null {
+    if (selected === null) return '還沒有資料：請先載入或選擇資料集';
+    if (loadingCandles || preparingStrategyGen != null) return '載入中…';
+    if (liveContext === null) return '這份資料集沒有可用的 K 線';
+    const valid = validateStrategyParams(strat).ok
+      && (strat.mode !== 'code' || validateCodeExpressions(strat.entryCode, strat.exitCode).valid);
+    return valid ? null : '策略設定有誤：請看「策略」區塊的說明';
+  }
 
   // Set a numeric strategy param + drop it from the sweep applied-highlight (it's
   // now a hand edit). Passed to ChartSection (quick row) and StrategySection.
@@ -626,10 +638,7 @@ export function BacktestPanel(): React.ReactElement {
               invalidateRun(); // a stale split no longer matches the new %
               setHoldoutPct(n);
             }}
-            running={running}
-            canRun={liveContext != null && !loadingCandles && preparingStrategyGen == null}
-            onRun={run}
-            help={{ strategy: HELP.strategy, exec: HELP.exec, holdout: HELP.holdout, run: HELP.run }}
+            help={{ strategy: HELP.strategy, exec: HELP.exec, holdout: HELP.holdout }}
           />
         </div>
 
@@ -696,6 +705,19 @@ export function BacktestPanel(): React.ReactElement {
       <ResultsExplorer request={recordRequest} />
       <ResearchHistory />
 
+      <RunBar
+        setting={[
+          selected ? datasetName(selected) : null,
+          stratName.trim() || '未命名的策略',
+          holdout ? `末 ${holdoutPct}% 為樣本外` : null,
+        ].filter((part) => part !== null).join(' ／ ')}
+        blocked={runBlocked()}
+        running={running}
+        metrics={artifact?.result.metrics ?? null}
+        stale={staleResult}
+        helpText={HELP.run}
+        onRun={run}
+      />
     </div>
   );
 }

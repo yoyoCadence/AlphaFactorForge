@@ -25,6 +25,7 @@ import { useRemembered } from './RememberedState';
 import { fmtPct } from '../services/resultsExplorer';
 import { MonthlyReturns, RunTrades } from './RunDetails';
 import { monthlyGrid } from '../services/monthlyGrid';
+import { RESULTS_ID } from './RunBar';
 import { RiskFlags } from './RiskFlags';
 import { TradeStress, useTradeStress } from './TradeStress';
 import { assessOverfitRisk, type SweepEvidence } from '../services/overfitRisk';
@@ -188,7 +189,7 @@ export function ResultsSection({
 
   return (
     <>
-      <section style={S.card}>
+      <section id={RESULTS_ID} style={S.card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px' }}>
           <h2 style={{ ...S.h2, margin: 0 }}>回測績效</h2>
           <HelpTip id="metrics" label="回測績效" text={help.metrics} />

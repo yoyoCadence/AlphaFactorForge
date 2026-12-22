@@ -95,7 +95,7 @@ function expressionError(value: string): string | null {
 }
 
 /** Validate both manual code-mode expressions through the same interpreter used at run time. */
-function validateCodeExpressions(entryCode: string, exitCode: string): CodeExpressionValidation {
+export function validateCodeExpressions(entryCode: string, exitCode: string): CodeExpressionValidation {
   const entryError = expressionError(entryCode);
   const exitError = expressionError(exitCode);
   return { entryError, exitError, valid: entryError == null && exitError == null };
@@ -176,10 +176,7 @@ export interface StrategySectionProps {
   onHoldoutToggle: (checked: boolean) => void;
   holdoutPct: number;
   onHoldoutPctChange: (n: number) => void;
-  running: boolean;
-  canRun: boolean;
-  onRun: () => void;
-  help: { strategy: string; exec: string; holdout: string; run: string };
+  help: { strategy: string; exec: string; holdout: string };
 }
 
 export function StrategySection({
@@ -199,9 +196,6 @@ export function StrategySection({
   onHoldoutToggle,
   holdoutPct,
   onHoldoutPctChange,
-  running,
-  canRun,
-  onRun,
   help,
 }: StrategySectionProps): React.ReactElement {
   const t = useTheme();
@@ -216,10 +210,9 @@ export function StrategySection({
   const appliedLabelStyle = (key: NumKey): React.CSSProperties =>
     isAppliedKey(key) ? { ...S.label, color: t.color.accent, fontWeight: 700 } : S.label;
   const codeValidation = validateCodeExpressions(strat.entryCode, strat.exitCode);
-  const codeModeAllowsRun = strat.mode !== 'code' || codeValidation.valid;
   // STRATEGY-VALIDATION-001 — the same validator the run and save boundaries
   // enforce, so the button state can never disagree with what they would do.
-  // Issues block Run (mirroring codeModeAllowsRun); warnings only inform.
+  // Issues block Run; warnings only inform.
   const paramValidation = validateStrategyParams(strat);
   const issueKeys = new Set<NumKey>(paramValidation.issues.map((issue) => issue.key));
 
@@ -442,18 +435,6 @@ export function StrategySection({
         <HelpTip id="holdout" label="Holdout" text={help.holdout} />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-        <button
-          data-testid="run-backtest"
-          style={{ ...S.btn, flex: 1 }}
-          onClick={onRun}
-          disabled={running || !canRun || !codeModeAllowsRun || !paramValidation.ok}
-          aria-busy={running}
-        >
-          {running ? '回測中…' : '▶ 執行回測'}
-        </button>
-        <HelpTip id="run" label="執行回測" text={help.run} align="right" />
-      </div>
     </section>
   );
 }

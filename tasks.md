@@ -672,6 +672,7 @@ Desktop and UI:
 
 - [ ] **FONT-OFFLINE-001 (P2, decision)** — the packaged app's CSP blocks the Google Fonts stylesheet, so every skin falls back to system fonts; bundle a reviewed local subset without widening the CSP (2026-08-07 review).
 - [ ] **UX-LAYOUT-001 (P2)** — Run sits about 1,550 px down a 900 px window and the chart consumes wheel scrolling; restructure the workspace (tabs, pinned action bar). The wheel behaviour is a *decision*: `zoom.spec.ts` and `pan.spec.ts` lock it.
+  - 2026-12-22, the bar: Run, what it runs on, and the last result stay at the bottom of the window. Open: the wheel (decision), and whether tabs are still needed. [Handoff](handoffs/2026-12-22-ux-layout-run-bar-v1.md). Delivery pending.
 - [x] **UX-002 (promote)** — no top-level error boundary exists, so one render exception blanks the window; the spec is already in `docs/improvement-backlog.md`.
   - 2026-12-22: implemented for the main window, both pop-outs and the theme provider. A render failure now shows its copyable text and a reload button. Four unit tests and three E2E tests, which all fail without the boundary. Not run in the packaged desktop app. [Handoff](handoffs/2026-12-22-ux-002-error-boundary-v1.md). Delivered by [#290](https://github.com/yoyoCadence/AlphaFactorForge/pull/290) (head `3d641be`/merge `96f4d25`, workflow 50959962046, seven exact-head jobs all successful; the Codex review had no findings).
 - [x] **A11Y-SEMANTICS-001** — clickable table rows and heatmap cells are not keyboard-operable, there are no alert roles, and icon-only buttons rely on `title` (2026-08-07 review).
@@ -865,7 +866,7 @@ These were named inside the UI port entry and must not be buried by closing it. 
 
 - [ ] **PARITY-001** — core STOCH indicator, then the `stoch*` params signals and blocks operands that have been deferred since Slice 1/4a.
 - [x] **PARITY-002** — backend candle fetch command. The webview CSP is `default-src 'self'`, so live exchange `fetch` cannot come from the frontend; today data arrives only via file/JSON import or the seeded sample seam.
-  - 2026-12-22: the dataset section downloads BTCUSDT and ETHUSDT from Binance through the P07 retrieval. Not tried against the real Binance yet. [Handoff](handoffs/2026-12-22-parity-002-download-v1.md). Delivery pending.
+  - 2026-12-22: the dataset section downloads BTCUSDT and ETHUSDT from Binance through the P07 retrieval. Not tried against the real Binance yet. [Handoff](handoffs/2026-12-22-parity-002-download-v1.md). Delivered by [#314](https://github.com/yoyoCadence/AlphaFactorForge/pull/314) (head `b41e029`/merge `76ede35`, workflow 51122854136, all exact-head jobs successful; the Codex review's one finding, a cancel during the last file, was fixed in the PR).
 - [ ] **PARITY-003** — strategy delete in the library (left optional/deferred by Slice 7-3).
 
 ### Phase B: Discovery And Validation
