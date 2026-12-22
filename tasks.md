@@ -692,8 +692,9 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
   - S3 (F6), 2026-12-22: a stress test replays the backtest's trades 1,000 times, reordered (drawdown) and redrawn (drawdown and net return). Reordering cannot change the net return, so the roadmap's band for it comes from redrawing. [Handoff](handoffs/2026-12-22-feat-robustness-s3-trade-stress-v1.md). Delivered by [#299](https://github.com/yoyoCadence/AlphaFactorForge/pull/299) (head `93e6cd8`/merge `2bef9f5`, workflow 51048109172, seven exact-head jobs all successful; the Codex review's one finding was fixed).
   - Open: F2 risk flags. [Proposed rules](docs/plans/overfit-risk-flags-v1.md) wait for the maintainer's decisions D1 to D4.
 - [x] **FEAT-UI-STATE-001** — persist non-sensitive workspace state through a typed `app_settings` wrapper.
-  - 2026-12-22: the dataset, strategy draft, Holdout, chart overlays and open sections come back after a restart. The library lists the default strategy, and the crash screen can start from the defaults. [Handoff](handoffs/2026-12-22-feat-ui-state-v1.md). Delivery pending.
-- [ ] **FEAT-DISCOVERY-UI-001** — more than one axis in the panel (the config already takes an array), a progress bar, result rows that open the matching record.
+  - 2026-12-22: the dataset, strategy draft, Holdout, chart overlays and open sections come back after a restart. The library lists the default strategy, and the crash screen can start from the defaults. [Handoff](handoffs/2026-12-22-feat-ui-state-v1.md). Delivered by [#305](https://github.com/yoyoCadence/AlphaFactorForge/pull/305) (head `e3004aa`/merge `b49055d`, workflow 51071040607, all exact-head jobs successful; the Codex review had no findings).
+- [x] **FEAT-DISCOVERY-UI-001** — more than one axis in the panel (the config already takes an array), a progress bar, result rows that open the matching record.
+  - 2026-12-22: done. The panel also counts only the combinations a run will test, and refuses more than 256 before anything is sent. [Handoff](handoffs/2026-12-22-feat-discovery-ui-v1.md). Delivery pending.
 
 Engineering:
 

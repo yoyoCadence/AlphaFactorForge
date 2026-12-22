@@ -50,7 +50,8 @@ import {
   type InvalidEventHandler,
   type RunStatus,
 } from './events';
-import { axisGrid, type DiscoveryAxis, type DiscoveryEnumerationVersion } from '../services/discoveryConfig';
+import { DISCOVERY_HARD_CANDIDATE_CAP, type DiscoveryBase } from '../services/discoveryConfig';
+import { countCandidates } from '../services/discoveryRunConfig';
 import { prepareDatasetImport, type ImportCandlesInput } from './dbClient';
 import { assertValidBundle } from '../services/validationRecord';
 import { strategyHashFromDefinitionJson } from '../core/hashing';
@@ -718,10 +719,17 @@ export function makeMockClient() {
       strategyId: 1000 + candidateIndex,
       strategyHash: `strategy-v2:${String(candidateIndex).padStart(64, '0')}`,
       datasetId: 1,
-      validationRecordId: 500 + candidateIndex,
+      validationRecordId: nextId++,
       gatePassed,
       score: gatePassed ? Number((0.5 + candidateIndex / 100).toFixed(4)) : null,
     };
+    // The row the event points at. An old version, because no backtest ran here
+    // whose metrics a current one could hold.
+    validationRecords.push({
+      id: payload.validationRecordId, strategy_id: payload.strategyId, dataset_id: payload.datasetId,
+      record_version: 'mock-record-v0', gate_passed: gatePassed, score: payload.score, record_json: '{}',
+      discovery_run_id: run.runId, created_at: new Date().toISOString(),
+    });
     if (gatePassed) run.bestStrategyId = payload.strategyId;
     completeAttempt(run, candidateIndex, gatePassed, payload.score);
     for (const handler of resultHandlers) handler(payload as unknown as DiscoveryResultEvent);
@@ -779,15 +787,10 @@ export function makeMockClient() {
     run.timer = globalThis.setTimeout(step, discoveryStepMs);
   }
 
-  /** Candidate count of the submitted envelope's single axis, using the same
-   *  `axisGrid` the real enumerator uses; no axes means one candidate. */
+  /** Candidate count of the submitted envelope, as the real enumerator counts. */
   function plannedCandidates(config: unknown): number {
-    const envelope = config as {
-      contracts?: { enumeration: DiscoveryEnumerationVersion };
-      bases?: { axes?: DiscoveryAxis[] }[];
-    };
-    const axes = envelope?.bases?.[0]?.axes ?? [];
-    return axes.length === 0 ? 1 : axisGrid(axes[0], envelope.contracts!.enumeration).length;
+    const { bases: [base] } = config as { bases: DiscoveryBase[] };
+    return countCandidates(base.strategy, base.axes, DISCOVERY_HARD_CANDIDATE_CAP).valid!;
   }
 
   const discovery = {

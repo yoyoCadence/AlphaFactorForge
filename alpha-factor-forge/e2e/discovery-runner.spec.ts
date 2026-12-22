@@ -182,3 +182,106 @@ test('an invalid axis is rejected in the panel before any run is created', async
   await expect(page.getByTestId('discovery-progress')).toHaveCount(0);
   await expect(page.getByTestId('discovery-status')).toHaveCount(0);
 });
+
+// FEAT-DISCOVERY-UI-001 — several axes, the progress bar, and the way from a
+// result to its record.
+test('two axes multiply, skip unreasonable pairs, and respect the limit', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/?mock=1&discoveryStep=300', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('discovery-toggle').click();
+  await page.getByTestId('load-sample').click();
+  await expect(page.getByTestId('discovery-start')).toBeEnabled({ timeout: 20_000 });
+  const combos = page.getByTestId('discovery-combos');
+  const second = page.getByRole('group', { name: '參數軸 2' });
+
+  // The new axis holds the strategy's own value, so the count stays.
+  await page.getByTestId('discovery-add-axis').click();
+  await expect(second.getByTestId('discovery-axis-key')).toHaveValue('slowMA');
+  await expect(second.getByLabel('起')).toHaveValue('21');
+  await expect(combos).toHaveText('候選 3 組');
+  // A parameter can be swept by one axis only.
+  await expect(second.locator('option[value="fastMA"]')).toHaveAttribute('disabled', '');
+
+  // 5, 8, 11 with 8, 11, 14: 5 pairs with 8, 11, 14; 8 with 11, 14; 11 with 14.
+  await second.getByLabel('起').fill('8');
+  await second.getByLabel('迄').fill('14');
+  await second.getByLabel('間距').fill('3');
+  await expect(combos).toContainText('候選 6 組（略過 3 組');
+
+  await page.getByTestId('discovery-start').click();
+  const bar = page.getByRole('progressbar', { name: '探索進度' });
+  await expect(bar).toHaveAttribute('aria-valuemax', '6');
+  // Paused part-way, the filled part is the finished share.
+  await expect(bar).not.toHaveAttribute('aria-valuenow', '0');
+  await page.getByTestId('discovery-pause').click();
+  await expect(page.getByTestId('discovery-status')).toContainText('已暫停');
+  const done = Number(await bar.getAttribute('aria-valuenow'));
+  expect(done).toBeLessThan(6);
+  const [filled, whole] = await bar.evaluate((el) => [el.firstElementChild!.getBoundingClientRect().width, el.clientWidth]);
+  expect(filled / whole).toBeCloseTo(done / 6, 2);
+  await page.getByTestId('discovery-resume').click();
+  await expect(bar).toHaveAttribute('aria-valuenow', '6');
+
+  // 7 × 50 is over the limit of 256: nothing starts.
+  await second.getByLabel('迄').fill('107');
+  await second.getByLabel('間距').fill('2');
+  await page.getByRole('group', { name: '參數軸 1' }).getByLabel('間距').fill('1');
+  await expect(combos).toHaveText('組合數 350，超過上限 256');
+  await page.getByTestId('discovery-start').click();
+  await expect(page.getByTestId('discovery-error')).toContainText('超過上限 256');
+  await expect(page.getByTestId('discovery-status')).toContainText('已完成');
+
+  await page.getByRole('button', { name: '移除參數軸 1' }).click();
+  await expect(page.getByRole('group', { name: /參數軸/ })).toHaveCount(1);
+  await expect(page.getByTestId('discovery-axis-key')).toHaveValue('slowMA');
+  await expect(page.getByRole('group', { name: '參數軸 1' }).getByLabel('迄')).toHaveValue('107');
+});
+
+test('a result opens its validation record, even when the filters hide it', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/?mock=1&seedHistory=1&discoveryStep=5', { waitUntil: 'domcontentloaded' });
+  // The explorer already holds an older list, filtered to passed records.
+  await page.getByTestId('results-explorer-toggle').click();
+  await page.getByTestId('results-explorer-filter-gate').check();
+  await page.getByTestId('results-explorer-view-summaries').click();
+  await page.getByTestId('discovery-toggle').click();
+  await expect(page.getByTestId('discovery-start')).toBeEnabled({ timeout: 20_000 });
+  await page.getByTestId('discovery-start').click();
+  await expect(page.getByTestId('discovery-status')).toContainText('已完成');
+
+  const detail = page.getByTestId('results-explorer-record-detail');
+  const run = (await page.getByTestId('discovery-status').innerText()).match(/#\d+/)![0];
+  await page.getByRole('button', { name: '開啟候選 #0 的驗證紀錄' }).press('Enter');
+  await expect(detail).toContainText('策略 #1000');
+  await expect(detail).toContainText(`探索 ${run}`);
+  await expect(detail).toBeFocused();
+  await expect(detail).toBeInViewport();
+  await expect(page.getByTestId('results-explorer-stale-selection')).toHaveCount(0);
+
+  await page.getByTestId('discovery-result-1').click();
+  await expect(detail).toContainText('策略 #1001');
+  await expect(page.getByTestId('results-explorer-stale-selection')).toBeVisible();
+
+  // The same one again, after scrolling away.
+  await page.getByTestId('load-sample').scrollIntoViewIfNeeded();
+  await page.getByTestId('discovery-result-1').click();
+  await expect(detail).toBeInViewport();
+  await expect(detail).toBeFocused();
+});
+
+test('a result whose record cannot be read says so, and opens when asked again', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/?mock=1&seedHistory=1&discoveryStep=5&explorerFailOnce=1', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('discovery-toggle').click();
+  await expect(page.getByTestId('discovery-start')).toBeEnabled({ timeout: 20_000 });
+  await page.getByTestId('discovery-start').click();
+  await expect(page.getByTestId('discovery-status')).toContainText('已完成');
+
+  // The explorer is closed; the request opens it.
+  await page.getByTestId('discovery-result-2').click();
+  await expect(page.getByTestId('results-explorer-error')).toContainText('read failed once');
+  await expect(page.getByTestId('results-explorer-record-detail')).toHaveCount(0);
+  await page.getByTestId('discovery-result-2').click();
+  await expect(page.getByTestId('results-explorer-record-detail')).toContainText('策略 #1002');
+  await expect(page.getByTestId('results-explorer-error')).toHaveCount(0);
+});

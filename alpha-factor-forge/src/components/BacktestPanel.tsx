@@ -36,7 +36,7 @@ import { useRemembered } from './RememberedState';
 import { SweepSection } from './SweepSection';
 import { DiscoveryPanel } from './DiscoveryPanel';
 import { CampaignPanel } from './CampaignPanel';
-import { ResultsExplorer } from './ResultsExplorer';
+import { ResultsExplorer, type RecordRequest } from './ResultsExplorer';
 import { ResearchHistory } from './ResearchHistory';
 import { ChartSection } from './ChartSection';
 import { DatasetSection } from './DatasetSection';
@@ -119,6 +119,7 @@ export function BacktestPanel(): React.ReactElement {
   const [sweptCombos, setSweptCombos] = useState<Record<string, number>>({});
   const completedRef = useRef(completed);
   completedRef.current = completed;
+  const [recordRequest, setRecordRequest] = useState<RecordRequest | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyData, setBusyData] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -673,13 +674,13 @@ export function BacktestPanel(): React.ReactElement {
           description the interactive run and the sweep do. Mounted
           unconditionally, unlike the sweep, because it must be able to adopt a
           run that startup recovery left paused even before a dataset is chosen. */}
-      <DiscoveryPanel liveContext={liveContext} onMessage={setMsg} />
+      <DiscoveryPanel liveContext={liveContext} onMessage={setMsg} onOpenRecord={(recordId) => setRecordRequest({ recordId })} />
       <CampaignPanel strategy={strat} />
 
       {/* P01: re-open saved validation records / summaries / trades. Reads on
           demand only, so a run finishing in the panel above never swaps out
           what the user is looking at here. */}
-      <ResultsExplorer />
+      <ResultsExplorer request={recordRequest} />
       <ResearchHistory />
 
     </div>
