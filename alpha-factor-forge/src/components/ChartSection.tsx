@@ -24,6 +24,7 @@ import type { Dataset } from '../tauri-client/commands';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
 import { PoppedOutNote } from './PoppedOutNote';
+import { useRemembered } from './RememberedState';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
@@ -81,7 +82,7 @@ export function ChartSection({
 }: ChartSectionProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [show, setShow] = useState<OverlayToggles>({ ma: true, ema: false, bb: false, rsi: true, vol: true, trades: true, volUpDown: false });
+  const [show, setShow] = useRemembered('overlays');
   // Bar replay (Slice 6-1): step a cursor through the loaded candles; the chart
   // clips to bars [.., cursor]. Cursor resets to the latest bar when candles change.
   const [replayOn, setReplayOn] = useState(false);

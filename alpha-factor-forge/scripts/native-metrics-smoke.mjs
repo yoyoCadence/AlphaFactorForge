@@ -95,6 +95,22 @@ export async function verifyMetricsWindows(page, context, artifactDirectory, err
   await child.screenshot({ path: path.join(artifactDirectory, 'native-metrics-full-year.png') });
   await expect(page.getByTestId('status-error')).toHaveCount(0);
 
+  // FEAT-UI-STATE-001: what was left open comes back from SQLite. The dataset is
+  // the one that a fresh start would not select.
+  const dataset = page.getByLabel('資料集', { exact: true });
+  await dataset.selectOption({ label: 'NATIVE-METRICS · 1d · 600 根' });
+  await page.getByTestId('results-explorer-toggle').click();
+  await expect.poll(() => page.evaluate(async () => {
+    const text = await window.__TAURI_INTERNALS__.invoke('get_ui_state');
+    return JSON.parse(text ?? '{}').resultsOpen;
+  })).toBe(true);
+  await page.reload();
+  await expect(dataset.locator('option:checked')).toHaveText('NATIVE-METRICS · 1d · 600 根');
+  await expect(page.getByLabel('進場訊號')).toHaveValue('priceAboveSlow');
+  await expect(page.getByLabel('手續費 %', { exact: true })).toHaveValue('0');
+  await expect(page.getByTestId('results-explorer-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await dataset.selectOption({ label: 'NATIVE-METRICS · 1d · 365 根' });
+
   // The real delete command: nothing was saved for this dataset, so it goes
   // and the earlier one is selected again.
   await page.getByTestId('delete-dataset').click();
@@ -102,7 +118,7 @@ export async function verifyMetricsWindows(page, context, artifactDirectory, err
   await expect(page.getByTestId('status-message')).toHaveText(/已刪除「NATIVE-METRICS · 1d · 365 根」/);
   await expect(page.getByLabel('資料集', { exact: true }).locator('option')).toHaveText(['NATIVE-METRICS · 1d · 600 根']);
   return {
-    datasetDeleted: true,
+    datasetDeleted: true, workspaceStateRestored: true,
     status: 'passed', childUrl: child.url(), holdoutRows, holdoutNote, fullYearRows,
     nonFiniteColumns: 3, invalidationCleared: true, updated: true,
     listenerReloaded: true, existingWindowReused: true, osCloseReopen: 'not exercised',

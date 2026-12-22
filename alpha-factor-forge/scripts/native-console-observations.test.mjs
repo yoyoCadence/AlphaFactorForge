@@ -11,7 +11,7 @@ test('early main attachment retains the observed CI startup denials as evidence'
   const errors = [], observations = [];
   const observe = nativeConsoleObserver(errors, observations);
   const texts = ['plugin%3Aevent%7Clisten', 'get_host_status', 'get_datasets',
-    'get_strategies', 'init_database'].flatMap(command => [deniedConnect(command), deniedFetch(command)]);
+    'get_strategies', 'get_ui_state', 'init_database'].flatMap(command => [deniedConnect(command), deniedFetch(command)]);
   texts.push(deniedFont);
   texts.forEach(text => observe(message(text)));
   assert.deepEqual(errors, []);

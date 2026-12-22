@@ -12,7 +12,7 @@ test('lists a saved strategy and loads it back into the editor', async ({ page }
   await page.getByTestId('save-result').click();
 
   const library = page.getByTestId('strategy-library-select');
-  await expect(library.locator('option')).toContainText(['選擇已存策略', 'My saved MA · params']);
+  await expect(library.locator('option')).toContainText(['選擇已存策略', '預設策略', 'My saved MA · params']);
   await expect(library).not.toHaveValue('');
 
   await page.getByTestId('strategy-mode-code').click();
@@ -35,7 +35,7 @@ test('long-decimal save and load preserves values; edits create an explicit new 
   await expect(save).toHaveText('儲存結果');
   await save.click();
   const library = page.getByTestId('strategy-library-select');
-  await expect(library.locator('option')).toHaveCount(2);
+  await expect(library.locator('option')).toHaveCount(3);
   const originalId = await library.inputValue();
   await fee.fill('0.2');
   await page.getByTestId('load-strategy').click();
@@ -44,14 +44,14 @@ test('long-decimal save and load preserves values; edits create an explicit new 
   await expect(save).toHaveText('儲存結果');
   await page.getByTestId('strategy-name').fill('Exact renamed');
   await save.click();
-  await expect(library.locator('option')).toHaveCount(2);
+  await expect(library.locator('option')).toHaveCount(3);
   await fee.fill('0.1');
   await page.getByTestId('strategy-name').fill('Exact child');
   await page.getByTestId('run-backtest').click();
   await expect(save).toHaveText('另存新版本');
   await expect(page.getByTestId('save-new-version-note')).toContainText('保留原策略');
   await save.click();
-  await expect(library.locator('option')).toHaveCount(3);
+  await expect(library.locator('option')).toHaveCount(4);
   await expect(save).toHaveText('儲存結果');
   await library.selectOption(originalId);
   await page.getByTestId('load-strategy').click();

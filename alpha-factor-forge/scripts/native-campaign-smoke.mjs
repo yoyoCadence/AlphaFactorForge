@@ -97,6 +97,13 @@ async function readRun(campaignId, runId) {
   return { campaign, admission, progress, attempts, detail };
 }
 
+/** The desktop remembers open sections, so a reopened one starts with them open. */
+async function openSection(testId) {
+  const toggle = page.getByTestId(testId);
+  if (phase === 'initial') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 async function showStoredRun(campaignId, runId, attemptId) {
   await page.getByTestId('campaign-refresh').click();
   const saved = page.getByTestId(`campaign-saved-${campaignId}`);
@@ -104,7 +111,7 @@ async function showStoredRun(campaignId, runId, attemptId) {
   await saved.getByTestId(`campaign-decision-${runId}`).click();
   await expect(page.getByTestId('campaign-decision-view')).toContainText('Admission：ELIGIBLE');
   await expect(page.getByTestId('campaign-decision-view')).not.toContainText('PASS');
-  await page.getByTestId('research-history-toggle').click();
+  await openSection('research-history-toggle');
   const attempt = page.getByTestId(`research-history-attempt-${attemptId}`);
   await expect(attempt).toHaveAttribute('data-status', 'completed');
   await attempt.click();
@@ -134,7 +141,7 @@ try {
   assert.equal(workspace.hostMode, 'desktop-embedded');
   assert.equal(workspace.commandProtocolVersion, 'research-command-v1');
   const pinnedData = await checkPinnedData();
-  await page.getByTestId('campaign-toggle').click();
+  await openSection('campaign-toggle');
   await expect(page.getByTestId('campaign-snapshot-choice').locator(`option[value="${newFetch.snapshotId}"]`))
     .toHaveCount(1);
   let result;

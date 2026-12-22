@@ -63,6 +63,7 @@ import {
 import { AnnualizationNote } from './AnnualizationNote';
 import { priceDecimals } from '../charts/scale';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
 import { SectionToggle } from './SectionToggle';
 import { RowPick } from './RowPick';
 import { makeStyles } from './panelStyles';
@@ -113,7 +114,7 @@ const GATE_LABEL: Record<string, string> = {
 export function ResultsExplorer(): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRemembered('resultsOpen');
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [err, setErr] = useState<string | null>(null);
   const [data, setData] = useState<Loaded | null>(null);

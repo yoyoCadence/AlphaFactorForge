@@ -113,9 +113,8 @@ test('a dataset switch cannot leave the previous dataset heatmap reachable', asy
   await expect(page.getByTestId('sweep-best-marker')).toHaveCount(0);
   await expect(page.getByTestId('apply-best')).toHaveCount(0);
 
-  // Re-opening the sweep for the NEW dataset must start empty: no grid, and no
-  // stale notice either, because nothing from dataset A survived the switch.
-  await page.getByTestId('sweep-toggle').click();
+  // The section stays open, but for the NEW dataset it must be empty: no grid, and
+  // no stale notice either, because nothing from dataset A survived the switch.
   await expect(page.getByTestId('run-sweep')).toBeVisible();
   await expect(page.getByTestId('sweep-best-marker')).toHaveCount(0);
   await expect(page.getByTestId('sweep-stale')).toHaveCount(0);

@@ -17,6 +17,7 @@ mod discovery_tests;
 pub mod ownership;
 pub mod repositories;
 pub mod runtime_ledger;
+pub mod ui_state;
 pub(crate) mod validation_record;
 
 use std::path::Path;

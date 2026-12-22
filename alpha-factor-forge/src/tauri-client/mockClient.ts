@@ -58,6 +58,9 @@ import { canonicalize, sha256BytesHex } from '../core/hashing';
 import { CAMPAIGN_CONTRACTS } from '../services/campaignAuthoring';
 import { DISCOVERY_CONFIG_VERSION_V3, parseDiscoveryConfig } from '../services/discoveryConfig';
 import { seedHistory } from './mockHistorySeed';
+
+/** Where the mock keeps the workspace state (see `getUiState`). */
+type MockGlobal = typeof globalThis & { __mockUiState?: string };
 import { assertMockLegacyNumericSupport, LEGACY_NUMERIC_POLICY, manualNumericPolicy } from '../services/manualStrategyDefinition';
 
 /**
@@ -361,6 +364,9 @@ export function makeMockClient() {
       }
       return uses;
     },
+    // On the page, so that an E2E test can carry it over a reload.
+    getUiState: async () => (globalThis as MockGlobal).__mockUiState ?? null,
+    saveUiState: async (stateJson: string) => { (globalThis as MockGlobal).__mockUiState = stateJson; },
     saveStrategy: async (def: StrategyDef) => {
       const parsed = JSON.parse(def.original_definition_json) as Record<string, unknown>;
       const numericPolicy = manualNumericPolicy(parsed);

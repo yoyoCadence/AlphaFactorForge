@@ -10,6 +10,7 @@ import {
 import { randomRootSeed } from '../services/discoveryRunConfig';
 import type { ParamsStrategy } from '../services/strategy';
 import { makeStyles } from './panelStyles';
+import { useRemembered } from './RememberedState';
 import { SectionToggle } from './SectionToggle';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -62,7 +63,7 @@ function savedBindings(row: CampaignSummary): SavedBinding[] {
 export function CampaignPanel({ strategy }: { strategy: ParamsStrategy }): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRemembered('campaignOpen');
   const [instruments, setInstruments] = useState<MarketInstrument[]>([]);
   const [snapshots, setSnapshots] = useState<MarketSnapshotOption[]>([]);
   const [saved, setSaved] = useState<CampaignSummary[]>([]);

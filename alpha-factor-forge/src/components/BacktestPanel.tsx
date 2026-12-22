@@ -32,6 +32,7 @@ import { buildStrategyDef } from '../services/strategyRecord';
 import { strategyFromPrepared } from '../services/strategyLibrary';
 import { metricsToBacktestSummary } from '../services/metricsMapper';
 import { tradesToRows } from '../services/tradesMapper';
+import { useRemembered } from './RememberedState';
 import { SweepSection } from './SweepSection';
 import { DiscoveryPanel } from './DiscoveryPanel';
 import { CampaignPanel } from './CampaignPanel';
@@ -41,7 +42,7 @@ import { ChartSection } from './ChartSection';
 import { DatasetSection } from './DatasetSection';
 import { ResultsSection } from './ResultsSection';
 import { SessionLog } from './SessionLog';
-import { StrategySection } from './StrategySection';
+import { DEFAULT_STRATEGY_ID, StrategySection } from './StrategySection';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import type { NumKey } from './panelTypes';
@@ -97,13 +98,13 @@ export function BacktestPanel(): React.ReactElement {
   const theme = useTheme();
   const S = makeStyles(theme);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [selId, setSelId] = useState<number | null>(null);
-  const [strat, setStrat] = useState<ParamsStrategy>(defaultStrategy);
-  const [stratName, setStratName] = useState('');
+  const [selId, setSelId] = useRemembered('datasetId');
+  const [strat, setStrat] = useRemembered('strategy');
+  const [stratName, setStratName] = useRemembered('strategyName');
   const [savedStrategies, setSavedStrategies] = useState<StrategyDef[]>([]);
   const [savedStrategyId, setSavedStrategyId] = useState<number | null>(null);
   const [loadingStrategies, setLoadingStrategies] = useState(false);
-  const [sourceStrategy, setSourceStrategy] = useState<StrategyDef | null>(null);
+  const [sourceStrategyId, setSourceStrategyId] = useRemembered('sourceStrategyId');
   const [preparingStrategyGen, setPreparingStrategyGen] = useState<number | null>(null);
   const strategyLoadOwnerRef = useRef(0);
   const savedStrategyIdRef = useRef(savedStrategyId);
@@ -138,8 +139,8 @@ export function BacktestPanel(): React.ReactElement {
   // Candle readiness is stored WITH the dataset identity it was loaded for, so
   // another dataset can never adopt a leftover array (repro B in the audit).
   const [loadedCandles, setLoadedCandles] = useState<{ key: string; rows: CoreCandle[] } | null>(null);
-  const [holdout, setHoldout] = useState(false);
-  const [holdoutPct, setHoldoutPct] = useState(30); // last N% of bars = out-of-sample
+  const [holdout, setHoldout] = useRemembered('holdout');
+  const [holdoutPct, setHoldoutPct] = useRemembered('holdoutPct'); // last N% of bars = out-of-sample
   // Which strategy params the last sweep-apply set — highlighted in the form +
   // chart quick row so the user sees what the heatmap selection changed. A param
   // drops out of the set the moment it is hand-edited (no longer "from sweep").
@@ -204,7 +205,8 @@ export function BacktestPanel(): React.ReactElement {
   const refresh = useCallback(async () => {
     const ds = await db.getDatasets();
     setDatasets(ds);
-    setSelId((prev) => prev ?? ds[0]?.id ?? null);
+    // A remembered dataset may be gone.
+    setSelId((prev) => (ds.some((row) => row.id === prev) ? prev : ds[0]?.id ?? null));
     return ds;
   }, []);
 
@@ -213,7 +215,9 @@ export function BacktestPanel(): React.ReactElement {
     try {
       const rows = await db.getStrategies();
       setSavedStrategies(rows);
-      setSavedStrategyId((current) => current != null && rows.some((row) => row.id === current) ? current : null);
+      const known = (current: number | null) => (rows.some((row) => row.id === current) ? current : null);
+      setSavedStrategyId((current) => (current === DEFAULT_STRATEGY_ID ? current : known(current)));
+      setSourceStrategyId(known);
       return rows;
     } finally {
       setLoadingStrategies(false);
@@ -389,9 +393,14 @@ export function BacktestPanel(): React.ReactElement {
     // The run executes the context, so nothing downstream can disagree about
     // which strategy / dataset / range produced the result.
     const context = liveContext;
-    const source = sourceStrategy == null ? null : structuredClone(sourceStrategy);
+    const source = structuredClone(savedStrategies.find((row) => row.id === sourceStrategyId) ?? null);
     if (!context) {
       setErr(selected == null ? '請先選擇資料集' : '此資料集沒有 K 線');
+      return;
+    }
+    // Without it the result would be saved as a strategy with no parent.
+    if (source === null && sourceStrategyId !== null) {
+      setErr('還沒讀到這份草稿的來源策略，請按策略庫的「重新整理」後再執行');
       return;
     }
     const gen = nextGeneration();
@@ -465,7 +474,7 @@ export function BacktestPanel(): React.ReactElement {
       if (saved && completedRef.current === artifact && sameRunContext(artifact.context, liveContextRef.current)) {
         // The new version is now the source of subsequent same-hash saves.
         // A late save must not replace a newer editor/result's provenance.
-        setSourceStrategy(structuredClone(saved));
+        setSourceStrategyId(saved.id!);
         setCompleted(createRunArtifact({ ...artifact, sourceStrategy: saved }));
       }
       setMsg(`已存檔：strategy #${strategyId}（type=${def.type}）· dataset #${dataset.id} · ${artifact.result.trades.length} trades`);
@@ -477,6 +486,12 @@ export function BacktestPanel(): React.ReactElement {
   }
 
   async function loadSavedStrategy() {
+    if (savedStrategyId === DEFAULT_STRATEGY_ID) {
+      adoptStrategy(defaultStrategy(), '', null);
+      setCompleted(null);
+      setMsg('已載入預設策略；請重新執行回測。');
+      return;
+    }
     const def = savedStrategies.find((row) => row.id === savedStrategyId);
     if (!def || def.id == null) return;
     const source = structuredClone(def);
@@ -491,13 +506,8 @@ export function BacktestPanel(): React.ReactElement {
       const prepared = await db.prepareSavedStrategy(source.id!);
       if (!stillSelected()) return;
       const loaded = strategyFromPrepared(source, prepared);
-      invalidateRun();
-      setStrat(loaded);
-      setSourceStrategy(source);
-      setStratName(source.name);
+      adoptStrategy(loaded, source.name, source.id!);
       setCompleted(null);
-      setSweepResetSignal((n) => n + 1); // clear the (now-stale) sweep heatmap in SweepSection
-      setAppliedKeys([]);
       setMsg(`已載入策略：${source.name}（${source.type}）；請重新執行回測。`);
     } catch (e) {
       if (stillSelected()) setErr(`無法載入「${source.name}」：${String(e)}`);
@@ -506,14 +516,18 @@ export function BacktestPanel(): React.ReactElement {
     }
   }
 
-  /** Put a logged run's strategy back in the editor, as loading one from the
-   *  library does. */
-  function restoreRun(run: SessionRun) {
-    changeStrategy(structuredClone(run.strategy));
-    setSourceStrategy(run.sourceStrategy);
-    setStratName(run.strategyName);
-    setSweepResetSignal((n) => n + 1);
+  /** Replace the draft, and with it everything that described the old one. */
+  function adoptStrategy(strategy: ParamsStrategy, name: string, sourceId: number | null) {
+    changeStrategy(strategy);
+    setSourceStrategyId(sourceId);
+    setStratName(name);
+    setSweepResetSignal((n) => n + 1); // clear the (now-stale) sweep heatmap in SweepSection
     setAppliedKeys([]);
+  }
+
+  /** Put a logged run's strategy back in the editor. */
+  function restoreRun(run: SessionRun) {
+    adoptStrategy(structuredClone(run.strategy), run.strategyName, run.sourceStrategy?.id ?? null);
     setMsg(`已還原第 ${run.no} 次的策略設定；請重新執行回測。`);
   }
 
