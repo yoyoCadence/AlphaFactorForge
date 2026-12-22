@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# TOOLCHAIN-001 — one Rust version for every job, so a new release cannot change
+# a result or break a PR that did not touch it. Raise it in a PR of its own.
+env:
+  RUST_VERSION: "1.100.1"
+
 jobs:
   typecheck:
     name: typecheck
@@ -108,7 +113,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
 
       - name: Run this part
         run: ${{ matrix.command }}
@@ -125,6 +132,36 @@ jobs:
       - name: Every backend part passed
         run: test "${{ needs.backend.result }}" = "success"
 
+  # TOOLCHAIN-001 — Cargo.toml promises that `rust-version` is enough to build
+  # both programs. The version is read from there, so the two cannot differ.
+  minimum-rust:
+    name: minimum-rust
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: alpha-factor-forge/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the declared minimum
+        id: minimum
+        shell: bash
+        run: |
+          version=$(tr -d '\r' < Cargo.toml | sed -n 's/^rust-version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.minimum.outputs.version }}
+
+      - name: Check the desktop
+        run: cargo check --locked
+
+      - name: Check the service without the desktop feature
+        run: cargo check --locked --no-default-features --bin alpha-factor-forge-service
+
   # SEC-RUST-001 — the Rust crates are part of what users run, so a known
   # vulnerability in one fails this job. Exceptions and their reasons are in
   # src-tauri/.cargo/audit.toml; what to do is in docs/security-audit-cargo.md.
@@ -138,7 +175,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
 
       - name: Install cargo-audit
         run: cargo install cargo-audit --version 0.23.0 --locked
@@ -160,7 +199,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
 
       - name: Confirm no WebView/GTK development packages
         run: |
@@ -203,7 +244,9 @@ jobs:
           cache-dependency-path: alpha-factor-forge/package-lock.json
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
 
       - name: Install dependencies
         working-directory: alpha-factor-forge

@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "AlphaFactorForge - Automated Indicator Discovery Workstation"
 authors = ["AlphaFactorForge"]
 edition = "2021"
-# 1.89 for std file locks (`File::try_lock`, P03a workspace lease); CI builds on stable.
+# 1.89 for std file locks (`File::try_lock`, P03a workspace lease). CI checks this
+# version (`minimum-rust`) and runs everything else on `RUST_VERSION` in ci.yml.
 rust-version = "1.89"
 # Two binaries share this package (P04a): the desktop (`src/main.rs`) and the
 # headless service below. `cargo run` and the Tauri CLI keep targeting the

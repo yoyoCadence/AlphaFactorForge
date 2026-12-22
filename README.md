@@ -113,7 +113,7 @@ AlphaFactorForge 最初來自 Claude Design 產出的單檔 PWA，用於加密�
 - 專案已初始化 Git，並持續透過 PR 在 `yoyoCadence/AlphaFactorForge` 開發。
 - 前端 baseline 驗證指令皆通過：`npm install` → `npm test` → `npm run typecheck` → `npm run build`（實際測試數見 `tasks.md`）。
 - Native Tauri 已在本機驗證：Rust/Cargo 就緒，`cargo check` 與 `cargo tauri dev` 皆通過，多尺寸 icon 已生成。
-- CI 於每個 PR 執行 typecheck（含 production npm audit）/ test / build / cargo-check（含 `cargo test`）/ cargo-audit / mock e2e / native-smoke。各 lane 的驗證範圍見 tasks.md。
+- CI 於每個 PR 執行 typecheck（含 production npm audit）/ test / build / cargo-check（含 `cargo test`）/ minimum-rust / cargo-audit / mock e2e / native-smoke。各 lane 的驗證範圍見 tasks.md。
 - 2026-07-16 的 [npm audit 盤點與修復](docs/security-audit-npm.md) 當時清除 5 個 dev-tool findings；目前工具版本、未修項與 audit 政策以該文件為準。後續仍**不要直接跑 `npm audit fix --force`**。
 
 ### 工作區內容
@@ -298,7 +298,7 @@ Current direction: preserve the useful Web UI concepts, move durable storage, lo
 - The project is a Git repository developed via PRs in `yoyoCadence/AlphaFactorForge`.
 - The frontend baseline commands all pass: `npm install` → `npm test` → `npm run typecheck` → `npm run build` (see `tasks.md` for the current test count).
 - Native Tauri has been verified locally: Rust/Cargo are set up, `cargo check` and `cargo tauri dev` both pass, and multi-size icons are generated.
-- CI runs typecheck (with production npm audit) / test / build / cargo-check (incl. `cargo test`) / cargo-audit / mock e2e / native-smoke on every PR. See tasks.md for each lane's scope.
+- CI runs typecheck (with production npm audit) / test / build / cargo-check (incl. `cargo test`) / minimum-rust / cargo-audit / mock e2e / native-smoke on every PR. See tasks.md for each lane's scope.
 - The [2026-07-16 npm audit triage](docs/security-audit-npm.md) cleared five dev-tool findings at that time; that document records current versions, open items and audit policy. **Do not run `npm audit fix --force` for future advisories.**
 
 ### Workspace Contents
@@ -473,7 +473,7 @@ AlphaFactorForge は、もともと Claude Design で作られた暗号資産マ
 - Git repository として `yoyoCadence/AlphaFactorForge` で PR ベースに開発中です。
 - Frontend baseline コマンドはすべて通過：`npm install` → `npm test` → `npm run typecheck` → `npm run build`（テスト数は `tasks.md` 参照）。
 - Native Tauri はローカル検証済み：Rust/Cargo 準備済み、`cargo check` と `cargo tauri dev` が通り、マルチサイズ icon も生成済みです。
-- CI は各 PR で typecheck（production npm audit 含む）/ test / build / cargo-check（`cargo test` 含む）/ cargo-audit / mock e2e / native-smoke を実行します。各 lane の範囲は tasks.md を参照してください。
+- CI は各 PR で typecheck（production npm audit 含む）/ test / build / cargo-check（`cargo test` 含む）/ minimum-rust / cargo-audit / mock e2e / native-smoke を実行します。各 lane の範囲は tasks.md を参照してください。
 - [2026-07-16 の npm audit 調査](docs/security-audit-npm.md)は当時の dev-tool findings 5 件を解消しました。現在のバージョン、未修正項目、audit 方針は同文書が正です。**`npm audit fix --force` は実行しないでください**。
 
 ### ワークスペース内容
