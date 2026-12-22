@@ -679,7 +679,7 @@ function SummariesView(props: ListProps<BacktestSummary>): React.ReactElement {
 
 /** Decimals for one trade's prices: the explorer's usual four, and more for a
  *  sub-cent instrument, which four decimals would print as 0.0000. */
-function tradePriceDigits(trade: TradeRow): number {
+export function tradePriceDigits(trade: Pick<TradeRow, 'entry_price' | 'exit_price'>): number {
   const prices = [trade.entry_price, trade.exit_price].filter((price) => typeof price === 'number' && Number.isFinite(price));
   return prices.length === 0 ? 4 : Math.max(4, priceDecimals(Math.min(...prices), Math.max(...prices)));
 }

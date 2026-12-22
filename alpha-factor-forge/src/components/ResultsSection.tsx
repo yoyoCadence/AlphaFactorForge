@@ -20,6 +20,8 @@ import { barsPerYear } from '../services/backtestRunner';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
 import { MetricsTable } from './MetricsTable';
+import { MonthlyReturns, RunTrades } from './RunDetails';
+import { monthlyGrid } from '../services/monthlyGrid';
 import { EquityChart } from '../charts/EquityChart';
 import { buildEquityCurve } from '../charts/equityCurve';
 import { AnnualizationNote } from './AnnualizationNote';
@@ -44,7 +46,7 @@ export interface ResultsSectionProps {
   /** The panel's setErr / setMsg (stable). */
   onError: (message: string | null) => void;
   onMessage: (message: string | null) => void;
-  help: { metrics: string; save: string; equity: string };
+  help: { metrics: string; save: string; equity: string; monthly: string };
 }
 
 export function ResultsSection({
@@ -63,6 +65,7 @@ export function ResultsSection({
   const [exporting, setExporting] = useState<'json' | 'csv' | null>(null);
   const [exportNotice, setExportNotice] = useState<{ kind: 'busy' | 'done'; text: string } | null>(null);
   const [poppedMetrics, setPoppedMetrics] = useState(false);
+  const [tradesOpen, setTradesOpen] = useState(false);
   const [nativeMetricsOpened, setNativeMetricsOpened] = useState(false);
   const [openingNativeMetrics, setOpeningNativeMetrics] = useState(false);
 
@@ -89,6 +92,11 @@ export function ResultsSection({
     () => artifact && buildEquityCurve(artifact.result.equity, artifact.baseline.buyHold, artifact.baseline.startEquity),
     [artifact],
   );
+  // One month alone would only repeat the net return.
+  const months = useMemo(() => {
+    const returns = artifact?.result.metrics.monthlyReturns ?? {};
+    return Object.keys(returns).length > 1 ? monthlyGrid(returns) : [];
+  }, [artifact]);
   const metricsWindowSnapshotRef = useRef(metricsWindowSnapshot);
   metricsWindowSnapshotRef.current = metricsWindowSnapshot;
 
@@ -204,6 +212,17 @@ export function ResultsSection({
             )}
             {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && <MetricsTable data={metricsWindowSnapshot} fontSize={12} />}
             <AnnualizationNote columns={sampleColumns} />
+
+            {months.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <h3 style={{ ...S.label, margin: 0 }}>每月報酬（%）</h3>
+                  <HelpTip id="monthly" label="每月報酬" text={help.monthly} />
+                </div>
+                <MonthlyReturns rows={months} />
+              </div>
+            )}
+            <RunTrades trades={artifact.result.trades} open={tradesOpen} onOpenChange={setTradesOpen} />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
               <button data-testid="export-json" style={S.btnGhost} onClick={() => exportResult('json')} disabled={exporting != null} aria-busy={exporting === 'json'}>
