@@ -5,7 +5,7 @@ Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `2b862ad` (#282)
 Design: [`docs/plans/numeric-json-002b-v1.md`](../docs/plans/numeric-json-002b-v1.md) (D1–D3 accepted 2026-12-22; corrections in §9)
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#284](https://github.com/yoyoCadence/AlphaFactorForge/pull/284)
 
 ## What changed
 
@@ -83,4 +83,11 @@ NUMERIC-SWEEP-001: let those sweeps run instead of refusing them. Two leads:
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#284](https://github.com/yoyoCadence/AlphaFactorForge/pull/284) (head
+  `636b6db`, merge `ecab5d3`, workflow 50946034974, seven exact-head jobs all successful, no
+  Codex findings). NUMERIC-JSON-002 is closed (D3).
+- 2026-12-22: lead 2 above was tried in the real runner and is not enough either. The sweep
+  starts, but resume fails with "input fingerprint changed before resume", because the axis
+  value is also stored in the attempt fingerprint and re-read with the default parser. The
+  [NUMERIC-SWEEP-001 design](../docs/plans/numeric-sweep-001-v1.md) fixes the values at their
+  source instead.
