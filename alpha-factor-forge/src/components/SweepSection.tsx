@@ -21,6 +21,7 @@ import {
   SWEEP_METRIC_IDS,
   SWEEP_MAX_COMBOS,
   type SweepAxisConfig,
+  type SweepBest,
   type SweepCell,
   type SweepConfig,
   type SweepMetricId,
@@ -45,6 +46,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { divergingHeat, heatColor, heatTextColor } from '../charts/chartPaint';
 import { gridMove, type GridCell } from '../services/gridKeys';
 import { shadedValue, strongestFromNeutral, sweepNeutral } from '../services/sweepHeat';
+import { DEFAULT_MIN_TRADES, neighbourhoodFloor, stabilityView, type NeighbourhoodGap } from '../services/sweepStability';
 
 const SWEEP_PARAM_LABEL: Record<SweepParamKey, string> = {
   fastMA: '快線MA', slowMA: '慢線MA', emaPeriod: 'EMA週期', rsiPeriod: 'RSI週期',
@@ -62,13 +64,22 @@ function fmtSweepMetric(metric: SweepMetricId, v: number | null): string {
     : v.toFixed(2);
 }
 
-function sweepBestLabel(r: SweepResult): string {
-  if (!r.best) return '';
-  const x = `${SWEEP_PARAM_LABEL[r.xKey]}=${r.best.x}`;
-  const y = r.yKey != null && r.best.y != null ? ` · ${SWEEP_PARAM_LABEL[r.yKey]}=${r.best.y}` : '';
-  return `${x}${y} → ${fmtSweepMetric(r.metric, r.best.metric)}（${r.best.trades} 筆）`;
+/** What to say when the neighbours of a combination cannot be judged. */
+const GAP_LABEL: Record<NeighbourhoodGap, string> = {
+  edge: '在掃描範圍的邊緣，外側沒有測過',
+  failed: '有鄰格無法回測',
+  trades: '有鄰格的交易太少',
+};
+
+/** 「快線MA=12 · 慢線MA=30」. */
+function comboLabel(r: SweepResult, { x, y }: { x: number; y: number | null }): string {
+  return `${SWEEP_PARAM_LABEL[r.xKey]}=${x}${r.yKey != null && y != null ? ` · ${SWEEP_PARAM_LABEL[r.yKey]}=${y}` : ''}`;
 }
 
+function sweepBestLabel(r: SweepResult): string {
+  if (!r.best) return '';
+  return `${comboLabel(r, r.best)} → ${fmtSweepMetric(r.metric, r.best.metric)}（${r.best.trades} 筆）`;
+}
 
 /** One sweep axis on a single wrap-safe row: param picker + min / max / step.
  *  Inline (not a column) so the optional 2-D Y row can't overlap neighbours. */
@@ -92,6 +103,62 @@ function AxisEditor({ title, axis, onChange }: { title: string; axis: SweepAxisC
   );
 }
 
+/** Whether the best combination is a lone peak, and which one sits on the widest
+ *  safe ground (services/sweepStability.ts). */
+function SweepStability({
+  result,
+  best,
+  stability,
+  minTrades,
+  onMinTrades,
+  showFloors,
+  onShowFloors,
+  onApply,
+  help,
+}: {
+  result: SweepResult;
+  best: SweepBest;
+  stability: SweepResult;
+  minTrades: number;
+  onMinTrades: (minTrades: number) => void;
+  showFloors: boolean;
+  onShowFloors: (show: boolean) => void;
+  onApply: (x: number, y: number | null) => void;
+  help: string;
+}): React.ReactElement {
+  const t = useTheme();
+  const S = makeStyles(t);
+  const { xs, ys, metric } = result;
+  const around = neighbourhoodFloor(result.grid, best.y === null ? 0 : ys.indexOf(best.y), xs.indexOf(best.x), minTrades);
+  const tooNarrow = xs.length < 3 || (result.yKey !== null && ys.length < 3);
+  return (
+    <div data-testid="sweep-stability" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap', fontSize: 11 }}>
+      <span>
+        ★ 最佳 {fmtSweepMetric(metric, best.metric)}，{'worst' in around
+          ? <>和鄰格中最差的是 <b>{fmtSweepMetric(metric, around.worst)}</b></>
+          : GAP_LABEL[around.gap]}。
+      </span>
+      {stability.best ? (
+        <button type="button" data-testid="apply-stablest" style={S.btnGhost} onClick={() => onApply(stability.best!.x, stability.best!.y)}>
+          套用最穩：{comboLabel(result, stability.best)} → 鄰格最差 {fmtSweepMetric(metric, stability.best.metric)}
+        </button>
+      ) : (
+        <span>◆ 找不到最穩的組合：{tooNarrow ? '每個參數至少要掃 3 個值' : `沒有一組和它的鄰格都有 ${minTrades} 筆以上交易`}。</span>
+      )}
+      <HelpTip id="sweep-stability" label="鄰格穩定度" text={help} />
+      <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        每格至少
+        <NumberInput value={minTrades} onChange={(n) => onMinTrades(Math.max(1, Math.round(n)))} style={{ ...S.input, width: 56, fontSize: 11 }} />
+        筆交易
+      </label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <input type="checkbox" data-testid="sweep-show-floors" checked={showFloors} onChange={(e) => onShowFloors(e.target.checked)} />
+        熱力圖改顯示鄰格最差值
+      </label>
+    </div>
+  );
+}
+
 /** Heatmap of a sweep grid. A metric with a break-even point shades away from it
  *  in both directions, so a map of losing combos cannot look like a good one.
  * Every cell is clickable to apply
@@ -99,15 +166,23 @@ function AxisEditor({ title, axis, onChange }: { title: string; axis: SweepAxisC
  *  (✓), so the user always sees which combo is currently on the strategy. */
 function SweepHeatmap({
   result,
+  best,
+  stablest,
+  valueName,
   applied,
   onPick,
 }: {
+  /** The values to show: the sweep itself or its `stabilityView`. */
   result: SweepResult;
+  best: SweepBest | null;
+  stablest: SweepBest | null;
+  /** What a cell shows, for the legend. */
+  valueName: string;
   applied: { x: number; y: number | null } | null;
   onPick: (x: number, y: number | null) => void;
 }): React.ReactElement {
   const t = useTheme();
-  const { xs, ys, grid, best, lo, hi, metric, xKey, yKey } = result;
+  const { xs, ys, grid, lo, hi, metric, xKey, yKey } = result;
   const is2d = yKey != null;
   const span = hi - lo;
   // One cell takes part in the tab order; the arrow keys move from there.
@@ -153,9 +228,9 @@ function SweepHeatmap({
           </span>
         )}
         橫軸 {SWEEP_PARAM_LABEL[xKey]}
-        {is2d ? `、縱軸 ${SWEEP_PARAM_LABEL[yKey]}` : ''}。每格為指標值，括號為交易次數。
+        {is2d ? `、縱軸 ${SWEEP_PARAM_LABEL[yKey]}` : ''}。每格為{valueName}，括號為交易次數。
         {/* 「藍框」原本描述寫死的 #2f6df0；accent 現在隨皮膚變色，故移除顏色字眼。 */}
-        <b>點任一格</b>即套用該組合 · <span style={{ color: t.color.ink }}>★ 最佳</span> · <span style={{ color: t.color.accent }}>✓ 已套用</span>。
+        <b>點任一格</b>即套用該組合 · <span style={{ color: t.color.ink }}>★ 最佳 · ◆ 最穩</span> · <span style={{ color: t.color.accent }}>✓ 已套用</span>。
       </div>
       <table role="grid" aria-label="參數掃描結果" style={{ borderCollapse: 'collapse' }}>
         <thead>
@@ -169,7 +244,8 @@ function SweepHeatmap({
             <tr key={ri}>
               {is2d ? <th scope="row" style={head}>{ys[ri]}</th> : <th aria-hidden="true" style={head} />}
               {row.map((c, ci) => {
-                const isBest = best != null && c.x === best.x && c.y === best.y && c.metric === best.metric && c.trades > 0;
+                const isBest = best != null && c.x === best.x && c.y === best.y;
+                const isStablest = stablest != null && c.x === stablest.x && c.y === stablest.y;
                 const isApplied = applied != null && applied.x === c.x && applied.y === c.y;
                 // 原名 `t`，因本元件已取用 useTheme() 的 `t` 而更名，語意不變。
                 const ratio = c.metric == null ? 0 : span > 0 ? (c.metric - lo) / span : 1;
@@ -202,18 +278,19 @@ function SweepHeatmap({
                       // fill: the hot end of the ramp IS the accent, so an
                       // ink/accent border would vanish on exactly the cells the
                       // user is looking for. ★ / ✓已套用 keep the two apart.
-                      border: isBest ? `2px solid ${fg}` : `1px solid ${t.color.cardBg}`,
+                      border: isBest || isStablest ? `2px solid ${fg}` : `1px solid ${t.color.cardBg}`,
                       outline: isApplied ? `3px solid ${fg}` : 'none',
                       outlineOffset: '-3px',
-                      fontWeight: isBest || isApplied ? 700 : 500,
+                      fontWeight: isBest || isStablest || isApplied ? 700 : 500,
                     }}
                   >
                     <div>{fmtSweepMetric(metric, c.metric)}</div>
                     <div style={{ fontSize: 9, color: fg, opacity: 0.8 }}>({c.trades})</div>
-                    {(isApplied || isBest) && (
+                    {(isApplied || isBest || isStablest) && (
                       <div style={{ fontSize: 9, fontWeight: 700, lineHeight: 1.2 }}>
                         {isApplied && <span data-testid="sweep-applied-marker" style={{ color: fg }}>✓已套用</span>}
                         {isBest && <span data-testid="sweep-best-marker" style={{ color: fg, marginLeft: isApplied ? 3 : 0 }}>★</span>}
+                        {isStablest && <span data-testid="sweep-stablest-marker" style={{ color: fg, marginLeft: isApplied || isBest ? 3 : 0 }}>◆</span>}
                       </div>
                     )}
                   </td>
@@ -245,7 +322,7 @@ export interface SweepSectionProps {
   /** Bump to clear the shown sweep result + applied cell (e.g. a strategy was
    *  loaded from the library, so the old heatmap no longer matches the strategy). */
   resetSignal: number;
-  help: { sweep: string; runSweep: string; applyBest: string };
+  help: { sweep: string; runSweep: string; applyBest: string; stability: string };
 }
 
 export function SweepSection({
@@ -268,6 +345,8 @@ export function SweepSection({
   const [completedSweep, setCompletedSweep] = useState<CompletedSweep | null>(null);
   const [sweepErr, setSweepErr] = useState<string | null>(null);
   const [appliedCell, setAppliedCell] = useState<{ x: number; y: number | null } | null>(null);
+  const [minTrades, setMinTrades] = useState(DEFAULT_MIN_TRADES);
+  const [showFloors, setShowFloors] = useState(false);
 
   // One monotonically increasing token plus an owner ref, the same shape the
   // panel uses for dataset loads / runs: a completing sweep may only write while
@@ -329,6 +408,7 @@ export function SweepSection({
   const sweep = completedSweep != null && sameSweepContext(completedSweep.context, liveSweepContext) ? completedSweep : null;
   const staleSweep = completedSweep != null && sweep == null;
   const sweepResult = sweep?.result ?? null;
+  const stability = useMemo(() => (sweepResult ? stabilityView(sweepResult, minTrades) : null), [sweepResult, minTrades]);
   // The Holdout split the sweep panel describes, read from the same live context
   // the run uses instead of a separate pair of props.
   const liveHoldout = liveContext?.range.holdout ?? null;
@@ -403,8 +483,7 @@ export function SweepSection({
       patch[r.yKey] = y;
       keys.push(r.yKey);
     }
-    const label = `${SWEEP_PARAM_LABEL[r.xKey]}=${x}${r.yKey != null && y != null ? ` · ${SWEEP_PARAM_LABEL[r.yKey]}=${y}` : ''}`;
-    onApplyCombo(patch, keys, `已套用：${label}（記得再用樣本外驗證）`);
+    onApplyCombo(patch, keys, `已套用：${comboLabel(r, { x, y })}（記得再用樣本外驗證）`);
   }
 
   function applySweepBest() {
@@ -476,9 +555,25 @@ export function SweepSection({
               資料集、Holdout 或非掃描參數已變更 — 先前的掃描結果已失效（不會被套用）。請重新執行掃描。
             </div>
           )}
-          {sweepResult && (
-            <SweepHeatmap
+          {sweepResult?.best && stability && (
+            <SweepStability
               result={sweepResult}
+              best={sweepResult.best}
+              stability={stability}
+              minTrades={minTrades}
+              onMinTrades={setMinTrades}
+              showFloors={showFloors}
+              onShowFloors={setShowFloors}
+              onApply={(x, y) => applySweepCombo(sweepResult, x, y)}
+              help={help.stability}
+            />
+          )}
+          {sweepResult && stability && (
+            <SweepHeatmap
+              result={showFloors ? stability : sweepResult}
+              best={sweepResult.best}
+              stablest={stability.best}
+              valueName={showFloors ? '它和鄰格中的最差值' : '指標值'}
               applied={appliedCell}
               onPick={(x, y) => applySweepCombo(sweepResult, x, y)}
             />

@@ -60,6 +60,7 @@ const HELP: Record<string, string> = {
   save: '把策略、回測摘要與交易明細寫入資料庫（strategy_def + backtest_summary + trades，segment=full）。',
   runSweep: `對每個參數組合各回測一次並畫成熱力圖（上限 ${SWEEP_MAX_COMBOS} 組）；掃描期間畫面顯示「掃描中…」。`,
   applyBest: '把最佳組合的參數套回策略表單（也可直接點熱力圖任一格套用該格的組合）。',
+  stability: '單一格特別好、鄰格卻很差，多半是運氣。這裡把每個組合當成「它和相鄰組合中最差的結果」來看，並挑出最差結果最好的那一個（◆）。鄰格是相差一個間距的組合，所以間距越小，鄰格自然越像，不代表更可靠。範圍邊緣的組合不列入，因為外側沒有測過。',
   chart: '滑鼠移到 K 棒上看該根的時間與數值；滾輪縮放，放大後可拖曳平移。鍵盤：用 Tab 選到圖表後，← / → 移動一根（加 Shift 為十根），Home / End 到頭尾，＋ / － 縮放。時間皆為 UTC。',
   replay: '回放模式：用滑桿或 ◀ / ▶ 一根一根前進，或按 ⏵ 自動播放（速度 1×–4×）；圖表只畫到目前這根，並顯示此根的進出場訊號與持倉（持倉依上次回測），之後的 K 線與買賣點會被隱藏，像重播當時看到的行情。',
 };
@@ -619,7 +620,7 @@ export function BacktestPanel(): React.ReactElement {
           }}
           onClearApplied={() => setAppliedKeys([])}
           resetSignal={sweepResetSignal}
-          help={{ sweep: HELP.sweep, runSweep: HELP.runSweep, applyBest: HELP.applyBest }}
+          help={{ sweep: HELP.sweep, runSweep: HELP.runSweep, applyBest: HELP.applyBest, stability: HELP.stability }}
         />
       )}
 
