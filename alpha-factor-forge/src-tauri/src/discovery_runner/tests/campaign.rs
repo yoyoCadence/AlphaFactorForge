@@ -3,9 +3,6 @@
 //! checked before any write, trials register under the declared snapshot's
 //! family, the admission decision is stored with the enqueue, and a
 //! `NOT_ELIGIBLE` run still explores.
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use super::*;
 use crate::db::ownership::{acquire, HolderKind};
 use crate::market::{
@@ -18,6 +15,7 @@ use crate::research::trial_ledger::{
     family_id_for, Admission, AdmissionBlocked, TrialBatchInput, TrialEventInput, TrialKind,
     TrialOrigin,
 };
+use crate::test_dir::TestDir;
 use alpha_factor_forge::discovery_core::market_foundation::{PriceBasis, SeriesRole};
 
 const BTC: &str = "crypto:binance:BTCUSDT";
@@ -27,7 +25,6 @@ const CAMPAIGN_FIXTURE: &str =
     include_str!("../../../../fixtures/rs-core/research-campaign-declaration-v1.json");
 
 struct Workspace {
-    dir: PathBuf,
     db: SharedDb,
     store: ArtifactStore,
     runner: DiscoveryRunner,
@@ -37,16 +34,7 @@ struct Workspace {
     dataset_id: i64,
     dataset_hash: String,
     snapshot_id: String,
-}
-
-impl Drop for Workspace {
-    fn drop(&mut self) {
-        let registry = crate::research::trial_ledger_workspace::registry_dir(&self.dir).ok();
-        let _ = std::fs::remove_dir_all(&self.dir);
-        if let Some(registry) = registry {
-            let _ = std::fs::remove_dir_all(registry);
-        }
-    }
+    _dir: TestDir,
 }
 
 fn raw_source(scope: &str) -> RawObservation {
@@ -95,13 +83,7 @@ fn build_snapshot(workspace: &Workspace, scope: &str) -> String {
 }
 
 fn workspace() -> Workspace {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "aff-campaign-run-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TestDir::new("campaign-run");
     let db = migrated_db();
     let candles = alternating_candles(BARS, START);
     let (dataset_id, dataset_hash, epoch, workspace_id, ledger) = {
@@ -151,7 +133,6 @@ fn workspace() -> Workspace {
     .with_artifact_store(ArtifactStore::in_data_dir(&dir))
     .with_trial_ledger(ledger.clone(), &workspace_id);
     let mut workspace = Workspace {
-        dir,
         db,
         store,
         runner,
@@ -161,6 +142,7 @@ fn workspace() -> Workspace {
         dataset_id,
         dataset_hash,
         snapshot_id: String::new(),
+        _dir: dir,
     };
     workspace.snapshot_id = build_snapshot(&workspace, "first");
     workspace

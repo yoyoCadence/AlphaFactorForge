@@ -830,6 +830,7 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::*;
+    use crate::test_dir::TestDir;
     use crate::runtime::lease;
 
     // ---------- arguments and paths ----------
@@ -985,16 +986,6 @@ mod tests {
         std::env::temp_dir().join(format!("aff-service-test-{}-{n}", std::process::id()))
     }
 
-    struct TempDir(PathBuf);
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            if self.0.exists() {
-                std::fs::remove_dir_all(&self.0)
-                    .unwrap_or_else(|error| panic!("temp dir {} not removed: {error}", self.0.display()));
-            }
-        }
-    }
-
     const TEST_TIMEOUT: Duration = Duration::from_secs(20);
 
     fn wait_for_manifest(dir: &Path) -> (EndpointManifest, ControlToken) {
@@ -1015,7 +1006,7 @@ mod tests {
     #[test]
     fn run_publishes_an_endpoint_serves_it_and_stop_withdraws_it_and_releases_the_lock() {
         let dir = fresh_dir();
-        let _guard = TempDir(dir.clone());
+        let _guard = TestDir::at(dir.clone());
         let service = {
             let dir = dir.clone();
             thread::spawn(move || run(&dir, fast_options()))
@@ -1051,7 +1042,7 @@ mod tests {
     #[test]
     fn a_manifest_nobody_answers_is_reported_stale_not_stopped() {
         let dir = fresh_dir();
-        let _guard = TempDir(dir.clone());
+        let _guard = TestDir::at(dir.clone());
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
         let dead_port = listener.local_addr().unwrap().port();
         drop(listener);
@@ -1078,7 +1069,7 @@ mod tests {
     #[test]
     fn review_status_rejects_a_live_endpoint_with_a_different_identity() {
         let dir = fresh_dir();
-        let _guard = TempDir(dir.clone());
+        let _guard = TestDir::at(dir.clone());
         let service_dir = dir.clone();
         let service = thread::spawn(move || run(&service_dir, fast_options()));
         let (manifest, token) = wait_for_manifest(&dir);
@@ -1100,7 +1091,7 @@ mod tests {
     #[test]
     fn a_newer_database_stops_the_service_before_it_publishes_anything() {
         let dir = fresh_dir();
-        let _guard = TempDir(dir.clone());
+        let _guard = TestDir::at(dir.clone());
         {
             let conn = db::open_at(&dir.join(db::DB_FILE_NAME)).unwrap();
             conn.execute("INSERT INTO schema_migrations (version) VALUES ('0099_from_the_future')", []).unwrap();

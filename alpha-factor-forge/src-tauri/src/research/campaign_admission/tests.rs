@@ -1,12 +1,10 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use serde_json::{json, Value};
 
 use super::*;
 use crate::research::trial_ledger::{
     BindingCheck, TrialBatchInput, TrialEventInput, TrialKind, TrialLedger, TrialOrigin,
 };
+use crate::test_dir::TestDir;
 use alpha_factor_forge::discovery_core::{
     campaign::freeze_campaign,
     walk_forward::{evaluate_walk_forward_plan, WalkForwardPlan},
@@ -22,22 +20,20 @@ const FOLD_VALIDATION: u64 = 500;
 const FOLDS: u64 = 3;
 
 struct Registry {
-    root: PathBuf,
     ledger: TrialLedger,
+    _root: TestDir,
 }
 
 impl Registry {
     fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "aff-campaign-admission-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst)
-        ));
+        let root = TestDir::new("campaign-admission");
         let workspace = root.join("workspace");
         std::fs::create_dir_all(&workspace).unwrap();
         let ledger = TrialLedger::open(&root.join("registry"), &workspace).unwrap();
-        Self { root, ledger }
+        Self {
+            ledger,
+            _root: root,
+        }
     }
 
     /// `count` effective variants for BTC under the A31/A32 protocol (m = 2).
@@ -73,12 +69,6 @@ impl Registry {
                     .collect(),
             })
             .unwrap()
-    }
-}
-
-impl Drop for Registry {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 

@@ -3,41 +3,29 @@ use super::*;
 use crate::research::trial_ledger::{
     family_id_for, TrialBatchInput, TrialEventInput, TrialKind, TrialOrigin,
 };
+use crate::test_dir::TestDir;
 use std::path::PathBuf;
-use std::sync::{
-    atomic::{AtomicU64, Ordering},
-    Arc, Barrier,
-};
+use std::sync::{Arc, Barrier};
 
 pub(super) struct Dirs {
-    pub(super) root: PathBuf,
     pub(super) registry: PathBuf,
     pub(super) workspace: PathBuf,
+    _root: TestDir,
 }
 impl Dirs {
     pub(super) fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "aff-alpha-storage-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst)
-        ));
+        let root = TestDir::new("alpha-storage");
         let registry = root.join("registry");
         let workspace = root.join("workspace");
         std::fs::create_dir_all(&workspace).unwrap();
         Self {
-            root,
             registry,
             workspace,
+            _root: root,
         }
     }
     pub(super) fn open(&self) -> TrialLedger {
         TrialLedger::open_with_sync_roots(&self.registry, &self.workspace, &[]).unwrap()
-    }
-}
-impl Drop for Dirs {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
