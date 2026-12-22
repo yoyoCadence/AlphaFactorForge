@@ -10,6 +10,7 @@
 import type {
   Candle,
   Dataset,
+  DatasetUse,
   StrategyDef,
   BacktestResultDetail,
   BacktestSummary,
@@ -347,6 +348,18 @@ export function makeMockClient() {
       datasets.push({ ...dataset, id });
       candlesByDs.set(id, prepared.candles.map((row) => ({ ...row })));
       return id;
+    },
+    deleteDataset: async (datasetId: number): Promise<DatasetUse[]> => {
+      const uses = [
+        { table: 'backtest_summary', rows: summaries.filter((row) => row.dataset_id === datasetId).length },
+        { table: 'validation_records', rows: validationRecords.filter((row) => row.dataset_id === datasetId).length },
+      ].filter((use) => use.rows > 0);
+      const at = datasets.findIndex((row) => row.id === datasetId);
+      if (uses.length === 0 && at >= 0) {
+        datasets.splice(at, 1);
+        candlesByDs.delete(datasetId);
+      }
+      return uses;
     },
     saveStrategy: async (def: StrategyDef) => {
       const parsed = JSON.parse(def.original_definition_json) as Record<string, unknown>;

@@ -8,7 +8,7 @@ async function importBars(page: Page, length: number, interval: '1d' | '1h') {
   });
   await page.goto('/?mock=1', { waitUntil: 'domcontentloaded' });
   await page.locator('textarea').first().fill(JSON.stringify({ symbol: 'ANNUALIZATION', interval, candles }));
-  await page.getByRole('button', { name: '匯入 JSON', exact: true }).click();
+  await page.getByRole('button', { name: '匯入', exact: true }).click();
   await expect(page.getByTestId('run-backtest')).toBeEnabled();
 }
 

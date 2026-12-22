@@ -10,7 +10,7 @@ async function runImported(page: Page, count: number, stepMs: number, interval: 
     return { t: Date.UTC(2023, 9, 10) + i * stepMs, o: c - 0.2, h: c + 1, l: c - 1, c, v: 10 };
   });
   await page.locator('textarea').first().fill(JSON.stringify({ symbol: 'SWING', interval, candles }));
-  await page.getByRole('button', { name: /匯入/ }).first().click();
+  await page.getByRole('button', { name: '匯入', exact: true }).click();
   await expect(page.getByTestId('run-backtest')).toBeEnabled({ timeout: 20_000 });
   await page.getByTestId('run-backtest').click();
   await expect(page.getByTestId('run-trades')).toBeVisible();

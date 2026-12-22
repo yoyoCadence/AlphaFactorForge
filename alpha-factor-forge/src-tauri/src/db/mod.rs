@@ -10,6 +10,7 @@
 // carrying the migrations), so neither moves.
 
 pub mod campaign;
+pub mod dataset_delete;
 pub mod discovery;
 #[cfg(test)]
 mod discovery_tests;

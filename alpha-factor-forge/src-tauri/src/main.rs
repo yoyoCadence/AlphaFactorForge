@@ -171,6 +171,7 @@ fn main() {
             commands::db_commands::get_datasets,
             commands::db_commands::get_candles,
             commands::db_commands::import_candles,
+            commands::db_commands::delete_dataset,
             commands::db_commands::save_strategy,
             commands::db_commands::get_strategies,
             commands::db_commands::prepare_saved_strategy,

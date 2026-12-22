@@ -3,6 +3,7 @@
 
 use tauri::State;
 
+use crate::db::dataset_delete::{delete_unused_dataset, DatasetUse};
 use crate::db::repositories::{
     self, BacktestResultDetail, BacktestSummary, Candle, Dataset, PreparedSavedStrategy,
     StrategyDef, TradeRow, ValidationRecordRow,
@@ -78,6 +79,20 @@ pub async fn import_candles(
     let _admitted = state.admission.admit()?;
     database_task(state.db()?, move |conn| {
         repositories::import_dataset_with_candles(conn, &dataset, &candles)
+    })
+    .await
+}
+
+/// Delete a dataset nothing depends on. Returns what does depend on it; an
+/// empty list means it is gone.
+#[tauri::command]
+pub async fn delete_dataset(
+    state: State<'_, AppState>,
+    dataset_id: i64,
+) -> AppResult<Vec<DatasetUse>> {
+    let _admitted = state.admission.admit()?;
+    database_task(state.db()?, move |conn| {
+        delete_unused_dataset(conn, dataset_id)
     })
     .await
 }

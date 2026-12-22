@@ -13,6 +13,11 @@ import type { DiscoveryProgressCounts, RunStatus } from './events';
 export { isTauri };
 
 // ---- shared shapes (mirror Rust DTOs / SQLite schema) ----
+/** Rows of one table that depend on a dataset. */
+export interface DatasetUse {
+  table: string;
+  rows: number;
+}
 export interface Dataset {
   id?: number;
   exchange: string;
@@ -136,6 +141,9 @@ export const db = {
     invoke<Candle[]>('get_candles', { datasetId: dataset_id, from, to }),
   importCandles: (dataset: Dataset, candles: Candle[]) =>
     invoke<number>('import_candles', { dataset, candles }),
+  /** Deletes the dataset unless something depends on it. Resolves to what does. */
+  deleteDataset: (dataset_id: number) =>
+    invoke<DatasetUse[]>('delete_dataset', { datasetId: dataset_id }),
   saveStrategy: (strategy: StrategyDef) => invoke<number>('save_strategy', { strategy }),
   getStrategies: () => invoke<StrategyDef[]>('get_strategies'),
   prepareSavedStrategy: (strategyId: number) =>
