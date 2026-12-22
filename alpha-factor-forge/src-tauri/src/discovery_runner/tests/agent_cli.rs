@@ -540,7 +540,9 @@ fn an_agent_save_never_relabels_a_persons_identical_strategy() {
 /// neighbouring binary64 and get a different identity than the desktop's.
 #[test]
 fn strategy_numbers_keep_the_callers_tokens_under_the_rounded_policy() {
-    const LITERAL: &str = "0.0036944444444444438";
+    // The default parse misreads this token, but the rounded value survives
+    // the runner's storage, so NUMERIC-JSON-002b admits it.
+    const LITERAL: &str = "0.00369444444444000169";
     let correctly_rounded: f64 = LITERAL.parse().unwrap();
     let default_parse: f64 = serde_json::from_str(LITERAL).unwrap();
     assert_ne!(

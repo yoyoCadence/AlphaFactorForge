@@ -115,7 +115,12 @@ campaign starts) refuses a DSL base whose document is `strategy-dsl-v1` and uses
 anywhere in its entry or exit, with an error that points to v2. This applies only to the
 start path: an existing run created before the rule resumes with its own v1 meaning, and
 stored v1 results replay unchanged. v1 documents without `NOT` stay admitted, because P1
-guarantees they fire identically under v2. Example envelope:
+guarantees they fire identically under v2.
+
+New runs also refuse a number that the runner's storage would change
+(NUMERIC-JSON-002b); write DSL params, constants and costs with at most 15
+significant digits ([config contract](discovery-config-contract.md)). Example
+envelope:
 
 ```jsonc
 {
