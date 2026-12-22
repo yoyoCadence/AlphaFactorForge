@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `75d06bb` (#297), after S1 (`2026-12-22-feat-robustness-s1-stability-v1.md`)
-Status: implemented and verified locally; delivery pending
+Status: delivered by #298
 
 ## What changed
 
@@ -44,4 +44,5 @@ form use the same words.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#298](https://github.com/yoyoCadence/AlphaFactorForge/pull/298): head `f7b86e47304c6563b1f017138e7f95fecd3251a2`, merge `2b0349ee215a07ffbfbb7e6fa2ebf8f1c78fdc0e`, workflow 51043249670. All seven
+jobs passed on that head. The Codex review's one finding (S1) was fixed before the merge.

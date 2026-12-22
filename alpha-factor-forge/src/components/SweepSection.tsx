@@ -28,7 +28,7 @@ import {
   type SweepParamKey,
   type SweepResult,
 } from '../services/paramSweep';
-import { runSweepInWorker, type SweepWorkerJob } from '../services/sweepWorkerClient';
+import { runInWorker, type WorkerJob } from '../services/workerJob';
 import {
   createSweepArtifact,
   describeSweepContext,
@@ -359,7 +359,7 @@ export function SweepSection({
   const ownerRef = useRef(0);
   const [sweepingGen, setSweepingGen] = useState<number | null>(null);
   const sweeping = sweepingGen != null;
-  const workerJobRef = useRef<{ generation: number; job: SweepWorkerJob } | null>(null);
+  const workerJobRef = useRef<{ generation: number; job: WorkerJob<SweepResult> } | null>(null);
 
   function cancelOwnedSweep(): void {
     ownerRef.current = ++generationRef.current;
@@ -453,14 +453,15 @@ export function SweepSection({
       // now comes from the recorded context, which derives it from the same
       // holdoutSplitIndex run() uses — so the bars the grid is labelled with are
       // the bars it actually traded.
-      const job = runSweepInWorker({
+      const payload = {
         candles: cs,
         strat: run.strategy,
         interval: context.dataset.interval,
         sweep: context.config,
         from: context.range.from,
         to: context.range.to,
-      }, `sweep-${generation}`);
+      };
+      const job = runInWorker({ type: 'runSweep', jobId: `sweep-${generation}`, payload }, 'sweepResult');
       workerJobRef.current = { generation, job };
       const result = await job.promise;
       // Both halves of the guard: still the newest sweep, and the inputs it was

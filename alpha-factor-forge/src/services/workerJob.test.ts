@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runSweepInWorker, SweepCancelledError } from './sweepWorkerClient';
+import { JobCancelledError, runInWorker } from './workerJob';
 import { runParamSweep, type RunParamSweepArgs } from './paramSweep';
 import { defaultStrategy } from './strategy';
 import type { BacktestWorkerResponse } from '../workers/backtest.worker';
@@ -9,6 +9,7 @@ const args: RunParamSweepArgs = {
   sweep: { x: { key: 'fastMA', min: 5, max: 5, step: 1 }, metric: 'net' },
 };
 const result = runParamSweep(args);
+const runSweepInWorker = (payload: RunParamSweepArgs, jobId: string) => runInWorker({ type: 'runSweep', jobId, payload }, 'sweepResult');
 
 class MockWorker {
   static instances: MockWorker[] = [];
@@ -26,7 +27,7 @@ class MockWorker {
 beforeEach(() => { MockWorker.instances = []; vi.stubGlobal('Worker', MockWorker); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-describe('owned sweep worker jobs', () => {
+describe('owned worker jobs', () => {
   it('uses the module worker protocol and resolves only the matching sweep result', async () => {
     const job = runSweepInWorker(args, 'a');
     const worker = MockWorker.instances[0];
@@ -46,7 +47,7 @@ describe('owned sweep worker jobs', () => {
     const old = runSweepInWorker(args, 'old');
     const worker = MockWorker.instances[0];
     const queuedCallback = worker.onmessage!;
-    const rejected = expect(old.promise).rejects.toBeInstanceOf(SweepCancelledError);
+    const rejected = expect(old.promise).rejects.toBeInstanceOf(JobCancelledError);
     old.cancel();
     old.cancel();
     queuedCallback({ data: { type: 'sweepResult', jobId: 'old', payload: result } } as MessageEvent<BacktestWorkerResponse>);
