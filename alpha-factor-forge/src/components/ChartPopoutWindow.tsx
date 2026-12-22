@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CandleChart } from '../charts/CandleChart';
 import {
+  applyChartView,
   mergeChartSnapshot,
   popoutWindows,
   type ChartWindowSnapshot,
@@ -10,6 +11,8 @@ import { useTheme } from '../theme/ThemeProvider';
 export function ChartPopoutWindow(): React.ReactElement {
   const t = useTheme();
   const [snapshot, setSnapshot] = useState<ChartWindowSnapshot | null>(null);
+  // Events can arrive before the last one is rendered.
+  const latestRef = useRef(snapshot);
   const [height, setHeight] = useState(() => Math.max(320, globalThis.innerHeight - t.header.height - 8));
   const [error, setError] = useState<string | null>(null);
 
@@ -22,31 +25,36 @@ export function ChartPopoutWindow(): React.ReactElement {
 
   useEffect(() => {
     let disposed = false;
-    let unlistenSnapshot: (() => void) | undefined;
-    let unlistenCursor: (() => void) | undefined;
+    let unlisten: (() => void)[] = [];
+    const show = (next: ChartWindowSnapshot) => {
+      latestRef.current = next;
+      if (!disposed) setSnapshot(next);
+    };
+    const fail = (e: unknown) => { if (!disposed) setError(String(e)); };
     Promise.all([
-      popoutWindows.onChartSnapshot((incoming) => {
-        if (!disposed) setSnapshot((current) => mergeChartSnapshot(current, incoming));
+      popoutWindows.onChartSnapshot((incoming) => show(mergeChartSnapshot(latestRef.current, incoming))),
+      popoutWindows.onChartView((view) => {
+        const next = applyChartView(latestRef.current, view);
+        // Without this dataset's candles, ask for everything again.
+        if (next) show(next);
+        else popoutWindows.signalChartReady().catch(fail);
       }),
       popoutWindows.onChartCursor((cursor) => {
-        if (!disposed) setSnapshot((current) => current ? { ...current, upto: cursor.upto } : current);
+        if (latestRef.current) show({ ...latestRef.current, upto: cursor.upto });
       }),
     ])
-      .then(([snapshotOff, cursorOff]) => {
+      .then((offs) => {
         if (disposed) {
-          snapshotOff();
-          cursorOff();
+          offs.forEach((off) => off());
           return;
         }
-        unlistenSnapshot = snapshotOff;
-        unlistenCursor = cursorOff;
+        unlisten = offs;
         return popoutWindows.signalChartReady();
       })
-      .catch((e) => !disposed && setError(String(e)));
+      .catch(fail);
     return () => {
       disposed = true;
-      unlistenSnapshot?.();
-      unlistenCursor?.();
+      unlisten.forEach((off) => off());
     };
   }, []);
 

@@ -17,6 +17,7 @@ export const CHART_WINDOW_LABEL = 'chart-popout-window';
 export const METRICS_WINDOW_LABEL = 'metrics-popout-window';
 const CHART_READY_EVENT = 'aff:chart-ready';
 const CHART_SNAPSHOT_EVENT = 'aff:chart-snapshot';
+const CHART_VIEW_EVENT = 'aff:chart-view';
 const CHART_CURSOR_EVENT = 'aff:chart-cursor';
 const METRICS_READY_EVENT = 'aff:metrics-ready';
 const METRICS_SNAPSHOT_EVENT = 'aff:metrics-snapshot';
@@ -32,6 +33,10 @@ export interface ChartWindowSnapshot {
   splitIndex: number | null;
   upto?: number;
 }
+
+/** Everything but the candles, for a change that leaves them alone. The candles
+ *  are most of a snapshot: megabytes for a long dataset. */
+export type ChartWindowView = Omit<ChartWindowSnapshot, 'candles'>;
 
 export interface ChartCursorUpdate {
   upto?: number;
@@ -109,15 +114,21 @@ export function decodeMetricsSnapshot(wire: MetricsWindowWire): MetricsWindowSna
   };
 }
 
-/** Preserve the large candle array when only strategy/overlay/replay state was
- *  re-emitted for the same dataset. This also prevents CandleChart from treating
- *  every event as a dataset change and resetting its local zoom/pan window. */
+/** Keep the candle array when the same candles arrive again, or CandleChart would
+ *  take them for another dataset and reset its zoom. A dataset is announced
+ *  before its candles are loaded, so the same key can still bring new ones. */
 export function mergeChartSnapshot(
   current: ChartWindowSnapshot | null,
   incoming: ChartWindowSnapshot,
 ): ChartWindowSnapshot {
-  if (!current || current.datasetKey !== incoming.datasetKey) return incoming;
-  return { ...incoming, candles: current.candles };
+  const same = current?.datasetKey === incoming.datasetKey && current.candles.length === incoming.candles.length;
+  return same ? { ...incoming, candles: current.candles } : incoming;
+}
+
+/** The snapshot a view belongs to, updated; null when it is of another dataset,
+ *  whose candles are still to come. */
+export function applyChartView(current: ChartWindowSnapshot | null, view: ChartWindowView): ChartWindowSnapshot | null {
+  return current?.datasetKey === view.datasetKey ? { ...view, candles: current.candles } : null;
 }
 
 const noopUnlisten = (): UnlistenFn => () => undefined;
@@ -132,6 +143,10 @@ export const popoutWindows = {
     if (!isTauri()) return;
     await emitTo(CHART_WINDOW_LABEL, CHART_SNAPSHOT_EVENT, snapshot);
   },
+  publishChartView: async (view: ChartWindowView): Promise<void> => {
+    if (!isTauri()) return;
+    await emitTo(CHART_WINDOW_LABEL, CHART_VIEW_EVENT, view);
+  },
   publishChartCursor: async (cursor: ChartCursorUpdate): Promise<void> => {
     if (!isTauri()) return;
     await emitTo(CHART_WINDOW_LABEL, CHART_CURSOR_EVENT, cursor);
@@ -143,6 +158,10 @@ export const popoutWindows = {
   onChartSnapshot: async (handler: (snapshot: ChartWindowSnapshot) => void): Promise<UnlistenFn> => {
     if (!isTauri()) return noopUnlisten();
     return listen<ChartWindowSnapshot>(CHART_SNAPSHOT_EVENT, (event) => handler(event.payload));
+  },
+  onChartView: async (handler: (view: ChartWindowView) => void): Promise<UnlistenFn> => {
+    if (!isTauri()) return noopUnlisten();
+    return listen<ChartWindowView>(CHART_VIEW_EVENT, (event) => handler(event.payload));
   },
   onChartCursor: async (handler: (cursor: ChartCursorUpdate) => void): Promise<UnlistenFn> => {
     if (!isTauri()) return noopUnlisten();
