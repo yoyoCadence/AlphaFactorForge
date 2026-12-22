@@ -665,7 +665,7 @@ Desktop and UI:
 - [ ] **FONT-OFFLINE-001 (P2, decision)** — the packaged app's CSP blocks the Google Fonts stylesheet, so every skin falls back to system fonts; bundle a reviewed local subset without widening the CSP (2026-08-07 review).
 - [ ] **UX-LAYOUT-001 (P2)** — Run sits about 1,550 px down a 900 px window and the chart consumes wheel scrolling; restructure the workspace (tabs, pinned action bar). The wheel behaviour is a *decision*: `zoom.spec.ts` and `pan.spec.ts` lock it.
 - [x] **UX-002 (promote)** — no top-level error boundary exists, so one render exception blanks the window; the spec is already in `docs/improvement-backlog.md`.
-  - 2026-12-22: implemented for the main window, both pop-outs and the theme provider. A render failure now shows its copyable text and a reload button. Four unit tests and three E2E tests, which all fail without the boundary. Not run in the packaged desktop app. [Handoff](handoffs/2026-12-22-ux-002-error-boundary-v1.md). Delivery pending.
+  - 2026-12-22: implemented for the main window, both pop-outs and the theme provider. A render failure now shows its copyable text and a reload button. Four unit tests and three E2E tests, which all fail without the boundary. Not run in the packaged desktop app. [Handoff](handoffs/2026-12-22-ux-002-error-boundary-v1.md). Delivered by [#290](https://github.com/yoyoCadence/AlphaFactorForge/pull/290) (head `3d641be`/merge `96f4d25`, workflow 50959962046, seven exact-head jobs all successful; the Codex review had no findings).
 - [ ] **A11Y-SEMANTICS-001** — clickable table rows and heatmap cells are not keyboard-operable, there are no alert roles, and icon-only buttons rely on `title` (2026-08-07 review).
 - [ ] **IMPORT-UX-001 (P3)** — import accepts only pasted object-array JSON; untrimmed symbols and second-resolution timestamps surface raw internal errors.
 - [ ] **FAVICON-001 (low)** — browser mode requests a missing `/favicon.ico` (2026-08-07 review).
@@ -681,7 +681,8 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
 
 Engineering:
 
-- [ ] **TEST-E2E-TYPECHECK-001** — `tsconfig.json` includes only `src`; `e2e/` and `scripts/` are never type-checked in CI.
+- [x] **TEST-E2E-TYPECHECK-001** — `tsconfig.json` includes only `src`; `e2e/` and `scripts/` are never type-checked in CI.
+  - 2026-12-22: `npm run typecheck` now also checks `e2e/`, `scripts/*.ts` and the root tool configs through `tsconfig.tools.json`. Adds `@types/node` for development only, approved by the maintainer on 2026-12-22; `src` still rejects Node globals. No existing file had a type error. [Handoff](handoffs/2026-12-22-test-e2e-typecheck-v1.md). Delivery pending.
 - [x] **TEST-NO-LOOKAHEAD-001** — property test: signals computed from the first k bars equal the first k signals computed from all bars.
   - 2026-12-22: implemented in TypeScript (73 tests) and Rust (4 tests) for every indicator, params signal and DSL operator, plus blocks and code mode in TypeScript. No look-ahead was found. All 28 mutants that read a later bar are caught. Order timing is outside this test: the engine still fills at the signal bar's own close by default (EXECUTION-TIMING-DECISION-001). [Handoff](handoffs/2026-12-22-test-no-lookahead-v1.md). Delivered by [#289](https://github.com/yoyoCadence/AlphaFactorForge/pull/289) (head `b15e7a3`, merge `51503eb`, workflow 50957068655, seven exact-head jobs all successful).
 - [ ] **DB-CANDLE-INDEX-001 (low)** — `candles` has both `UNIQUE(dataset_id, timestamp)` and an index on the same columns; drop the duplicate in a new migration.
