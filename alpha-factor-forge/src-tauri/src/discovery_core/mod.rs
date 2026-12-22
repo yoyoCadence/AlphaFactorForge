@@ -50,6 +50,8 @@ mod market_data_parity_tests;
 #[cfg(test)]
 mod market_foundation_parity_tests;
 #[cfg(test)]
+mod no_lookahead_tests;
+#[cfg(test)]
 mod parity_support;
 #[cfg(test)]
 mod runner_config_parity_tests;
