@@ -10,6 +10,7 @@ const e2eUrl = `http://localhost:${e2ePort}`;
 // CI runs chromium only.
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/warm-up.ts',
   fullyParallel: true,
   // The Vite/mock UI suite is fast but flaky on Windows when many browser
   // workers cold-load the shared dev server at once; keep the default command
@@ -20,6 +21,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: e2eUrl,
+    // The app asks a CDN for its fonts. No test may depend on another host's speed.
+    launchOptions: { args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] },
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

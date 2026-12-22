@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `b439da5`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #310
 
 ## What changed
 
@@ -36,4 +36,5 @@ needs it. Tauri's crates set a floor of their own, which `minimum-rust` covers b
 
 ## Resolution
 
-<pending>
+Delivered by [#310](https://github.com/yoyoCadence/AlphaFactorForge/pull/310): head `09fe88c17964cd32896cf9ac48c55928135c1382`, merge `208bc56841e637b747ed3b52ecb3bc09bff75368`, workflow 51112010375.
+All jobs passed on that head; the Codex review had no findings.
