@@ -2,6 +2,7 @@
 //! when it is free, connect when a service publishes it, hand an in-flight
 //! run over to a service at a checkpoint and take it back, and refuse to
 //! hand over while an embedded command is still running.
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
@@ -789,7 +790,10 @@ fn a_missing_terminal_ledger_row_makes_the_window_re_read_once() {
     thread::sleep(crate::runtime::connect::FORWARD_POLL + Duration::from_millis(500));
     let notifications = sink.resnapshots.lock().unwrap().clone();
     assert_eq!(notifications.iter().filter(|(reason, _)| reason.contains("gap")).count(), 1, "{notifications:?}");
-    assert!(notifications.len() <= 2, "at most one initial sync plus one gap notification: {notifications:?}");
+    // The state can also move without a ledger row before the gap, which is one
+    // more fact to re-read for. Each is announced once.
+    let causes: HashSet<&str> = notifications.iter().map(|(reason, _)| reason.as_str()).collect();
+    assert_eq!(causes.len(), notifications.len(), "{notifications:?}");
     assert_eq!(sink.lost.load(Ordering::SeqCst), 0);
 
     connected.db.lock().unwrap().execute_batch("DROP TRIGGER deny_done;").unwrap();
