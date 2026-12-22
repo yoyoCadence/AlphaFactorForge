@@ -90,7 +90,7 @@ fn contracts(v: &Value, version: &str) -> bool {
         && expected
             .iter()
             .all(|(k, s)| v.get(*k).and_then(Value::as_str) == Some(*s))
-        && (v1 || v.get("strategyDsl").and_then(Value::as_str) == Some("strategy-dsl-v1"))
+        && (v1 || matches!(v.get("strategyDsl").and_then(Value::as_str), Some("strategy-dsl-v1" | "strategy-dsl-v2")))
         && (!v3
             || (v.get("walkForward").and_then(Value::as_str) == Some("research-walk-forward-v1")
                 && v.get("walkForwardEvidence").and_then(Value::as_str)
