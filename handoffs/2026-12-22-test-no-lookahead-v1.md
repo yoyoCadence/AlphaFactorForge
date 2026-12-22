@@ -36,8 +36,10 @@ in both would pass them. This rule would not let it pass.
 Each signal test also requires the signal to fire, so the check is never empty. A control in each
 language proves that the check finds a one-bar leak and a whole-series rescale.
 
-**Not covered:** order timing in the backtest engine (a signal at bar `i` fills at the open of
-`i + 1`). The backtest parity fixtures pin that.
+**Not covered:** order timing in the backtest engine. By default a signal at bar `i` fills at the
+close of the same bar, the price that completed the signal; `nextOpen` fills at the open of
+`i + 1`. The backtest tests and parity fixtures pin both modes, but they do not say that the
+default is realistic. That is the open decision EXECUTION-TIMING-DECISION-001.
 
 ## Result
 
