@@ -14,6 +14,7 @@ const TEST_TIMEOUT: Duration = Duration::from_secs(10);
 mod campaign;
 mod commands;
 mod control_api;
+mod coordinator_panic;
 mod history;
 mod agent_cli;
 mod agent_evaluation;
