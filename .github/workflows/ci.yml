@@ -83,9 +83,24 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-  cargo-check:
-    name: cargo-check
+  # CI-RUST-SPLIT-001 — the backend checks in parts that run at the same time.
+  # The last part skips exactly what the other test parts select, so together they
+  # always run every test once. To add a part, add its text to the skips too.
+  backend:
+    name: backend (${{ matrix.part }})
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: check
+            command: "cargo check --locked"
+          - part: confirmation-inputs tests
+            command: "cargo test --locked -- research::confirmation_inputs"
+          - part: trial-ledger tests
+            command: "cargo test --locked -- research::trial_ledger"
+          - part: other tests
+            command: "cargo test --locked -- --skip research::confirmation_inputs --skip research::trial_ledger"
     defaults:
       run:
         working-directory: alpha-factor-forge/src-tauri
@@ -95,11 +110,20 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Check Tauri backend
-        run: cargo check --locked
+      - name: Run this part
+        run: ${{ matrix.command }}
 
-      - name: Run backend tests
-        run: cargo test --locked
+  # `main` requires a check with this name. It passes only if every part above
+  # passed; without `always()` a failed part would leave it skipped, and GitHub
+  # counts a skipped required check as passed.
+  cargo-check:
+    name: cargo-check
+    needs: backend
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every backend part passed
+        run: test "${{ needs.backend.result }}" = "success"
 
   # SEC-RUST-001 — the Rust crates are part of what users run, so a known
   # vulnerability in one fails this job. Exceptions and their reasons are in
