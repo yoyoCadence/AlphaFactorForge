@@ -5,7 +5,7 @@ Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `f87144b` (#292)
 Spec: [`docs/creative-feature-roadmap.md`](../docs/creative-feature-roadmap.md) F1
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#293](https://github.com/yoyoCadence/AlphaFactorForge/pull/293)
 
 ## What changed
 
@@ -53,4 +53,6 @@ Pointer or arrow keys read any bar. The chart goes with the rest of the result w
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#293](https://github.com/yoyoCadence/AlphaFactorForge/pull/293) (head `84dde33`, merge `59cbffc`, workflow
+  50987704728, seven exact-head jobs all successful). Codex reviewed `2fb4211` without findings;
+  `84dde33` only adds the step that `native-metrics-smoke.mjs` needed.
