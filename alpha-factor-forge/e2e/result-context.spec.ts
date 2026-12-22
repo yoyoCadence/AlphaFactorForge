@@ -104,7 +104,7 @@ test('a dataset switch drops the old candles/result and a late load cannot repop
   // Repro B: import + select a different dataset. Its candles are not loaded
   // yet, so nothing about the previous run may remain reachable.
   await page.getByPlaceholder('貼上 K 線 JSON').fill(IMPORTED_DATASET);
-  await page.getByRole('button', { name: '匯入 JSON' }).click();
+  await page.getByRole('button', { name: '匯入', exact: true }).click();
   await expect(page.getByText(/已匯入 30 根 K 線（IMPB · 1h）/)).toBeVisible();
   await expect(run).toBeDisabled();
   await expect(page.getByTestId('save-result')).toHaveCount(0);
@@ -147,7 +147,7 @@ test('a failed dataset load cannot reuse the previous candles/result', async ({ 
   // Structural locators avoid coupling this regression to the legacy UI's
   // currently mojibaked Traditional-Chinese import copy.
   await page.locator('textarea').first().fill(IMPORTED_DATASET);
-  await page.locator('textarea + button').click();
+  await page.getByTestId('import-submit').click();
 
   // The selection clears A's readiness/artifact before B finishes loading.
   await expect(run).toBeDisabled();

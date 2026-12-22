@@ -8,7 +8,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, isTauri, importDataset } from '../tauri-client/dataClient';
-import type { Candle, Dataset, StrategyDef } from '../tauri-client/commands';
+import type { Dataset, StrategyDef } from '../tauri-client/commands';
+import type { ImportCandlesInput } from '../tauri-client/dbClient';
 import { defaultStrategy, type ParamsStrategy } from '../services/strategy';
 import { runParamsBacktest } from '../services/backtestRunner';
 import { runBuyHold } from '../services/buyHoldCurve';
@@ -46,7 +47,7 @@ import type { Candle as CoreCandle } from '../core/backtest';
 // Slice 5c — short explanations shown by the "?" HelpTip markers. Kept as one
 // map so the copy is easy to review/edit without hunting through the JSX.
 const HELP: Record<string, string> = {
-  dataset: '選擇或匯入 K 線資料集：載入內建樣本、貼上 JSON 匯入，或選既有資料集（SQLite）。回測與掃描都以此資料為輸入。',
+  dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。回測與掃描都以此資料為輸入。',
   strategy: '定義進出場邏輯。參數＝挑現成訊號；積木＝用運算元組規則；程式碼＝手動撰寫安全運算式（AI 不會使用此模式）。',
   exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價（當根收盤或次根開盤）。',
   holdout: '把最後 N% 的 K 線留作樣本外（out-of-sample）。回測會同時列出全期／樣本內／樣本外，用來檢查是否過度擬合。',
@@ -62,30 +63,9 @@ const HELP: Record<string, string> = {
   replay: '回放模式：用滑桿或 ◀ / ▶ 一根一根前進，或按 ⏵ 自動播放（速度 1×–4×）；圖表只畫到目前這根，並顯示此根的進出場訊號與持倉（持倉依上次回測），之後的 K 線與買賣點會被隱藏，像重播當時看到的行情。',
 };
 
-/** Read a finite number from one of several candidate keys, else throw. */
-function pickNum(o: Record<string, unknown>, keys: string[]): number {
-  for (const k of keys) {
-    const v = o[k];
-    if (typeof v === 'number' && Number.isFinite(v)) return v;
-  }
-  throw new Error('K 線欄位需為數字（t/o/h/l/c/v 或 timestamp/open/high/low/close/volume）');
-}
-
 /** Stable "no candles" identity: the derived candle list must keep one reference
  *  across renders, or every consumer's candle-keyed effect re-fires each time. */
 const NO_CANDLES: CoreCandle[] = [];
-
-function normalizeCandle(x: unknown): Candle {
-  const o = (x ?? {}) as Record<string, unknown>;
-  return {
-    timestamp: pickNum(o, ['timestamp', 't']),
-    open: pickNum(o, ['open', 'o']),
-    high: pickNum(o, ['high', 'h']),
-    low: pickNum(o, ['low', 'l']),
-    close: pickNum(o, ['close', 'c']),
-    volume: pickNum(o, ['volume', 'v']),
-  };
-}
 
 /** UX-FEEDBACK-001 — a status message clears itself after this long. An error
  *  never does: it stays until it is dismissed or replaced. */
@@ -132,7 +112,6 @@ export function BacktestPanel(): React.ReactElement {
   completedRef.current = completed;
   const [saving, setSaving] = useState(false);
   const [busyData, setBusyData] = useState(false);
-  const [importText, setImportText] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
   // Every emission has its own identity, including repeated identical text.
@@ -357,25 +336,19 @@ export function BacktestPanel(): React.ReactElement {
     }
   }
 
-  async function importJson() {
+  async function importCandles(input: ImportCandlesInput): Promise<boolean> {
     setBusyData(true);
     setErr(null);
     setMsg(null);
     try {
-      const raw: unknown = JSON.parse(importText);
-      const rec = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {});
-      const arr = Array.isArray(raw) ? raw : rec.candles;
-      if (!Array.isArray(arr) || arr.length === 0) throw new Error('JSON 需為非空的 K 線陣列，或 { candles: [...] }');
-      const candles = arr.map(normalizeCandle);
-      const symbol = typeof rec.symbol === 'string' ? rec.symbol : 'IMPORT';
-      const interval = typeof rec.interval === 'string' ? rec.interval : '1h';
-      const id = await importDataset({ exchange: 'import', symbol, interval, source: 'import', candles });
+      const id = await importDataset(input);
       await refresh();
       selectDataset(id);
-      setImportText('');
-      setMsg(`已匯入 ${candles.length} 根 K 線（${symbol} · ${interval}）`);
+      setMsg(`已匯入 ${input.candles.length} 根 K 線（${input.symbol} · ${input.interval}）`);
+      return true;
     } catch (e) {
       setErr(String(e));
+      return false;
     } finally {
       setBusyData(false);
     }
@@ -551,14 +524,14 @@ export function BacktestPanel(): React.ReactElement {
             datasets={datasets}
             selId={selId}
             busyData={busyData}
-            importText={importText}
+            candles={candles}
             tauriAvailable={isTauri()}
             helpText={HELP.dataset}
             onSelectDataset={selectDataset}
             onLoadSample={loadSample}
             onRefresh={() => refresh().catch((e) => setErr(String(e)))}
-            onImportTextChange={setImportText}
-            onImportJson={importJson}
+            onImport={importCandles}
+            onImportError={setErr}
           />
 
           <StrategySection
