@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `96f4d25` (#290)
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#291](https://github.com/yoyoCadence/AlphaFactorForge/pull/291)
 
 ## What changed
 
@@ -31,4 +31,6 @@ No existing file had a type error.
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#291](https://github.com/yoyoCadence/AlphaFactorForge/pull/291) (head `7f9493d`, merge `e7e8bed`, workflow
+  50965626624, seven exact-head jobs all successful). Codex reviewed `35f6140` without findings;
+  `7f9493d` only merges `main` (#287) into it.

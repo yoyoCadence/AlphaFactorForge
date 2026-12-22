@@ -9,7 +9,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 - **DSL-WARMUP-NOT-001 delivered** (2026-12-20). `NOT`/`!` no longer turns warm-up or missing values into signals in DSL v2 or in marked code mode; legacy documents keep their meaning and replay unchanged.
   - Design [#273](https://github.com/yoyoCadence/AlphaFactorForge/pull/273); decisions [#274](https://github.com/yoyoCadence/AlphaFactorForge/pull/274).
   - S1 `strategy-dsl-v2` [#275](https://github.com/yoyoCadence/AlphaFactorForge/pull/275); S2 code-mode `codeLogic` [#277](https://github.com/yoyoCadence/AlphaFactorForge/pull/277); S3 admission [#278](https://github.com/yoyoCadence/AlphaFactorForge/pull/278).
-  - Open outside this session: the P13c owner's acceptance of the v2 pin (design §9 request), and P15 emitting v2 once built. Existing code strategies upgrade only via the editor's "改用三值邏輯". [Design](docs/plans/dsl-warmup-not-v1.md).
+  - Open outside this session: P15 emitting v2 once built. The P13c owner accepted the v2 pin (design §9 request) in [#287](https://github.com/yoyoCadence/AlphaFactorForge/pull/287). Existing code strategies upgrade only via the editor's "改用三值邏輯". [Design](docs/plans/dsl-warmup-not-v1.md).
 
 - **SCORE-AGENT-001 search cost of agent evaluations delivered** (2026-12-19; baseline #270 `c171fee`; [design](docs/plans/score-agent-001-v1.md)):
   - **What.** A completed, gate-passing `evaluation.run` now returns a `search` block (`agent-search-cost-v1`): score-v1 with its data-mining N raised to max(N, K), K being the dataset's current effective trial count. The new read-only `evaluation.searchCost {validationRecordId}` re-measures any earlier record at today's K. The catalog now has 33 commands, and the MCP tool `evaluation_searchCost` follows from it.
@@ -658,7 +658,8 @@ Correctness and contracts:
 - [ ] **EXECUTION-TIMING-DECISION-001 (decision)** — the default fill is the signal bar's own close; decide and version the default (2026-08-07 review).
 - [ ] **METRIC-ANNUALIZATION-001** — annualization uses bar count and interval, not elapsed time; settle a missing-candle policy together with INTERVAL-CONTRACT-001 (2026-08-07 review).
 - [ ] **BENCH-RANDOM-CONTRACT-001**, **PERSIST-RESULT-HISTORY-001**, **RUNNER-FAILSAFE-001** — 2026-08-07 review items that never reached this file and were not re-verified on 2026-10-13; check the current state before scheduling.
-- [ ] **TEST-HIDDEN-TEST-001 (low)** — the Rust runner already stops at the Validation end; align the TypeScript reference `validationRun.ts`, which still builds signals over the full array.
+- [x] **TEST-HIDDEN-TEST-001 (low)** — the Rust runner already stops at the Validation end; align the TypeScript reference `validationRun.ts`, which still builds signals over the full array.
+  - 2026-12-22: the reference now passes only the bars up to the Validation end. No result changes. A test in all three strategy modes throws if a later bar is read. [Handoff](handoffs/2026-12-22-test-hidden-test-v1.md). Delivery pending.
 
 Desktop and UI:
 
@@ -682,7 +683,7 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
 Engineering:
 
 - [x] **TEST-E2E-TYPECHECK-001** — `tsconfig.json` includes only `src`; `e2e/` and `scripts/` are never type-checked in CI.
-  - 2026-12-22: `npm run typecheck` now also checks `e2e/`, `scripts/*.ts` and the root tool configs through `tsconfig.tools.json`. Adds `@types/node` for development only, approved by the maintainer on 2026-12-22; `src` still rejects Node globals. No existing file had a type error. [Handoff](handoffs/2026-12-22-test-e2e-typecheck-v1.md). Delivery pending.
+  - 2026-12-22: `npm run typecheck` now also checks `e2e/`, `scripts/*.ts` and the root tool configs through `tsconfig.tools.json`. Adds `@types/node` for development only, approved by the maintainer on 2026-12-22; `src` still rejects Node globals. No existing file had a type error. [Handoff](handoffs/2026-12-22-test-e2e-typecheck-v1.md). Delivered by [#291](https://github.com/yoyoCadence/AlphaFactorForge/pull/291) (head `7f9493d`/merge `e7e8bed`, workflow 50965626624, seven exact-head jobs all successful; the Codex review of `35f6140` had no findings).
 - [x] **TEST-NO-LOOKAHEAD-001** — property test: signals computed from the first k bars equal the first k signals computed from all bars.
   - 2026-12-22: implemented in TypeScript (73 tests) and Rust (4 tests) for every indicator, params signal and DSL operator, plus blocks and code mode in TypeScript. No look-ahead was found. All 28 mutants that read a later bar are caught. Order timing is outside this test: the engine still fills at the signal bar's own close by default (EXECUTION-TIMING-DECISION-001). [Handoff](handoffs/2026-12-22-test-no-lookahead-v1.md). Delivered by [#289](https://github.com/yoyoCadence/AlphaFactorForge/pull/289) (head `b15e7a3`, merge `51503eb`, workflow 50957068655, seven exact-head jobs all successful).
 - [ ] **DB-CANDLE-INDEX-001 (low)** — `candles` has both `UNIQUE(dataset_id, timestamp)` and an index on the same columns; drop the duplicate in a new migration.

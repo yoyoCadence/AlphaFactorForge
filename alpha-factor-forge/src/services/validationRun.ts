@@ -2,13 +2,13 @@
 //
 // Plans planValidationSplit(candles.length, embargoBars), then backtests the
 // Train and Validation ranges via runParamsBacktest `from`/`to`. Signals and
-// indicators still see the full candle history (the same causal pattern as the
-// Holdout split): core indicators only look backward, so earlier bars are
-// legitimate warm-up history, and the embargo gaps keep the evaluated segments
-// from touching.
+// indicators see every bar up to the end of Validation: core indicators only
+// look backward, so earlier bars are legitimate warm-up history, and the
+// embargo gaps keep the evaluated segments from touching.
 //
-// Test discipline: the hidden Test segment is planned but NEVER backtested
-// here. ValidationRunResult deliberately has no `test` field, so no Test
+// Test discipline: the hidden Test segment is planned but NEVER read or
+// backtested here (TEST-HIDDEN-TEST-001); the Rust runner cuts its candles at
+// the same bar. ValidationRunResult deliberately has no `test` field, so no Test
 // metrics exist for generation, tuning, ranking, or prompts. Pure (no IO);
 // safe in a Web Worker.
 
@@ -48,8 +48,9 @@ export interface ValidationRunResult {
 export function runValidationBacktests(args: ValidationRunArgs): ValidationRunResult {
   const { candles, strat, interval, embargoBars, startEquity } = args;
   const plan = planValidationSplit(candles.length, embargoBars);
+  const evaluated = candles.slice(0, plan.validation.to + 1);
   const runRange = (range: InclusiveBarRange): BacktestResult =>
-    runParamsBacktest({ candles, strat, interval, startEquity, from: range.from, to: range.to });
+    runParamsBacktest({ candles: evaluated, strat, interval, startEquity, from: range.from, to: range.to });
 
   return {
     plan,

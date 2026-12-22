@@ -67,6 +67,23 @@ describe('runValidationBacktests', () => {
     expect(Object.keys(res).sort()).toEqual(['plan', 'train', 'validation']);
   });
 
+  // TEST-HIDDEN-TEST-001: not even a signal may be computed from these bars.
+  it.each(['params', 'blocks', 'code'] as const)('never reads a bar after Validation (%s mode)', (mode) => {
+    const candles = toCoreCandles(makeSampleCandles({ seed: 42, count: 120 }));
+    const plan = planValidationSplit(candles.length, 5);
+    expect(plan.validation.to).toBeLessThan(candles.length - 1);
+    const guarded = candles.map((candle, index) =>
+      index <= plan.validation.to
+        ? candle
+        : new Proxy(candle, {
+            get: (_, field) => { throw new Error(`bar ${index} read (${String(field)})`); },
+          }),
+    );
+    const run = (input: Candle[]) =>
+      runValidationBacktests({ candles: input, strat: { ...strat, mode }, interval: '1h', embargoBars: 5 });
+    expect(run(guarded)).toEqual(run(candles));
+  });
+
   it('fails closed before any backtest when the split is invalid', () => {
     expect(() =>
       runValidationBacktests({ candles: mk([1, 2, 3]), strat, interval: '1h', embargoBars: 0 }),
