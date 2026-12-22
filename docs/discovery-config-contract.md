@@ -96,7 +96,9 @@ Rules that hold at every level:
   encoder in `core/hashing`.
 - **Version pinning.** `envelopeVersion`, `presetVersion`, and every entry in
   `contracts` must equal the build's own constants. A recorded run from a
-  different contract generation is rejected, never reinterpreted. The Rust port
+  different contract generation is rejected, never reinterpreted. One entry has
+  an alternative: in any envelope version, `enumeration` may instead pin
+  `discovery-enumeration-v3` (§3.1). The Rust port
   reads its expected values from the owning modules
   (`gate::GATE_CONTRACT_VERSION`, `split::SPLIT_CONTRACT_VERSION`, …) so a
   bumped contract cannot be forgotten here.
@@ -195,7 +197,8 @@ An axis is `{ key, min, max, step }`:
   **multiplication, never by accumulating `+= step`** — accumulation drifts
   differently once a float step is involved, and both languages must produce
   bit-identical values. The parity fixture locks a case whose third value is
-  `0.30000000000000004`, not `0.3`.
+  `0.30000000000000004`, not `0.3`. This is the grid of
+  `discovery-enumeration-v1` and `-v2`; v3 rounds each value first (§3.1).
 - **Storage admission (NUMERIC-JSON-002b).** The runner writes the config and
   every candidate with `serde_json::to_string` and later reads them back with
   serde_json's default parser, which is not always correctly rounded. A new run
@@ -203,7 +206,8 @@ An axis is `{ key, min, max, step }`:
   candidate would come back as a different binary64. The error names the field
   and value. Write numbers with at most 15 significant digits. An axis can also
   compute such a value: `0.5 + 14 * 0.1` is `1.9000000000000001`, which is read
-  back as another number; then change that axis's `min` or `step`. This applies
+  back as another number; then change that axis's `min` or `step`, or pin
+  `discovery-enumeration-v3`, whose values do not have this problem. This applies
   to new starts only: resume never applies it.
 - At most 64 values per axis (matching the recorded parameter-sweep v1
   convention). Above that, or if any generated value leaves its key's domain,
@@ -267,6 +271,37 @@ than persisted, because the four counters are an audit record.
 `testedCombinations` is `{ n: finalUnique, basis: 'lineage-final-unique' }`.
 Per the SCORE-001 Resolution the runner derives `N` here and shares it across
 the whole lineage; callers may never supply it.
+
+### 3.1 `discovery-enumeration-v3`: decimal axis values (NUMERIC-SWEEP-001)
+
+v3 changes one thing: which values an axis produces. Every other rule above, and
+everything an envelope version adds, is the same.
+
+- **Value.** `decimal15(min + i*step)`: the nearest decimal of at most 15
+  significant digits, read back as a binary64. `1.9000000000000001` becomes
+  `1.9`. An exact tie rounds away from zero, as JavaScript's `toPrecision` does
+  (Rust's own formatting rounds it to even, so the port does not use that). An
+  integer is already exact and is never changed.
+- **End.** `<= max` is checked on the rounded value, so a `max` on the grid is
+  tested. Under v1, `0..1.9 step 0.1` silently stops at 1.8.
+- **Bounds.** `min`, `max` and `step` must each have at most 15 significant
+  digits. A longer number is not one of the decimals v3 produces, so the grid
+  could start below `min`.
+
+**When a new config pins it.** The app's config builder pins v3 only when v3
+changes the grid of at least one axis and accepts every bound. Otherwise it pins
+the envelope's own version, so integer sweeps, runs without axes, campaigns and
+agent evaluations are byte-identical to before. A caller that writes its own
+config may pin either.
+
+An existing run keeps the version it recorded, on resume and on replay. The same
+fractional sweep run again under v3 has different candidate identities where a
+value changed (`0.30000000000000004` against `0.3`), so it does not deduplicate
+against the older results. A sweep whose skipped maximum was its 65th value is
+now refused by the 64-value limit instead of losing that value.
+
+P13c's original-run reader accepts only the v1 and v2 pins, so it refuses a v3
+run until its owner adds support.
 
 ## 4. `seed-v1` sub-seed derivation
 

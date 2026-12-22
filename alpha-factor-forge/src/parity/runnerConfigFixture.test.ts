@@ -124,6 +124,7 @@ describe('RUNNER-CONFIG parity fixture', () => {
       expect(fixture.axisKeys).not.toContain(excluded);
     }
     expectExactJson(fixture.axisCases);
+    expectExactJson(fixture.axisV3Cases);
     expectExactJson(fixture.configCases);
     expectExactJson(fixture.enumerationCases);
   });
@@ -156,6 +157,16 @@ describe('RUNNER-CONFIG parity fixture', () => {
       'axis-float-binary-drift',
       'axis-max-values-boundary',
     ]);
+    expect(fixture.axisV3Cases.map((parityCase) => parityCase.id)).toEqual([
+      'axis-v3-integer-unchanged',
+      'axis-v3-exact-halves',
+      'axis-v3-no-binary-drift',
+      'axis-v3-max-on-the-grid',
+      'axis-v3-small-magnitude',
+      'axis-v3-tie',
+      'axis-v3-negative-tie',
+      'axis-v3-large-integer',
+    ]);
     expect(fixture.axisErrorCases.map((parityCase) => parityCase.id))
       .toEqual(['axis-above-value-cap']);
     expect(fixture.concurrencyCases.map((parityCase) => parityCase.id)).toEqual([
@@ -182,6 +193,7 @@ describe('RUNNER-CONFIG parity fixture', () => {
       'enumerate-cross-base-duplicates',
       'enumerate-disjoint-bases',
       'enumerate-disjoint-bases-reversed',
+      'enumerate-fractional-sweep-v3',
     ]);
     expect(fixture.enumerationErrorCases.map((parityCase) => parityCase.id)).toEqual([
       'enumerate-above-candidate-cap',
@@ -244,6 +256,9 @@ describe('RUNNER-CONFIG parity fixture', () => {
       'config-score-profit-factor-cap-invalid',
       'config-score-negative-weight',
       'config-score-regime-weight-deferred',
+      'config-enumeration-version-unknown',
+      'config-axis-v3-long-bound',
+      'config-axis-v3-above-value-cap',
     ]);
     for (const parityCase of fixture.configErrorCases) {
       expect(parityCase.expectedErrorIncludes.length).toBeGreaterThan(0);
@@ -253,7 +268,7 @@ describe('RUNNER-CONFIG parity fixture', () => {
       expect(parityCase.expectedErrorIncludes).toBe('mode must be "params"');
     }
 
-    // 70 held rejections across the five groups; the docs quote this total.
+    // 73 held rejections across the five groups; the docs quote this total.
     const heldErrors = [
       fixture.seedErrorCases,
       fixture.axisErrorCases,
@@ -261,7 +276,7 @@ describe('RUNNER-CONFIG parity fixture', () => {
       fixture.configErrorCases,
       fixture.enumerationErrorCases,
     ].reduce((sum, group) => sum + group.length, 0);
-    expect(heldErrors).toBe(70);
+    expect(heldErrors).toBe(73);
   });
 
   it('locks the seed preimage bytes and derived u32 values', () => {
@@ -295,6 +310,23 @@ describe('RUNNER-CONFIG parity fixture', () => {
     expect(findById(fixture.axisCases, 'axis-max-values-boundary').expected).toHaveLength(64);
   });
 
+  it('locks the v3 decimals, the tie rule and the unchanged integers', () => {
+    const v3 = (id: string) => findById(fixture.axisV3Cases, id).expected;
+    expect(v3('axis-v3-integer-unchanged')).toEqual([5, 8, 11]);
+    expect(v3('axis-v3-exact-halves')).toEqual([1.5, 2, 2.5]);
+    expect(v3('axis-v3-no-binary-drift')).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5]);
+    expect(v3('axis-v3-max-on-the-grid')).toHaveLength(20);
+    expect(v3('axis-v3-max-on-the-grid')[19]).toBe(1.9);
+    expect(v3('axis-v3-small-magnitude')).toEqual([1e-7, 3e-7, 5e-7, 7e-7, 9e-7]);
+    expect(v3('axis-v3-tie')).toEqual([
+      100000000000000, 100000000000001, 100000000000001, 100000000000002, 100000000000002,
+    ]);
+    expect(v3('axis-v3-negative-tie')).toEqual([
+      -100000000000002, -100000000000002, -100000000000001, -100000000000001, -100000000000000,
+    ]);
+    expect(v3('axis-v3-large-integer')).toEqual([1000000000000001, 1000000000000002, 1000000000000003]);
+  });
+
   it('locks resolved config output, including concurrency resolution', () => {
     const single = findById(fixture.configCases, 'config-default-single-base');
     expect(single.expected.envelopeVersion).toBe('discovery-config-v1');
@@ -314,7 +346,9 @@ describe('RUNNER-CONFIG parity fixture', () => {
   it('locks enumeration counters, hash ordering, indexes, and derived N', () => {
     for (const parityCase of fixture.enumerationCases) {
       const plan = parityCase.expected;
-      expect(plan.contractVersion).toBe('discovery-enumeration-v1');
+      expect(plan.contractVersion).toBe(
+        parityCase.id === 'enumerate-fractional-sweep-v3' ? 'discovery-enumeration-v3' : 'discovery-enumeration-v1',
+      );
       const { raw, prunedInvalid, duplicates, finalUnique } = plan.counts;
       expect(prunedInvalid + duplicates + finalUnique).toBe(raw);
       expect(plan.candidates).toHaveLength(finalUnique);
@@ -334,6 +368,9 @@ describe('RUNNER-CONFIG parity fixture', () => {
       .toEqual({ raw: 3, prunedInvalid: 2, duplicates: 0, finalUnique: 1 });
     expect(findById(fixture.enumerationCases, 'enumerate-cross-base-duplicates').expected.counts)
       .toEqual({ raw: 6, prunedInvalid: 0, duplicates: 2, finalUnique: 4 });
+
+    const fractional = findById(fixture.enumerationCases, 'enumerate-fractional-sweep-v3').expected;
+    expect(fractional.candidates.map((candidate) => candidate.strategy.slPct).sort()).toEqual([0, 0.1, 0.2, 0.3]);
 
     // Base declaration order must not change identity, index, or seed.
     const forward = findById(fixture.enumerationCases, 'enumerate-disjoint-bases').expected;

@@ -142,6 +142,28 @@ test('a failed event subscription is reported and the panel stays usable', async
   expect(consoleErrors).toEqual([]);
 });
 
+// NUMERIC-SWEEP-001: 0..1.9 step 0.1 is 20 values. The panel used to preview
+// and run 19, because the computed last value was just above 1.9.
+test('a fractional sweep previews and runs its maximum', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/?mock=1&discoveryStep=5', { waitUntil: 'domcontentloaded' });
+
+  await page.getByTestId('discovery-toggle').click();
+  await page.getByTestId('load-sample').click();
+  await expect(page.getByTestId('discovery-start')).toBeEnabled({ timeout: 20_000 });
+
+  await page.getByTestId('discovery-axis-key').selectOption('slPct');
+  const scope = page.getByTestId('discovery-axis-key').locator('xpath=ancestor::section[1]');
+  await scope.getByLabel('起').fill('0');
+  await scope.getByLabel('迄').fill('1.9');
+  await scope.getByLabel('間距').fill('0.1');
+  await expect(page.getByTestId('discovery-combos')).toContainText('候選 20 組');
+
+  await page.getByTestId('discovery-start').click();
+  await expect(page.getByTestId('discovery-progress')).toContainText('完成 20/20', { timeout: 30_000 });
+  await expect(page.getByTestId('discovery-error')).toHaveCount(0);
+});
+
 test('an invalid axis is rejected in the panel before any run is created', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/?mock=1', { waitUntil: 'domcontentloaded' });

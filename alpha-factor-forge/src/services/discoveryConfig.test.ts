@@ -16,7 +16,10 @@ import {
   DISCOVERY_MAX_AXIS_VALUES,
   DISCOVERY_PRESET_VERSION,
   DISCOVERY_DSL_PRESET_VERSION,
+  axisGrid,
   axisValues,
+  decimal15,
+  enumerationVersionForAxes,
   parseDiscoveryConfig,
   resolveConcurrency,
 } from './discoveryConfig';
@@ -244,6 +247,85 @@ describe('discovery-config-v1 parsing', () => {
     expect(axisValues({ key: 'fastMA', min: 5, max: 12, step: 3 })).toEqual([5, 8, 11]);
     expect(axisValues({ key: 'fastMA', min: 9, max: 9, step: 1 })).toEqual([9]);
     expect(axisValues({ key: 'bbMult', min: 1.5, max: 2.5, step: 0.5 })).toEqual([1.5, 2, 2.5]);
+  });
+
+  // NUMERIC-SWEEP-001. The expected decimal is written from integers, so this
+  // does not repeat the implementation's own arithmetic. The Rust twin is
+  // `discovery_core/config.rs`.
+  it('gives v3 grids the exact decimals the axis describes, maximum included', () => {
+    let differ = 0;
+    for (const digits of [1, 2, 3]) {
+      const scale = 10 ** digits;
+      for (let min = 0; min < 60; min++) {
+        for (let step = 1; step < 40; step++) {
+          for (const last of [1, 4, 9, 19]) {
+            const decimal = (i: number) => Number(`${min + i * step}e-${digits}`);
+            const axis = { key: 'slPct' as const, min: min / scale, max: decimal(last), step: step / scale };
+            const grid = axisGrid(axis, 'discovery-enumeration-v3');
+            expect(grid).toEqual(Array.from({ length: last + 1 }, (_, i) => decimal(i)));
+            const legacy = axisValues(axis);
+            if (legacy.join() !== grid.join()) differ++;
+            expect(enumerationVersionForAxes([axis], 'discovery-enumeration-v1')).toBe(
+              legacy.join() === grid.join() ? 'discovery-enumeration-v1' : 'discovery-enumeration-v3',
+            );
+          }
+        }
+      }
+    }
+    expect(differ).toBeGreaterThan(1000);
+  });
+
+  it('keeps the current enumeration version unless v3 changes the grid', () => {
+    const pin = (...axes: Parameters<typeof enumerationVersionForAxes>[0][number][]) =>
+      enumerationVersionForAxes(axes, 'discovery-enumeration-v2');
+    const drifting = { key: 'slPct' as const, min: 0.5, max: 2, step: 0.1 };
+    expect(pin()).toBe('discovery-enumeration-v2');
+    expect(pin({ key: 'fastMA', min: 5, max: 60, step: 1 })).toBe('discovery-enumeration-v2');
+    expect(pin({ key: 'fastMA', min: 1, max: 500, step: 1 })).toBe('discovery-enumeration-v2');
+    expect(pin({ key: 'bbMult', min: 1.5, max: 2.5, step: 0.5 })).toBe('discovery-enumeration-v2');
+    expect(pin(drifting)).toBe('discovery-enumeration-v3');
+    // One changed axis is enough, wherever it stands.
+    expect(pin({ key: 'fastMA', min: 5, max: 9, step: 2 }, drifting)).toBe('discovery-enumeration-v3');
+    // v3 would refuse this bound, so the config keeps the version that runs it.
+    expect(pin(drifting, { key: 'tpPct', min: 0.30000000000000004, max: 1, step: 0.1 })).toBe('discovery-enumeration-v2');
+    // The maximum the old grid skipped is the 65th value: v3, whose limit
+    // error is reported, instead of silently dropping it again.
+    const overLimit = { key: 'slPct' as const, min: 0.1, max: 25.7, step: 0.4 };
+    expect(axisValues(overLimit)).toHaveLength(DISCOVERY_MAX_AXIS_VALUES);
+    expect(pin(overLimit)).toBe('discovery-enumeration-v3');
+    expect(() => axisGrid(overLimit, 'discovery-enumeration-v3')).toThrow(/more than 64 values/);
+  });
+
+  it('rounds to 15 significant digits, ties away from zero, and leaves integers alone', () => {
+    expect(decimal15(1.9000000000000001)).toBe(1.9);
+    expect(decimal15(100000000000000.5)).toBe(100000000000001);
+    expect(decimal15(-100000000000000.5)).toBe(-100000000000001);
+    expect(decimal15(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
+    expect(decimal15(Number.NaN)).toBeNaN();
+  });
+
+  it('admits v3 in every envelope and records the pinned version', () => {
+    const v3 = parse((config) => {
+      (config.contracts as Record<string, unknown>).enumeration = 'discovery-enumeration-v3';
+    });
+    expect(v3.contracts.enumeration).toBe('discovery-enumeration-v3');
+    expect(() => parse((config) => {
+      (config.contracts as Record<string, unknown>).enumeration = 'discovery-enumeration-v2';
+    })).toThrow(/enumeration must be one of discovery-enumeration-v1, discovery-enumeration-v3/);
+    expect(parse(() => {}).contracts.enumeration).toBe('discovery-enumeration-v1');
+    for (const [bound, axis] of [
+      ['min', { key: 'slPct', min: 0.30000000000000004, max: 1, step: 0.1 }],
+      ['max', { key: 'slPct', min: 0.1, max: 0.30000000000000004, step: 0.1 }],
+      ['step', { key: 'slPct', min: 0.1, max: 1, step: 0.30000000000000004 }],
+    ] as const) {
+      const run = (enumeration: string) => parse((config) => {
+        (config.contracts as Record<string, unknown>).enumeration = enumeration;
+        (config.bases as { axes: unknown[] }[])[0].axes = [axis];
+      });
+      expect(() => run('discovery-enumeration-v3'))
+        .toThrow(`axes[0].${bound} must have at most 15 significant digits`);
+      expect(() => run('discovery-enumeration-v1')).not.toThrow();
+    }
   });
 
   it('requires resolved benchmark costs to match every base preset', () => {

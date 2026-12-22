@@ -223,6 +223,20 @@ describe('rejection before any invoke', () => {
     expect(resolved.bases[0].axes).toHaveLength(2);
   });
 
+  // NUMERIC-SWEEP-001 D2: only a sweep whose grid changes pins v3.
+  it('pins the decimal enumeration for a drifting fractional sweep only', () => {
+    const contracts = (axes: DiscoveryAxis[]) => {
+      const { envelope, resolved } = buildDiscoveryConfig(input({ options: { axes } }));
+      expect(resolved.contracts).toEqual(envelope.contracts);
+      return envelope.contracts;
+    };
+    expect(contracts([{ key: 'slPct', min: 0, max: 1.9, step: 0.1 }]))
+      .toEqual({ ...DISCOVERY_CONTRACT_VERSIONS, enumeration: 'discovery-enumeration-v3' });
+    for (const axes of [[], [AXIS], [{ key: 'slPct', min: 1, max: 2, step: 0.25 }]] as DiscoveryAxis[][]) {
+      expect(contracts(axes)).toEqual(DISCOVERY_CONTRACT_VERSIONS);
+    }
+  });
+
   // The per-axis limit IS an envelope rule, so that one does fail here.
   it('rejects an axis with more values than the per-axis limit', () => {
     expect(() => buildDiscoveryConfig(input({

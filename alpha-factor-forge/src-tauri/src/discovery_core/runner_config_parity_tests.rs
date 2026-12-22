@@ -11,9 +11,9 @@
 use serde_json::Value;
 
 use super::config::{
-    axis_values, discovery_axis_keys, parse_discovery_config, resolve_concurrency, AxisKey,
-    DiscoveryAxis, DISCOVERY_HARD_CANDIDATE_CAP, DISCOVERY_MAX_AXIS_VALUES,
-    DISCOVERY_SUPPORTED_SIGNAL_IDS,
+    axis_grid, axis_values, discovery_axis_keys, parse_discovery_config, resolve_concurrency,
+    AxisKey, DiscoveryAxis, DISCOVERY_ENUMERATION_VERSION_V3, DISCOVERY_HARD_CANDIDATE_CAP,
+    DISCOVERY_MAX_AXIS_VALUES, DISCOVERY_SUPPORTED_SIGNAL_IDS,
 };
 use super::enumerate::{enumerate_candidates, DISCOVERY_VALIDITY_RULE_IDS};
 use super::seed::{derive_discovery_seed, discovery_seed_preimage, DeriveSeedArgs};
@@ -226,10 +226,17 @@ fn seed_preimages_and_derived_values_match_exactly() {
 #[test]
 fn axis_values_and_concurrency_match_exactly() {
     let fixture = fixture();
-    for case in cases(&fixture, "axisCases") {
+    assert_eq!(cases(&fixture, "axisV3Cases").len(), 8);
+    let grids = cases(&fixture, "axisCases")
+        .iter()
+        .map(|case| (case, axis_values(&axis_from(&case["input"]))))
+        .chain(cases(&fixture, "axisV3Cases").iter().map(|case| {
+            let axis = axis_from(&case["input"]);
+            (case, axis_grid(&axis, DISCOVERY_ENUMERATION_VERSION_V3))
+        }));
+    for (case, values) in grids {
         let id = case["id"].as_str().unwrap();
-        let values = axis_values(&axis_from(&case["input"]))
-            .unwrap_or_else(|error| panic!("{id} failed: {error}"));
+        let values = values.unwrap_or_else(|error| panic!("{id} failed: {error}"));
         let expected: Vec<f64> = case["expected"]
             .as_array()
             .unwrap()
@@ -362,6 +369,9 @@ fn every_typescript_held_config_rejection_is_reproduced() {
             "config-score-profit-factor-cap-invalid",
             "config-score-negative-weight",
             "config-score-regime-weight-deferred",
+            "config-enumeration-version-unknown",
+            "config-axis-v3-long-bound",
+            "config-axis-v3-above-value-cap",
         ]
     );
     let error_cases = cases(&fixture, "configErrorCases");
@@ -397,7 +407,7 @@ fn every_typescript_held_config_rejection_is_reproduced() {
     .iter()
     .map(|group| cases(&fixture, group).len())
     .sum();
-    assert_eq!(held, 70, "held-error inventory total changed");
+    assert_eq!(held, 73, "held-error inventory total changed");
 }
 
 #[test]
@@ -412,6 +422,7 @@ fn candidate_plans_match_counts_order_indexes_and_seeds() {
             "enumerate-cross-base-duplicates",
             "enumerate-disjoint-bases",
             "enumerate-disjoint-bases-reversed",
+            "enumerate-fractional-sweep-v3",
         ]
     );
 
