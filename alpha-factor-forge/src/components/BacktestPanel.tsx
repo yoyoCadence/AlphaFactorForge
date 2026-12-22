@@ -27,6 +27,7 @@ import { toCoreCandles } from '../services/candleAdapter';
 import { firstMarketDataIssue } from '../core/market-data/quality';
 import { datasetName, describeDatasetUses } from '../services/datasetText';
 import { makeSampleCandles } from '../services/sampleData';
+import { sessionRun, type SessionRun } from '../services/sessionLog';
 import { buildStrategyDef } from '../services/strategyRecord';
 import { strategyFromPrepared } from '../services/strategyLibrary';
 import { metricsToBacktestSummary } from '../services/metricsMapper';
@@ -39,6 +40,7 @@ import { ResearchHistory } from './ResearchHistory';
 import { ChartSection } from './ChartSection';
 import { DatasetSection } from './DatasetSection';
 import { ResultsSection } from './ResultsSection';
+import { SessionLog } from './SessionLog';
 import { StrategySection } from './StrategySection';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
@@ -60,6 +62,8 @@ const HELP: Record<string, string> = {
   save: '把策略、回測摘要與交易明細寫入資料庫（strategy_def + backtest_summary + trades，segment=full）。',
   runSweep: `對每個參數組合各回測一次並畫成熱力圖（上限 ${SWEEP_MAX_COMBOS} 組）；掃描期間畫面顯示「掃描中…」。`,
   applyBest: '把最佳組合的參數套回策略表單（也可直接點熱力圖任一格套用該格的組合）。',
+  stability: '單一格特別好、鄰格卻很差，多半是運氣。這裡把每個組合當成「它和相鄰組合中最差的結果」來看，並挑出最差結果最好的那一個（◆）。鄰格是相差一個間距的組合，所以間距越小，鄰格自然越像，不代表更可靠。範圍邊緣的組合不列入，因為外側沒有測過。',
+  sessionLog: '這次開啟程式後，每次「執行回測」都會記在這裡，關閉程式就清空。試過越多種設定，最好的那個越可能只是運氣，所以上面會計數；同一種設定重跑不重複計算，掃描過的組合另外計算。「還原」把那一次的策略設定放回表單，不會改變資料集與 Holdout。勾選兩次可以並排比較。',
   chart: '滑鼠移到 K 棒上看該根的時間與數值；滾輪縮放，放大後可拖曳平移。鍵盤：用 Tab 選到圖表後，← / → 移動一根（加 Shift 為十根），Home / End 到頭尾，＋ / － 縮放。時間皆為 UTC。',
   replay: '回放模式：用滑桿或 ◀ / ▶ 一根一根前進，或按 ⏵ 自動播放（速度 1×–4×）；圖表只畫到目前這根，並顯示此根的進出場訊號與持倉（持倉依上次回測），之後的 K 線與買賣點會被隱藏，像重播當時看到的行情。',
 };
@@ -109,6 +113,9 @@ export function BacktestPanel(): React.ReactElement {
   // BUG-RESULT-CONTEXT-001 — a finished backtest is kept as an immutable
   // artifact bound to the inputs that produced it, never as a bare result.
   const [completed, setCompleted] = useState<CompletedRun | null>(null);
+  // FEAT-ROBUSTNESS-001 — the session's tries: finished runs, and swept combinations by dataset.
+  const [sessionRuns, setSessionRuns] = useState<SessionRun[]>([]);
+  const [sweptCombos, setSweptCombos] = useState<Record<string, number>>({});
   const completedRef = useRef(completed);
   completedRef.current = completed;
   const [saving, setSaving] = useState(false);
@@ -415,10 +422,13 @@ export function BacktestPanel(): React.ReactElement {
       // Both halves of the guard: still the newest run, and the inputs it was
       // started for are still the live ones.
       if (runOwnerRef.current !== gen || !sameRunContext(context, liveContextRef.current)) return;
-      setCompleted(createRunArtifact({
+      const done = createRunArtifact({
         context, strategyHash, sourceStrategy: source, result, holdoutResult,
         baseline: { startEquity: RUN_START_EQUITY, buyHold: buyHold.equity },
-      }));
+      });
+      const finishedAt = Date.now();
+      setCompleted(done);
+      setSessionRuns((runs) => [...runs, sessionRun(done, { no: runs.length + 1, finishedAt, strategyName: stratName })]);
     } catch (e) {
       if (runOwnerRef.current !== gen) return;
       setErr(String(e));
@@ -494,6 +504,17 @@ export function BacktestPanel(): React.ReactElement {
     } finally {
       setPreparingStrategyGen((current) => current === generation ? null : current);
     }
+  }
+
+  /** Put a logged run's strategy back in the editor, as loading one from the
+   *  library does. */
+  function restoreRun(run: SessionRun) {
+    changeStrategy(structuredClone(run.strategy));
+    setSourceStrategy(run.sourceStrategy);
+    setStratName(run.strategyName);
+    setSweepResetSignal((n) => n + 1);
+    setAppliedKeys([]);
+    setMsg(`已還原第 ${run.no} 次的策略設定；請重新執行回測。`);
   }
 
   // Candles proven to belong to the SELECTED dataset. This used to fetch and
@@ -618,10 +639,21 @@ export function BacktestPanel(): React.ReactElement {
             setMsg(message);
           }}
           onClearApplied={() => setAppliedKeys([])}
+          onSwept={(combos) => {
+            if (datasetKey != null) setSweptCombos((all) => ({ ...all, [datasetKey]: (all[datasetKey] ?? 0) + combos }));
+          }}
           resetSignal={sweepResetSignal}
-          help={{ sweep: HELP.sweep, runSweep: HELP.runSweep, applyBest: HELP.applyBest }}
+          help={{ sweep: HELP.sweep, runSweep: HELP.runSweep, applyBest: HELP.applyBest, stability: HELP.stability }}
         />
       )}
+
+      <SessionLog
+        runs={sessionRuns}
+        datasetKey={datasetKey}
+        sweptCombos={(datasetKey != null && sweptCombos[datasetKey]) || 0}
+        helpText={HELP.sessionLog}
+        onRestore={restoreRun}
+      />
 
       {/* RUNNER-UI-001b-2: the backend discovery runner reads the same live
           description the interactive run and the sweep do. Mounted

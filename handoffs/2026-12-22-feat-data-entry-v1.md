@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `0e73b23` (#296)
-Status: implemented and verified locally; delivery pending. Deleting a dataset is S2, in
+Status: delivered. Deleting a dataset is S2, in
 `2026-12-22-feat-data-entry-s2-delete-v1.md`.
 
 ## Why
@@ -59,4 +59,4 @@ gave wrong CAGR, Sharpe, Sortino and Calmar without a message.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#297](https://github.com/yoyoCadence/AlphaFactorForge/pull/297) (head `01989a1`/merge `75d06bb`, workflow 51002119853, seven exact-head jobs all successful; no Codex review, its usage limit was reached).

@@ -32,7 +32,7 @@ import type { NumKey } from './panelTypes';
 // the spinner and arrow keys land on legal values, and `NumberInput` clamps to
 // `min` on blur. A typed or pasted value still reaches the strategy unchanged
 // (2.5 satisfies min=1), so `validateStrategyParams` remains the enforcement.
-const IND_FIELDS: { key: NumKey; label: string; min: number; max?: number; step: number }[] = [
+export const IND_FIELDS: { key: NumKey; label: string; min: number; max?: number; step: number }[] = [
   { key: 'fastMA', label: '快線 MA', min: 1, step: 1 },
   { key: 'slowMA', label: '慢線 MA', min: 1, step: 1 },
   { key: 'emaPeriod', label: 'EMA', min: 1, step: 1 },
@@ -48,7 +48,7 @@ const IND_FIELDS: { key: NumKey; label: string; min: number; max?: number; step:
   { key: 'bbMult', label: 'BB 倍數', min: 0.1, step: 0.1 },
 ];
 
-const EXEC_FIELDS: { key: NumKey; label: string }[] = [
+export const EXEC_FIELDS: { key: NumKey; label: string }[] = [
   { key: 'feePct', label: '手續費 %' },
   { key: 'slipPct', label: '滑價 %' },
   { key: 'sizePct', label: '部位 %' },
@@ -56,7 +56,7 @@ const EXEC_FIELDS: { key: NumKey; label: string }[] = [
   { key: 'tpPct', label: '停利 %' },
 ];
 
-const SIG_LABEL: Record<SignalId, string> = {
+export const SIG_LABEL: Record<SignalId, string> = {
   maCrossUp: 'MA 金叉', maCrossDown: 'MA 死叉',
   emaCrossUp: '價格上穿 EMA', emaCrossDown: '價格下穿 EMA',
   priceAboveSlow: '價格 > 慢線', priceBelowSlow: '價格 < 慢線',
@@ -75,7 +75,9 @@ const OPERAND_LABEL: Record<OperandId, string> = {
 const RULE_OPS: RuleOp[] = ['>', '<', '>=', '<=', 'crossUp', 'crossDown'];
 const OP_LABEL: Record<RuleOp, string> = { '>': '>', '<': '<', '>=': '≥', '<=': '≤', crossUp: '上穿', crossDown: '下穿' };
 
-const MODE_LABEL: Record<ParamsStrategy['mode'], string> = { params: '參數', blocks: '積木', code: '程式碼' };
+export const MODE_LABEL: Record<ParamsStrategy['mode'], string> = { params: '參數', blocks: '積木', code: '程式碼' };
+export const DIRECTION_LABEL: Record<ParamsStrategy['direction'], string> = { long: '做多', short: '做空', both: '雙向' };
+export const FILL_LABEL: Record<ParamsStrategy['fillMode'], string> = { close: '當根收盤', nextOpen: '次根開盤' };
 
 interface CodeExpressionValidation {
   entryError: string | null;
@@ -399,16 +401,13 @@ export function StrategySection({
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={S.label}>方向</span>
           <select value={strat.direction} onChange={(e) => onStratChange((s) => ({ ...s, direction: e.target.value as ParamsStrategy['direction'] }))} style={S.input}>
-            <option value="long">做多</option>
-            <option value="short">做空</option>
-            <option value="both">雙向</option>
+            {Object.entries(DIRECTION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={S.label}>成交價</span>
           <select value={strat.fillMode} onChange={(e) => onStratChange((s) => ({ ...s, fillMode: e.target.value as ParamsStrategy['fillMode'] }))} style={S.input}>
-            <option value="close">當根收盤</option>
-            <option value="nextOpen">次根開盤</option>
+            {Object.entries(FILL_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
       </div>
