@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `7ac02fd` (#288)
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#289](https://github.com/yoyoCadence/AlphaFactorForge/pull/289)
 
 ## What changed
 
@@ -53,4 +53,6 @@ TEST-E2E-TYPECHECK-001.
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#289](https://github.com/yoyoCadence/AlphaFactorForge/pull/289) (head `b15e7a3`, merge `51503eb`, workflow
+  50957068655, seven exact-head jobs all successful). Codex reviewed `674cdbd` without findings;
+  `b15e7a3` only corrects the fill-timing note.

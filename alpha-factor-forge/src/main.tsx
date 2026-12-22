@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { db, isTauri } from './tauri-client/dataClient';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { BacktestPanel } from './components/BacktestPanel';
 import { ChartPopoutWindow } from './components/ChartPopoutWindow';
 import { MetricsPopoutWindow } from './components/MetricsPopoutWindow';
@@ -60,4 +61,5 @@ const root = childWindow === 'chart'
     : <App />;
 // Skin PR-A: every tree (main window + both pop-outs) mounts under the same
 // provider so the theme tokens / font loading are identical across windows.
-if (el) createRoot(el).render(<ThemeProvider>{root}</ThemeProvider>);
+// The boundary is outermost, so a failure in the provider is caught too.
+if (el) createRoot(el).render(<AppErrorBoundary><ThemeProvider>{root}</ThemeProvider></AppErrorBoundary>);

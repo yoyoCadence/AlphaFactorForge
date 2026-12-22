@@ -40,7 +40,7 @@
 | 10 | PERF-001 掃描移入 Web Worker | Should do later | M | REF-001 |
 | 11 | TEST-001 補 e2e：模式切換／非法 code 錯誤顯示 | Should do later | S | 無 |
 | 12 | SEC-001 npm audit 盤點報告 | Should do later | S | 無 |
-| 13 | UX-002 頂層 Error Boundary | Optional | S | 無 |
+| ~~13~~ | ~~UX-002 頂層 Error Boundary~~ ✅ **已實作 (2026-12-22)** | — | — | — |
 | 14 | DOC-002 工作區衛生（gitignore／mock 偏差清單／legacy 標記） | Optional | S | 無 |
 | 15 | TEST-003 ESLint + Prettier 工具鏈 | Optional（**blocked：Open Question Q3**） | M | 使用者核准新依賴 |
 | — | 交易所資料 fetch、Slice 10 pan/zoom、Slice 8b 真視窗、i18n、狀態管理套件、Service Worker | **Avoid for now** | — | 見文末說明 |
@@ -650,8 +650,8 @@ Verify: (1) zero dependency-file changes; (2) every advisory has a dependency ch
 - **Risk level**: Low
 - **Validation plan**: 全套 + 手動在 dev 臨時丟錯驗證（驗證後移除臨時碼）。
 - **Acceptance criteria**:
-  - [ ] 人工注入 render 錯誤顯示 fallback 而非白屏
-  - [ ] 單元測試覆蓋
+  - [x] 人工注入 render 錯誤顯示 fallback 而非白屏
+  - [x] 單元測試覆蓋
 - **Suggested prompt for coding agent**:
 
 ```text
