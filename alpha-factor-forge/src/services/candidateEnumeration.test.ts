@@ -68,6 +68,26 @@ describe('discovery-enumeration-v1', () => {
     expect(plan.testedCombinations).toEqual({ n: 3, basis: 'lineage-final-unique' });
   });
 
+  // NUMERIC-SWEEP-001: the pinned version, not a default, picks the grid.
+  it('counts and enumerates the grid of the pinned enumeration version', async () => {
+    const sweep = (enumeration: string) => configWith(
+      [{ id: 'stop-sweep', axes: [{ key: 'slPct', min: 0, max: 1.9, step: 0.1 }] }],
+      { contracts: { ...DISCOVERY_CONTRACT_VERSIONS, enumeration } },
+    );
+    const stops = async (enumeration: string) => {
+      const config = sweep(enumeration);
+      const plan = await enumerateCandidates(config);
+      expect(plan.contractVersion).toBe(enumeration);
+      expect(plan.counts.raw).toBe(rawCombinationCount(config.bases, config.contracts.enumeration));
+      return plan.candidates.map((candidate) => candidate.strategy.slPct).sort((a, b) => a - b);
+    };
+    const v3 = await stops('discovery-enumeration-v3');
+    expect(v3).toEqual(Array.from({ length: 20 }, (_, i) => Number(`${i}e-1`)));
+    const v1 = await stops('discovery-enumeration-v1');
+    expect(v1).toHaveLength(19);
+    expect(v1).toContain(0.30000000000000004);
+  });
+
   it('takes the Cartesian product of two axes with the last axis fastest', async () => {
     const config = configWith([
       {
@@ -78,7 +98,7 @@ describe('discovery-enumeration-v1', () => {
         ],
       },
     ]);
-    expect(rawCombinationCount(config.bases)).toBe(6);
+    expect(rawCombinationCount(config.bases, config.contracts.enumeration)).toBe(6);
     const plan = await enumerateCandidates(config);
     expect(plan.counts).toEqual({ raw: 6, prunedInvalid: 0, duplicates: 0, finalUnique: 6 });
     const applied = plan.candidates

@@ -41,7 +41,9 @@ import {
 } from '../services/discoveryFeed';
 import {
   DISCOVERY_AXIS_KEYS,
-  axisValues,
+  DISCOVERY_ENUMERATION_VERSION,
+  axisGrid,
+  enumerationVersionForAxes,
   type DiscoveryAxis,
   type DiscoveryAxisKey,
 } from '../services/discoveryConfig';
@@ -116,7 +118,8 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
 
   const combinations = useMemo(() => {
     try {
-      return axisValues(axis).length;
+      // The same version choice `buildDiscoveryConfig` makes for Start.
+      return axisGrid(axis, enumerationVersionForAxes([axis], DISCOVERY_ENUMERATION_VERSION)).length;
     } catch {
       // An invalid axis is reported by Start through the shared parser; the
       // preview simply has nothing to show until then.

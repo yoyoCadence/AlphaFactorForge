@@ -49,7 +49,7 @@ import {
   type InvalidEventHandler,
   type RunStatus,
 } from './events';
-import { axisValues, type DiscoveryAxis } from '../services/discoveryConfig';
+import { axisGrid, type DiscoveryAxis, type DiscoveryEnumerationVersion } from '../services/discoveryConfig';
 import { prepareDatasetImport, type ImportCandlesInput } from './dbClient';
 import { assertValidBundle } from '../services/validationRecord';
 import { strategyHashFromDefinitionJson } from '../core/hashing';
@@ -761,11 +761,14 @@ export function makeMockClient() {
   }
 
   /** Candidate count of the submitted envelope's single axis, using the same
-   *  `axisValues` the real enumerator uses; no axes means one candidate. */
+   *  `axisGrid` the real enumerator uses; no axes means one candidate. */
   function plannedCandidates(config: unknown): number {
-    const bases = (config as { bases?: { axes?: DiscoveryAxis[] }[] })?.bases ?? [];
-    const axes = bases[0]?.axes ?? [];
-    return axes.length === 0 ? 1 : axisValues(axes[0]).length;
+    const envelope = config as {
+      contracts?: { enumeration: DiscoveryEnumerationVersion };
+      bases?: { axes?: DiscoveryAxis[] }[];
+    };
+    const axes = envelope?.bases?.[0]?.axes ?? [];
+    return axes.length === 0 ? 1 : axisGrid(axes[0], envelope.contracts!.enumeration).length;
   }
 
   const discovery = {
