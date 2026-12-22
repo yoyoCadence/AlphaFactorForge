@@ -51,6 +51,9 @@ Status: implemented and verified locally; delivery pending
 - The native smoke (CI, Windows) reloads the page and checks the dataset, the draft and an open
   section through SQLite. `native-campaign-smoke.mjs` expects its sections to be open after a restart.
   It is not part of CI and was only checked for syntax.
+- `get_ui_state` is now the first command at startup, so `native-console-observations.mjs` lists it.
+  Tauri's first call is always refused by the content security policy and then sent another way; the
+  first CI run failed because the list did not know the command.
 
 ## Resolution (added when acted on)
 
