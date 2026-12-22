@@ -28,6 +28,20 @@ AlphaFactorForge 的核心目標，是讓 AI 生成受約束的 JSON Strategy DS
 >
 > **P10（2026-09-21）已完成 FinMind／TWSE 台灣 ETF adapter**：`fetch-tw-etf` 逐檔處理 0050／006208／0056／00878／00713，以 FinMind raw 日線建立資料集、以 TWSE 月行情逐列核對，保存 2025 交易日、停牌、配息付款與分割證據。[設定、使用方式與真實來源結果](docs/market-source-tw-etf-v1.md)。五檔小範圍 smoke 均通過資料稽核；範例成本未確認，所以 snapshot 刻意維持 degraded。排程及 paper 尚未交付。
 
+## 給 AI 代理 · For AI agents · AI エージェント向け
+
+代理不必操作畫面，也不必讀原始碼：同一套研究功能可以用一個命令列程式直接呼叫，含匯入資料、驗證與保存策略、歷史評估、探索、讀取結果與報告。每個指令都附完整、可直接執行的範例。
+
+Agents do not need the UI or the source: one command-line program offers the same research functions, each with a complete, working example. / エージェントは UI もソースコードも不要です。同じ研究機能を一つのコマンドラインプログラムから呼び出せ、各コマンドに実行可能な例があります。
+
+```bash
+cd alpha-factor-forge/src-tauri
+cargo build --locked --no-default-features --bin alpha-factor-forge-service   # 不需要圖形介面套件 / no GUI packages
+target/debug/alpha-factor-forge-service commands --json
+```
+
+→ **[docs/agent-api.md](docs/agent-api.md)**（也可作為 MCP server：`alpha-factor-forge-service mcp`）
+
 ## AI 策略要通過哪些歷史檢驗？
 
 ### 1. 先保留未見資料，再談好成績
@@ -109,6 +123,7 @@ AlphaFactorForge 最初來自 Claude Design 產出的單檔 PWA，用於加密�
 
 > **目前狀態的唯一事實來源是根目錄 `tasks.md` 的「Current Snapshot」。** 本段僅為概述；數字類進度（測試數、slice 進度）一律以 `tasks.md` 為準，避免多處敘述分歧。
 
+- 目前可用：下載 Binance BTC／ETH 或匯入 CSV／JSON K 線、三種策略編輯模式、回測與 Holdout、參數掃描、權益曲線與逐月報酬、過擬合風險旗標、策略探索與研究歷史。畫面設定會在重新開啟後恢復。
 - 原始壓縮檔 `區塊鏈交易策略PWA.zip` 已解壓並整合到此工作區。
 - 專案已初始化 Git，並持續透過 PR 在 `yoyoCadence/AlphaFactorForge` 開發。
 - 前端 baseline 驗證指令皆通過：`npm install` → `npm test` → `npm run typecheck` → `npm run build`（實際測試數見 `tasks.md`）。
@@ -294,6 +309,7 @@ Current direction: preserve the useful Web UI concepts, move durable storage, lo
 
 > **The single source of truth for current status is the "Current Snapshot" section in the root `tasks.md`.** This section is an overview only; for progress numbers (test counts, slice progress) defer to `tasks.md` so claims never diverge.
 
+- Available now: Binance BTC/ETH download or CSV/JSON candle import, three strategy editing modes, backtest with Holdout, parameter sweeps, equity curve and monthly returns, overfitting risk flags, discovery and research history. The workspace comes back as it was after a restart.
 - The original archive `區塊鏈交易策略PWA.zip` has been unpacked and integrated into this workspace.
 - The project is a Git repository developed via PRs in `yoyoCadence/AlphaFactorForge`.
 - The frontend baseline commands all pass: `npm install` → `npm test` → `npm run typecheck` → `npm run build` (see `tasks.md` for the current test count).
@@ -469,6 +485,7 @@ AlphaFactorForge は、もともと Claude Design で作られた暗号資産マ
 
 > **現在の状態の唯一の情報源はルートの `tasks.md`「Current Snapshot」です。** 本節は概要のみで、数値的な進捗（テスト数・slice 進捗）は `tasks.md` を参照してください。
 
+- 現在使える機能：Binance BTC／ETH のダウンロードまたは CSV／JSON の読み込み、3 種類の戦略編集モード、バックテストと Holdout、パラメータスイープ、資産曲線と月次リターン、過剰適合の警告、戦略探索と研究履歴。再起動後も画面の設定は元に戻ります。
 - 元のアーカイブ `區塊鏈交易策略PWA.zip` は解凍され、このワークスペースに統合済みです。
 - Git repository として `yoyoCadence/AlphaFactorForge` で PR ベースに開発中です。
 - Frontend baseline コマンドはすべて通過：`npm install` → `npm test` → `npm run typecheck` → `npm run build`（テスト数は `tasks.md` 参照）。

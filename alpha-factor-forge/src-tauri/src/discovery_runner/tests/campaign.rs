@@ -652,6 +652,56 @@ fn freezing_saves_once_and_runs_start_from_the_saved_list() {
     assert_eq!(count(&workspace.db, "SELECT COUNT(*) FROM discovery_runs"), 1);
 }
 
+/// AGENT-API-8: the documented declaration and config, with only the values of
+/// this workspace's snapshot put in, and a strategy that trades on its 240
+/// sawtooth bars (`tests/agent_examples.rs` runs the example's own strategy).
+#[test]
+fn the_documented_campaign_examples_run_on_a_real_snapshot() {
+    use crate::runtime::agent_examples::{self, CAMPAIGN_ID, DATASET_HASH, SNAPSHOT_ID};
+    let workspace = workspace();
+    let dispatcher = dispatcher(&workspace);
+    let mut marks = vec![
+        (DATASET_HASH, workspace.dataset_hash.clone()),
+        (SNAPSHOT_ID, workspace.snapshot_id.clone()),
+    ];
+    let payload = |command: &str, marks: &[(&str, String)]| {
+        let entry = crate::runtime::agent_cli::find(command).unwrap();
+        super::agent_examples::fill(&entry.example_payload, marks)
+    };
+
+    let mut freeze = payload("campaign.freeze", &marks);
+    let binding = &mut freeze["declaration"]["instruments"][0];
+    binding["listedAtMs"] = json!(START);
+    binding["interval"] = json!("1d");
+    binding["fromMs"] = json!(START);
+    binding["toMs"] = json!(START + (BARS as i64 - 1) * 86_400_000);
+    for (key, bars) in [("minimumTotalBars", BARS), ("minimumTrainBars", 20), ("foldValidationBars", 8)] {
+        binding["samplePolicy"][key] = json!(bars);
+    }
+    let frozen = dispatcher
+        .dispatch(envelope(&workspace, "freeze", "campaign.freeze", freeze))
+        .unwrap();
+    marks.push((CAMPAIGN_ID, frozen["campaignId"].as_str().unwrap().to_owned()));
+
+    let mut start = payload("campaign.start", &marks);
+    assert_eq!(start["config"], super::agent_examples::fill(&agent_examples::campaign_config(), &marks));
+    start["config"]["dataset"]["id"] = json!(workspace.dataset_id);
+    let own = walk_forward_runner_config(workspace.dataset_id, &workspace.dataset_hash);
+    start["config"]["bases"][0]["strategy"] = own["bases"][0]["strategy"].clone();
+    start["config"]["bases"][0]["axes"] = own["bases"][0]["axes"].clone();
+    start["config"]["benchmarkCosts"] = own["benchmarkCosts"].clone();
+    start["config"]["walkForward"]["minimumTrainBars"] = json!(20);
+    start["config"]["walkForward"]["foldValidationBars"] = json!(8);
+    let started = dispatcher
+        .dispatch(envelope(&workspace, "start", "campaign.start", start))
+        .unwrap();
+    let run_id = started["runId"].as_i64().unwrap();
+    complete(&workspace, run_id);
+    let conn = workspace.db.lock().unwrap();
+    let admission = crate::db::campaign::get_campaign_admission(&conn, run_id).unwrap();
+    assert_eq!(admission.expect("a campaign run").campaign_id, marks[2].1);
+}
+
 #[test]
 fn a_stored_campaign_that_no_longer_refreezes_is_listed_as_corrupt_but_cannot_be_loaded() {
     let workspace = workspace();
