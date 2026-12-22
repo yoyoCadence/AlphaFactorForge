@@ -1,7 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { chartBounds, observeThemeFonts } from './chartLayout';
-
-test.beforeEach(async ({ page }) => { await observeThemeFonts(page); });
+import { chartBounds } from './chartLayout';
 
 async function windowBounds(status: Locator): Promise<{ start: number; end: number }> {
   return {

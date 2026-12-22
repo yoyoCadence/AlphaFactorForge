@@ -1,7 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { chartBounds, observeThemeFonts } from './chartLayout';
-
-test.beforeEach(async ({ page }) => { await observeThemeFonts(page); });
+import { chartBounds } from './chartLayout';
 
 // Slice 10-1 — cursor-anchored wheel zoom + reset. Canvas pixels are not
 // asserted; anchor/window arithmetic is unit-tested in scale.test.ts. These
@@ -12,11 +10,8 @@ test.beforeEach(async ({ page }) => { await observeThemeFonts(page); });
  *  <main>, not the document).
  *
  *  Wheeling over the chart must zoom it and scroll NOTHING. This used to be
- *  checked by asserting the canvas had not moved, but that proxy also trips on
- *  any unrelated reflow: the skin layer loads its web fonts from a CDN, and on
- *  a cold runner they swap in after first paint and resize the rows above the
- *  chart by a few px (down on CI's Ubuntu fallback, up on Windows). Reading the
- *  scroll offsets measures the actual claim and is immune to that. */
+ *  checked by asserting the canvas had not moved, but that also trips on any
+ *  unrelated reflow. Reading the scroll offsets measures the actual claim. */
 function scrollOffsets(page: Page) {
   return page.evaluate(() => ({
     main: document.querySelector('main')?.scrollTop ?? 0,
