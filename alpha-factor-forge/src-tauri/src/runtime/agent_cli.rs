@@ -36,6 +36,7 @@ use alpha_factor_forge::discovery_core::config::{
     validate_dsl_strategy, validate_params_strategy, ConfigError,
 };
 use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
+use alpha_factor_forge::discovery_core::market_foundation::{interval_ms, INTERVAL_MS};
 use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
 use alpha_factor_forge::discovery_core::split::plan_validation_split;
 
@@ -268,14 +269,14 @@ pub fn catalog() -> Vec<Entry> {
             name: "dataset.import",
             kind: Kind::Mutating,
             scope: Scope::Host,
-            summary: "Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content.",
+            summary: "Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content.",
             input_schema: object(
                 json!({
                     "dataset": object(
                         json!({
                             "exchange": { "type": "string", "minLength": 1 },
                             "symbol": { "type": "string", "minLength": 1 },
-                            "interval": { "type": "string", "minLength": 1 },
+                            "interval": { "enum": INTERVAL_MS.map(|(name, _)| name) },
                             "source": { "type": "string" },
                         }),
                         &["exchange", "symbol", "interval", "source"],
@@ -1239,6 +1240,40 @@ fn find_dataset(conn: &rusqlite::Connection, dataset_id: i64) -> Result<Dataset,
         })
 }
 
+/// A dataset's interval sets how its metrics are annualised (CAGR, Sharpe), and
+/// an unknown one is annualised as days, so a wrong label gives wrong numbers
+/// with nothing to show for it. The most common distance between neighbouring
+/// bars, the shorter on a tie, must be the interval's; gaps are allowed. The
+/// same rule as `src/services/candleSpacing.ts`. `candles` are in time order.
+fn check_interval(interval: &str, candles: &[Candle]) -> Result<(), CommandError> {
+    let Some(expected) = interval_ms(interval) else {
+        return Err(validation(format!(
+            "payload.dataset.interval must be one of {}",
+            INTERVAL_MS.map(|(name, _)| name).join(", ")
+        )));
+    };
+    let mut counts = std::collections::BTreeMap::<i64, usize>::new();
+    for pair in candles.windows(2) {
+        *counts
+            .entry(pair[1].timestamp - pair[0].timestamp)
+            .or_default() += 1;
+    }
+    let step = counts
+        .iter()
+        .max_by_key(|(distance, count)| (**count, std::cmp::Reverse(**distance)))
+        .map(|(distance, _)| *distance);
+    match step {
+        Some(step) if step != expected => Err(validation(format!(
+            "payload.dataset.interval is {interval} ({expected} ms), but the bars are {step} ms apart{}",
+            INTERVAL_MS
+                .iter()
+                .find(|(_, ms)| *ms == step)
+                .map_or(String::new(), |(name, _)| format!(" ({name})"))
+        ))),
+        _ => Ok(()),
+    }
+}
+
 fn host_command(
     conn: &mut rusqlite::Connection,
     command: &str,
@@ -1283,6 +1318,7 @@ fn host_command(
                 source: text("source")?,
                 dataset_hash: String::new(),
             };
+            check_interval(&dataset.interval, &normalized)?;
             dataset.dataset_hash = crate::identity::dataset_content_hash(&dataset, &normalized)
                 .map_err(CommandError::from)?;
             let id = repositories::import_dataset_with_candles(conn, &dataset, &normalized)
@@ -3199,6 +3235,41 @@ mod tests {
         ] {
             assert!(parse_args(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_interval_must_be_the_most_common_distance_between_bars() {
+        const HOUR: i64 = 3_600_000;
+        let bars = |hours: &[i64]| -> Vec<Candle> {
+            hours
+                .iter()
+                .map(|hour| Candle {
+                    timestamp: 1_600_000_000_000 + hour * HOUR,
+                    open: 1.0,
+                    high: 1.0,
+                    low: 1.0,
+                    close: 1.0,
+                    volume: 1.0,
+                })
+                .collect()
+        };
+        // Gaps do not change it, and nothing contradicts a single bar.
+        for hours in [&[0, 1, 2, 3][..], &[0, 1, 2, 9, 10, 40], &[0]] {
+            assert!(check_interval("1h", &bars(hours)).is_ok(), "{hours:?}");
+        }
+        // On a tie the shorter distance is the bar and the longer one a gap.
+        assert!(check_interval("1h", &bars(&[0, 4, 5])).is_ok());
+        assert!(check_interval("4h", &bars(&[0, 4, 5])).is_err());
+        // More bars four hours apart than one: the hour is the odd one out.
+        assert!(check_interval("4h", &bars(&[0, 4, 5, 9])).is_ok());
+        // Two hours is regular, but no supported interval says so.
+        let error = check_interval("1h", &bars(&[0, 2, 4])).unwrap_err();
+        assert!(
+            error.message.ends_with("the bars are 7200000 ms apart"),
+            "{}",
+            error.message
+        );
+        assert!(check_interval("2h", &bars(&[0, 2, 4])).is_err());
     }
 
     #[test]
