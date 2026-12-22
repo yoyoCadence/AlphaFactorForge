@@ -17,6 +17,7 @@ test('a short holdout warns in the main and expanded metrics views', async ({ pa
   await importBars(page, 600, '1d');
   await page.getByTestId('holdout-toggle').check();
   await page.getByTestId('run-backtest').click();
+  await page.getByTestId('all-metrics').locator('summary').click();
   await expect(page.getByTestId('col-樣本外')).toBeVisible();
   const note = page.getByTestId('annualization-note');
   await expect(note).toContainText('樣本外約 180 天');

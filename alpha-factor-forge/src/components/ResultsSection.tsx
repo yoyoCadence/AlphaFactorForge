@@ -19,7 +19,9 @@ import { metricsSampleColumns } from '../services/sampleSpan';
 import { barsPerYear } from '../services/backtestRunner';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
-import { MetricsTable } from './MetricsTable';
+import { METRIC_ROWS, MetricsTable } from './MetricsTable';
+import { KpiTiles } from './KpiTiles';
+import { fmtPct } from '../services/resultsExplorer';
 import { MonthlyReturns, RunTrades } from './RunDetails';
 import { monthlyGrid } from '../services/monthlyGrid';
 import { EquityChart } from '../charts/EquityChart';
@@ -65,6 +67,8 @@ export function ResultsSection({
   const [exporting, setExporting] = useState<'json' | 'csv' | null>(null);
   const [exportNotice, setExportNotice] = useState<{ kind: 'busy' | 'done'; text: string } | null>(null);
   const [poppedMetrics, setPoppedMetrics] = useState(false);
+  // Kept here, not in the lists, because those unmount on every run.
+  const [metricsOpen, setMetricsOpen] = useState(false);
   const [tradesOpen, setTradesOpen] = useState(false);
   const [nativeMetricsOpened, setNativeMetricsOpened] = useState(false);
   const [openingNativeMetrics, setOpeningNativeMetrics] = useState(false);
@@ -210,7 +214,15 @@ export function ResultsSection({
                 <EquityChart curve={equityCurve} splitIndex={artifact.context.range.holdout?.splitIndex ?? null} />
               </div>
             )}
-            {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && <MetricsTable data={metricsWindowSnapshot} fontSize={12} />}
+            {metricsWindowSnapshot && equityCurve && (
+              <KpiTiles data={metricsWindowSnapshot} buyHoldReturn={fmtPct(equityCurve.buyHold[equityCurve.buyHold.length - 1])} />
+            )}
+            {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && (
+              <details data-testid="all-metrics" style={{ marginTop: 10 }} open={metricsOpen} onToggle={(e) => setMetricsOpen(e.currentTarget.open)}>
+                <summary style={{ ...S.label, cursor: 'pointer' }}>全部指標（{METRIC_ROWS.length} 項）</summary>
+                <MetricsTable data={metricsWindowSnapshot} fontSize={12} />
+              </details>
+            )}
             <AnnualizationNote columns={sampleColumns} />
 
             {months.length > 0 && (

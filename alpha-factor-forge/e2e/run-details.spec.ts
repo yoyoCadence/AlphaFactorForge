@@ -37,7 +37,19 @@ test('monthly returns and trades follow the run', async ({ page }) => {
   await page.getByTestId('run-backtest').click();
   await expect(trades.locator('tbody tr')).toHaveCount(count);
   await expect(trades.locator('table')).toBeVisible();
-  await expect(page.getByRole('row').filter({ has: page.getByRole('cell', { name: '交易數', exact: true }) }).getByRole('cell').nth(1)).toHaveText(String(count));
+  await expect(page.getByTestId('kpi-交易數').locator('dd').first()).toHaveText(String(count));
+});
+
+test('the full table is one click away and stays as the user left it', async ({ page }) => {
+  await runImported(page, 120, 86_400_000, '1d');
+  const all = page.getByTestId('all-metrics');
+  const calmar = all.getByRole('cell', { name: 'Calmar', exact: true });
+  await expect(all).toBeVisible();
+  await expect(calmar).toHaveCount(0); // closed, so not exposed to anyone
+  await all.locator('summary').click();
+  await expect(calmar).toBeVisible();
+  await page.getByTestId('run-backtest').click();
+  await expect(calmar).toBeVisible();
 });
 
 test('a long trade list opens in steps', async ({ page }) => {

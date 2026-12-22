@@ -14,15 +14,14 @@ async function runSample(page: Page, holdout = false): Promise<void> {
   await expect(page.getByTestId('equity-chart')).toBeVisible();
 }
 
-/** The first number of a metrics-table row, e.g. "-12.34". */
+/** The headline number of a tile, e.g. "-12.34". */
 async function metric(page: Page, label: string): Promise<number> {
-  const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: label, exact: true }) }).first();
-  return parseFloat(await row.getByRole('cell').nth(1).innerText());
+  return parseFloat(await page.getByTestId(`kpi-${label}`).locator('dd').first().innerText());
 }
 
 const readout = async (page: Page, key: string) => parseFloat(await page.getByTestId(`equity-${key}`).locator('strong').innerText());
 
-test('the chart ends on the net return the table shows, and goes when the run is stale', async ({ page }) => {
+test('the chart ends on the net return the tile shows, and goes when the run is stale', async ({ page }) => {
   await runSample(page);
   await expect(page.getByTestId('equity-when')).toContainText('期末');
   expect(await readout(page, 'strategy')).toBe(await metric(page, '淨報酬'));
