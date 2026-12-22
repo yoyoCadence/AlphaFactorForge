@@ -22,12 +22,11 @@
 // snapshots — are for the ETF sources (P09/P10) and the work centre
 // (P16/P21). Until those land the compiler cannot see a caller outside this
 // module's own tests, and that is expected rather than a warning to chase.
-// The desktop calls it through `download` (PARITY-002).
+// The app and the agent commands call it through `download` (PARITY-002).
 #![allow(dead_code)]
 
 pub mod http;
 pub mod crypto_listing;
-#[cfg(feature = "desktop")]
 pub mod download;
 pub mod fetch;
 pub mod ingest;

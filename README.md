@@ -30,7 +30,7 @@ AlphaFactorForge 的核心目標，是讓 AI 生成受約束的 JSON Strategy DS
 
 ## 給 AI 代理 · For AI agents · AI エージェント向け
 
-代理不必操作畫面，也不必讀原始碼：同一套研究功能可以用一個命令列程式直接呼叫，含匯入資料、驗證與保存策略、歷史評估、探索、讀取結果與報告。每個指令都附完整、可直接執行的範例。
+代理不必操作畫面，也不必讀原始碼：同一套研究功能可以用一個命令列程式直接呼叫，含匯入資料或從 Binance 下載 BTC／ETH K 線、驗證與保存策略、歷史評估、探索、讀取結果與報告。每個指令都附完整、可直接執行的範例。
 
 Agents do not need the UI or the source: one command-line program offers the same research functions, each with a complete, working example. / エージェントは UI もソースコードも不要です。同じ研究機能を一つのコマンドラインプログラムから呼び出せ、各コマンドに実行可能な例があります。
 

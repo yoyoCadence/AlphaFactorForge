@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `8fec136`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #316
 
 ## Why
 
@@ -53,4 +53,5 @@ The purpose of AGENT-API was that an agent reads the repository and can use the 
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#316](https://github.com/yoyoCadence/AlphaFactorForge/pull/316): head `74b69042b9c8321eeb24e4bbd1c934621f483c71`, merge `e2638cd8ee9e7e88471296f15fad94dd0649d15f`, workflow 51169028747.
+All jobs passed on that head; the Codex review had no findings.

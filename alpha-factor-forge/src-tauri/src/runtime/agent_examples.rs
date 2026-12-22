@@ -24,8 +24,8 @@ use super::agent_cli::{evaluation_config, object};
 pub const DATASET_HASH: &str = "<datasetHash from dataset.list>";
 /// Read from the `campaign.freeze` result (or `campaign.list`).
 pub const CAMPAIGN_ID: &str = "<campaignId from campaign.freeze>";
-/// Printed by the `fetch` subcommand, which builds the market snapshot.
-pub const SNAPSHOT_ID: &str = "<snapshotId printed by fetch --json>";
+/// Read from `market.snapshot.list`; a campaign needs a `campaignEligible` one.
+pub const SNAPSHOT_ID: &str = "<snapshotId from market.snapshot.list>";
 
 const INSTRUMENT: &str = "crypto:binance:BTCUSDT";
 /// One year of 1h bars: 2025-01-01T00:00Z to 2025-12-31T23:00Z inclusive.
@@ -310,6 +310,13 @@ mod tests {
             "items" => value
                 .as_array()
                 .is_none_or(|a| a.iter().all(|one| accepts(rule, one))),
+            "pattern" if rule == "^\\d{4}-\\d{2}-\\d{2}$" => value.as_str().is_none_or(|s| {
+                s.len() == 10
+                    && s.char_indices().all(|(at, c)| match at {
+                        4 | 7 => c == '-',
+                        _ => c.is_ascii_digit(),
+                    })
+            }),
             "pattern" => {
                 assert_eq!(rule, "^[a-z0-9][a-z0-9-]*$", "teach this check the pattern");
                 let ok = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::db::ownership::HolderKind;
 use crate::error::AppError;
+use crate::market::http::{testing::FakeFetcher, HttpFetcher};
 use crate::runtime::agent_cli::{self, CallOutput, EXIT_OK, EXIT_REFUSED};
 use crate::runtime::open_workspace;
 use crate::test_dir::TestDir;
@@ -28,13 +29,24 @@ pub(super) fn call(
     payload: Value,
     request_id: Option<&str>,
 ) -> (CallOutput, String) {
+    call_from(&FakeFetcher::new(), dir, command, payload, request_id)
+}
+
+pub(super) fn call_from(
+    fetcher: &dyn HttpFetcher,
+    dir: &std::path::Path,
+    command: &str,
+    payload: Value,
+    request_id: Option<&str>,
+) -> (CallOutput, String) {
     let mut progress = Vec::new();
-    let output = agent_cli::call(
+    let output = agent_cli::call_with(
         dir,
         command,
         &payload.to_string(),
         request_id.map(str::to_owned),
         &mut progress,
+        fetcher,
     )
     .unwrap_or_else(|error| panic!("{command}: {error}"));
     (output, String::from_utf8(progress).unwrap())

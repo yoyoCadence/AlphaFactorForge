@@ -41,6 +41,7 @@ use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
 use alpha_factor_forge::discovery_core::split::plan_validation_split;
 
 use super::agent_examples;
+use super::agent_market;
 use super::commands::{
     CommandError, Dispatcher, ErrorCode, InFlightRequests, COMMAND_PROTOCOL_VERSION,
     EVENT_PROTOCOL_VERSION,
@@ -55,6 +56,7 @@ use crate::db::{
 use crate::discovery_runner::numeric_admission::{first_unstorable_number, STORABLE_NUMBER_ADVICE};
 use crate::discovery_runner::{DiscoveryEvent, DiscoveryEventSink};
 use crate::identity::manual_definition::{MANUAL_DEFINITION_VERSION, ROUNDED_NUMERIC_POLICY};
+use crate::market::http::{HttpFetcher, UreqFetcher};
 
 pub const CATALOG_VERSION: &str = "command-catalog-v1";
 /// Where the rendered catalog lives, relative to the repository root.
@@ -140,7 +142,7 @@ pub(super) fn object(properties: Value, required: &[&str]) -> Value {
     })
 }
 
-fn dataset_schema() -> Value {
+pub(super) fn dataset_schema() -> Value {
     object(
         json!({
             "datasetId": { "type": "integer" },
@@ -213,6 +215,7 @@ fn search_schema() -> Value {
 }
 
 pub fn catalog() -> Vec<Entry> {
+    let [market_instruments, market_fetch, market_snapshots] = agent_market::entries();
     vec![
         Entry {
             name: "commands.list",
@@ -354,6 +357,9 @@ pub fn catalog() -> Vec<Entry> {
             boundary: &["B2"],
             example_payload: json!({ "datasetId": 1, "from": 0, "limit": 500 }),
         },
+        market_instruments,
+        market_fetch,
+        market_snapshots,
         Entry {
             name: "strategy.validate",
             kind: Kind::Read,
@@ -958,6 +964,26 @@ pub fn call(
     request_id: Option<String>,
     progress: &mut dyn Write,
 ) -> Result<CallOutput, crate::error::AppError> {
+    let binance = UreqFetcher::for_binance();
+    call_with(
+        data_dir,
+        command,
+        payload_text,
+        request_id,
+        progress,
+        &binance,
+    )
+}
+
+/// `call`, with the way out to the network that `market.fetch` uses.
+pub(crate) fn call_with(
+    data_dir: &Path,
+    command: &str,
+    payload_text: &str,
+    request_id: Option<String>,
+    progress: &mut dyn Write,
+    fetcher: &dyn HttpFetcher,
+) -> Result<CallOutput, crate::error::AppError> {
     // The text is kept: strategy definitions must read every number from the
     // caller's own token with the rounded policy, not from a lossy re-parse.
     let payload: Value = match serde_json::from_str(payload_text) {
@@ -1024,7 +1050,10 @@ pub fn call(
         );
     }
     if entry.scope == Scope::Host && command != "system.info" {
-        let result = {
+        let result = if command == agent_market::FETCH {
+            // It takes the lock itself, and not while it waits for the network.
+            agent_market::fetch(&workspace.db, data_dir, fetcher, &payload, progress)
+        } else {
             let mut conn = workspace
                 .db
                 .lock()
@@ -1173,7 +1202,7 @@ pub fn agent_visible_bars(total_bars: i64) -> i64 {
     plan_validation_split(total_bars, 0).map_or(0, |plan| plan.test.from)
 }
 
-fn validation(message: impl Into<String>) -> CommandError {
+pub(super) fn validation(message: impl Into<String>) -> CommandError {
     CommandError::new(ErrorCode::Validation, message, false)
 }
 
@@ -1185,7 +1214,7 @@ fn positive_id(payload: &Value, key: &str) -> Result<i64, CommandError> {
         .ok_or_else(|| validation(format!("payload.{key} must be a positive integer")))
 }
 
-fn optional_integer(
+pub(super) fn optional_integer(
     payload: &Value,
     key: &str,
     default: i64,
@@ -1205,7 +1234,7 @@ fn optional_integer(
     }
 }
 
-fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
+pub(super) fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
     match payload.as_object() {
         Some(object) => match object.keys().find(|key| !keys.contains(&key.as_str())) {
             Some(key) => Err(validation(format!("unknown payload key: {key}"))),
@@ -1215,7 +1244,7 @@ fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
     }
 }
 
-fn dataset_json(dataset: &Dataset) -> Value {
+pub(super) fn dataset_json(dataset: &Dataset) -> Value {
     json!({
         "datasetId": dataset.id,
         "exchange": dataset.exchange,
@@ -1230,7 +1259,10 @@ fn dataset_json(dataset: &Dataset) -> Value {
     })
 }
 
-fn find_dataset(conn: &rusqlite::Connection, dataset_id: i64) -> Result<Dataset, CommandError> {
+pub(super) fn find_dataset(
+    conn: &rusqlite::Connection,
+    dataset_id: i64,
+) -> Result<Dataset, CommandError> {
     repositories::list_datasets(conn)
         .map_err(CommandError::from)?
         .into_iter()
@@ -1287,6 +1319,8 @@ fn host_command(
     ledger: Option<&crate::research::trial_ledger::TrialLedger>,
 ) -> Result<Value, CommandError> {
     match command {
+        "market.instrument.list" => agent_market::instruments(conn, payload),
+        "market.snapshot.list" => agent_market::snapshots(conn, payload),
         "dataset.list" => {
             only_keys(payload, &[])?;
             let datasets = repositories::list_datasets(conn).map_err(CommandError::from)?;
@@ -2860,7 +2894,7 @@ pub fn render_markdown() -> String {
     out.push_str("- `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). ");
     out.push_str("Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.\n");
     out.push_str("- Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.\n");
-    out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.\n");
+    out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`, `strategy.save`, `market.fetch`) do not act twice on the same content.\n");
     out.push_str("- Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.\n");
     out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n");
     out.push_str("- `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.\n\n");
@@ -2877,8 +2911,9 @@ pub fn render_markdown() -> String {
     out.push_str("```bash\nalpha-factor-forge-service call dataset.import --data-dir ./workspace --payload-file candles.json     # result.datasetId\nalpha-factor-forge-service call strategy.save --data-dir ./workspace --payload-file strategy.json    # result.strategyId\nalpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload '{\"strategyId\":1,\"datasetId\":1}'\n```\n\n");
     out.push_str("Start both files from the example of their command below. Every example there runs as written: only the values marked `<…>` have to be filled in, from the command that the mark names, and the ids are those of a workspace whose first dataset is your own. ");
     out.push_str("`strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.\n\n");
-    out.push_str("No candles yet? `alpha-factor-forge-service fetch --instrument crypto:binance:BTCUSDT --interval 1h --from 2025-01-01 --to 2026-01-01 --json --data-dir ./workspace` downloads them from Binance into the workspace and prints the `datasetId` and, for a complete range, the `snapshotId`. ");
-    out.push_str("It needs `data.binance.vision` to be reachable, and `api.binance.com` for the most recent days. Without them, ask the person for a file; invented candles say nothing about a strategy.\n\n");
+    out.push_str("No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{\"instrumentId\":\"crypto:binance:BTCUSDT\",\"interval\":\"1h\",\"from\":\"2025-01-01\",\"to\":\"2025-12-31\"}'`. ");
+    out.push_str("It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. ");
+    out.push_str("Its snapshot serves no campaign: a maintainer has to confirm the cost model and the listing date first.\n\n");
     out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
     out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
@@ -3088,6 +3123,7 @@ mod tests {
         assert_eq!(of("discovery.start"), "requestId");
         assert_eq!(of("dataset.candles"), "none");
         assert_eq!(of("strategy.save"), "content");
+        assert_eq!(of("market.fetch"), "content");
         assert_eq!(
             of("evaluation.run"),
             "requestId",
@@ -3116,7 +3152,8 @@ mod tests {
                 "dataset.list",
                 "dataset.import",
                 "dataset.splitPlan",
-                "dataset.candles"
+                "dataset.candles",
+                "market.fetch"
             ]
         );
     }
@@ -3173,9 +3210,14 @@ mod tests {
     #[test]
     fn the_repository_entry_files_lead_to_the_agent_api() {
         for file in ["AGENTS.md", "README.md"] {
-            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(file);
+            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(file);
             let text = std::fs::read_to_string(&path).unwrap();
-            assert!(text.contains(AGENT_API_DOC), "{file} must name {AGENT_API_DOC}");
+            assert!(
+                text.contains(AGENT_API_DOC),
+                "{file} must name {AGENT_API_DOC}"
+            );
         }
     }
 
