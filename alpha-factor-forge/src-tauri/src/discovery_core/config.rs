@@ -203,6 +203,23 @@ pub const DISCOVERY_SUPPORTED_SIGNAL_IDS: [&str; 12] = [
     "bbUpperTouch",
 ];
 
+/// What each supported signal is, for whoever writes a strategy without
+/// reading `signals.rs`. Same order as `DISCOVERY_SUPPORTED_SIGNAL_IDS`.
+const SIGNAL_MEANINGS: [(&str, &str); 12] = [
+    ("maCrossUp", "SMA(fastMA) crosses above SMA(slowMA)"),
+    ("maCrossDown", "SMA(fastMA) crosses below SMA(slowMA)"),
+    ("emaCrossUp", "close crosses above EMA(emaPeriod)"),
+    ("emaCrossDown", "close crosses below EMA(emaPeriod)"),
+    ("priceAboveSlow", "close is above SMA(slowMA)"),
+    ("priceBelowSlow", "close is below SMA(slowMA)"),
+    ("rsiOversold", "RSI(rsiPeriod) crosses back above rsiBuy"),
+    ("rsiOverbought", "RSI(rsiPeriod) crosses back below rsiSell"),
+    ("macdCrossUp", "the MACD line crosses above its signal line"),
+    ("macdCrossDown", "the MACD line crosses below its signal line"),
+    ("bbLowerTouch", "close is below the lower Bollinger band"),
+    ("bbUpperTouch", "close is above the upper Bollinger band"),
+];
+
 const FILL_MODES: [&str; 2] = ["close", "nextOpen"];
 const DIRECTIONS: [&str; 3] = ["long", "short", "both"];
 
@@ -341,7 +358,7 @@ pub fn discovery_contract_versions() -> DiscoveryContractVersions {
     discovery_contract_versions_for(DISCOVERY_CONFIG_VERSION)
 }
 
-fn discovery_contract_versions_for(envelope_version: &str) -> DiscoveryContractVersions {
+pub fn discovery_contract_versions_for(envelope_version: &str) -> DiscoveryContractVersions {
     let dsl = envelope_version != DISCOVERY_CONFIG_VERSION;
     let walk_forward = envelope_version == DISCOVERY_CONFIG_VERSION_V3;
     DiscoveryContractVersions {
@@ -681,6 +698,73 @@ fn parse_params_strategy(value: &Value, path: &str) -> Result<Value, ConfigError
 /// so an agent's strategy is admitted by the engine that will run it.
 pub fn validate_params_strategy(value: &Value) -> Result<(), ConfigError> {
     parse_params_strategy(value, "strategy").map(|_| ())
+}
+
+/// AGENT-API-8: the same rules as a JSON Schema, built from the same tables,
+/// so the documented strategy cannot drift from the admitted one.
+pub fn params_strategy_schema() -> Value {
+    let mut properties = Map::new();
+    for key in STRATEGY_KEYS {
+        properties.insert(key.to_owned(), params_field_schema(key));
+    }
+    serde_json::json!({
+        "type": "object",
+        "description": "A params strategy: exactly these 25 fields. Fields its two signals do not use must still be present and valid. With `direction` `both`, `entrySig` opens or turns to a long position and `exitSig` to a short one.",
+        "properties": properties,
+        "required": STRATEGY_KEYS,
+        "additionalProperties": false,
+    })
+}
+
+fn params_field_schema(key: &str) -> Value {
+    use serde_json::json;
+    let signals = || {
+        let meanings: Vec<String> = SIGNAL_MEANINGS
+            .iter()
+            .map(|(id, meaning)| format!("{id}: {meaning}"))
+            .collect();
+        meanings.join("; ")
+    };
+    let mut schema = match numeric_domain(key) {
+        Some(NumericDomain::Period) => {
+            json!({ "type": "integer", "minimum": 1, "maximum": JS_MAX_SAFE_INTEGER as i64 })
+        }
+        Some(NumericDomain::Level | NumericDomain::Percent) => {
+            json!({ "type": "number", "minimum": 0, "maximum": 100 })
+        }
+        Some(NumericDomain::Positive) => json!({ "type": "number", "exclusiveMinimum": 0 }),
+        Some(NumericDomain::SizePercent) => {
+            json!({ "type": "number", "exclusiveMinimum": 0, "maximum": 100 })
+        }
+        None => match key {
+            "mode" => json!({ "const": "params" }),
+            "entrySig" | "exitSig" => json!({ "enum": DISCOVERY_SUPPORTED_SIGNAL_IDS }),
+            "fillMode" => json!({ "enum": FILL_MODES }),
+            "direction" => json!({ "enum": DIRECTIONS }),
+            "entryRules" | "exitRules" => json!({ "type": "array" }),
+            _ => json!({ "type": "string" }),
+        },
+    };
+    let description = match key {
+        "entrySig" => Some(signals()),
+        "exitSig" => Some("The same signals as `entrySig`.".to_owned()),
+        "entryRules" | "exitRules" => Some("Unused in params mode: [].".to_owned()),
+        "entryCode" | "exitCode" => Some("Unused in params mode: \"\".".to_owned()),
+        "slPct" => Some("Stop loss, percent from the entry price; 0 is off.".to_owned()),
+        "tpPct" => Some("Take profit, percent from the entry price; 0 is off.".to_owned()),
+        "feePct" => Some("Fee per side in percent: 0.05 is 0.05%.".to_owned()),
+        "slipPct" => Some("Slippage per side in percent.".to_owned()),
+        "sizePct" => Some("Percent of equity in each position.".to_owned()),
+        "fillMode" => Some(
+            "nextOpen: a signal is filled at the next bar's open. close: at the signal bar's own close, the price that produced it, which is optimistic."
+                .to_owned(),
+        ),
+        _ => None,
+    };
+    if let Some(description) = description {
+        schema["description"] = Value::String(description);
+    }
+    schema
 }
 
 /// AGENT-API-4: the fixed DSL candidate envelope rules, standalone.

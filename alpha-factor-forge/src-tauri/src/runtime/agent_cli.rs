@@ -33,13 +33,14 @@ use serde_json::{json, Value};
 
 use alpha_factor_forge::discovery_core::config::parse_discovery_config;
 use alpha_factor_forge::discovery_core::config::{
-    validate_dsl_strategy, validate_params_strategy, ConfigError,
+    params_strategy_schema, validate_dsl_strategy, validate_params_strategy, ConfigError,
 };
 use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
 use alpha_factor_forge::discovery_core::market_foundation::{interval_ms, INTERVAL_MS};
 use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
 use alpha_factor_forge::discovery_core::split::plan_validation_split;
 
+use super::agent_examples;
 use super::commands::{
     CommandError, Dispatcher, ErrorCode, InFlightRequests, COMMAND_PROTOCOL_VERSION,
     EVENT_PROTOCOL_VERSION,
@@ -130,7 +131,7 @@ pub struct Entry {
     pub example_payload: Value,
 }
 
-fn object(properties: Value, required: &[&str]) -> Value {
+pub(super) fn object(properties: Value, required: &[&str]) -> Value {
     json!({
         "type": "object",
         "properties": properties,
@@ -212,10 +213,6 @@ fn search_schema() -> Value {
 }
 
 pub fn catalog() -> Vec<Entry> {
-    let discovery_config = json!({
-        "type": "object",
-        "description": "A discovery-config-v1/v2/v3 envelope (docs/discovery-config-contract.md). Agent profile: gateConfig and scoreConfig must equal the frozen defaults.",
-    });
     vec![
         Entry {
             name: "commands.list",
@@ -286,7 +283,7 @@ pub fn catalog() -> Vec<Entry> {
                         "minItems": 1,
                         "items": object(
                             json!({
-                                "timestamp": { "type": "integer" },
+                                "timestamp": { "type": "integer", "description": "The bar's start, Unix milliseconds, UTC." },
                                 "open": { "type": "number" },
                                 "high": { "type": "number" },
                                 "low": { "type": "number" },
@@ -304,7 +301,10 @@ pub fn catalog() -> Vec<Entry> {
             boundary: &["B2"],
             example_payload: json!({
                 "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-file" },
-                "candles": [{ "timestamp": 1_704_067_200_000_i64, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0 }],
+                "candles": [
+                    { "timestamp": 1_704_067_200_000_i64, "open": 42283.58, "high": 42554.57, "low": 42261.02, "close": 42475.23, "volume": 1271.68 },
+                    { "timestamp": 1_704_070_800_000_i64, "open": 42475.23, "high": 42775.0, "low": 42431.65, "close": 42613.56, "volume": 1196.37 },
+                ],
             }),
         },
         Entry {
@@ -360,7 +360,7 @@ pub fn catalog() -> Vec<Entry> {
             scope: Scope::Host,
             summary: "Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it.",
             input_schema: object(
-                json!({ "strategy": { "type": "object", "description": "A params strategy (docs/strategy-dsl-contract.md for DSL envelopes)" } }),
+                json!({ "strategy": agent_examples::same_as("The strategy strategy.save takes, or a DSL candidate (`mode` `dsl`, docs/strategy-dsl-contract.md).") }),
                 &["strategy"],
             ),
             output_schema: object(
@@ -374,7 +374,7 @@ pub fn catalog() -> Vec<Entry> {
             ),
             errors: &["Validation"],
             boundary: &["B6"],
-            example_payload: json!({ "strategy": { "mode": "params", "...": "the 25 params-strategy keys" } }),
+            example_payload: json!({ "strategy": agent_examples::strategy() }),
         },
         Entry {
             name: "strategy.save",
@@ -384,7 +384,7 @@ pub fn catalog() -> Vec<Entry> {
             input_schema: object(
                 json!({
                     "name": { "type": "string", "minLength": 1, "maxLength": MAX_STRATEGY_NAME },
-                    "strategy": { "type": "object", "description": "A params strategy (mode params); code, blocks and DSL are refused (B6)" },
+                    "strategy": params_strategy_schema(),
                 }),
                 &["name", "strategy"],
             ),
@@ -398,7 +398,7 @@ pub fn catalog() -> Vec<Entry> {
             ),
             errors: &["Validation", "Busy"],
             boundary: &["B6"],
-            example_payload: json!({ "name": "agent candidate 1", "strategy": { "mode": "params", "...": "the 25 params-strategy keys" } }),
+            example_payload: json!({ "name": "agent candidate 1", "strategy": agent_examples::strategy() }),
         },
         Entry {
             name: "strategy.list",
@@ -667,7 +667,7 @@ pub fn catalog() -> Vec<Entry> {
             scope: Scope::Host,
             summary: "Validate a campaign declaration without storing it: the campaign id campaign.freeze would give and, per instrument, whether its declared snapshot resolves.",
             input_schema: object(
-                json!({ "declaration": { "type": "object", "description": "docs/research-campaign-declaration-v1.md" } }),
+                json!({ "declaration": agent_examples::same_as("The declaration campaign.freeze takes.") }),
                 &["declaration"],
             ),
             output_schema: object(
@@ -676,7 +676,7 @@ pub fn catalog() -> Vec<Entry> {
             ),
             errors: &["Validation", "Busy"],
             boundary: &[],
-            example_payload: json!({ "declaration": { "...": "see docs/research-campaign-declaration-v1.md" } }),
+            example_payload: json!({ "declaration": agent_examples::declaration() }),
         },
         Entry {
             name: "campaign.admission",
@@ -759,11 +759,11 @@ pub fn catalog() -> Vec<Entry> {
             kind: Kind::LongRunning,
             scope: Scope::Dispatcher,
             summary: "Start a discovery run from a discovery config; waits in the foreground until the run stops.",
-            input_schema: discovery_config.clone(),
+            input_schema: agent_examples::discovery_config_schema(),
             output_schema: run_id_output(),
             errors: &["Validation", "NotFound", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &["B5"],
-            example_payload: json!({ "envelopeVersion": "discovery-config-v1", "...": "see docs/discovery-config-contract.md" }),
+            example_payload: agent_examples::discovery_config(),
         },
         Entry {
             name: "discovery.pause",
@@ -804,13 +804,13 @@ pub fn catalog() -> Vec<Entry> {
             scope: Scope::Dispatcher,
             summary: "Validate and store a research campaign declaration; returns its content id.",
             input_schema: object(
-                json!({ "declaration": { "type": "object", "description": "docs/research-campaign-declaration-v1.md" } }),
+                json!({ "declaration": agent_examples::declaration_schema() }),
                 &["declaration"],
             ),
             output_schema: object(json!({ "campaignId": { "type": "string" } }), &["campaignId"]),
             errors: &["Validation", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &[],
-            example_payload: json!({ "declaration": { "...": "see docs/research-campaign-declaration-v1.md" } }),
+            example_payload: json!({ "declaration": agent_examples::declaration() }),
         },
         Entry {
             name: "campaign.start",
@@ -819,7 +819,7 @@ pub fn catalog() -> Vec<Entry> {
             summary: "Start discovery for one instrument of a frozen campaign; waits in the foreground until the run stops.",
             input_schema: object(
                 json!({
-                    "config": discovery_config,
+                    "config": agent_examples::same_as("The config discovery.start takes, as `discovery-config-v3` with `walkForward`. B5 applies."),
                     "campaignId": { "type": "string" },
                     "instrumentId": { "type": "string" },
                 }),
@@ -828,7 +828,11 @@ pub fn catalog() -> Vec<Entry> {
             output_schema: run_id_output(),
             errors: &["Validation", "NotFound", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &["B5"],
-            example_payload: json!({ "config": { "...": "discovery config" }, "campaignId": "<64 hex>", "instrumentId": "crypto:binance:BTCUSDT" }),
+            example_payload: json!({
+                "config": agent_examples::campaign_config(),
+                "campaignId": agent_examples::CAMPAIGN_ID,
+                "instrumentId": "crypto:binance:BTCUSDT",
+            }),
         },
     ]
 }
@@ -2870,7 +2874,11 @@ pub fn render_markdown() -> String {
     out.push_str("Claude Code configuration (`.mcp.json`, after building the binary; never name the server `memory`):\n\n");
     out.push_str("```json\n{\n  \"mcpServers\": {\n    \"alphafactorforge\": {\n      \"command\": \"alpha-factor-forge/src-tauri/target/debug/alpha-factor-forge-service\",\n      \"args\": [\"mcp\", \"--data-dir\", \"./workspace\"]\n    }\n  }\n}\n```\n\n");
     out.push_str("## Evaluate a strategy\n\n");
-    out.push_str("1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. ");
+    out.push_str("```bash\nalpha-factor-forge-service call dataset.import --data-dir ./workspace --payload-file candles.json     # result.datasetId\nalpha-factor-forge-service call strategy.save --data-dir ./workspace --payload-file strategy.json    # result.strategyId\nalpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload '{\"strategyId\":1,\"datasetId\":1}'\n```\n\n");
+    out.push_str("Start both files from the example of their command below. Every example there runs as written: only the values marked `<…>` have to be filled in, from the command that the mark names, and the ids are those of a workspace whose first dataset is your own. ");
+    out.push_str("`strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.\n\n");
+    out.push_str("No candles yet? `alpha-factor-forge-service fetch --instrument crypto:binance:BTCUSDT --interval 1h --from 2025-01-01 --to 2026-01-01 --json --data-dir ./workspace` downloads them from Binance into the workspace and prints the `datasetId` and, for a complete range, the `snapshotId`. ");
+    out.push_str("It needs `data.binance.vision` to be reachable, and `api.binance.com` for the most recent days. Without them, ask the person for a file; invented candles say nothing about a strategy.\n\n");
     out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
     out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
@@ -3158,6 +3166,17 @@ mod tests {
             })
             .replace("\r\n", "\n");
         assert_eq!(actual, expected, "docs/agent-api.md drifted; regenerate with AFF_WRITE_AGENT_API_DOC=1 cargo test agent_api_doc_matches_the_catalog");
+    }
+
+    /// An agent starts at one of these two files; without the link it finds the
+    /// API only by searching.
+    #[test]
+    fn the_repository_entry_files_lead_to_the_agent_api() {
+        for file in ["AGENTS.md", "README.md"] {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(file);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains(AGENT_API_DOC), "{file} must name {AGENT_API_DOC}");
+        }
     }
 
     #[test]

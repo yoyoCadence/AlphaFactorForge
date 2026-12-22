@@ -17,6 +17,7 @@ mod control_api;
 mod history;
 mod agent_cli;
 mod agent_evaluation;
+mod agent_examples;
 mod agent_search_cost;
 mod agent_research;
 mod agent_mcp;
