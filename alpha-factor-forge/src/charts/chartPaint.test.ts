@@ -70,6 +70,9 @@ describe.each(SKIN_ORDER)('skin %s heatmap', (id) => {
     expect(at(0)).toBe(heatColor({ ...C, accent: C.down }, 0.5));
     // All cells at break-even, and one beyond the shared range.
     expect(at(1, 0)).toBe(heatColor(C, 0));
+    // An infinite ratio does not count toward the range, so it can be the only
+    // cell away from break-even; it must not look like break-even.
+    expect(at(99, 0)).toBe(at(3));
     expect(at(99)).toBe(at(3));
   });
 });

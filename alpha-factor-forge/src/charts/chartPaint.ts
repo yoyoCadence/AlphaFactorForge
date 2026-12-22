@@ -316,7 +316,8 @@ export function heatTextColor(C: ChartTheme, t: number): string {
 /** Colours for a value read against a neutral point such as zero: above it the
  *  cell shades from the skin's neutral surface toward `up`, below it toward
  *  `down`. `strongest` is the largest distance from neutral on the map, shared by
- *  both sides, so equal shades mean equal distances. */
+ *  both sides, so equal shades mean equal distances. Anything beyond it, as an
+ *  infinite ratio may be even when `strongest` is 0, takes the full colour. */
 export function divergingHeat(
   C: ChartTheme,
   value: number,
@@ -324,7 +325,7 @@ export function divergingHeat(
   strongest: number,
 ): { background: string; color: string } {
   const ramp = { ...C, accent: value >= neutral ? C.up : C.down };
-  const strength = strongest > 0 ? Math.abs(value - neutral) / strongest : 0;
+  const strength = value === neutral ? 0 : strongest > 0 ? Math.abs(value - neutral) / strongest : 1;
   return { background: heatColor(ramp, strength), color: heatTextColor(ramp, strength) };
 }
 
