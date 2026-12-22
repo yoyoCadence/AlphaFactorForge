@@ -112,7 +112,9 @@ fn a_new_run_refuses_an_axis_value_its_storage_would_change_and_leaves_no_candid
         assert!(
             message.contains("strategy.slPct")
                 && message.contains("computed from its axis")
-                && message.contains("change that axis's min or step")
+                && message.contains(
+                    "change that axis's min or step, or pin contracts.enumeration \"discovery-enumeration-v3\""
+                )
                 && message.contains(config["bases"][0]["id"].as_str().unwrap()),
             "{message}"
         );
@@ -126,6 +128,77 @@ fn a_new_run_refuses_an_axis_value_its_storage_would_change_and_leaves_no_candid
         assert!(without.contains("strategy identity mismatch"), "{without}");
         assert!(table_count(&db, "strategy_def") > 0);
         assert_eq!(table_count(&db, "discovery_runs"), 0);
+    }
+}
+
+/// NUMERIC-SWEEP-001: under `discovery-enumeration-v3` the sweeps refused above
+/// start, survive a pause and resume, complete, and test exactly the decimals
+/// the axis describes, including a maximum the older grid skipped.
+#[test]
+fn a_fractional_sweep_runs_pauses_resumes_and_completes_under_v3() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    for (min, max, step, expected) in [
+        (
+            0.5,
+            2.0,
+            0.1,
+            (5..=20).map(|n| format!("{n}e-1")).collect::<Vec<_>>(),
+        ),
+        (
+            1.0,
+            2.0,
+            0.05,
+            (20..=40).map(|n| format!("{}e-2", n * 5)).collect(),
+        ),
+        (0.0, 1.9, 0.1, (0..=19).map(|n| format!("{n}e-1")).collect()),
+    ] {
+        let expected: Vec<f64> = expected.iter().map(|text| text.parse().unwrap()).collect();
+        let db = migrated_db();
+        let (dataset_id, dataset_hash) = import_dataset(&db, &candles);
+        let mut config =
+            with_slpct_axis(runner_config(dataset_id, &dataset_hash, 1), min, max, step);
+        config["contracts"]["enumeration"] = json!("discovery-enumeration-v3");
+
+        let sink = Arc::new(RecordingSink::new(db.clone()));
+        let (started_tx, started_rx) = mpsc::channel();
+        let gate = Arc::new(PermitGate::new());
+        let runner = runner_with_executor(Arc::new(PermittedProductionExecutor {
+            started: started_tx,
+            gate: gate.clone(),
+        }));
+        let run_id = runner
+            .start(db.clone(), sink.clone(), config)
+            .expect("starts");
+        started_rx.recv_timeout(TEST_TIMEOUT).unwrap();
+        let (pause_tx, pause_rx) = mpsc::channel();
+        let (pause_runner, pause_db) = (runner.clone(), db.clone());
+        thread::spawn(move || {
+            let _ = pause_tx.send(pause_runner.pause(&pause_db, run_id));
+        });
+        wait_for_phase(&runner, run_id, ControlPhase::PauseRequested);
+        gate.release();
+        pause_rx.recv_timeout(TEST_TIMEOUT).unwrap().unwrap();
+        wait_for_status(&runner, &db, run_id, RunStatus::Paused);
+
+        // A fresh runner, as after a restart: everything is read from storage.
+        let restarted = DiscoveryRunner::default();
+        restarted.resume(db.clone(), sink, run_id).expect("resumes");
+        let completed = wait_for_status(&restarted, &db, run_id, RunStatus::Completed);
+        wait_for_coordinator_exit(&restarted, run_id);
+        assert_eq!(completed.counts.completed_candidates, expected.len() as i64);
+
+        let conn = db.lock().unwrap();
+        let mut tested: Vec<f64> = repositories::list_strategies(&conn)
+            .unwrap()
+            .iter()
+            .map(|saved| {
+                let definition: Value =
+                    serde_json::from_str(&saved.original_definition_json).unwrap();
+                definition["slPct"].as_f64().unwrap()
+            })
+            .collect();
+        tested.sort_by(f64::total_cmp);
+        assert_eq!(tested, expected);
     }
 }
 

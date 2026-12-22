@@ -5,7 +5,7 @@ Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `ecab5d3` (#284)
 Design: [`docs/plans/numeric-sweep-001-v1.md`](../docs/plans/numeric-sweep-001-v1.md)
-Status: design (Mode A, docs only); implementation waits for the maintainer's decisions D1–D2
+Status: design delivered by [#286](https://github.com/yoyoCadence/AlphaFactorForge/pull/286); D1–D2 accepted
 
 ## Why
 
@@ -55,4 +55,8 @@ The maintainer decides D1–D2 (design §8); then one implementation PR.
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#286](https://github.com/yoyoCadence/AlphaFactorForge/pull/286) (head
+  `e603b7d`, merge `ac707ad`, workflow 50949159686, seven exact-head jobs all successful, no
+  Codex findings).
+- 2026-12-22: the maintainer accepted D1 and D2 as recommended. Implemented on the same branch;
+  see the [implementation handoff](2026-12-22-numeric-sweep-001-v3-v1.md) and design §9.

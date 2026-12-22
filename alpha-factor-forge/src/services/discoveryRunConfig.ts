@@ -25,6 +25,7 @@ import {
   DISCOVERY_CONTRACT_VERSIONS,
   DISCOVERY_DEFAULT_CANDIDATE_CAP,
   DISCOVERY_PRESET_VERSION,
+  enumerationVersionForAxes,
   parseDiscoveryConfig,
   type DiscoveryAxis,
   type ResolvedDiscoveryConfig,
@@ -116,7 +117,11 @@ export function buildDiscoveryConfig(input: BuildDiscoveryConfigInput): BuiltDis
     envelopeVersion: DISCOVERY_CONFIG_VERSION,
     // Copied from the owning constants, never retyped: the parser rejects any
     // recorded version that differs from this build's.
-    contracts: { ...DISCOVERY_CONTRACT_VERSIONS },
+    // NUMERIC-SWEEP-001 D2: v3 only when it changes the grid.
+    contracts: {
+      ...DISCOVERY_CONTRACT_VERSIONS,
+      enumeration: enumerationVersionForAxes(options.axes, DISCOVERY_CONTRACT_VERSIONS.enumeration),
+    },
     dataset: { id: dataset.id, contentHash: dataset.hash },
     bases: [
       {

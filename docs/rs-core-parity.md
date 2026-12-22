@@ -227,7 +227,10 @@ policy.
   axis restriction, exact float drift, and the 64-value cap boundary. 5
   concurrency cases and 4 errors lock the `max(1, cores - 1)` default and the
   `1..=logicalCores` override bound.
-- 2 config cases compare the COMPLETE resolved envelope structurally; 53
+- 8 `discovery-enumeration-v3` axis cases lock the rounded decimals, a maximum
+  on the grid, unchanged integers, and exact ties at the 15th digit in both
+  signs, where JavaScript and Rust formatting differ (NUMERIC-SWEEP-001).
+- 2 config cases compare the COMPLETE resolved envelope structurally; 56
   TypeScript-held rejections cover envelope/version pinning, dataset identity
   including digest shape, non-params candidate modes, unsupported signals,
   every parameter domain (with the percent bound that keeps admission aligned
@@ -236,14 +239,14 @@ policy.
   gate/score validators' own messages. One case carries two unknown non-ASCII
   keys whose UTF-16 and UTF-8 orders disagree, locking which key each language
   names first.
-- 6 enumeration cases compare complete `discovery-enumeration-v1` plans —
+- 7 enumeration cases (6 `discovery-enumeration-v1`, 1 `-v3`) compare complete plans —
   counters, hash order, stable indexes, applied axes, full candidate
   strategies, and derived seeds — including cross-field pruning, cross-base
   deduplication, and a base-order-reversed twin proving declaration order
   changes nothing. 2 enumeration errors lock the raw-product cap and the
   all-pruned case.
-- 70 held rejections in total. Both languages assert the admission group's
-  exact ordered ID inventory plus the 70 total, so a deleted case fails a test
+- 73 held rejections in total. Both languages assert the admission group's
+  exact ordered ID inventory plus the 73 total, so a deleted case fails a test
   rather than being masked by a replacement that keeps the count.
 
 `discovery_core/config.rs` (`discovery-config-v1`), `enumerate.rs`

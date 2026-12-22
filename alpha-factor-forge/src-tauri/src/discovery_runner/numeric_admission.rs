@@ -9,6 +9,7 @@
 //! module performs that exact round trip up front, so it refuses only numbers
 //! that would really fail. It changes no identity, contract or stored byte.
 
+use alpha_factor_forge::discovery_core::config::DISCOVERY_ENUMERATION_VERSION_V3;
 use alpha_factor_forge::discovery_core::enumerate::EnumeratedCandidate;
 use serde_json::{Number, Value};
 
@@ -104,10 +105,17 @@ pub(super) fn refuse_unstorable_numbers(
         let (origin, advice) = if candidate.applied_axes.contains_key(&number.path) {
             (
                 " (computed from its axis as min + i * step)",
-                "change that axis's min or step",
+                // v3 already rounds each value to a decimal that survives.
+                if raw_config["contracts"]["enumeration"] == DISCOVERY_ENUMERATION_VERSION_V3 {
+                    "change that axis's min or step".to_owned()
+                } else {
+                    format!(
+                        "change that axis's min or step, or pin contracts.enumeration \"{DISCOVERY_ENUMERATION_VERSION_V3}\""
+                    )
+                },
             )
         } else {
-            ("", STORABLE_NUMBER_ADVICE)
+            ("", STORABLE_NUMBER_ADVICE.to_owned())
         };
         return Err(other(format!(
             "discoveryConfig base \"{}\" candidate {} strategy.{number}{origin}: {advice}",

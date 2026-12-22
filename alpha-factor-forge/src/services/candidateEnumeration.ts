@@ -12,13 +12,12 @@
 
 import { strategyHash } from '../core/hashing';
 import {
-  DISCOVERY_ENUMERATION_VERSION,
-  DISCOVERY_ENUMERATION_VERSION_V2,
-  axisValues,
+  axisGrid,
   deepCloneJson,
   type AnyDiscoveryBase,
   type AnyResolvedDiscoveryConfig,
   type DiscoveryAxisKey,
+  type DiscoveryEnumerationVersion,
   type DiscoveryStrategy,
   type ResolvedDiscoveryConfig,
   type ResolvedDiscoveryConfigV2,
@@ -63,7 +62,7 @@ export interface EnumeratedCandidate<TStrategy extends DiscoveryStrategy = Param
 }
 
 export interface CandidatePlan<TStrategy extends DiscoveryStrategy = ParamsStrategy> {
-  contractVersion: typeof DISCOVERY_ENUMERATION_VERSION | typeof DISCOVERY_ENUMERATION_VERSION_V2;
+  contractVersion: DiscoveryEnumerationVersion;
   datasetContentHash: string;
   rootSeed: number;
   counts: EnumerationCounts;
@@ -81,8 +80,8 @@ interface Combination<TStrategy extends DiscoveryStrategy = DiscoveryStrategy> {
 /** Row-major odometer over the base's declared axes: the LAST axis varies
  *  fastest. Order does not affect the plan (candidates are hash-sorted) but is
  *  fixed so generated fixtures stay reproducible. */
-function combinationsForBase(base: AnyDiscoveryBase): Combination[] {
-  const grids = base.axes.map((axis) => ({ key: axis.key, values: axisValues(axis) }));
+function combinationsForBase(base: AnyDiscoveryBase, enumeration: DiscoveryEnumerationVersion): Combination[] {
+  const grids = base.axes.map((axis) => ({ key: axis.key, values: axisGrid(axis, enumeration) }));
   // Every combination gets its OWN deep copy. A shallow spread would leave all
   // candidates aliasing one `entryRules`/`exitRules` array, so mutating a
   // single candidate would change the content of every other candidate while
@@ -112,12 +111,15 @@ function combinationsForBase(base: AnyDiscoveryBase): Combination[] {
  * safe-integer guard so an over-cap grid can never overflow into a small
  * number and slip past the cap check.
  */
-export function rawCombinationCount(bases: readonly AnyDiscoveryBase[]): number {
+export function rawCombinationCount(
+  bases: readonly AnyDiscoveryBase[],
+  enumeration: DiscoveryEnumerationVersion,
+): number {
   let total = 0;
   for (const base of bases) {
     let product = 1;
     for (const axis of base.axes) {
-      product *= axisValues(axis).length;
+      product *= axisGrid(axis, enumeration).length;
       if (!Number.isSafeInteger(product)) {
         throw new RangeError(`base "${base.id}" raw combination count is not a safe integer`);
       }
@@ -156,7 +158,7 @@ export function enumerateCandidates(
 export async function enumerateCandidates(
   config: AnyResolvedDiscoveryConfig,
 ): Promise<CandidatePlan<DiscoveryStrategy>> {
-  const raw = rawCombinationCount(config.bases);
+  const raw = rawCombinationCount(config.bases, config.contracts.enumeration);
   if (raw > config.caps.candidates) {
     throw new RangeError(
       `raw combination count ${raw} exceeds the candidate cap ${config.caps.candidates}`,
@@ -168,7 +170,7 @@ export async function enumerateCandidates(
   const byHash = new Map<string, Combination>();
 
   for (const base of config.bases) {
-    for (const combination of combinationsForBase(base)) {
+    for (const combination of combinationsForBase(base, config.contracts.enumeration)) {
       if (combination.strategy.mode === 'params'
         && candidateValidity(combination.strategy as ParamsStrategy) !== null) {
         prunedInvalid++;

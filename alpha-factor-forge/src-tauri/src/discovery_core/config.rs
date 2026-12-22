@@ -34,6 +34,9 @@ pub const DISCOVERY_PRESET_VERSION: &str = "discovery-preset-v1";
 pub const DISCOVERY_DSL_PRESET_VERSION: &str = "discovery-dsl-preset-v1";
 pub const DISCOVERY_ENUMERATION_VERSION: &str = "discovery-enumeration-v1";
 pub const DISCOVERY_ENUMERATION_VERSION_V2: &str = "discovery-enumeration-v2";
+/// NUMERIC-SWEEP-001: every envelope may pin this instead of its own version.
+/// It changes only which values an axis produces (see `axis_grid`).
+pub const DISCOVERY_ENUMERATION_VERSION_V3: &str = "discovery-enumeration-v3";
 
 pub const DISCOVERY_DEFAULT_CANDIDATE_CAP: i64 = 256;
 pub const DISCOVERY_HARD_CANDIDATE_CAP: i64 = 4096;
@@ -719,7 +722,7 @@ fn parse_dsl_strategy(value: &Value, path: &str) -> Result<Value, ConfigError> {
 
 // ---------- axes ----------
 
-fn parse_axis(value: &Value, path: &str) -> Result<DiscoveryAxis, ConfigError> {
+fn parse_axis(value: &Value, path: &str, enumeration: &str) -> Result<DiscoveryAxis, ConfigError> {
     let object = require_object(value, path)?;
     require_exact_keys(object, path, &["key", "min", "max", "step"])?;
     let key = require_literal(object, path, "key", &discovery_axis_keys())?;
@@ -743,6 +746,17 @@ fn parse_axis(value: &Value, path: &str) -> Result<DiscoveryAxis, ConfigError> {
             }
         }
     }
+    // A longer number is not one of the decimals v3 enumerates, so the grid
+    // could start below `min` or miss it altogether.
+    if enumeration == DISCOVERY_ENUMERATION_VERSION_V3 {
+        for (name, bound) in [("min", min), ("max", max), ("step", step)] {
+            if decimal15(bound) != bound {
+                return fail(format!(
+                    "{path}.{name} must have at most 15 significant digits under {DISCOVERY_ENUMERATION_VERSION_V3}"
+                ));
+            }
+        }
+    }
     Ok(DiscoveryAxis {
         key,
         min,
@@ -751,13 +765,57 @@ fn parse_axis(value: &Value, path: &str) -> Result<DiscoveryAxis, ConfigError> {
     })
 }
 
-/// Inclusive `min + i*step` values. Multiplication, never accumulation: the
-/// TypeScript reference locks the exact binary drift this produces.
+/// The nearest decimal of at most 15 significant digits, half away from zero,
+/// read back as a binary64: `1.9000000000000001` becomes `1.9`. An integer is
+/// already exact and is never changed.
+///
+/// The TypeScript reference is `Number(value.toPrecision(15))`. Rust's own
+/// `{:.14e}` rounds an exact tie to even instead, so the digits are taken from
+/// the exact expansion (at most 767 significant digits) and rounded here.
+pub fn decimal15(value: f64) -> f64 {
+    if !value.is_finite() || value.fract() == 0.0 {
+        return value;
+    }
+    let exact = format!("{:.766e}", value.abs());
+    let (mantissa, exponent) = exact.split_once('e').expect("exponent form");
+    let digits = mantissa.replace('.', "");
+    let mut significand: u64 = digits[..15].parse().expect("15 digits fit a u64");
+    if digits.as_bytes()[15] >= b'5' {
+        significand += 1;
+    }
+    let exponent: i32 = exponent.parse().expect("exponent is an integer");
+    format!("{significand}e{}", exponent - 14)
+        .parse::<f64>()
+        .expect("a decimal literal")
+        .copysign(value)
+}
+
+/// The values an axis produces under a run's pinned enumeration version. v3
+/// takes `decimal15` of each value BEFORE the `<= max` check, so a fractional
+/// sweep produces the decimals the user meant, including a `max` on the grid.
+pub fn axis_grid(axis: &DiscoveryAxis, enumeration: &str) -> Result<Vec<f64>, ConfigError> {
+    if enumeration == DISCOVERY_ENUMERATION_VERSION_V3 {
+        collect_axis_values(axis, decimal15)
+    } else {
+        axis_values(axis)
+    }
+}
+
+/// Inclusive `min + i*step` values, as `discovery-enumeration-v1` and `-v2`
+/// define them. Multiplication, never accumulation: the TypeScript reference
+/// locks the exact binary drift this produces.
 pub fn axis_values(axis: &DiscoveryAxis) -> Result<Vec<f64>, ConfigError> {
+    collect_axis_values(axis, |value| value)
+}
+
+fn collect_axis_values(
+    axis: &DiscoveryAxis,
+    round: fn(f64) -> f64,
+) -> Result<Vec<f64>, ConfigError> {
     let mut values = Vec::new();
     let mut i = 0u32;
     loop {
-        let value = axis.min + f64::from(i) * axis.step;
+        let value = round(axis.min + f64::from(i) * axis.step);
         // Negated comparison is deliberate and mirrors the TypeScript
         // reference: a NaN `value` must TERMINATE the loop. `value > axis.max`
         // is false for NaN and would spin forever.
@@ -795,6 +853,7 @@ fn parse_base(
     value: &Value,
     path: &str,
     envelope_version: &str,
+    enumeration: &str,
 ) -> Result<DiscoveryBase, ConfigError> {
     let object = require_object(value, path)?;
     require_exact_keys(object, path, &["id", "presetVersion", "strategy", "axes"])?;
@@ -841,14 +900,14 @@ fn parse_base(
     let mut axes: Vec<DiscoveryAxis> = Vec::new();
     for (index, raw_axis) in raw_axes.iter().enumerate() {
         let axis_path = format!("{path}.axes[{index}]");
-        let axis = parse_axis(raw_axis, &axis_path)?;
+        let axis = parse_axis(raw_axis, &axis_path, enumeration)?;
         if axes.iter().any(|seen| seen.key == axis.key) {
             return fail(format!(
                 "{axis_path} repeats axis key \"{}\"",
                 axis.key.as_str()
             ));
         }
-        for generated in axis_values(&axis)? {
+        for generated in axis_grid(&axis, enumeration)? {
             if let Some(problem) = check_numeric_param(axis.key.as_str(), generated) {
                 return fail(format!("{axis_path} generates an invalid value: {problem}"));
             }
@@ -1014,6 +1073,7 @@ pub fn parse_discovery_config(
     // DSL-WARMUP-NOT-001: `strategyDsl` pins either DSL version; every DSL base
     // must carry the pinned version (checked below, after the bases).
     let mut dsl_pin: Option<String> = None;
+    let mut enumeration = contracts.enumeration.clone();
     for (key, expected) in &entries {
         let recorded = require_string(contracts_object, &contracts_path, key)?;
         if *key == "strategyDsl" {
@@ -1026,6 +1086,18 @@ pub fn parse_discovery_config(
             dsl_pin = Some(recorded.to_owned());
             continue;
         }
+        // NUMERIC-SWEEP-001: the envelope's own version or v3.
+        if *key == "enumeration" {
+            let allowed = [*expected, DISCOVERY_ENUMERATION_VERSION_V3];
+            if !allowed.contains(&recorded) {
+                return fail(format!(
+                    "{contracts_path}.enumeration must be one of {} (recorded \"{recorded}\")",
+                    allowed.join(", ")
+                ));
+            }
+            enumeration = recorded.to_owned();
+            continue;
+        }
         if recorded != *expected {
             return fail(format!(
                 "{contracts_path}.{key} must be \"{expected}\" (recorded \"{recorded}\")"
@@ -1035,6 +1107,7 @@ pub fn parse_discovery_config(
     if dsl_pin.is_some() {
         contracts.strategy_dsl = dsl_pin.clone();
     }
+    contracts.enumeration = enumeration;
 
     let dataset_path = format!("{path}.dataset");
     let dataset_object =
@@ -1062,7 +1135,12 @@ pub fn parse_discovery_config(
     let mut bases: Vec<DiscoveryBase> = Vec::new();
     for (index, raw_base) in raw_bases.iter().enumerate() {
         let base_path = format!("{path}.bases[{index}]");
-        let base = parse_base(raw_base, &base_path, envelope_version)?;
+        let base = parse_base(
+            raw_base,
+            &base_path,
+            envelope_version,
+            &contracts.enumeration,
+        )?;
         if raw_base["strategy"]["mode"] == "dsl" {
             let version = raw_base["strategy"]["dsl"]["version"].as_str();
             if version != dsl_pin.as_deref() {
@@ -1249,6 +1327,57 @@ mod tests {
         assert_eq!(versions.split, "validation-split-v1");
         assert_eq!(versions.enumeration, DISCOVERY_ENUMERATION_VERSION);
         assert_eq!(contract_entries(&versions).len(), 12);
+    }
+
+    /// NUMERIC-SWEEP-001. The expected decimal is written from integers, so
+    /// this does not repeat the implementation's arithmetic. The TypeScript
+    /// twin is in `services/discoveryConfig.test.ts`.
+    #[test]
+    fn v3_grids_are_the_exact_decimals_the_axis_describes() {
+        let decimal =
+            |units: u32, digits: u32| format!("{units}e-{digits}").parse::<f64>().unwrap();
+        let mut lost_maximum = 0;
+        for digits in 1..=3u32 {
+            for min in 0..60u32 {
+                for step in 1..40u32 {
+                    for last in [1u32, 4, 9, 19] {
+                        let axis = DiscoveryAxis {
+                            key: AxisKey::parse("slPct").unwrap(),
+                            min: decimal(min, digits),
+                            max: decimal(min + last * step, digits),
+                            step: decimal(step, digits),
+                        };
+                        let expected: Vec<f64> = (0..=last)
+                            .map(|i| decimal(min + i * step, digits))
+                            .collect();
+                        let grid = axis_grid(&axis, DISCOVERY_ENUMERATION_VERSION_V3).unwrap();
+                        assert_eq!(grid, expected, "{axis:?}");
+                        let legacy = axis_values(&axis).unwrap();
+                        for version in [
+                            DISCOVERY_ENUMERATION_VERSION,
+                            DISCOVERY_ENUMERATION_VERSION_V2,
+                        ] {
+                            assert_eq!(axis_grid(&axis, version).unwrap(), legacy);
+                        }
+                        lost_maximum += usize::from(legacy.len() < grid.len());
+                    }
+                }
+            }
+        }
+        assert!(lost_maximum > 1000, "{lost_maximum}");
+    }
+
+    #[test]
+    fn decimal15_rounds_ties_away_from_zero_and_keeps_integers() {
+        assert_eq!(decimal15(1.9000000000000001), 1.9);
+        assert_eq!(decimal15(100_000_000_000_000.5), 100_000_000_000_001.0);
+        assert_eq!(decimal15(-100_000_000_000_000.5), -100_000_000_000_001.0);
+        assert_eq!(decimal15(9_007_199_254_740_991.0), 9_007_199_254_740_991.0);
+        // A carry through all fifteen digits, and the extremes of the range.
+        assert_eq!(decimal15(0.999_999_999_999_999_9), 1.0);
+        assert_eq!(decimal15(5e-324), 5e-324);
+        assert!(decimal15(f64::NAN).is_nan());
+        assert_eq!(decimal15(f64::INFINITY), f64::INFINITY);
     }
 
     #[test]

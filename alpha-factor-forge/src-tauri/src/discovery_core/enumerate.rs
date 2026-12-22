@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::{Map, Number, Value};
 
-use super::config::{axis_values, ConfigError, DiscoveryBase, ResolvedDiscoveryConfig};
+use super::config::{axis_grid, ConfigError, DiscoveryBase, ResolvedDiscoveryConfig};
 use super::identity::strategy_hash;
 use super::seed::{derive_discovery_seed, DeriveSeedArgs};
 
@@ -130,14 +130,17 @@ fn patch(strategy: &Value, key: &str, value: f64) -> Result<Value, EnumerateErro
 }
 
 /// Row-major odometer over declared axes: the LAST axis varies fastest.
-fn combinations_for_base(base: &DiscoveryBase) -> Result<Vec<Combination>, EnumerateError> {
+fn combinations_for_base(
+    base: &DiscoveryBase,
+    enumeration: &str,
+) -> Result<Vec<Combination>, EnumerateError> {
     let mut combinations = vec![Combination {
         base_id: base.id.clone(),
         applied_axes: BTreeMap::new(),
         strategy: base.strategy.clone(),
     }];
     for axis in &base.axes {
-        let values = axis_values(axis)?;
+        let values = axis_grid(axis, enumeration)?;
         let mut next = Vec::with_capacity(combinations.len() * values.len());
         for combination in &combinations {
             for value in &values {
@@ -157,13 +160,16 @@ fn combinations_for_base(base: &DiscoveryBase) -> Result<Vec<Combination>, Enume
 
 /// Raw Cartesian product across every base, with an explicit safe-integer
 /// guard so an over-cap grid cannot overflow past the cap check.
-pub fn raw_combination_count(bases: &[DiscoveryBase]) -> Result<i64, EnumerateError> {
+pub fn raw_combination_count(
+    bases: &[DiscoveryBase],
+    enumeration: &str,
+) -> Result<i64, EnumerateError> {
     let mut total: f64 = 0.0;
     const JS_MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
     for base in bases {
         let mut product: f64 = 1.0;
         for axis in &base.axes {
-            product *= axis_values(axis)?.len() as f64;
+            product *= axis_grid(axis, enumeration)?.len() as f64;
             if product > JS_MAX_SAFE_INTEGER {
                 return Err(EnumerateError(format!(
                     "base \"{}\" raw combination count is not a safe integer",
@@ -185,7 +191,7 @@ pub fn raw_combination_count(bases: &[DiscoveryBase]) -> Result<i64, EnumerateEr
 pub fn enumerate_candidates(
     config: &ResolvedDiscoveryConfig,
 ) -> Result<CandidatePlan, EnumerateError> {
-    let raw = raw_combination_count(&config.bases)?;
+    let raw = raw_combination_count(&config.bases, &config.contracts.enumeration)?;
     if raw > config.caps.candidates {
         return Err(EnumerateError(format!(
             "raw combination count {raw} exceeds the candidate cap {}",
@@ -200,7 +206,7 @@ pub fn enumerate_candidates(
     let mut by_hash: BTreeMap<String, Combination> = BTreeMap::new();
 
     for base in &config.bases {
-        for combination in combinations_for_base(base)? {
+        for combination in combinations_for_base(base, &config.contracts.enumeration)? {
             if candidate_validity(&combination.strategy).is_some() {
                 pruned_invalid += 1;
                 continue;
