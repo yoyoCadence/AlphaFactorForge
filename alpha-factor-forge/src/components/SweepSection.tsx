@@ -21,6 +21,7 @@ import {
   SWEEP_METRIC_IDS,
   SWEEP_MAX_COMBOS,
   type SweepAxisConfig,
+  type SweepCell,
   type SweepConfig,
   type SweepMetricId,
   type SweepParamKey,
@@ -37,10 +38,12 @@ import {
 import type { RunContext } from '../services/runArtifact';
 import type { Candle as CoreCandle } from '../core/backtest';
 import { HelpTip } from './HelpTip';
+import { SectionToggle } from './SectionToggle';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import { divergingHeat, heatColor, heatTextColor } from '../charts/chartPaint';
+import { gridMove, type GridCell } from '../services/gridKeys';
 import { shadedValue, strongestFromNeutral, sweepNeutral } from '../services/sweepHeat';
 
 const SWEEP_PARAM_LABEL: Record<SweepParamKey, string> = {
@@ -72,7 +75,7 @@ function sweepBestLabel(r: SweepResult): string {
 function AxisEditor({ title, axis, onChange }: { title: string; axis: SweepAxisConfig; onChange: (a: SweepAxisConfig) => void }): React.ReactElement {
   const S = makeStyles(useTheme());
   return (
-    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
+    <div role="group" aria-label={title} style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 150 }}>
         <span style={S.label}>{title}</span>
         <select value={axis.key} onChange={(e) => onChange({ ...axis, key: e.target.value as SweepParamKey })} style={{ ...S.input, fontSize: 11 }}>
@@ -107,6 +110,26 @@ function SweepHeatmap({
   const { xs, ys, grid, best, lo, hi, metric, xKey, yKey } = result;
   const is2d = yKey != null;
   const span = hi - lo;
+  // One cell takes part in the tab order; the arrow keys move from there.
+  const at = (point: { x: number; y: number | null } | null): GridCell | null => {
+    const row = point === null ? -1 : is2d ? ys.indexOf(point.y!) : 0;
+    const col = point === null ? -1 : xs.indexOf(point.x);
+    return row < 0 || col < 0 ? null : { row, col };
+  };
+  const [moved, setMoved] = useState<GridCell | null>(null);
+  const active = moved ?? at(applied) ?? at(best) ?? { row: 0, col: 0 };
+  const onCellKey = (e: React.KeyboardEvent<HTMLTableCellElement>, c: SweepCell) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault(); // Space would also scroll the page
+      onPick(c.x, c.y);
+      return;
+    }
+    const to = gridMove(e.key, active, grid.length, xs.length);
+    if (!to) return;
+    e.preventDefault();
+    setMoved(to);
+    e.currentTarget.closest('tbody')?.rows[to.row].querySelectorAll('td')[to.col].focus();
+  };
   const neutral = sweepNeutral(metric);
   const strongest = neutral === null ? 0 : strongestFromNeutral(grid, neutral);
   const swatch = (background: string) => (
@@ -134,7 +157,7 @@ function SweepHeatmap({
         {/* 「藍框」原本描述寫死的 #2f6df0；accent 現在隨皮膚變色，故移除顏色字眼。 */}
         <b>點任一格</b>即套用該組合 · <span style={{ color: t.color.ink }}>★ 最佳</span> · <span style={{ color: t.color.accent }}>✓ 已套用</span>。
       </div>
-      <table style={{ borderCollapse: 'collapse' }}>
+      <table role="grid" aria-label="參數掃描結果" style={{ borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             <th style={{ ...head, color: t.color.muted }}>{is2d ? `${SWEEP_PARAM_LABEL[yKey]} \\ ${SWEEP_PARAM_LABEL[xKey]}` : SWEEP_PARAM_LABEL[xKey]}</th>
@@ -144,7 +167,7 @@ function SweepHeatmap({
         <tbody>
           {grid.map((row, ri) => (
             <tr key={ri}>
-              <th style={head}>{is2d ? String(ys[ri]) : ''}</th>
+              {is2d ? <th scope="row" style={head}>{ys[ri]}</th> : <th aria-hidden="true" style={head} />}
               {row.map((c, ci) => {
                 const isBest = best != null && c.x === best.x && c.y === best.y && c.metric === best.metric && c.trades > 0;
                 const isApplied = applied != null && applied.x === c.x && applied.y === c.y;
@@ -163,7 +186,12 @@ function SweepHeatmap({
                   <td
                     key={ci}
                     data-testid={`sweep-cell-${c.x}${is2d ? `-${c.y}` : ''}`}
+                    role="gridcell"
+                    tabIndex={ri === active.row && ci === active.col ? 0 : -1}
+                    aria-selected={isApplied}
                     onClick={() => onPick(c.x, c.y)}
+                    onFocus={() => setMoved({ row: ri, col: ci })}
+                    onKeyDown={(e) => onCellKey(e, c)}
                     title={`點擊套用 ${SWEEP_PARAM_LABEL[xKey]}=${c.x}${is2d ? ` · ${SWEEP_PARAM_LABEL[yKey]}=${c.y}` : ''}`}
                     style={{
                       ...cell,
@@ -390,9 +418,7 @@ export function SweepSection({
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: sweepOpen ? 10 : 0, flexWrap: 'wrap' }}>
         <h2 style={{ ...S.h2, margin: 0 }}>參數掃描（最佳化）</h2>
         <HelpTip id="sweep" label="參數掃描" text={help.sweep} />
-        <button data-testid="sweep-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setSweepOpen((o) => !o)}>
-          {sweepOpen ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="sweep-toggle" name="參數掃描" open={sweepOpen} onToggle={() => setSweepOpen((o) => !o)} />
         <span style={{ fontSize: 10, color: t.color.muted }}>選 1–2 個參數掃範圍，找最佳值（上限 {SWEEP_MAX_COMBOS} 組）。</span>
       </div>
 
@@ -442,7 +468,7 @@ export function SweepSection({
             <span style={{ fontSize: 10, color: t.color.warn }}>注意：歷史最佳常為過度擬合，務必再用樣本外驗證。</span>
           </div>
 
-          {sweepErr && <div style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{sweepErr}</div>}
+          {sweepErr && <div role="alert" data-testid="sweep-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{sweepErr}</div>}
           {/* BUG-SWEEP-CONTEXT-001: say the grid is gone and why, rather than
               leaving a heatmap on screen that no longer describes these inputs. */}
           {staleSweep && (

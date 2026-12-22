@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `e79b375` (#294)
-Status: implemented and verified locally; delivery pending
+Status: delivered
 
 ## What changed
 
@@ -58,4 +58,6 @@ lost money. Win rate and drawdown keep the old worst-to-best scale.
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#295](https://github.com/yoyoCadence/AlphaFactorForge/pull/295) (head `f23c32e`/merge `5bdcf82`, workflow 50994889276, seven exact-head jobs all successful). The Codex review found one defect, fixed before the merge: an infinite Profit Factor
+or Calmar looked neutral when no other cell was away from break-even. Keyboard access to the chart
+followed in A11Y-SEMANTICS-001 (`2026-12-22-a11y-semantics-v1.md`).

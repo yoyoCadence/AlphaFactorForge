@@ -107,7 +107,7 @@ function RuleRows({ title, rules, onChange }: { title: string; rules: Rule[]; on
   const add = () => onChange([...rules, { l: 'price', op: '>', r: 'maSlow' }]);
   const remove = (i: number) => onChange(rules.filter((_, idx) => idx !== i));
   return (
-    <div style={{ marginBottom: 8 }}>
+    <div role="group" aria-label={title} style={{ marginBottom: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <span style={S.label}>{title}（全部成立才觸發）</span>
         <button style={{ ...S.btnGhost, padding: '2px 8px' }} onClick={add}>＋ 規則</button>
@@ -115,14 +115,14 @@ function RuleRows({ title, rules, onChange }: { title: string; rules: Rule[]; on
       {rules.length === 0 && <div style={{ fontSize: 11, color: t.color.muted }}>（無規則 → 不觸發）</div>}
       {rules.map((r, i) => (
         <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 58px 1fr 22px', gap: 4, marginBottom: 4 }}>
-          <select value={r.l} onChange={(e) => update(i, { l: e.target.value as OperandId })} style={{ ...S.input, fontSize: 11 }}>
+          <select aria-label={`第 ${i + 1} 條左側`} value={r.l} onChange={(e) => update(i, { l: e.target.value as OperandId })} style={{ ...S.input, fontSize: 11 }}>
             {OPERAND_IDS.map((id) => <option key={id} value={id}>{OPERAND_LABEL[id]}</option>)}
           </select>
-          <select value={r.op} onChange={(e) => update(i, { op: e.target.value as RuleOp })} style={{ ...S.input, fontSize: 11, padding: '5px 2px' }}>
+          <select aria-label={`第 ${i + 1} 條比較`} value={r.op} onChange={(e) => update(i, { op: e.target.value as RuleOp })} style={{ ...S.input, fontSize: 11, padding: '5px 2px' }}>
             {RULE_OPS.map((op) => <option key={op} value={op}>{OP_LABEL[op]}</option>)}
           </select>
-          <input list="operand-list" value={r.r} onChange={(e) => update(i, { r: e.target.value })} placeholder="series 或數字" style={{ ...S.input, fontSize: 11 }} />
-          <button onClick={() => remove(i)} title="刪除" style={{ ...S.btnGhost, padding: '2px 0' }}>×</button>
+          <input aria-label={`第 ${i + 1} 條右側`} list="operand-list" value={r.r} onChange={(e) => update(i, { r: e.target.value })} placeholder="series 或數字" style={{ ...S.input, fontSize: 11 }} />
+          <button aria-label={`刪除第 ${i + 1} 條`} onClick={() => remove(i)} title="刪除" style={{ ...S.btnGhost, padding: '2px 0' }}>×</button>
         </div>
       ))}
     </div>
@@ -279,6 +279,7 @@ export function StrategySection({
         </button>
         <button
           data-testid="refresh-strategies"
+          aria-label="重新整理策略庫"
           title="重新讀取策略庫"
           style={S.btnGhost}
           onClick={onRefreshStrategies}
@@ -372,9 +373,11 @@ export function StrategySection({
       {/* STRATEGY-VALIDATION-001: name the offending field instead of letting the
           run produce a confident zero-trade result. */}
       {paramValidation.issues.length > 0 && (
-        <ul data-testid="strategy-issues" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11, color: t.color.danger }}>
-          {paramValidation.issues.map((issue) => <li key={issue.key}>{issue.message}</li>)}
-        </ul>
+        <div role="alert">
+          <ul data-testid="strategy-issues" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11, color: t.color.danger }}>
+            {paramValidation.issues.map((issue) => <li key={issue.key}>{issue.message}</li>)}
+          </ul>
+        </div>
       )}
       {paramValidation.warnings.length > 0 && (
         <ul data-testid="strategy-warnings" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11, color: t.color.warn }}>

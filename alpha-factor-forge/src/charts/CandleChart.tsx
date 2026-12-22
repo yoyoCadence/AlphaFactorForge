@@ -158,6 +158,30 @@ export function CandleChart({ candles, strat, show, trades, splitIndex = null, u
   };
   const handleLeave = () => setHover(null);
 
+  // The keyboard's version of pointing at a bar, and of the wheel. Moving past
+  // the edge of the view pans it, but never past the last bar (the replay cursor).
+  const handleKey = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    const from = hoverRef.current ?? end;
+    const step = e.shiftKey ? 10 : 1;
+    const to = { ArrowLeft: from - step, ArrowRight: from + step, Home: 0, End: boundsEnd }[e.key];
+    const zoom = { '+': -1, '=': -1, '-': 1 }[e.key];
+    if ((to === undefined && zoom === undefined) || !layout || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); // the arrow keys would also scroll the page
+    const index = Math.max(0, Math.min(boundsEnd, to ?? from));
+    const beyond = Math.min(0, index - start) + Math.max(0, index - end);
+    const next = zoom === undefined
+      ? panBarWindow({ start, end }, beyond, boundsEnd)
+      : zoomBarWindow({ start, end }, index, zoom, boundsEnd, 10, maxBars);
+    if (next.start !== start || next.end !== end) {
+      const isFit = next.start === fittedWindow.start && next.end === fittedWindow.end;
+      setViewWindow(isFit ? null : next);
+      // As with the mouse: panning away from the replay cursor stops following it.
+      if (isFit || next.end === boundsEnd) setFollowReplay(true);
+      else if (zoom === undefined) setFollowReplay(false);
+    }
+    setHover({ index, y: null });
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const lay = layoutRef.current;
     if (e.button !== 0 || viewWindow == null || !lay || lay.n <= 0) return;
@@ -245,11 +269,25 @@ export function CandleChart({ candles, strat, show, trades, splitIndex = null, u
     return () => canvas.removeEventListener('wheel', handleWheel);
   }, [boundsEnd, replayMode, maxBars, fittedWindow.start, fittedWindow.end]);
 
+  const shown = hover && hover.index >= start && hover.index <= end ? hover : null;
+  const readBar = shown?.index ?? end;
+  const bar = candles[readBar];
+  const digits = layout?.price.digits ?? 2;
+
   return (
     <div ref={wrapRef} style={{ width: '100%', position: 'relative' }}>
       <canvas
         ref={canvasRef}
         data-testid="candle-canvas"
+        role="slider"
+        tabIndex={0}
+        aria-label="K 線圖讀數位置"
+        aria-valuemin={1}
+        aria-valuemax={boundsEnd + 1}
+        aria-valuenow={readBar + 1}
+        aria-valuetext={bar && `${barTimeText(bar.t, barMs)} UTC，開 ${bar.o.toFixed(digits)}，高 ${bar.h.toFixed(digits)}，低 ${bar.l.toFixed(digits)}，收 ${bar.c.toFixed(digits)}`}
+        onKeyDown={handleKey}
+        onBlur={handleLeave}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishPointer}
@@ -257,14 +295,22 @@ export function CandleChart({ candles, strat, show, trades, splitIndex = null, u
         onPointerLeave={() => { if (!dragRef.current) { pointerMoves.cancel(); handleLeave(); } }}
         style={{ width: '100%', height, display: 'block', cursor: dragging ? 'grabbing' : viewWindow != null ? 'grab' : 'crosshair', touchAction: 'none', userSelect: 'none' }}
       />
-      {layout && hover && hover.index >= start && hover.index <= end && (
-        <Crosshair layout={layout} width={width} height={height} index={hover.index} y={hover.y} timeText={barTimeText(times[hover.index], barMs)} />
+      {layout && shown && (
+        <Crosshair
+          layout={layout}
+          width={width}
+          height={height}
+          index={shown.index}
+          y={shown.y ?? valueToY(candles[shown.index].c, layout.price.extent, layout.price.top, layout.price.height)}
+          timeText={barTimeText(times[shown.index], barMs)}
+        />
       )}
       <div style={{ position: 'absolute', top: 8, right: 62, display: 'flex', alignItems: 'center', gap: 5, padding: '2px 4px', background: C.bg, border: `1px solid ${C.grid}`, color: C.label, fontFamily: 'ui-monospace, monospace', fontSize: 10 }}>
         <span data-testid="chart-zoom-status" data-window-start={visibleWindow.start} data-window-end={visibleWindow.end} data-dragging={dragging} aria-live="polite">顯示 {visibleCount} 根</span>
         <button
           type="button"
           data-testid="chart-zoom-reset"
+          aria-label="重置圖表縮放"
           title="重置為自動適配"
           disabled={viewWindow == null}
           onClick={() => { setViewWindow(null); setFollowReplay(true); }}
@@ -307,10 +353,11 @@ interface PointerMove {
   pointerId: number;
 }
 
-/** The hovered bar, and the pointer's height over the chart. */
+/** The bar being read, and the pointer's height over the chart; null when the
+ *  keyboard moved there, which reads the bar's close. */
 interface HoverPoint {
   index: number;
-  y: number;
+  y: number | null;
 }
 
 function draw(

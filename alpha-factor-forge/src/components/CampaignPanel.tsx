@@ -10,6 +10,7 @@ import {
 import { randomRootSeed } from '../services/discoveryRunConfig';
 import type { ParamsStrategy } from '../services/strategy';
 import { makeStyles } from './panelStyles';
+import { SectionToggle } from './SectionToggle';
 import { useTheme } from '../theme/ThemeProvider';
 
 type Draft = { option: MarketSnapshotOption; instrument: MarketInstrument; policy: CampaignSamplePolicy };
@@ -201,7 +202,7 @@ export function CampaignPanel({ strategy }: { strategy: ParamsStrategy }): React
   return <section data-testid="campaign-panel" style={{ ...S.card, marginTop: 12 }}>
     <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
       <h2 style={{ ...S.h2, margin: 0 }}>研究 Campaign</h2>
-      <button data-testid="campaign-toggle" style={S.btnGhost} onClick={() => setOpen((value) => !value)}>{open ? '收合' : '展開'}</button>
+      <SectionToggle testId="campaign-toggle" name="研究 Campaign" open={open} onToggle={() => setOpen((value) => !value)} />
     </div>
     {open && <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
       <p style={{ color: t.color.muted, margin: 0 }}>從既有 snapshot 撰寫宣告。資料與 snapshot 需先由資料來源工具建立；預覽會由後端檢查每個綁定。</p>
@@ -277,7 +278,7 @@ export function CampaignPanel({ strategy }: { strategy: ParamsStrategy }): React
         <div>snapshot：{compact(snapshotValues?.snapshotId)} · {compact(snapshotValues?.barCount)} bars</div>
         <div>凍結成本：fee {decision.value.feePct}% · slip {decision.value.slipPct}%</div>
       </div>}
-      {error && <div data-testid="campaign-error" style={S.banner('error')}>{error}</div>}
+      {error && <div role="alert" data-testid="campaign-error" style={S.banner('error')}>{error}</div>}
       {message && <div data-testid="campaign-message" style={S.banner('ok')}>{message}</div>}
     </div>}
   </section>;

@@ -42,6 +42,7 @@ export function DatasetSection({
         <HelpTip id="dataset" label="資料集" text={helpText} />
       </div>
       <select
+        aria-label="資料集"
         value={selId ?? ''}
         onChange={(e) => onSelectDataset(e.target.value ? Number(e.target.value) : null)}
         style={{ ...S.input, marginBottom: 8 }}
@@ -57,11 +58,12 @@ export function DatasetSection({
         <button data-testid="load-sample" style={S.btnGhost} onClick={onLoadSample} disabled={busyData || !tauriAvailable} aria-busy={busyData}>
           {busyData ? '處理中…' : '載入樣本資料'}
         </button>
-        <button style={S.btnGhost} onClick={onRefresh} disabled={!tauriAvailable}>
+        <button aria-label="重新整理資料集" style={S.btnGhost} onClick={onRefresh} disabled={!tauriAvailable}>
           重新整理
         </button>
       </div>
       <textarea
+        aria-label="K 線 JSON"
         value={importText}
         onChange={(e) => onImportTextChange(e.target.value)}
         placeholder='貼上 K 線 JSON：[{ "t":.., "o":.., "h":.., "l":.., "c":.., "v":.. }, …] 或 { "symbol":"BTCUSDT","interval":"1h","candles":[…] }'

@@ -54,11 +54,11 @@ export function ChartPopoutWindow(): React.ReactElement {
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'transparent', color: t.color.ink, fontFamily: t.font.sans }}>
       <header style={{ height: t.header.height, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', background: t.header.bg, borderBottom: `1px solid ${t.header.border}` }}>
         <div style={{ width: 12, height: 12, background: t.header.markBg, transform: `rotate(${t.header.markRotate})`, borderRadius: t.header.markRadius }} />
-        <strong>ALPHAFACTORFORGE /chart</strong>
+        <h1 style={{ margin: 0, fontSize: 'inherit', fontWeight: 700 }}>ALPHAFACTORFORGE /chart</h1>
         <span style={{ marginLeft: 'auto', color: t.header.muted, fontFamily: t.font.mono, fontSize: 11 }}>{snapshot?.title ?? '等待主視窗資料…'}</span>
       </header>
       <main style={{ flex: 1, minHeight: 0, padding: 8 }}>
-        {error && <div style={{ padding: 12, color: t.color.danger }}>{error}</div>}
+        {error && <div role="alert" style={{ padding: 12, color: t.color.danger }}>{error}</div>}
         {!error && !snapshot && <div data-testid="chart-window-loading" style={{ padding: 12, color: t.color.muted }}>正在同步圖表資料…</div>}
         {!error && snapshot && snapshot.candles.length === 0 && <div style={{ padding: 12, color: t.color.muted }}>主視窗尚未載入資料集。</div>}
         {!error && snapshot && snapshot.candles.length > 0 && (

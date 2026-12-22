@@ -66,7 +66,7 @@ export function MetricsTable({ data, fontSize }: { data: MetricsTableData; fontS
       {columns.length > 1 && (
         <thead>
           <tr style={{ borderBottom: `1px solid ${t.color.line}` }}>
-            <th />
+            <td />
             {columns.map((column) => (
               // fontSize 仍由 prop 推導（彈出視窗用 15），不改為 token 的 labelSize。
               <th key={column.label} data-testid={`col-${column.label}`} style={{ ...S.tableHead, fontSize: fontSize - 2 }}>

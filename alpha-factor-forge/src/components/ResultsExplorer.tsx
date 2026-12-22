@@ -63,6 +63,8 @@ import {
 import { AnnualizationNote } from './AnnualizationNote';
 import { priceDecimals } from '../charts/scale';
 import { HelpTip } from './HelpTip';
+import { SectionToggle } from './SectionToggle';
+import { RowPick } from './RowPick';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -229,9 +231,7 @@ export function ResultsExplorer(): React.ReactElement {
           label="歷史結果"
           text="重新開啟資料庫裡已保存的結果：驗證紀錄（依 Validation 的 Gate／Score 排名，Test 永不顯示）與回測摘要（最新結果投影）及其交易明細。此處只讀取，不重算；空值以「—」呈現。"
         />
-        <button data-testid="results-explorer-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setOpen((o) => !o)}>
-          {open ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="results-explorer-toggle" name="歷史結果" open={open} onToggle={() => setOpen((o) => !o)} />
         {data != null && (
           <span data-testid="results-explorer-loaded-at" data-loaded-at={data.loadedAt} style={{ fontSize: 11, color: t.color.muted }}>
             載入於 {fmtTime(data.loadedAt)} UTC · 紀錄 {data.records.length} · 摘要 {data.summaries.length}
@@ -294,7 +294,7 @@ export function ResultsExplorer(): React.ReactElement {
             <div style={{ fontSize: 11, color: t.color.muted, marginTop: 8 }}>瀏覽器模式沒有資料庫可讀。</div>
           )}
           {err && (
-            <div data-testid="results-explorer-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>
+            <div role="alert" data-testid="results-explorer-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>
               讀取失敗：{err}
               {data != null ? '　下方仍是上次載入的資料。' : ''}
               　按「重新整理」再試。
@@ -387,7 +387,7 @@ function RecordsView(props: ListProps<ValidationRecordRow>): React.ReactElement 
                 onClick={() => onSelect(row.id!)}
               >
                 <td style={cell}>{index + 1}</td>
-                <td style={cell}>#{row.id}</td>
+                <td style={cell}><RowPick selected={row.id === selected?.id} label={`查看驗證紀錄 #${row.id}`}>#{row.id}</RowPick></td>
                 <td style={cell}>{describeStrategy(data.strategies, row.strategy_id)}</td>
                 <td style={cell}>{describeDataset(data.datasets, row.dataset_id)}</td>
                 <td style={{ ...cell, color: row.gate_passed ? t.color.accent : t.color.muted }}>{row.gate_passed ? '通過' : '未通過'}</td>
@@ -623,7 +623,7 @@ function SummariesView(props: ListProps<BacktestSummary>): React.ReactElement {
                 style={rowStyle(row.id === selected?.id)}
                 onClick={() => onSelect(row.id!)}
               >
-                <td style={cell}>#{row.id}</td>
+                <td style={cell}><RowPick selected={row.id === selected?.id} label={`查看回測摘要 #${row.id}`}>#{row.id}</RowPick></td>
                 <td style={cell}>{describeStrategy(data.strategies, row.strategy_id)}</td>
                 <td style={cell}>{describeDataset(data.datasets, row.dataset_id)}</td>
                 <td style={cell}>{SEGMENT_LABEL[row.segment]}</td>
@@ -748,7 +748,7 @@ function TradesBlock<Row>(props: ListProps<Row> & { summary: BacktestSummary; la
         </table>
       )}
       {tradesErr && tradesLoading == null && detail == null && (
-        <div data-testid="results-explorer-trades-error" style={{ fontSize: 12, color: t.color.danger }}>{tradesErr}</div>
+        <div role="alert" data-testid="results-explorer-trades-error" style={{ fontSize: 12, color: t.color.danger }}>{tradesErr}</div>
       )}
     </div>
   );

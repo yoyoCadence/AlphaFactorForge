@@ -11,7 +11,7 @@ export function PoppedOutNote({ label, onClose }: { label: string; onClose: () =
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '18px 12px', background: t.color.surface2, border: `1px dashed ${t.color.line}`, color: t.color.muted, fontSize: 12 }}>
       {label}已彈出放大檢視。
-      <button style={{ ...S.btnGhost, padding: '2px 8px' }} onClick={onClose}>收合</button>
+      <button aria-label={`收合${label}`} style={{ ...S.btnGhost, padding: '2px 8px' }} onClick={onClose}>收合</button>
     </div>
   );
 }

@@ -73,6 +73,15 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
+/* A cell's fill may be the accent itself, and an applied cell already carries an
+ * inline outline, so the focus ring sits outside the cell in the ink colour. */
+[role='gridcell']:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--afs-ink, #16150f) !important;
+  outline-offset: 1px !important;
+}
+
 button:disabled {
   cursor: not-allowed !important;
   filter: grayscale(0.25);

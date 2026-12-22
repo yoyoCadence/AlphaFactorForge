@@ -184,12 +184,12 @@ export function ResultsSection({
           <h2 style={{ ...S.h2, margin: 0 }}>回測績效</h2>
           <HelpTip id="metrics" label="回測績效" text={help.metrics} />
           {artifact && popoutWindows.isAvailable() && (
-            <button data-testid="native-popout-metrics" title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeMetricsWindow} disabled={openingNativeMetrics} aria-busy={openingNativeMetrics}>
+            <button data-testid="native-popout-metrics" aria-label={openingNativeMetrics ? undefined : '在新視窗開啟績效'} title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeMetricsWindow} disabled={openingNativeMetrics} aria-busy={openingNativeMetrics}>
               {openingNativeMetrics ? '開啟中…' : '↗ 新視窗'}
             </button>
           )}
           {artifact && (
-            <button data-testid="popout-metrics" title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedMetrics((v) => !v)}>
+            <button data-testid="popout-metrics" aria-label={poppedMetrics ? '收合績效' : '放大績效'} title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedMetrics((v) => !v)}>
               {poppedMetrics ? '⤡ 收合' : '⤢ 放大'}
             </button>
           )}
