@@ -24,6 +24,7 @@ import { KpiTiles } from './KpiTiles';
 import { fmtPct } from '../services/resultsExplorer';
 import { MonthlyReturns, RunTrades } from './RunDetails';
 import { monthlyGrid } from '../services/monthlyGrid';
+import { TradeStress } from './TradeStress';
 import { EquityChart } from '../charts/EquityChart';
 import { buildEquityCurve } from '../charts/equityCurve';
 import { AnnualizationNote } from './AnnualizationNote';
@@ -70,6 +71,7 @@ export function ResultsSection({
   // Kept here, not in the lists, because those unmount on every run.
   const [metricsOpen, setMetricsOpen] = useState(false);
   const [tradesOpen, setTradesOpen] = useState(false);
+  const [stressOpen, setStressOpen] = useState(false);
   const [nativeMetricsOpened, setNativeMetricsOpened] = useState(false);
   const [openingNativeMetrics, setOpeningNativeMetrics] = useState(false);
 
@@ -234,6 +236,12 @@ export function ResultsSection({
                 <MonthlyReturns rows={months} />
               </div>
             )}
+            <TradeStress
+              result={artifact.result}
+              startEquity={artifact.baseline.startEquity}
+              open={stressOpen}
+              onOpenChange={setStressOpen}
+            />
             <RunTrades trades={artifact.result.trades} open={tradesOpen} onOpenChange={setTradesOpen} />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>

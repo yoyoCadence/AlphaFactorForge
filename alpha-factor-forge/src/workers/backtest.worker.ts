@@ -10,6 +10,7 @@
 
 import { runBacktest, type BacktestConfig, type Candle, type Signals } from '../core/backtest';
 import { runParamSweep, type RunParamSweepArgs, type SweepResult } from '../services/paramSweep';
+import { stressTrades, type StressResult, type TradePath } from '../services/tradeStress';
 
 interface RunMsg {
   type: 'run';
@@ -20,11 +21,21 @@ export type BacktestWorkerRequest = RunMsg | {
   type: 'runSweep';
   jobId: string;
   payload: RunParamSweepArgs;
+} | {
+  type: 'stress';
+  jobId: string;
+  payload: TradePath[];
 };
-export type BacktestWorkerResponse =
-  | { type: 'result'; jobId: string; payload: ReturnType<typeof runBacktest> }
-  | { type: 'sweepResult'; jobId: string; payload: SweepResult }
-  | { type: 'error'; jobId: string; payload: string };
+/** The payload of each message the worker sends back. */
+export interface BacktestWorkerPayloads {
+  result: ReturnType<typeof runBacktest>;
+  sweepResult: SweepResult;
+  stressResult: StressResult | null;
+  error: string;
+}
+export type BacktestWorkerResponse = {
+  [Type in keyof BacktestWorkerPayloads]: { type: Type; jobId: string; payload: BacktestWorkerPayloads[Type] };
+}[keyof BacktestWorkerPayloads];
 
 self.onmessage = (e: MessageEvent<BacktestWorkerRequest>) => {
   const msg = e.data;
@@ -40,6 +51,14 @@ self.onmessage = (e: MessageEvent<BacktestWorkerRequest>) => {
     try {
       const result = runParamSweep(msg.payload);
       (self as unknown as Worker).postMessage({ type: 'sweepResult', jobId: msg.jobId, payload: result });
+    } catch (err) {
+      (self as unknown as Worker).postMessage({ type: 'error', jobId: msg.jobId, payload: String(err) });
+    }
+  }
+  else if (msg.type === 'stress') {
+    try {
+      const result = stressTrades(msg.payload);
+      (self as unknown as Worker).postMessage({ type: 'stressResult', jobId: msg.jobId, payload: result });
     } catch (err) {
       (self as unknown as Worker).postMessage({ type: 'error', jobId: msg.jobId, payload: String(err) });
     }
