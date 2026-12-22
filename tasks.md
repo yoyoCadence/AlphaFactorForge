@@ -688,6 +688,8 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
   - S2, 2026-12-22: delete a dataset after one question, only when nothing saved depends on it. [Handoff](handoffs/2026-12-22-feat-data-entry-s2-delete-v1.md). Delivered by [#297](https://github.com/yoyoCadence/AlphaFactorForge/pull/297) (head `01989a1`/merge `75d06bb`, workflow 51002119853, seven exact-head jobs all successful; no Codex review, its usage limit was reached).
 - [ ] **FEAT-ROBUSTNESS-001** — overfit risk flags, sweep neighbourhood stability with a minimum-trade threshold, session run log, A/B compare, trade-order Monte Carlo (roadmap F2 / F5 / F3 / F7 / F6).
   - S1 (F5), 2026-12-22: a sweep shows how the best combination's worst neighbour did and can apply the combination whose worst neighbour is best. Edges and cells under 10 trades (editable) do not qualify. [Handoff](handoffs/2026-12-22-feat-robustness-s1-stability-v1.md). Delivery pending.
+  - S2 (F3, F7), 2026-12-22: a log of this session's backtests with a count of the settings tried, a way back to each setting, and two runs side by side. In memory only. [Handoff](handoffs/2026-12-22-feat-robustness-s2-session-log-v1.md). Delivery pending.
+  - Open: F6 trade-order Monte Carlo; F2 risk flags, whose thresholds need the maintainer's sign-off.
 - [ ] **FEAT-UI-STATE-001** — persist non-sensitive workspace state through a typed `app_settings` wrapper.
 - [ ] **FEAT-DISCOVERY-UI-001** — more than one axis in the panel (the config already takes an array), a progress bar, result rows that open the matching record.
 

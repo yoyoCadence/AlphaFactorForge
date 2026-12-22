@@ -319,6 +319,8 @@ export interface SweepSectionProps {
   onApplyCombo: (patch: Partial<Record<SweepParamKey, number>>, keys: SweepParamKey[], message: string) => void;
   /** Clear the panel's applied-key highlight (on sweep clear / rerun). */
   onClearApplied: () => void;
+  /** A sweep finished; how many combinations it tested. */
+  onSwept: (combos: number) => void;
   /** Bump to clear the shown sweep result + applied cell (e.g. a strategy was
    *  loaded from the library, so the old heatmap no longer matches the strategy). */
   resetSignal: number;
@@ -330,6 +332,7 @@ export function SweepSection({
   ensureCandles,
   onApplyCombo,
   onClearApplied,
+  onSwept,
   resetSignal,
   help,
 }: SweepSectionProps): React.ReactElement {
@@ -465,6 +468,7 @@ export function SweepSection({
       // silently — it must leave neither a grid nor an error behind.
       if (!sweepResultIsWritable({ started: context, live: liveSweepContextRef.current, generation, owner: ownerRef.current })) return;
       setCompletedSweep(createSweepArtifact({ context, result }));
+      onSwept(countSweepCombos(context.config));
     } catch (e) {
       if (!sweepResultIsWritable({ started: context, live: liveSweepContextRef.current, generation, owner: ownerRef.current })) return;
       setSweepErr(e instanceof Error ? e.message : String(e));
