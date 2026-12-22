@@ -111,7 +111,13 @@ const GATE_LABEL: Record<string, string> = {
   randomEntryPercentile: 'Random Entry 百分位',
 };
 
-export function ResultsExplorer(): React.ReactElement {
+/** Asks the explorer to show one record. Every request is a new object, so that
+ *  asking for the same record again shows it again. */
+export interface RecordRequest {
+  recordId: number;
+}
+
+export function ResultsExplorer({ request }: { request: RecordRequest | null }): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
   const [open, setOpen] = useRemembered('resultsOpen');
@@ -169,6 +175,32 @@ export function ResultsExplorer(): React.ReactElement {
     if (open && status === 'idle' && isTauri()) void load();
   }, [open, status, load]);
   const loading = status === 'loading';
+
+  // A request from elsewhere: open, read the list again unless it already has the
+  // record, then select it. The filters stay as they are.
+  const [wanted, setWanted] = useState<RecordRequest | null>(null);
+  const [revealed, setRevealed] = useState<RecordRequest | null>(null);
+  const readForRef = useRef<RecordRequest | null>(null);
+  useEffect(() => {
+    if (request === null) return;
+    setOpen(true);
+    setView('records');
+    setWanted(request);
+  }, [request, setOpen]);
+  useEffect(() => {
+    if (wanted === null || loading) return;
+    if (data?.records.some((row) => row.id === wanted.recordId)) {
+      setSelectedRecordId(wanted.recordId);
+      setRevealed(wanted);
+      setWanted(null);
+    } else if (readForRef.current !== wanted) {
+      readForRef.current = wanted;
+      void load();
+    } else {
+      if (status !== 'failed') setErr(`找不到驗證紀錄 #${wanted.recordId}`);
+      setWanted(null);
+    }
+  }, [wanted, loading, status, data, load]);
 
   const rankedRecords = useMemo(
     () => (data ? rankValidationRecords(filterRecords(data.records, filters)) : []),
@@ -309,6 +341,7 @@ export function ResultsExplorer(): React.ReactElement {
               selected={selectedRecord}
               selectedListed={selectedRecordListed}
               onSelect={setSelectedRecordId}
+              revealed={revealed}
               trades={trades}
               listLoading={loading}
               tradesLoading={tradesLoading}
@@ -358,7 +391,12 @@ interface ListProps<Row> {
   rowStyle: (selected: boolean) => React.CSSProperties;
 }
 
-function RecordsView(props: ListProps<ValidationRecordRow>): React.ReactElement {
+interface RecordListProps extends ListProps<ValidationRecordRow> {
+  /** The last answered request; its record scrolls into view and takes the focus. */
+  revealed: RecordRequest | null;
+}
+
+function RecordsView(props: RecordListProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
   const { data, rows, selected, selectedListed, onSelect, cell, rowStyle } = props;
@@ -414,17 +452,23 @@ function RecordsView(props: ListProps<ValidationRecordRow>): React.ReactElement 
   );
 }
 
-function RecordDetail(props: ListProps<ValidationRecordRow> & { record: ValidationRecordRow }): React.ReactElement {
+function RecordDetail(props: RecordListProps & { record: ValidationRecordRow }): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const { data, record, cell } = props;
+  const { data, record, cell, revealed } = props;
+  const shown = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (revealed?.recordId !== record.id) return;
+    shown.current?.focus({ preventScroll: true });
+    shown.current?.scrollIntoView({ block: 'start' });
+  }, [revealed]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new request moves the page
   const parsed = useMemo(() => parseValidationRecordJson(record), [record]);
   const latest = latestSummariesFor(data.summaries, record.strategy_id, record.dataset_id);
   const sectionTitle: React.CSSProperties = { fontSize: 12, fontWeight: 700, marginTop: 12, marginBottom: 4 };
   const mono: React.CSSProperties = { fontFamily: t.font.mono, fontSize: 11 };
 
   return (
-    <div data-testid="results-explorer-record-detail" style={{ marginTop: 12, borderTop: `1px solid ${t.color.line}`, paddingTop: 10, fontSize: 12 }}>
+    <div ref={shown} tabIndex={-1} data-testid="results-explorer-record-detail" style={{ marginTop: 12, scrollMarginTop: 150, outline: 'none', borderTop: `1px solid ${t.color.line}`, paddingTop: 10, fontSize: 12 }}>
       <div style={mono}>
         <b>驗證紀錄 #{record.id}</b> · {describeStrategy(data.strategies, record.strategy_id)} · {describeDataset(data.datasets, record.dataset_id)}
         <br />
