@@ -36,10 +36,10 @@ function App(): React.ReactElement {
           padding. Safe to vary because <main> below is flex:1. */}
       <header className="app-header" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', height: t.header.height, background: t.header.bg, borderBottom: `1px solid ${t.header.border}`, flexShrink: 0 }}>
         <div style={{ width: 16, height: 16, background: t.header.markBg, transform: `rotate(${t.header.markRotate})`, borderRadius: t.header.markRadius }} />
-        <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: '0.01em', color: t.header.ink }}>
+        <h1 style={{ margin: 0, fontWeight: 700, fontSize: 15, letterSpacing: '0.01em', color: t.header.ink }}>
           ALPHAFACTORFORGE
           <span style={{ color: t.color.faint, fontWeight: 500, fontSize: 13 }}> /backtest</span>
-        </div>
+        </h1>
         <div style={{ flex: 1 }} />
         <div className="app-header-status" title={status} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: t.font.mono, fontSize: t.font.labelSize, color: t.header.muted }}>{status}</div>
         <SkinPicker />

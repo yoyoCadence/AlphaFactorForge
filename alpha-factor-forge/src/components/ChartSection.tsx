@@ -61,6 +61,7 @@ export interface ChartSectionProps {
   onError: (message: string | null) => void;
   /** The panel's setMsg (stable). */
   onMessage: (message: string | null) => void;
+  helpChartText: string;
   helpReplayText: string;
 }
 
@@ -75,6 +76,7 @@ export function ChartSection({
   onChangeParam,
   onError,
   onMessage,
+  helpChartText,
   helpReplayText,
 }: ChartSectionProps): React.ReactElement {
   const t = useTheme();
@@ -240,6 +242,7 @@ export function ChartSection({
         <section style={{ ...S.card, marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
             <h2 style={{ ...S.h2, margin: 0 }}>圖表</h2>
+            <HelpTip id="chart" label="圖表" text={helpChartText} />
             <div style={{ display: 'flex', gap: 10, fontSize: 11, color: t.color.muted }}>
               {(['ma', 'ema', 'bb', 'rsi', 'vol', 'trades'] as (keyof OverlayToggles)[]).map((k) => (
                 <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
@@ -264,11 +267,11 @@ export function ChartSection({
               {loadingCandles ? '載入中…' : `${selected?.symbol ?? ''} · ${candles.length} 根`}
             </span>
             {popoutWindows.isAvailable() && (
-              <button data-testid="native-popout-chart" title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeChartWindow} disabled={openingNativeChart} aria-busy={openingNativeChart}>
+              <button data-testid="native-popout-chart" aria-label={openingNativeChart ? undefined : '在新視窗開啟圖表'} title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeChartWindow} disabled={openingNativeChart} aria-busy={openingNativeChart}>
                 {openingNativeChart ? '開啟中…' : '↗ 新視窗'}
               </button>
             )}
-            <button data-testid="popout-chart" title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedChart((v) => !v)}>
+            <button data-testid="popout-chart" aria-label={poppedChart ? '收合圖表' : '放大圖表'} title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedChart((v) => !v)}>
               {poppedChart ? '⤡ 收合' : '⤢ 放大'}
             </button>
           </div>
@@ -282,20 +285,21 @@ export function ChartSection({
             <HelpTip id="replay" label="回放" text={helpReplayText} />
             {replayOn && (
               <>
-                <button data-testid="replay-reset" style={{ ...S.btnGhost, padding: '3px 8px' }} title="回到最新" onClick={() => setReplayCursor(Math.max(0, candles.length - 1))}>⏮</button>
-                <button data-testid="replay-back" style={{ ...S.btnGhost, padding: '3px 8px' }} title="上一根" onClick={() => setReplayCursor((c) => Math.max(0, c - 1))}>◀</button>
-                <button data-testid="replay-play" style={{ ...S.btnGhost, padding: '3px 8px' }} title={replayPlaying ? '暫停' : '播放'} onClick={toggleReplayPlay}>{replayPlaying ? '⏸' : '⏵'}</button>
+                <button data-testid="replay-reset" aria-label="回到最新" style={{ ...S.btnGhost, padding: '3px 8px' }} title="回到最新" onClick={() => setReplayCursor(Math.max(0, candles.length - 1))}>⏮</button>
+                <button data-testid="replay-back" aria-label="上一根" style={{ ...S.btnGhost, padding: '3px 8px' }} title="上一根" onClick={() => setReplayCursor((c) => Math.max(0, c - 1))}>◀</button>
+                <button data-testid="replay-play" aria-label={replayPlaying ? '暫停' : '播放'} style={{ ...S.btnGhost, padding: '3px 8px' }} title={replayPlaying ? '暫停' : '播放'} onClick={toggleReplayPlay}>{replayPlaying ? '⏸' : '⏵'}</button>
                 <input
                   type="range"
                   data-testid="replay-cursor"
+                  aria-label="回放位置"
                   min={0}
                   max={Math.max(0, candles.length - 1)}
                   value={Math.min(replayCursor, candles.length - 1)}
                   onChange={(e) => setReplayCursor(Number(e.target.value))}
                   style={{ flex: 1, minWidth: 140 }}
                 />
-                <button data-testid="replay-fwd" style={{ ...S.btnGhost, padding: '3px 8px' }} title="下一根" onClick={() => setReplayCursor((c) => Math.min(candles.length - 1, c + 1))}>▶</button>
-                <select data-testid="replay-speed" value={replaySpeed} onChange={(e) => setReplaySpeed(Number(e.target.value))} title="播放速度" style={{ ...S.input, width: 56, fontSize: 11, padding: '3px 4px' }}>
+                <button data-testid="replay-fwd" aria-label="下一根" style={{ ...S.btnGhost, padding: '3px 8px' }} title="下一根" onClick={() => setReplayCursor((c) => Math.min(candles.length - 1, c + 1))}>▶</button>
+                <select data-testid="replay-speed" aria-label="播放速度" value={replaySpeed} onChange={(e) => setReplaySpeed(Number(e.target.value))} title="播放速度" style={{ ...S.input, width: 56, fontSize: 11, padding: '3px 4px' }}>
                   <option value={1}>1×</option>
                   <option value={2}>2×</option>
                   <option value={4}>4×</option>

@@ -50,6 +50,7 @@ import {
 import { buildDiscoveryConfig, randomRootSeed } from '../services/discoveryRunConfig';
 import type { RunContext } from '../services/runArtifact';
 import { HelpTip } from './HelpTip';
+import { SectionToggle } from './SectionToggle';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
@@ -336,9 +337,7 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
           label="策略探索"
           text="以目前策略為基礎，在後端逐一驗證一個參數軸上的候選策略：每個候選都跑 Train／Validation 分段、基準比較與 Gate／Score，結果寫入資料庫。Test 段永不執行。"
         />
-        <button data-testid="discovery-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setOpen((o) => !o)}>
-          {open ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="discovery-toggle" name="策略探索" open={open} onToggle={() => setOpen((o) => !o)} />
         {run != null && (
           <span data-testid="discovery-status" style={{ fontSize: 11, color: t.color.muted }}>
             {run.name} · {STATUS_LABEL[run.status]}
@@ -440,7 +439,7 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
               請先選擇並載入資料集，探索才能取得資料集識別碼。
             </div>
           )}
-          {err && <div data-testid="discovery-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{err}</div>}
+          {err && <div role="alert" data-testid="discovery-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{err}</div>}
           {/* A dropped payload is surfaced, never swallowed: the database still
               holds the truth, so the user is told to re-query rather than left
               looking at a silently frozen view. */}
