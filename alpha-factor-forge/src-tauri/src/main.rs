@@ -47,6 +47,7 @@ pub struct AppState {
     pub in_flight: Arc<runtime::commands::InFlightRequests>,
     /// How the desktop starts the background service (the binary beside it).
     pub launcher: Box<dyn ServiceLauncher>,
+    pub downloads: Arc<market::download::Downloads>,
 }
 
 /// What a command copied out of the mode lock.
@@ -163,6 +164,7 @@ fn main() {
                 data_dir,
                 in_flight: Arc::new(runtime::commands::InFlightRequests::default()),
                 launcher: Box::new(runtime::host::ExecutableLauncher { exe: service_exe }),
+                downloads: Arc::default(),
             });
             Ok(())
         })
@@ -174,6 +176,10 @@ fn main() {
             commands::db_commands::get_candles,
             commands::db_commands::import_candles,
             commands::db_commands::delete_dataset,
+            // --- Candles from Binance (PARITY-002) ---
+            commands::market_commands::download_candles,
+            commands::market_commands::get_download_progress,
+            commands::market_commands::cancel_download,
             commands::db_commands::save_strategy,
             commands::db_commands::get_strategies,
             commands::db_commands::prepare_saved_strategy,

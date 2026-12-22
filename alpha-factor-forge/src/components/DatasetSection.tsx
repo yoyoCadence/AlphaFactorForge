@@ -9,6 +9,7 @@ import { datasetName } from '../services/datasetText';
 import { fmtTime } from '../services/resultsExplorer';
 import { HelpTip } from './HelpTip';
 import { DeleteDataset } from './DeleteDataset';
+import { DownloadPanel } from './DownloadPanel';
 import { ImportPanel, type ImportPanelProps } from './ImportPanel';
 import { SpacingWarnings } from './SpacingWarnings';
 import { makeStyles } from './panelStyles';
@@ -25,6 +26,7 @@ export interface DatasetSectionProps {
   onSelectDataset: (id: number | null) => void;
   onLoadSample: () => void;
   onRefresh: () => void;
+  onDownloaded: () => Promise<unknown>;
   onDelete: (dataset: Dataset) => void;
   onImport: ImportPanelProps['onImport'];
   onImportError: ImportPanelProps['onError'];
@@ -40,6 +42,7 @@ export function DatasetSection({
   onSelectDataset,
   onLoadSample,
   onRefresh,
+  onDownloaded,
   onDelete,
   onImport,
   onImportError,
@@ -87,6 +90,7 @@ export function DatasetSection({
           />
         )}
       </div>
+      <DownloadPanel available={tauriAvailable} selId={selId} onDownloaded={onDownloaded} onSelect={onSelectDataset} />
       <ImportPanel busy={busyData} available={tauriAvailable} onImport={onImport} onError={onImportError} />
     </section>
   );

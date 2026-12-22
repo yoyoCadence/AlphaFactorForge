@@ -599,7 +599,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 
 - [x] **TEST-WINDOWS-TEMP-ISOLATION-001 — Investigate PID-reused fixture state and cleanup (P3)** (2026-10-24): three campaign/admission and two alpha-transfer cases failed with old counts/Replayed in default TEMP; unchanged source passed all 1011 Rust tests in a unique TEMP/TMP root. Existing PID+counter helpers and deletion before DB-field drop can leave reusable SQLite state on Windows. Reproduce and scope a test-only identity/handle-close/cleanup fix for the three fixture groups; preserve original receipts and production behavior. Separate from P13; do not reorder the current product work. [Evidence](handoffs/2026-10-24-p13c4b2b2a-root-selection-v1.md#full-verification--windows-temp-evidence).
-  - 2026-12-22: done. The failures were reproduced: the fixtures removed their directory while its database was open. They now close it first and start from an empty directory. [Handoff](handoffs/2026-12-22-test-temp-isolation-v1.md). Delivery pending.
+  - 2026-12-22: done. The failures were reproduced: the fixtures removed their directory while its database was open. They now close it first and start from an empty directory. [Handoff](handoffs/2026-12-22-test-temp-isolation-v1.md). Delivered by [#313](https://github.com/yoyoCadence/AlphaFactorForge/pull/313) (head `5e44ee3`/merge `2b3e3f3`, workflow 51119440237, all exact-head jobs successful; the Codex review had no findings).
 
 
 - [x] **TEST-E2E-FONT-SETTLE-002 — Deterministic font readiness in chart tests (P3)** (observed 2026-10-16): PR #191 final-head CI run `38925249196`, E2E job `117055010997`: pan.spec.ts:21 first attempt hit the existing 30 s wait for `link#afs-fonts[data-e2e-fonts="settled"]` in chartLayout.ts:24; configured retry passed (97 first-pass + 1 flaky, overall job success). Investigate controlled font-request success/error/hang readiness without raising timeout/retry settings or changing chart assertions. Separate test-only slice; preserve current research task order. [PR evidence](https://github.com/yoyoCadence/AlphaFactorForge/pull/191).
@@ -864,7 +864,8 @@ The detailed evidence, shortest reproductions, contract cautions, and per-task a
 These were named inside the UI port entry and must not be buried by closing it. They stay in Backlog — naming a deferred gap does not schedule it, and none of them blocks the runner slices. Promoting any of them to Next is a product decision.
 
 - [ ] **PARITY-001** — core STOCH indicator, then the `stoch*` params signals and blocks operands that have been deferred since Slice 1/4a.
-- [ ] **PARITY-002** — backend candle fetch command. The webview CSP is `default-src 'self'`, so live exchange `fetch` cannot come from the frontend; today data arrives only via file/JSON import or the seeded sample seam.
+- [x] **PARITY-002** — backend candle fetch command. The webview CSP is `default-src 'self'`, so live exchange `fetch` cannot come from the frontend; today data arrives only via file/JSON import or the seeded sample seam.
+  - 2026-12-22: the dataset section downloads BTCUSDT and ETHUSDT from Binance through the P07 retrieval. Not tried against the real Binance yet. [Handoff](handoffs/2026-12-22-parity-002-download-v1.md). Delivery pending.
 - [ ] **PARITY-003** — strategy delete in the library (left optional/deferred by Slice 7-3).
 
 ### Phase B: Discovery And Validation
