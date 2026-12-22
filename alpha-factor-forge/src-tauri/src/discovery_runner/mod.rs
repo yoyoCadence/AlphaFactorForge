@@ -1245,7 +1245,16 @@ impl DiscoveryRunner {
         thread::Builder::new()
             .name(format!("discovery-coordinator-{run_id}"))
             .spawn(move || {
-                runner.coordinator_loop(db, sink, run_id, control.clone(), prepared);
+                let ended = catch_unwind(AssertUnwindSafe(|| {
+                    runner.coordinator_loop(db.clone(), sink.clone(), run_id, control.clone(), prepared);
+                }));
+                if let Err(payload) = ended {
+                    let message = format!("discovery coordinator panic: {}", panic_payload_message(payload.as_ref()));
+                    // The sink may be what panics, and this tells it about the failure.
+                    let _ = catch_unwind(AssertUnwindSafe(|| {
+                        fail_run_after_panic(&db, sink.as_ref(), run_id, &control, &message);
+                    }));
+                }
                 runner.remove_control(run_id, &control);
             })?;
         Ok(())
@@ -2369,6 +2378,28 @@ fn fail_run_after_commit(
             changed.notify_all();
             eprintln!("failed to persist discovery run failure: {error}");
         }
+    }
+}
+
+/// A panic poisons the locks that the coordinator held at that moment. What
+/// they guard is still sound: the control state changes only after a commit,
+/// and an open transaction was rolled back while unwinding. If one is open all
+/// the same, the database stays locked until the next start repairs the run.
+fn fail_run_after_panic(
+    db: &SharedDb,
+    sink: &dyn DiscoveryEventSink,
+    run_id: i64,
+    control: &RunControl,
+    message: &str,
+) {
+    if let Err(poisoned) = db.lock() {
+        if poisoned.into_inner().is_autocommit() {
+            db.clear_poison();
+        }
+    }
+    control.state.clear_poison();
+    if let Ok(mut state) = control.state.lock() {
+        fail_run_after_commit(db, sink, run_id, &mut state, &control.changed, message);
     }
 }
 
