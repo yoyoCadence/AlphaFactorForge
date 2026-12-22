@@ -5,7 +5,7 @@ import path from 'node:path';
 import { expect } from '@playwright/test';
 import { nativeConsoleObserver } from './native-console-observations.mjs';
 
-async function importDailyBars(page, length) {
+export async function importDailyBars(page, length) {
   const candles = Array.from({ length }, (_, i) => {
     const c = 100 + i;
     return { t: Date.UTC(2024, 0, 1) + i * 86_400_000, o: c, h: c + 1, l: c - 1, c, v: 100 };

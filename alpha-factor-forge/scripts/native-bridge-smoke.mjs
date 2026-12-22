@@ -7,6 +7,7 @@ import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { verifyManualStrategyNumbers } from './native-manual-strategy-smoke.mjs';
 import { verifyMetricsWindows } from './native-metrics-smoke.mjs';
+import { verifyChartWindow } from './native-chart-smoke.mjs';
 import { nativeConsoleObserver } from './native-console-observations.mjs';
 
 const [endpoint, artifactDirectory] = process.argv.slice(2);
@@ -63,6 +64,7 @@ try {
 
   const manualStrategyNumbers = await verifyManualStrategyNumbers(page);
   const metricsWindows = await verifyMetricsWindows(page, context, artifactDirectory, errors);
+  const chartWindow = await verifyChartWindow(page, context, artifactDirectory, errors, 600);
 
   const nonce = randomUUID();
   const event = await page.evaluate(async ({ nonce }) => {
@@ -105,9 +107,9 @@ try {
 
   await page.screenshot({ path: path.join(artifactDirectory, 'native-success.png') });
   await writeFile(path.join(artifactDirectory, 'native-result.json'), JSON.stringify({
-    status: 'passed', url: page.url(), commands, event, manualStrategyNumbers, metricsWindows, errors, consoleObservations,
+    status: 'passed', url: page.url(), commands, event, manualStrategyNumbers, metricsWindows, chartWindow, errors, consoleObservations,
   }, null, 2) + '\n');
-  console.log('Native smoke passed: rendered app, SQLite invokes, metrics windows and Rust event-plugin round trip.');
+  console.log('Native smoke passed: rendered app, SQLite invokes, metrics and chart windows and Rust event-plugin round trip.');
 } catch (error) {
   if (page) await page.screenshot({ path: path.join(artifactDirectory, 'native-failure.png') }).catch(() => {});
   await writeFile(path.join(artifactDirectory, 'native-failure.json'), JSON.stringify({

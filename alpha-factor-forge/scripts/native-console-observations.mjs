@@ -7,8 +7,8 @@ const STARTUP_COMMANDS = new Set([
 ]);
 
 export function nativeConsoleObserver(errors, observations, surface = 'main') {
-  const commands = surface === 'metrics'
-    ? new Set(['plugin%3Aevent%7Clisten']) : STARTUP_COMMANDS;
+  const commands = surface === 'main'
+    ? STARTUP_COMMANDS : new Set(['plugin%3Aevent%7Clisten']);
   return message => {
     const text = message.text();
     const deniedIpc = [...commands].some(command => {

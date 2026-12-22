@@ -154,6 +154,25 @@ export function ChartSection({
   };
   const chartWindowSnapshotRef = useRef(chartWindowSnapshot);
   chartWindowSnapshotRef.current = chartWindowSnapshot;
+  // The candles the window last got. Null: none yet, or it may have missed them.
+  const sentCandlesRef = useRef<ChartWindowSnapshot['candles'] | null>(null);
+
+  /** Bring the chart window up to date; the candles go along only if they are new to it. */
+  async function publishNativeChart(everything: boolean) {
+    const snapshot = chartWindowSnapshotRef.current;
+    const { candles: current, ...view } = snapshot;
+    if (!everything && sentCandlesRef.current === current) {
+      await popoutWindows.publishChartView(view);
+      return;
+    }
+    sentCandlesRef.current = current;
+    try {
+      await popoutWindows.publishChart(snapshot);
+    } catch (e) {
+      sentCandlesRef.current = null;
+      throw e;
+    }
+  }
 
   // Child window registers its listeners first, then asks the main window for
   // the latest complete snapshot. This avoids an open-vs-listen race.
@@ -161,7 +180,7 @@ export function ChartSection({
     let disposed = false;
     let unlisten: (() => void) | undefined;
     popoutWindows.onChartReady(() => {
-      void popoutWindows.publishChart(chartWindowSnapshotRef.current).catch((e) => !disposed && onError(String(e)));
+      void publishNativeChart(true).catch((e) => !disposed && onError(String(e)));
     })
       .then((off) => {
         if (disposed) off();
@@ -174,11 +193,10 @@ export function ChartSection({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Full snapshots are for substantive chart changes. Replay ticks use the
-  // small cursor event below so autoplay never re-sends the full candle array.
+  // Replay ticks use the still smaller cursor event below.
   useEffect(() => {
     if (!nativeChartOpened) return;
-    void popoutWindows.publishChart(chartWindowSnapshotRef.current).catch((e) => onError(String(e)));
+    void publishNativeChart(false).catch((e) => onError(String(e)));
   }, [nativeChartOpened, candles, strat, show, result?.trades, splitIndex, selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -194,7 +212,7 @@ export function ChartSection({
       setNativeChartOpened(true);
       // Existing windows are focused rather than recreated, so push immediately;
       // a newly created window also requests this state through the ready event.
-      await popoutWindows.publishChart(chartWindowSnapshotRef.current);
+      await publishNativeChart(true);
       onMessage('已開啟原生圖表視窗；可拖曳到其他螢幕。');
     } catch (e) {
       onError(`無法開啟原生圖表視窗：${String(e)}`);

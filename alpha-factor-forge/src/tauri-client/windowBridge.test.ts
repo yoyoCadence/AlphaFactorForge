@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultStrategy } from '../services/strategy';
 import type { Metrics } from '../core/metrics';
 import {
+  applyChartView,
   decodeMetricsSnapshot,
   encodeMetricsSnapshot,
   mergeChartSnapshot,
@@ -58,6 +59,27 @@ describe('mergeChartSnapshot', () => {
     const incoming = snapshot('new', 20);
     expect(mergeChartSnapshot(snapshot('old', 10), incoming)).toBe(incoming);
     expect(mergeChartSnapshot(null, incoming)).toBe(incoming);
+  });
+
+  it('accepts the candles of a dataset that was announced without them', () => {
+    const incoming = snapshot('same', 20);
+    expect(mergeChartSnapshot({ ...incoming, candles: [] }, incoming)).toBe(incoming);
+  });
+});
+
+describe('applyChartView', () => {
+  const { candles: _, ...view } = { ...snapshot('same', 99), title: 'updated title', upto: 3 };
+
+  it('keeps the candles and takes the rest', () => {
+    const current = { ...snapshot('same', 10), splitIndex: 7 };
+    const next = applyChartView(current, view)!;
+    expect(next.candles).toBe(current.candles);
+    expect(next).toEqual({ ...view, candles: current.candles });
+  });
+
+  it('refuses a view of candles that never arrived', () => {
+    expect(applyChartView(null, view)).toBeNull();
+    expect(applyChartView(snapshot('other', 10), view)).toBeNull();
   });
 });
 
