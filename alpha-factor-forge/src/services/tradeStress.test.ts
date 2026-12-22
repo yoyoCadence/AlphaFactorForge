@@ -85,6 +85,16 @@ describe('stressTrades', () => {
     expect(result.redrawn.losing).toBeCloseTo(0.25, 1);
   });
 
+  it('does not count rounding as a deeper fall or a loss', () => {
+    // Every order of trades that all lose falls equally far.
+    const losses = stressTrades([straight(0.97), straight(0.98), straight(0.99)])!;
+    expect(losses.reordered.deeper).toBe(0);
+    expect(losses.redrawn.losing).toBe(1);
+    // Whatever is drawn, the account ends where it began, give or take rounding.
+    const even = stressTrades(Array.from({ length: 9 }, () => straight(1 - 1e-15)))!;
+    expect(even.redrawn.losing).toBe(0);
+  });
+
   it('tries every order equally often', () => {
     // The fall is deeper when the spike comes before the dip: in half of the
     // six orders, but in one of the three that only rotate the given one.

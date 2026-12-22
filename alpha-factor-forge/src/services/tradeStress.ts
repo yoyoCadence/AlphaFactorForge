@@ -77,6 +77,10 @@ export interface StressResult {
   redrawn: { netReturn: StressBand; drawdown: StressBand; /** Share of runs that lost money. */ losing: number };
 }
 
+/** Two orders of the same trades can differ by rounding alone. A billionth of the
+ *  account is far above that, and far below any difference worth counting. */
+const ROUNDING = 1e-9;
+
 /** Null below two trades: there is nothing to reorder. */
 export function stressTrades(paths: readonly TradePath[], runs = STRESS_RUNS, seed = STRESS_SEED): StressResult | null {
   const n = paths.length;
@@ -102,11 +106,11 @@ export function stressTrades(paths: readonly TradePath[], runs = STRESS_RUNS, se
   return {
     trades: n,
     runs,
-    reordered: { drawdown: stressBand(reordered, 'low'), deeper: share(reordered, (drawdown) => drawdown > actual) },
+    reordered: { drawdown: stressBand(reordered, 'low'), deeper: share(reordered, (drawdown) => drawdown > actual + ROUNDING) },
     redrawn: {
       netReturn: stressBand(redrawn.map((run) => run.netReturn), 'high'),
       drawdown: stressBand(redrawn.map((run) => run.drawdown), 'low'),
-      losing: share(redrawn, (run) => run.netReturn < 0),
+      losing: share(redrawn, (run) => run.netReturn < -ROUNDING),
     },
   };
 }

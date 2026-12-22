@@ -37,8 +37,11 @@ middle and bad outcomes next to the real one. It runs when opened and stays open
 - The original order rebuilds the engine's own net return and drawdown for 18 combinations of
   direction, fill, stops and size. When a trade closes and another opens on the same bar in 雙向 mode the
   rebuilt drawdown can be deeper by up to one entry's costs, because the curve has no point in between.
-- 29 new unit tests and 2 E2E tests. 22 deliberate faults: 17 were caught at first, all are now.
+- 30 new unit tests and 2 E2E tests. 22 deliberate faults: 17 were caught at first, all are now.
 - Looked at in all ten skins.
+- Codex review found that rounding was counted as a deeper drawdown: three trades that all lose showed
+  64%, although their order cannot matter. Fixed with a tolerance of a billionth of the account, for the
+  share of losing runs too.
 
 ## Resolution (added when acted on)
 
