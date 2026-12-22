@@ -168,3 +168,41 @@ test('leaving a sweep-applied strategy field unchanged keeps its applied mark', 
   await applied.getByRole('spinbutton').fill('8');
   await expect(page.getByTestId('applied-fastMA')).toHaveCount(0);
 });
+
+// FEAT-CHART-AXES-001: a metric with a break-even point is shaded away from it
+// in both directions, so losing combos can never carry the "good" colour.
+test('the heatmap separates losing combos from winning ones by colour', async ({ page }) => {
+  await page.goto('/?mock=1');
+  await page.getByTestId('load-sample').click();
+  await page.getByTestId('sweep-toggle').click();
+
+  const sweep = async (metric: string) => {
+    await page.getByTestId('sweep-metric').selectOption(metric);
+    await page.getByTestId('run-sweep').click();
+    await expect(page.getByTestId('sweep-best-marker')).toBeVisible();
+    return page.locator('[data-testid^="sweep-cell-"]').evaluateAll((cells) => cells.map((cell) => ({
+      value: parseFloat(cell.firstElementChild!.textContent!),
+      fill: getComputedStyle(cell).backgroundColor.match(/\d+/g)!.map(Number),
+    })));
+  };
+
+  const cells = await sweep('net');
+  const legend = page.getByTestId('sweep-heat-legend');
+  await expect(legend).toContainText('低於 0');
+  const [down, , up] = await legend.locator('span').evaluateAll((swatches) =>
+    swatches.map((swatch) => getComputedStyle(swatch).backgroundColor.match(/\d+/g)!.map(Number)));
+  const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const strongest = Math.max(...cells.map((cell) => Math.abs(cell.value)));
+  const clear = cells.filter((cell) => Math.abs(cell.value) > strongest * 0.3);
+  expect(clear.some((cell) => cell.value > 0) && clear.some((cell) => cell.value < 0), 'the sample must hold both signs').toBe(true);
+  for (const cell of clear) {
+    const towardUp = distance(cell.fill, up) < distance(cell.fill, down);
+    expect(towardUp, `${cell.value}% drawn as ${cell.fill}`).toBe(cell.value > 0);
+  }
+
+  await sweep('pf');
+  await expect(legend).toContainText('低於 1');
+  await sweep('winRate');
+  await expect(legend).toHaveCount(0);
+  await expect(page.getByText('顏色越強烈越佳（勝率）')).toBeVisible();
+});

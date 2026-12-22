@@ -40,6 +40,7 @@ function snapshot(datasetKey: string, close: number): ChartWindowSnapshot {
     strat: defaultStrategy(),
     show: { ma: true, ema: false, bb: false, rsi: true, vol: true, trades: true, volUpDown: false },
     trades: [],
+    splitIndex: null,
   };
 }
 

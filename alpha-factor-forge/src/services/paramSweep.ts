@@ -110,6 +110,9 @@ export function countSweepCombos(cfg: SweepConfig): number {
   return xs.length * ys.length;
 }
 
+/** Stands in for an infinite profit factor or Calmar, which cannot be ranked. */
+export const SWEEP_UNBOUNDED = 99;
+
 /** Project a Metrics onto the chosen optimisation scalar (legacy guards). */
 export function sweepMetricValue(m: Metrics, id: SweepMetricId): number {
   switch (id) {
@@ -118,11 +121,11 @@ export function sweepMetricValue(m: Metrics, id: SweepMetricId): number {
     case 'sharpe':
       return m.sharpe;
     case 'pf':
-      return Number.isFinite(m.profitFactor) ? m.profitFactor : m.profitFactor > 0 ? 99 : 0;
+      return Number.isFinite(m.profitFactor) ? m.profitFactor : m.profitFactor > 0 ? SWEEP_UNBOUNDED : 0;
     case 'winRate':
       return m.winRate;
     case 'calmar':
-      return Number.isFinite(m.calmar) ? m.calmar : m.calmar > 0 ? 99 : 0;
+      return Number.isFinite(m.calmar) ? m.calmar : m.calmar > 0 ? SWEEP_UNBOUNDED : 0;
     case 'dd':
       return -m.maxDrawdown;
   }

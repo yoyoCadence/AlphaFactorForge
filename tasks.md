@@ -670,7 +670,7 @@ Desktop and UI:
 - [ ] **A11Y-SEMANTICS-001** — clickable table rows and heatmap cells are not keyboard-operable, there are no alert roles, and icon-only buttons rely on `title` (2026-08-07 review).
 - [ ] **IMPORT-UX-001 (P3)** — import accepts only pasted object-array JSON; untrimmed symbols and second-resolution timestamps surface raw internal errors.
 - [x] **FAVICON-001 (low)** — browser mode requests a missing `/favicon.ico` (2026-08-07 review).
-  - 2026-12-22: `index.html` links the existing `src-tauri/icons/32x32.png`, which Vite serves in development and copies into the build. `e2e/favicon.spec.ts` checks that it loads. Delivery pending.
+  - 2026-12-22: `index.html` links the existing `src-tauri/icons/32x32.png`, which Vite serves in development and copies into the build. `e2e/favicon.spec.ts` checks that it loads. Delivered by [#294](https://github.com/yoyoCadence/AlphaFactorForge/pull/294) (head `2265a94`/merge `e79b375`, workflow 50990859547, seven exact-head jobs all successful; the Codex review had no findings).
 
 Features, in the order the maintainer chose on 2026-10-13 (result visualization first):
 
@@ -679,7 +679,8 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
     - S1: equity curve against buy-and-hold, underwater drawdown and the Holdout boundary. [Handoff](handoffs/2026-12-22-feat-result-viz-s1-equity-v1.md).
     - S2: monthly-return table and trade list. [Handoff](handoffs/2026-12-22-feat-result-viz-s2-details-v1.md).
     - S3: six headline tiles; the 12-row table folds under 「全部指標」. [Handoff](handoffs/2026-12-22-feat-result-viz-s3-kpi-v1.md).
-- [ ] **FEAT-CHART-AXES-001** — time axis, crosshair value labels, a diverging heatmap scale for signed metrics, Holdout boundary and position shading on the chart.
+- [x] **FEAT-CHART-AXES-001** — time axis, crosshair value labels, a diverging heatmap scale for signed metrics, Holdout boundary and position shading on the chart.
+  - 2026-12-22: UTC time axis, crosshair time and value labels, tinted holding periods, the out-of-sample line, and heatmaps that shade away from break-even for net return, Sharpe, Calmar and Profit Factor. The native chart window was checked against a stand-in bridge, not in the built desktop app. [Handoff](handoffs/2026-12-22-feat-chart-axes-v1.md). Delivery pending.
 - [ ] **FEAT-DATA-ENTRY-001** — file/CSV import with column mapping, dataset details with a gap/interval health badge and delete. UI download through the existing Binance adapter stays PARITY-002.
 - [ ] **FEAT-ROBUSTNESS-001** — overfit risk flags, sweep neighbourhood stability with a minimum-trade threshold, session run log, A/B compare, trade-order Monte Carlo (roadmap F2 / F5 / F3 / F7 / F6).
 - [ ] **FEAT-UI-STATE-001** — persist non-sensitive workspace state through a typed `app_settings` wrapper.

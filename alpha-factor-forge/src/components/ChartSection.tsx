@@ -48,6 +48,8 @@ export interface ChartSectionProps {
   candles: CoreCandle[];
   strat: ParamsStrategy;
   result: BacktestResult | null;
+  /** First out-of-sample bar under the current Holdout setting, or null. */
+  splitIndex: number | null;
   selected: Dataset | null;
   loadingCandles: boolean;
   /** Keys the last sweep-apply set — drives the quick row's blue ✓ highlight. */
@@ -66,6 +68,7 @@ export function ChartSection({
   candles,
   strat,
   result,
+  splitIndex,
   selected,
   loadingCandles,
   appliedKeys,
@@ -143,6 +146,7 @@ export function ChartSection({
     strat,
     show,
     trades: result?.trades ?? [],
+    splitIndex,
     upto: replayOn ? replayCursor : undefined,
   };
   const chartWindowSnapshotRef = useRef(chartWindowSnapshot);
@@ -172,7 +176,7 @@ export function ChartSection({
   useEffect(() => {
     if (!nativeChartOpened) return;
     void popoutWindows.publishChart(chartWindowSnapshotRef.current).catch((e) => onError(String(e)));
-  }, [nativeChartOpened, candles, strat, show, result?.trades, selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nativeChartOpened, candles, strat, show, result?.trades, splitIndex, selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!nativeChartOpened) return;
@@ -227,7 +231,7 @@ export function ChartSection({
   // Chart content, factored out so it can render inline OR (Slice 8a) enlarged
   // inside a FloatingPanel. Same state either way -> edits reflow live.
   const renderChart = (chartHeight: number) => (
-    <CandleChart candles={candles} strat={strat} show={show} trades={result?.trades} upto={replayOn ? replayCursor : undefined} onHoverBar={setHoverBar} height={chartHeight} />
+    <CandleChart candles={candles} strat={strat} show={show} trades={result?.trades} splitIndex={splitIndex} upto={replayOn ? replayCursor : undefined} onHoverBar={setHoverBar} height={chartHeight} />
   );
 
   return (

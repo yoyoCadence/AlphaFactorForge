@@ -67,6 +67,7 @@ export function ChartPopoutWindow(): React.ReactElement {
             strat={snapshot.strat}
             show={snapshot.show}
             trades={snapshot.trades}
+            splitIndex={snapshot.splitIndex}
             upto={snapshot.upto}
             height={height}
           />

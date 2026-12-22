@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import type { ClosedTrade } from '../core/metrics';
-import { heatColor, heatTextColor } from '../charts/chartPaint';
+import { divergingHeat } from '../charts/chartPaint';
 import { signedPercent } from '../charts/equityCurve';
 import { fmtNum, fmtPct, fmtTime } from '../services/resultsExplorer';
 import type { MonthlyGridRow } from '../services/monthlyGrid';
@@ -39,10 +39,8 @@ export function MonthlyReturns({ rows }: { rows: MonthlyGridRow[] }): React.Reac
               <th scope="row" style={head}>{row.year}</th>
               {row.months.map((value, i) => {
                 if (value === null) return <td key={i} />;
-                const ramp = { ...t.chart, accent: value >= 0 ? t.chart.up : t.chart.down };
-                const strength = strongest > 0 ? Math.abs(value) / strongest : 0;
                 return (
-                  <td key={i} title={`${row.year} 年 ${i + 1} 月 ${signedPercent(value)}`} style={{ ...cell, background: heatColor(ramp, strength), color: heatTextColor(ramp, strength) }}>
+                  <td key={i} title={`${row.year} 年 ${i + 1} 月 ${signedPercent(value)}`} style={{ ...cell, ...divergingHeat(t.chart, value, 0, strongest) }}>
                     {monthText(value)}
                   </td>
                 );
