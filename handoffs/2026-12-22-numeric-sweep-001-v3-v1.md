@@ -6,7 +6,7 @@ Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `ac707ad` (#286)
 Design: [`docs/plans/numeric-sweep-001-v1.md`](../docs/plans/numeric-sweep-001-v1.md) (corrections in §9)
 Contract: [`docs/discovery-config-contract.md`](../docs/discovery-config-contract.md) §3.1
-Status: implemented and verified locally; delivery pending
+Status: delivered by [#288](https://github.com/yoyoCadence/AlphaFactorForge/pull/288)
 
 ## What changed
 
@@ -55,4 +55,6 @@ TEST-NO-LOOKAHEAD-001: a property test that no signal reads a future bar, in bot
 
 ## Resolution (added when acted on)
 
-<pending>
+- 2026-12-22: merged as [#288](https://github.com/yoyoCadence/AlphaFactorForge/pull/288) (head `f485516`, merge `7ac02fd`, workflow
+  50953665520, seven exact-head jobs all successful, no Codex findings).
+  NUMERIC-SWEEP-001 is complete in this session's scope; P13c support for v3 stays with its owner.

@@ -636,7 +636,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   - **Acceptance.** Those sweeps start, pause, resume and complete, and a `max` on the grid is tested; TypeScript and Rust give the same v3 grid bit for bit; every v1/v2 grid, candidate and hash is unchanged.
   - 2026-12-22: the maintainer accepted D1 and D2; implemented ([handoff](handoffs/2026-12-22-numeric-sweep-001-v3-v1.md)). The acceptance above is met, including a runner test that pauses, restarts and resumes all three failing sweeps.
     - **Corrections to the design** (§9): v3 refuses bounds longer than 15 significant digits; integers are never rounded; a sweep whose skipped maximum was its 65th value is now refused by the limit.
-    - **Verification.** 1276 Rust tests (1 ignored) and 1268 TypeScript tests pass, the discovery panel E2E passes, all 21 mutants are caught, clippy is clean in the changed files, headless build passes. Delivery pending.
+    - **Verification.** 1276 Rust tests (1 ignored) and 1268 TypeScript tests pass, the discovery panel E2E passes, all 21 mutants are caught, clippy is clean in the changed files, headless build passes. Delivered by [#288](https://github.com/yoyoCadence/AlphaFactorForge/pull/288) (head `f485516`, merge `7ac02fd`, workflow 50953665520, seven exact-head jobs all successful, no Codex findings).
     - **Open outside this session:** P13c refuses v3 runs until its owner adds the pin (design §7).
 
 - [x] **PR136-R1 (P2) — Bound the calibration plan's supported-range claim to its tested configurations** — done 2026-10-02 on the PR branch (see Done). Original entry: before PR #136 merges, make plan §7 consistent with §3/§11: the minimum is the lowest supported tested length, and evidence covers only the declared lengths/coefficient values, generator, family shape, bootstrap count and frozen block rule. Do not claim all larger lengths, intermediate coefficients or arbitrary light-tailed processes without separately declared justification. No matrix expansion or simulation run is requested by this fix. See [acceptance handoff R1](handoffs/2026-10-02-pr136-recalibration-plan-acceptance-review-v1.md#r1--p2-keep-the-supported-range-within-the-declared-calibration-grid).
@@ -664,7 +664,8 @@ Desktop and UI:
 
 - [ ] **FONT-OFFLINE-001 (P2, decision)** — the packaged app's CSP blocks the Google Fonts stylesheet, so every skin falls back to system fonts; bundle a reviewed local subset without widening the CSP (2026-08-07 review).
 - [ ] **UX-LAYOUT-001 (P2)** — Run sits about 1,550 px down a 900 px window and the chart consumes wheel scrolling; restructure the workspace (tabs, pinned action bar). The wheel behaviour is a *decision*: `zoom.spec.ts` and `pan.spec.ts` lock it.
-- [ ] **UX-002 (promote)** — no top-level error boundary exists, so one render exception blanks the window; the spec is already in `docs/improvement-backlog.md`.
+- [x] **UX-002 (promote)** — no top-level error boundary exists, so one render exception blanks the window; the spec is already in `docs/improvement-backlog.md`.
+  - 2026-12-22: implemented for the main window, both pop-outs and the theme provider. A render failure now shows its copyable text and a reload button. Four unit tests and three E2E tests, which all fail without the boundary. Not run in the packaged desktop app. [Handoff](handoffs/2026-12-22-ux-002-error-boundary-v1.md). Delivery pending.
 - [ ] **A11Y-SEMANTICS-001** — clickable table rows and heatmap cells are not keyboard-operable, there are no alert roles, and icon-only buttons rely on `title` (2026-08-07 review).
 - [ ] **IMPORT-UX-001 (P3)** — import accepts only pasted object-array JSON; untrimmed symbols and second-resolution timestamps surface raw internal errors.
 - [ ] **FAVICON-001 (low)** — browser mode requests a missing `/favicon.ico` (2026-08-07 review).
@@ -681,7 +682,8 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
 Engineering:
 
 - [ ] **TEST-E2E-TYPECHECK-001** — `tsconfig.json` includes only `src`; `e2e/` and `scripts/` are never type-checked in CI.
-- [ ] **TEST-NO-LOOKAHEAD-001** — property test: signals computed from the first k bars equal the first k signals computed from all bars.
+- [x] **TEST-NO-LOOKAHEAD-001** — property test: signals computed from the first k bars equal the first k signals computed from all bars.
+  - 2026-12-22: implemented in TypeScript (73 tests) and Rust (4 tests) for every indicator, params signal and DSL operator, plus blocks and code mode in TypeScript. No look-ahead was found. All 28 mutants that read a later bar are caught. Order timing is outside this test: the engine still fills at the signal bar's own close by default (EXECUTION-TIMING-DECISION-001). [Handoff](handoffs/2026-12-22-test-no-lookahead-v1.md). Delivered by [#289](https://github.com/yoyoCadence/AlphaFactorForge/pull/289) (head `b15e7a3`, merge `51503eb`, workflow 50957068655, seven exact-head jobs all successful).
 - [ ] **DB-CANDLE-INDEX-001 (low)** — `candles` has both `UNIQUE(dataset_id, timestamp)` and an index on the same columns; drop the duplicate in a new migration.
 - [ ] **SEC-NPM-DEV-001** — full `npm audit` reports one high advisory (`source-map-js` 1.2.1 through `vite → postcss`, GHSA-68fv-2mgg-jv7q); the production audit is 0. Triage by hand per `docs/security-audit-npm.md`; this is the case SEC-NPM-AUDIT-SCHEDULE-001 describes.
 - [ ] **DOC-TASKS-ARCHIVE-001 (decision)** — this file is about 367 KB with 88 snapshot bullets; move Done and historical snapshot entries to `docs/history/` and require review follow-ups to enter Backlog in the same PR.
