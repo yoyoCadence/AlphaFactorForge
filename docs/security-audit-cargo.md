@@ -5,7 +5,8 @@ RustSec database at `e333f65`. Unlike most npm packages, these crates are part o
 
 ## Result
 
-14 known vulnerabilities in 8 crates. 13 are fixed by compatible updates in the lockfile, one is open.
+14 known vulnerabilities in 8 crates. 13 are fixed by compatible updates in the lockfile, and the last one by
+a major upgrade of `rusqlite`. None is open.
 
 | Crate | Update | Used by | Does it matter here? |
 | --- | --- | --- | --- |
@@ -13,7 +14,7 @@ RustSec database at `e333f65`. Unlike most npm packages, these crates are part o
 | `rustls`, `rustls-webpki`, `webpki-roots` | 0.23.46, 0.103.16, 1.0.10 | market downloads over HTTPS | Yes. Certificates signed by leaked emSign keys could be accepted. The checksum of an archive file comes from the same server, so it does not help here. |
 | `url`, `cookie` | 2.5.9, 0.18.3 | Tauri | Unlikely. The window loads only its own pages, and nothing forks or stores private cookies. |
 | `quick-xml` (through `plist` 1.10.5) | 0.39.4 → 0.42.0 | Tauri, for macOS property lists | Unlikely. It reads only our own files. |
-| `libsqlite3-sys` | open | `rusqlite`, the workspace database | A little. See below. |
+| `libsqlite3-sys` | 0.28.0 → 0.41.0 | `rusqlite`, the workspace database | A little. Someone must place both crafted files on the computer. See below. |
 
 `rustix`, `tokio`, `pin-project-lite` and `async-executor` were updated too: two had soundness warnings, two
 were withdrawn releases. No crate was added, and both programs
@@ -23,15 +24,20 @@ still build with Rust 1.89.0, the declared minimum.
 the same 8 million numbers (random doubles, prices with up to 24 decimals, and the edge cases): every result
 was equal bit for bit, with the same text when written and the same error when refused.
 
-## Open: the bundled SQLite (RUSTSEC-2026-0459)
+## The bundled SQLite (RUSTSEC-2026-0459)
 
 SQLite before 3.54.0 can return stale process memory when it opens a crafted database together with a crafted
-`-wal` file. Someone must place both files on the computer and have them opened, so the risk is low for a local
-workspace. Do not open a workspace folder from someone you do not trust.
+`-wal` file. SEC-RUST-SQLITE-001 upgraded `rusqlite` from 0.31 to 0.44, and with it SQLite from 3.45.0 to
+3.55.0. The `fallible_uint` feature keeps the unsigned conversions that the repositories use, so only three test
+lines changed.
 
-The fix is in `libsqlite3-sys` 0.39, which needs a major `rusqlite` upgrade from 0.31. That changes the database
-engine under every stored result, so it is a task of its own: SEC-RUST-SQLITE-001. Until then the finding is
-listed in `src-tauri/.cargo/audit.toml`.
+SQLite holds every stored result, so the same work was done with the old and the new version: import 1,500
+bars, save three strategies, evaluate each.
+
+- The three evaluation records are identical.
+- In all 28 tables, values differ only where they must: times, random IDs and the process ID.
+- Both versions give the same answers from each other's workspace, and each can go on evaluating in the
+  workspace the other one wrote. Going back to an older build is therefore possible.
 
 ## Warnings that stay
 

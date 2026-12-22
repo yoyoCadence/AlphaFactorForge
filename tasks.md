@@ -834,8 +834,9 @@ The detailed evidence, shortest reproductions, contract cautions, and per-task a
   - 2026-12-22, measured: the drift is in 64 files, not one. Some are pinned by hash in `fixtures/research/*.json`, and open PRs change others. Do it when no Rust PR is open, and decide first what happens to the pinned files.
 - [ ] **DB-MIGRATION-DIAGNOSTIC-001 (P3)** — replace migration existence-query `unwrap_or(false)` with `OptionalExtension`-style not-found handling while propagating real SQLite errors; add the diagnostic regression without changing append-only migration semantics.
 - [x] **SEC-RUST-001 (P3)** — add a pinned Rust advisory scan to CI or document the chosen equivalent; the 2026-07-31 audit could not run `cargo audit` because it was not installed.
-  - 2026-12-22: the first scan found 14 vulnerabilities in crates that ship with the app. 13 are fixed by compatible updates; the scan now runs on every PR. [Audit](docs/security-audit-cargo.md). Delivery pending.
-- [ ] **SEC-RUST-SQLITE-001 (P2)** — upgrade the bundled SQLite to 3.54.0 or later (RUSTSEC-2026-0459) with a major `rusqlite` upgrade from 0.31. It changes the engine under every stored result: compare the stored values and the migrations before and after, then remove the entry in `src-tauri/.cargo/audit.toml`.
+  - 2026-12-22: the first scan found 14 vulnerabilities in crates that ship with the app. 13 are fixed by compatible updates; the scan now runs on every PR. [Audit](docs/security-audit-cargo.md). Delivered by [#301](https://github.com/yoyoCadence/AlphaFactorForge/pull/301) (head `6358ac1`/merge `1e7dd45`, workflow 51055140879, all eight exact-head jobs successful; the Codex review had no findings).
+- [x] **SEC-RUST-SQLITE-001 (P2)** — upgrade the bundled SQLite to 3.54.0 or later (RUSTSEC-2026-0459) with a major `rusqlite` upgrade from 0.31. It changes the engine under every stored result: compare the stored values and the migrations before and after, then remove the entry in `src-tauri/.cargo/audit.toml`.
+  - 2026-12-22: SQLite 3.55.0 through `rusqlite` 0.44. The same work with both versions stores the same values, and each opens the other's workspace. [Audit](docs/security-audit-cargo.md). Delivery pending.
 
 #### Accepted contracts requiring an explicit decision before code changes
 
