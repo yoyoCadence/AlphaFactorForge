@@ -214,7 +214,7 @@ fn a_workspace_owned_elsewhere_is_refused_before_any_dispatch() {
 
 pub(super) fn import_payload(candles: &[Candle]) -> Value {
     json!({
-        "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-test" },
+        "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1d", "source": "agent-test" },
         "candles": candles,
     })
 }
@@ -324,7 +324,7 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
         ("quality rule", import_payload(&bad_bar)),
         (
             "unknown key",
-            json!({ "dataset": { "exchange": "b", "symbol": "s", "interval": "1h", "source": "x" }, "candles": candles, "datasetHash": "forged" }),
+            json!({ "dataset": { "exchange": "b", "symbol": "s", "interval": "1d", "source": "x" }, "candles": candles, "datasetHash": "forged" }),
         ),
         (
             "missing metadata",
@@ -332,7 +332,7 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
         ),
         (
             "blank exchange",
-            json!({ "dataset": { "exchange": "", "symbol": "s", "interval": "1h", "source": "x" }, "candles": candles }),
+            json!({ "dataset": { "exchange": "", "symbol": "s", "interval": "1d", "source": "x" }, "candles": candles }),
         ),
     ] {
         let (output, _) = call(&dir, "dataset.import", payload, None);
@@ -341,6 +341,26 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
             "{case}: {}",
             output.document
         );
+    }
+    assert_eq!(
+        ok(&dir, "dataset.list", json!({}))["datasets"]
+            .as_array()
+            .unwrap()
+            .len(),
+        before
+    );
+    // Daily bars filed under any other interval would be annualised wrongly.
+    for (interval, reason) in [
+        ("1h", "the bars are 86400000 ms apart (1d)"),
+        ("1w", "must be one of 1m, 3m, 5m, 15m, 1h, 4h, 1d"),
+        ("1D", "must be one of"),
+    ] {
+        let mut payload = import_payload(&candles);
+        payload["dataset"]["interval"] = json!(interval);
+        let (output, _) = call(&dir, "dataset.import", payload, None);
+        assert_eq!(output.document["error"]["code"], "Validation", "{interval}");
+        let message = output.document["error"]["message"].as_str().unwrap();
+        assert!(message.contains(reason), "{interval}: {message}");
     }
     assert_eq!(
         ok(&dir, "dataset.list", json!({}))["datasets"]

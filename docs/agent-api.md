@@ -72,7 +72,7 @@ A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v
 | `commands.list` | read | This catalog: every command with its kind, JSON Schemas, errors and boundary rules. Needs no workspace. |
 | `system.info` | read | Identity of the opened workspace and the protocol versions this build speaks. |
 | `dataset.list` | read | Every dataset in the workspace with its content hash and the agent-visible prefix (B2). |
-| `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. |
+| `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content. |
 | `dataset.splitPlan` | read | The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results). |
 | `dataset.candles` | read | A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2). |
 | `strategy.validate` | read | Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. |
@@ -299,7 +299,7 @@ alpha-factor-forge-service call dataset.list --data-dir ./workspace --payload '{
 
 ### `dataset.import`
 
-Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. Kind: mutating. Idempotency: content. Errors: Validation, Busy. Boundary: B2.
+Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content. Kind: mutating. Idempotency: content. Errors: Validation, Busy. Boundary: B2.
 
 Input schema:
 
@@ -351,8 +351,15 @@ Input schema:
           "type": "string"
         },
         "interval": {
-          "minLength": 1,
-          "type": "string"
+          "enum": [
+            "1m",
+            "3m",
+            "5m",
+            "15m",
+            "1h",
+            "4h",
+            "1d"
+          ]
         },
         "source": {
           "type": "string"

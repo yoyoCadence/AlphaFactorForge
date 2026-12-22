@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `2b0349e` (#298)
-Status: implemented and verified locally; delivery pending
+Status: delivered by #299
 
 ## What changed
 
@@ -45,4 +45,5 @@ middle and bad outcomes next to the real one. It runs when opened and stays open
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#299](https://github.com/yoyoCadence/AlphaFactorForge/pull/299): head `93e6cd860d56aebc5bc636a1b17b7354e70938c7`, merge `2bef9f5e839292abc9e17dd2bcc2837f4581e531`, workflow 51048109172. All seven
+jobs passed on that head. The Codex review's one finding was fixed before the merge.
