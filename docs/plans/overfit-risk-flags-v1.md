@@ -1,6 +1,7 @@
 # Overfit risk flags (FEAT-ROBUSTNESS-001, roadmap F2): proposed rules
 
-Status: proposal, waiting for the maintainer's decisions D1 to D4. Nothing here is implemented.
+Status: the maintainer accepted D1 to D4 as recommended on 2026-12-22. Implemented in
+`src/services/overfitRisk.ts`.
 Date: 2026-12-22
 
 ## What the flags are for

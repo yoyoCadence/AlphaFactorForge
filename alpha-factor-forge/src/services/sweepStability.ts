@@ -12,6 +12,12 @@ export const DEFAULT_MIN_TRADES = 10;
 /** Why a neighbourhood has no worst value. */
 export type NeighbourhoodGap = 'edge' | 'failed' | 'trades';
 
+export const GAP_LABEL: Record<NeighbourhoodGap, string> = {
+  edge: '在掃描範圍的邊緣，外側沒有測過',
+  failed: '有鄰格無法回測',
+  trades: '有鄰格的交易太少',
+};
+
 /** The worst value of a cell and its neighbours, or why it is unknown. */
 export function neighbourhoodFloor(
   grid: SweepResult['grid'],

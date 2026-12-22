@@ -33,6 +33,10 @@ export type SweepParamKey = (typeof SWEEP_PARAM_KEYS)[number];
 export const SWEEP_METRIC_IDS = ['net', 'sharpe', 'pf', 'winRate', 'calmar', 'dd'] as const;
 export type SweepMetricId = (typeof SWEEP_METRIC_IDS)[number];
 
+export const SWEEP_METRIC_LABEL: Record<SweepMetricId, string> = {
+  net: '淨報酬', sharpe: '夏普', pf: '獲利因子', winRate: '勝率', calmar: '卡瑪', dd: '最小回撤',
+};
+
 /** Per-axis cap (legacy: break once 64 values are generated). */
 export const SWEEP_MAX_AXIS = 64;
 /** Total-combo cap (legacy: reject when xs * ys > 256). */

@@ -8,39 +8,50 @@ import { runInWorker } from '../services/workerJob';
 import { useTheme } from '../theme/ThemeProvider';
 import { makeStyles } from './panelStyles';
 
-export function TradeStress({ result, startEquity, open, onOpenChange }: {
-  result: BacktestResult;
-  startEquity: number;
-  /** Held by the caller, like the trade list's: this unmounts on every run. */
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}): React.ReactElement {
-  const t = useTheme();
-  const S = makeStyles(t);
+export interface StressOutcome {
+  /** Null below two trades; absent while it is computed. */
+  stress?: StressResult | null;
+  error?: string;
+}
+
+/** The stress test of a finished backtest, computed in the background. */
+export function useTradeStress(result: BacktestResult | null, startEquity: number): StressOutcome {
   // Remembered with the result it belongs to, so it can never describe another.
-  const [done, setDone] = useState<{ of: BacktestResult; stress?: StressResult | null; error?: string } | null>(null);
-  const { stress, error } = done?.of === result ? done : {};
-  const enough = result.trades.length >= 2;
+  const [done, setDone] = useState<{ of: BacktestResult; outcome: StressOutcome } | null>(null);
 
   useEffect(() => {
-    if (!open || !enough || stress) return;
+    if (!result || result.trades.length < 2) return;
     let current = true;
-    const finish = (outcome: { stress?: StressResult | null; error?: string }) => { if (current) setDone({ of: result, ...outcome }); };
+    const finish = (outcome: StressOutcome) => { if (current) setDone({ of: result, outcome }); };
     const job = runInWorker({ type: 'stress', jobId: 'stress', payload: tradePaths(result, startEquity) }, 'stressResult');
     job.promise.then((value) => finish({ stress: value }), (e) => finish({ error: e instanceof Error ? e.message : String(e) }));
     return () => {
       current = false;
       job.cancel();
     };
-  }, [open, result, startEquity]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [result, startEquity]);
 
+  if (result && result.trades.length < 2) return { stress: null };
+  return done !== null && done.of === result ? done.outcome : {};
+}
+
+export function TradeStress({ outcome: { stress, error }, actual, open, onOpenChange }: {
+  outcome: StressOutcome;
+  /** The backtest's own numbers, to compare with. */
+  actual: { netReturn: number; maxDrawdown: number };
+  /** Held by the caller, like the trade list's: this unmounts on every run. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}): React.ReactElement {
+  const t = useTheme();
+  const S = makeStyles(t);
   return (
     <details data-testid="trade-stress" style={{ marginTop: 12, fontSize: 12 }} open={open} onToggle={(e) => onOpenChange(e.currentTarget.open)}>
       <summary style={{ ...S.label, cursor: 'pointer' }}>壓力測試：換一種運氣會怎樣？</summary>
-      {!enough && <p style={{ color: t.color.muted }}>至少要有 2 筆交易才能測試。</p>}
+      {stress === null && <p style={{ color: t.color.muted }}>至少要有 2 筆交易才能測試。</p>}
       {error && <p role="alert" style={{ color: t.color.danger }}>壓力測試失敗：{error}</p>}
-      {enough && !error && !stress && <p role="status" style={{ color: t.color.muted }}>計算中…</p>}
-      {stress && <StressTable stress={stress} actual={result.metrics} />}
+      {!error && stress === undefined && <p role="status" style={{ color: t.color.muted }}>計算中…</p>}
+      {open && stress && <StressTable stress={stress} actual={actual} />}
     </details>
   );
 }

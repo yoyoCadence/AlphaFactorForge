@@ -14,6 +14,8 @@ import { defaultStrategy, type ParamsStrategy } from '../services/strategy';
 import { runParamsBacktest } from '../services/backtestRunner';
 import { runBuyHold } from '../services/buyHoldCurve';
 import { SWEEP_MAX_COMBOS } from '../services/paramSweep';
+import type { CompletedSweep } from '../services/sweepArtifact';
+import { DEFAULT_MIN_TRADES } from '../services/sweepStability';
 import {
   RUN_START_EQUITY,
   createRunArtifact,
@@ -58,6 +60,7 @@ const HELP: Record<string, string> = {
   metrics: '策略在此資料集上的表現：淨報酬、CAGR、最大回撤、Sharpe／Sortino／Calmar、勝率、交易數、獲利因子等。',
   equity: '上圖是資金從回測起點算起的累積報酬，和同期、同手續費與滑價的「買進持有」比較。下圖是離前一個資金高點的跌幅。滑鼠移到圖上，或點選後按 ← →，可以讀每一根的數值。開啟 Holdout 時會畫出樣本外的起點；曲線是全期連續的一次回測，樣本外欄位則從分界點重新起算，所以兩者的報酬不會相同。',
   monthly: '全期回測每個月的報酬，月份以 UTC 劃分；顏色越深代表漲跌幅越大。頭尾兩個月通常不是完整月份。「全年」是當年已回測月份的複利報酬。若獲利集中在一兩個月，整體績效就很依賴那段行情。',
+  risk: '列出不該太快相信這次結果的理由。各項規則按每一列的「?」查看。沒有綠燈，也沒有總分：「沒有發現」不代表可靠。模擬顯示，優勢已經消失的策略，約有一半不會觸發樣本外的警訊。',
   sweep: `自動改變 1–2 個參數掃過設定範圍，用熱力圖找較佳組合（上限 ${SWEEP_MAX_COMBOS} 組）。注意：歷史最佳常過度擬合，務必再用樣本外驗證。開啟 Holdout 時，掃描只使用樣本內資料（末段樣本外不參與最佳化）。`,
   run: '以目前策略與執行模型，在選定資料集上跑一次回測；結果顯示於右側「回測績效」。',
   save: '把策略、回測摘要與交易明細寫入資料庫（strategy_def + backtest_summary + trades，segment=full）。',
@@ -117,6 +120,10 @@ export function BacktestPanel(): React.ReactElement {
   // FEAT-ROBUSTNESS-001 — the session's tries: finished runs, and swept combinations by dataset.
   const [sessionRuns, setSessionRuns] = useState<SessionRun[]>([]);
   const [sweptCombos, setSweptCombos] = useState<Record<string, number>>({});
+  // BUG-SWEEP-CONTEXT-001 — a finished sweep is kept as an immutable artifact
+  // bound to the inputs it optimised over, never as a bare grid.
+  const [completedSweep, setCompletedSweep] = useState<CompletedSweep | null>(null);
+  const [sweepMinTrades, setSweepMinTrades] = useState(DEFAULT_MIN_TRADES);
   const completedRef = useRef(completed);
   completedRef.current = completed;
   const [recordRequest, setRecordRequest] = useState<RecordRequest | null>(null);
@@ -629,13 +636,14 @@ export function BacktestPanel(): React.ReactElement {
         <ResultsSection
           artifact={artifact}
           stale={staleResult}
+          sweep={completedSweep && { completed: completedSweep, minTrades: sweepMinTrades }}
           stratName={stratName}
           saving={saving}
           saveAsNewVersion={artifact?.sourceStrategy != null && artifact.strategyHash !== artifact.sourceStrategy.strategy_hash}
           onSave={save}
           onError={setErr}
           onMessage={setMsg}
-          help={{ metrics: HELP.metrics, save: HELP.save, equity: HELP.equity, monthly: HELP.monthly }}
+          help={{ metrics: HELP.metrics, save: HELP.save, equity: HELP.equity, monthly: HELP.monthly, risk: HELP.risk }}
         />
       </div>
 
@@ -654,6 +662,10 @@ export function BacktestPanel(): React.ReactElement {
             setMsg(message);
           }}
           onClearApplied={() => setAppliedKeys([])}
+          completedSweep={completedSweep}
+          onCompletedSweep={setCompletedSweep}
+          minTrades={sweepMinTrades}
+          onMinTrades={setSweepMinTrades}
           onSwept={(combos) => {
             if (datasetKey != null) setSweptCombos((all) => ({ ...all, [datasetKey]: (all[datasetKey] ?? 0) + combos }));
           }}
