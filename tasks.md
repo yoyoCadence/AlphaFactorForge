@@ -691,7 +691,8 @@ Features, in the order the maintainer chose on 2026-10-13 (result visualization 
   - S2 (F3, F7), 2026-12-22: a log of this session's backtests with a count of the settings tried, a way back to each setting, and two runs side by side. In memory only. [Handoff](handoffs/2026-12-22-feat-robustness-s2-session-log-v1.md). Delivered with S1 in #298.
   - S3 (F6), 2026-12-22: a stress test replays the backtest's trades 1,000 times, reordered (drawdown) and redrawn (drawdown and net return). Reordering cannot change the net return, so the roadmap's band for it comes from redrawing. [Handoff](handoffs/2026-12-22-feat-robustness-s3-trade-stress-v1.md). Delivered by [#299](https://github.com/yoyoCadence/AlphaFactorForge/pull/299) (head `93e6cd8`/merge `2bef9f5`, workflow 51048109172, seven exact-head jobs all successful; the Codex review's one finding was fixed).
   - Open: F2 risk flags. [Proposed rules](docs/plans/overfit-risk-flags-v1.md) wait for the maintainer's decisions D1 to D4.
-- [ ] **FEAT-UI-STATE-001** — persist non-sensitive workspace state through a typed `app_settings` wrapper.
+- [x] **FEAT-UI-STATE-001** — persist non-sensitive workspace state through a typed `app_settings` wrapper.
+  - 2026-12-22: the dataset, strategy draft, Holdout, chart overlays and open sections come back after a restart. The library lists the default strategy, and the crash screen can start from the defaults. [Handoff](handoffs/2026-12-22-feat-ui-state-v1.md). Delivery pending.
 - [ ] **FEAT-DISCOVERY-UI-001** — more than one axis in the panel (the config already takes an array), a progress bar, result rows that open the matching record.
 
 Engineering:
@@ -705,7 +706,7 @@ Engineering:
 - [ ] **DB-CANDLE-INDEX-001 (low)** — `candles` has both `UNIQUE(dataset_id, timestamp)` and an index on the same columns; drop the duplicate in a new migration.
   - 2026-12-22, measured with 500,000 bars: without the duplicate the file is 15% smaller (50.2 instead of 59.4 MB) and the import about 10% faster; reads do not change. Alone it is not worth a new schema version, which older builds refuse to open, and it needs an edit in `repositories.rs`, which P13c pins by hash. Do it together with the next migration that is needed anyway.
 - [x] **SEC-NPM-DEV-001** — full `npm audit` reports one high advisory (`source-map-js` 1.2.1 through `vite → postcss`, GHSA-68fv-2mgg-jv7q); the production audit is 0. Triage by hand per `docs/security-audit-npm.md`; this is the case SEC-NPM-AUDIT-SCHEDULE-001 describes.
-  - 2026-12-22: by then there were 5 findings, one of them critical (`vite`). Fixed with patch upgrades of `vite`, `vitest`, `source-map-js` and `semver`; both audits report 0. [Record](docs/security-audit-npm.md#remediation-status--2026-12-22-sec-npm-dev-001-complete). Delivery pending.
+  - 2026-12-22: by then there were 5 findings, one of them critical (`vite`). Fixed with patch upgrades of `vite`, `vitest`, `source-map-js` and `semver`; both audits report 0. [Record](docs/security-audit-npm.md#remediation-status--2026-12-22-sec-npm-dev-001-complete). Delivered by [#304](https://github.com/yoyoCadence/AlphaFactorForge/pull/304) (head `273d339`/merge `2b2fb08`, workflow 51067359203, all exact-head jobs successful; the Codex review had no findings).
 - [ ] **DOC-TASKS-ARCHIVE-001 (decision)** — this file is about 367 KB with 88 snapshot bullets; move Done and historical snapshot entries to `docs/history/` and require review follow-ups to enter Backlog in the same PR.
 
 ### PR #1–#130 backward acceptance follow-ups (2026-10-04)

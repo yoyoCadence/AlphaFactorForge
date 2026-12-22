@@ -217,6 +217,21 @@ pub async fn get_validation_record(
     .await
 }
 
+/// FEAT-UI-STATE-001: what the last session left open (see `db::ui_state`).
+#[tauri::command]
+pub async fn get_ui_state(state: State<'_, AppState>) -> AppResult<Option<String>> {
+    database_task(state.db()?, |conn| crate::db::ui_state::read(conn)).await
+}
+
+#[tauri::command]
+pub async fn save_ui_state(state: State<'_, AppState>, state_json: String) -> AppResult<()> {
+    let _admitted = state.admission.admit()?;
+    database_task(state.db()?, move |conn| {
+        crate::db::ui_state::write(conn, &state_json)
+    })
+    .await
+}
+
 #[cfg(test)]
 #[path = "db_commands/tests.rs"]
 mod tests;

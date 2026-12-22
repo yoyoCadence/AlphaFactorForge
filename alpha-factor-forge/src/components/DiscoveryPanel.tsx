@@ -50,6 +50,7 @@ import {
 import { buildDiscoveryConfig, randomRootSeed } from '../services/discoveryRunConfig';
 import type { RunContext } from '../services/runArtifact';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
 import { SectionToggle } from './SectionToggle';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
@@ -94,7 +95,7 @@ export interface DiscoveryPanelProps {
 export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRemembered('discoveryOpen');
   const [axis, setAxis] = useState<DiscoveryAxis>({ key: 'fastMA', min: 5, max: 11, step: 3 });
   const [holdingAllowanceBars, setHoldingAllowanceBars] = useState(0);
   const [rootSeed, setRootSeed] = useState(() => randomRootSeed());

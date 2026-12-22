@@ -11,6 +11,7 @@ import { research } from '../tauri-client/dataClient';
 import type { ResearchAttempt, ResearchAttemptDetail, ResearchAttemptStatus } from '../tauri-client/commands';
 import { DASH, fmtNum, fmtPct, fmtStamp, shortHash } from '../services/resultsExplorer';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
 import { SectionToggle } from './SectionToggle';
 import { RowPick } from './RowPick';
 import { makeStyles } from './panelStyles';
@@ -54,7 +55,7 @@ function outcomeText(attempt: ResearchAttempt): string {
 export function ResearchHistory(): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRemembered('historyOpen');
   const [state, setState] = useState<LoadState>('idle');
   const [err, setErr] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<ResearchAttempt[]>([]);

@@ -64,8 +64,15 @@ export function strategyFromDef(def: StrategyDef): ParamsStrategy {
   }
   if (!isRecord(value)) throw new Error('策略定義必須是物件');
   manualNumericPolicy(value);
+  const strategy = strategyFromDefinition(value);
+  if (strategy.mode !== def.type) throw new Error('策略 type 與定義 mode 不一致');
+  return strategy;
+}
+
+/** Validate a parsed definition, such as a saved strategy's or a remembered draft. */
+export function strategyFromDefinition(value: unknown): ParamsStrategy {
+  if (!isRecord(value)) throw new Error('策略定義必須是物件');
   if (!isOneOf(value.mode, MODES)) throw new Error('策略 mode 無效');
-  if (value.mode !== def.type) throw new Error('策略 type 與定義 mode 不一致');
 
   const numbers = {} as Pick<ParamsStrategy, (typeof NUMBER_KEYS)[number]>;
   for (const key of NUMBER_KEYS) {

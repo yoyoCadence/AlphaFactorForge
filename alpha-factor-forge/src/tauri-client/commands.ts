@@ -144,6 +144,9 @@ export const db = {
   /** Deletes the dataset unless something depends on it. Resolves to what does. */
   deleteDataset: (dataset_id: number) =>
     invoke<DatasetUse[]>('delete_dataset', { datasetId: dataset_id }),
+  /** What the last session left open, as `services/workspaceState` wrote it. */
+  getUiState: () => invoke<string | null>('get_ui_state'),
+  saveUiState: (stateJson: string) => invoke<void>('save_ui_state', { stateJson }),
   saveStrategy: (strategy: StrategyDef) => invoke<number>('save_strategy', { strategy }),
   getStrategies: () => invoke<StrategyDef[]>('get_strategies'),
   prepareSavedStrategy: (strategyId: number) =>

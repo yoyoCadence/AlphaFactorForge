@@ -21,6 +21,7 @@ import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
 import { METRIC_ROWS, MetricsTable } from './MetricsTable';
 import { KpiTiles } from './KpiTiles';
+import { useRemembered } from './RememberedState';
 import { fmtPct } from '../services/resultsExplorer';
 import { MonthlyReturns, RunTrades } from './RunDetails';
 import { monthlyGrid } from '../services/monthlyGrid';
@@ -69,9 +70,9 @@ export function ResultsSection({
   const [exportNotice, setExportNotice] = useState<{ kind: 'busy' | 'done'; text: string } | null>(null);
   const [poppedMetrics, setPoppedMetrics] = useState(false);
   // Kept here, not in the lists, because those unmount on every run.
-  const [metricsOpen, setMetricsOpen] = useState(false);
-  const [tradesOpen, setTradesOpen] = useState(false);
-  const [stressOpen, setStressOpen] = useState(false);
+  const [metricsOpen, setMetricsOpen] = useRemembered('metricsOpen');
+  const [tradesOpen, setTradesOpen] = useRemembered('tradesOpen');
+  const [stressOpen, setStressOpen] = useRemembered('stressOpen');
   const [nativeMetricsOpened, setNativeMetricsOpened] = useState(false);
   const [openingNativeMetrics, setOpeningNativeMetrics] = useState(false);
 

@@ -39,6 +39,7 @@ import {
 import type { RunContext } from '../services/runArtifact';
 import type { Candle as CoreCandle } from '../core/backtest';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
 import { SectionToggle } from './SectionToggle';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
@@ -338,7 +339,7 @@ export function SweepSection({
 }: SweepSectionProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [sweepOpen, setSweepOpen] = useState(false);
+  const [sweepOpen, setSweepOpen] = useRemembered('sweepOpen');
   const [sweepX, setSweepX] = useState<SweepAxisConfig>({ key: 'fastMA', min: 5, max: 20, step: 1 });
   const [sweepY, setSweepY] = useState<SweepAxisConfig>({ key: 'slowMA', min: 20, max: 40, step: 2 });
   const [sweepUse2d, setSweepUse2d] = useState(false);

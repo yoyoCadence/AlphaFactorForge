@@ -156,6 +156,9 @@ function CodeField({ id, label, value, error, onChange }: { id: string; label: s
   );
 }
 
+/** Stands for the built-in strategy in the library list; stored ids start at 1. */
+export const DEFAULT_STRATEGY_ID = 0;
+
 export interface StrategySectionProps {
   strat: ParamsStrategy;
   onStratChange: React.Dispatch<React.SetStateAction<ParamsStrategy>>;
@@ -269,6 +272,7 @@ export function StrategySection({
             disabled={loadingStrategies}
           >
             <option value="">{loadingStrategies ? '讀取中…' : savedStrategies.length === 0 ? '尚無已存策略' : '選擇已存策略'}</option>
+            <option value={DEFAULT_STRATEGY_ID}>預設策略</option>
             {savedStrategies.filter((row) => row.id != null).map((row) => (
               <option key={row.id} value={row.id} disabled={!['params', 'blocks', 'code'].includes(row.type)}>
                 {row.name} · {row.type}

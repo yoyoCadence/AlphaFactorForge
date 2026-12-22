@@ -183,6 +183,9 @@ fn main() {
             commands::db_commands::save_validation_record,
             commands::db_commands::list_validation_records,
             commands::db_commands::get_validation_record,
+            // --- Remembered workspace layout and drafts (FEAT-UI-STATE-001) ---
+            commands::db_commands::get_ui_state,
+            commands::db_commands::save_ui_state,
             // --- Files (Phase A, minimal) ---
             commands::file_commands::save_report,
             commands::file_commands::export_report,
