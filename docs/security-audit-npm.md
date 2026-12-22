@@ -33,6 +33,16 @@ New advisories after SEC-002 brought `npm audit` back to 6 findings (3 high, 3 m
 
 The `typecheck` job now runs `npm audit --omit=dev` after the typecheck. It guards **production dependencies only**: any advisory npm reports for them fails the job, and a registry outage fails it too (rerun; do not skip). devDependencies are not covered by CI and stay triaged by hand under this document — including the ban on `npm audit fix`. A scratch project confirmed the behaviour: a vulnerable production dependency exits 1, a vulnerable devDependency alone exits 0. Periodic full-audit tracking is a separate Backlog item (`SEC-NPM-AUDIT-SCHEDULE-001`).
 
+## Remediation status — 2026-12-22 (SEC-NPM-DEV-001, complete)
+
+`npm audit` had 5 findings again: 1 critical (`vite`), 1 high (`source-map-js`) and 3 moderate (`vitest`, `@vitest/mocker`, `semver`). All are development dependencies, and `npm audit --omit=dev` stayed at 0.
+
+- `vite` 6.4.3 → **6.4.6** and `vitest` 4.1.11 → **4.1.12**, exact-pinned: the lowest releases that fix every advisory. `source-map-js` 1.2.1 → 1.3.0 and `semver` 6.3.1 → 6.3.2 with `npm update`, inside the ranges of their dependents. No form of `npm audit fix` was used.
+- The critical advisory (GHSA-p4f5-76q4-ffq7, code execution through the dev server) needs a server that other machines can reach. This project's server listens on loopback only, so it was not exposed unless someone had started it with `--host`.
+- Only these packages and Vitest's own `@vitest/*` packages changed in the lockfile. npm also moved `tinyrainbow` to 3.2.1; that was unrelated and was put back.
+- Use npm 11 for the lockfile. npm 10 drops the `libc` fields of the optional platform packages.
+- Both audits report **0** after a clean install. Typecheck, 1612 unit tests, the production build and 135/135 Playwright tests pass, four `fixtures:*` scripts regenerate identical files, and the dev server listens on `127.0.0.1` only.
+
 The remainder of this document preserves the original SEC-001 evidence and decision trail that led to the remediation.
 
 ## Executive summary
