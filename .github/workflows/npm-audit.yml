@@ -1,0 +1,41 @@
+name: npm audit
+
+# SEC-NPM-AUDIT-SCHEDULE-001 — every Monday, all npm dependencies: CI checks only
+# the ones that ship. Findings go into one GitHub issue, which is closed when
+# there are none left. It blocks nothing: pull requests do not run it. A red run
+# means that the audit or the report failed, not that there are findings. What
+# to do about them is in docs/security-audit-npm.md.
+on:
+  schedule:
+    - cron: "37 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    name: report
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alpha-factor-forge
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # Reads the lockfile only. Nothing is installed, so no package code runs in
+      # a job that may write issues. npm exits with 1 for findings and for a
+      # failed audit alike; the report tells them apart.
+      - name: Audit all dependencies
+        run: npm audit --package-lock-only --json > "$RUNNER_TEMP/audit.json" || true
+
+      - name: Report
+        run: node scripts/npm-audit-report.mjs "$RUNNER_TEMP/audit.json"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `735123b`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #324
 
 ## Why
 
@@ -50,4 +50,5 @@ there. The maintainer chose to ship the fonts ([decision 7](2026-12-22-open-deci
 
 ## Resolution
 
-<pending>
+Delivered by [#324](https://github.com/yoyoCadence/AlphaFactorForge/pull/324): head `08b115ae15014ef0cb7b6c85ee0b0c794b07e89c`, merge `544b89a43f890cf4f7e9c385328ae8686edca93c`, workflow 51363400718.
+All jobs passed on that head; the Codex review had no findings.
