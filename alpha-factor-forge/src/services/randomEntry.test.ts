@@ -48,6 +48,7 @@ const fakeTrade = (bars: number): ClosedTrade => ({
   pnl: 0,
   pnlPct: 0,
   bars,
+  reason: 'signal',
 });
 
 const fakeCandidate = (barsList: number[], netReturn: number): BacktestResult => ({

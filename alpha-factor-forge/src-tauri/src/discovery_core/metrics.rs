@@ -20,6 +20,29 @@ pub enum TradeSide {
     Short,
 }
 
+/// Why the engine closed a position. `Eod` is the end of the tested range.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExitReason {
+    Signal,
+    StopLoss,
+    TakeProfit,
+    Reverse,
+    Eod,
+}
+
+impl ExitReason {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Signal => "signal",
+            Self::StopLoss => "stop-loss",
+            Self::TakeProfit => "take-profit",
+            Self::Reverse => "reverse",
+            Self::Eod => "eod",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClosedTrade {
@@ -31,6 +54,10 @@ pub struct ClosedTrade {
     pub pnl: f64,
     pub pnl_pct: f64,
     pub bars: i64,
+    /// Always set by the engine. Metrics do not need it, so a trade that was
+    /// written by hand as their input may leave it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<ExitReason>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

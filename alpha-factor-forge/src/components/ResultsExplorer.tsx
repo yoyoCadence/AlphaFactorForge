@@ -45,6 +45,7 @@ import {
   filterRecords,
   filterSummaries,
   fmtGateValue,
+  exitReasonText,
   fmtInt,
   fmtNum,
   fmtPct,
@@ -786,7 +787,7 @@ function TradesBlock<Row>(props: ListProps<Row> & { summary: BacktestSummary; la
                 <td style={cell}>{fmtNum(trade.exit_price, tradePriceDigits(trade))}</td>
                 <td style={cell}>{fmtNum(trade.pnl, 4)}</td>
                 <td style={cell}>{fmtPct(trade.pnl_pct)}</td>
-                <td style={cell}>{trade.reason ?? DASH}</td>
+                <td style={cell}>{exitReasonText(trade.reason)}</td>
               </tr>
             ))}
           </tbody>

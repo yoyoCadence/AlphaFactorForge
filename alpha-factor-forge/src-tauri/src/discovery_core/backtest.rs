@@ -11,7 +11,9 @@
 
 use serde::Deserialize;
 
-use super::metrics::{compute_metrics, ClosedTrade, EquityPoint, Metrics, MetricsInput, TradeSide};
+use super::metrics::{
+    compute_metrics, ClosedTrade, EquityPoint, ExitReason, Metrics, MetricsInput, TradeSide,
+};
 use super::types::Candle;
 
 pub const EXECUTION_CONTRACT_VERSION: &str = "backtest-execution-v1";
@@ -169,7 +171,7 @@ struct EngineState {
 }
 
 impl EngineState {
-    fn close(&mut self, candles: &[Candle], index: i64, price: f64) {
+    fn close(&mut self, candles: &[Candle], index: i64, price: f64, reason: ExitReason) {
         let Some(pos) = self.pos.take() else {
             return;
         };
@@ -198,6 +200,7 @@ impl EngineState {
                 0.0
             },
             bars: index - pos.entry_idx,
+            reason: Some(reason),
         });
     }
 
@@ -292,7 +295,13 @@ pub fn run_backtest(
                 if pending.exit {
                     if let Some(side) = state.pos.as_ref().map(|pos| pos.side) {
                         let sell_side = side == TradeSide::Short;
-                        state.close(candles, index, fill(candle.open, sell_side, slippage_pct));
+                        let reason = if direction == Direction::Both {
+                            ExitReason::Reverse
+                        } else {
+                            ExitReason::Signal
+                        };
+                        let price = fill(candle.open, sell_side, slippage_pct);
+                        state.close(candles, index, price, reason);
                     }
                 }
                 if let Some(side) = pending.entry_side {
@@ -337,7 +346,8 @@ pub fn run_backtest(
                     } else {
                         candle.open.max(price)
                     };
-                    state.close(candles, index, fill(base, !is_long, slippage_pct));
+                    let price = fill(base, !is_long, slippage_pct);
+                    state.close(candles, index, price, ExitReason::StopLoss);
                 } else {
                     let tp_hit = tp_price.map_or(false, |price| {
                         (is_long && candle.high >= price) || (!is_long && candle.low <= price)
@@ -349,7 +359,8 @@ pub fn run_backtest(
                         } else {
                             candle.open.min(price)
                         };
-                        state.close(candles, index, fill(base, !is_long, slippage_pct));
+                        let price = fill(base, !is_long, slippage_pct);
+                        state.close(candles, index, price, ExitReason::TakeProfit);
                     }
                 }
             }
@@ -367,6 +378,7 @@ pub fn run_backtest(
                                 candles,
                                 index,
                                 fill(candle.close, sell_side, slippage_pct),
+                                ExitReason::Reverse,
                             );
                         }
                         state.open(
@@ -381,7 +393,8 @@ pub fn run_backtest(
                 if state.pos.is_some() && signal_at(&signals.exit, index) {
                     let sell_side =
                         state.pos.as_ref().map(|pos| pos.side) == Some(TradeSide::Short);
-                    state.close(candles, index, fill(candle.close, sell_side, slippage_pct));
+                    let price = fill(candle.close, sell_side, slippage_pct);
+                    state.close(candles, index, price, ExitReason::Signal);
                 }
                 if state.pos.is_none() && signal_at(&signals.entry, index) {
                     let side = requested_entry_side();
@@ -439,7 +452,8 @@ pub fn run_backtest(
     if let Some(side) = state.pos.as_ref().map(|pos| pos.side) {
         let sell_side = side == TradeSide::Short;
         let last_close = candles[to as usize].close;
-        state.close(candles, to, fill(last_close, sell_side, slippage_pct));
+        let price = fill(last_close, sell_side, slippage_pct);
+        state.close(candles, to, price, ExitReason::Eod);
     }
     // The curve keeps one point per tested candle, but its endpoint must be
     // the settled account value (including EOD exit fee) used by metrics.

@@ -149,6 +149,7 @@ function placeholderTrade(index: number): ClosedTrade {
     pnl: 1,
     pnlPct: 0.01,
     bars: 1,
+    reason: 'signal',
   };
 }
 

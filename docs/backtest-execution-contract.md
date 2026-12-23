@@ -77,6 +77,7 @@ For both sides, `pnlPct = netTradePnl / entryNotional`.
 - `nextOpen` signals create a pending order only when another tested candle exists. That order fills at the start of the next candle, before its risk checks and equity point; trade time and holding bars use the execution candle. A final-candle signal cannot fill beyond the tested range.
 - SL/TP uses a gap-aware base price and normal closing-side slippage: long SL `min(open, stop)`, long TP `max(open, target)`, short SL `max(open, stop)`, and short TP `min(open, target)` before sell-side (long) or buy-side (short) slippage.
 - Without sub-bars, a candle touching both SL and TP resolves conservatively as SL first.
+- Every trade says why it ended (`reason`, TRADE-REASON-001): `signal`, `stop-loss`, `take-profit`, `reverse` (direction `both` changes side) or `eod` (the end of the tested range). The reason describes a fill and never changes one. Trades saved before 2026-12-23 have no reason.
 - A future Bar Magnifier may use actual sub-bar order but must not silently change the no-sub-bar fallback.
 
 ## Direction semantics (BUG-004)

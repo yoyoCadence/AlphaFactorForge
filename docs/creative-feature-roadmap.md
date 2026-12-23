@@ -151,8 +151,8 @@
 - **User problem solved**: 指標摘要看不出「贏靠三筆、輸靠鈍刀割肉」這類結構問題。
 - **Core interaction**: 績效卡下方「交易明細」表：每筆 entry/exit/pnl/持有 bars + MAE/MFE（需回測時沿路記錄各持倉期間最高/最低價）；點列跳到圖上該區間。
 - **MVP**: 表格 + 排序（pnl 最差前 10）。MAE/MFE 需要引擎在持倉迴圈多記兩個極值——**這是 core/backtest 行為擴充**，必須先過 TEST-002 golden tests 這關（新增欄位不改既有數字）。
-- **Advanced**: MAE/MFE 散點圖、按出場原因分組（signal/SL/TP/eod——engine 已有 reason 字串但目前丟棄）。
-- **Data needed**: 引擎補記 MAE/MFE 與 exit reason（`ClosedTrade` 加欄位）。
+- **Advanced**: MAE/MFE 散點圖、按出場原因分組（signal/SL/TP/reverse/eod；`ClosedTrade.reason` 已保存，TRADE-REASON-001）。
+- **Data needed**: 引擎補記 MAE/MFE（`ClosedTrade` 加欄位）；exit reason 已有。
 - **Technical complexity**: **M**（觸碰核心引擎 = 需 golden tests 護航）。
 - **Risk**: 中（動 core）；緩解：欄位只增不改。
 - **Why users care**: legacy 有 MAE/MFE，老用戶預期存在；是找「策略為什麼爛」的顯微鏡。

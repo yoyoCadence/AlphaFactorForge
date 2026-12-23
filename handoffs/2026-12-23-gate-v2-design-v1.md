@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `7930973`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #329
 
 ## Why
 
@@ -48,4 +48,5 @@ Documentation only: the [design](../docs/plans/gate-v2-v1.md) and the board.
 
 ## Resolution
 
-<pending>
+Delivered by [#329](https://github.com/yoyoCadence/AlphaFactorForge/pull/329): head `9ea7f1a06861e105875e4c2f31440628eac2aff0`, merge `213cf7941107f3c27f3223bf13c433a105985f97`, workflow 51371665112.
+All jobs passed on that head; the Codex review had no findings.

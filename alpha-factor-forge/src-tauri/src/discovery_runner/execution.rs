@@ -735,7 +735,7 @@ fn trade_rows(trades: &[ClosedTrade]) -> Vec<TradeRow> {
             exit_price: trade.exit_price,
             pnl: trade.pnl,
             pnl_pct: trade.pnl_pct,
-            reason: None,
+            reason: trade.reason.map(|reason| reason.as_str().to_string()),
         })
         .collect()
 }
@@ -1777,6 +1777,18 @@ pub(crate) mod tests {
             .expect("field parent object")
             .remove(key)
             .expect("required field exists");
+    }
+
+    #[test]
+    fn stored_trades_say_why_they_ended() {
+        let output = representative_output();
+        for trades in [&output.train_trades, &output.validation_trades] {
+            assert!(trades.len() > 1);
+            assert_eq!(trades[0].reason.as_deref(), Some("signal"));
+            assert!(trades
+                .iter()
+                .all(|trade| matches!(trade.reason.as_deref(), Some("signal" | "eod"))));
+        }
     }
 
     #[test]

@@ -123,6 +123,8 @@ test('shows a manually saved backtest with its trades, and says when nothing is 
   expect(expectedTrades).toBeGreaterThan(0);
   await load.click();
   await expect(detail.locator('table[data-testid^="results-explorer-trade-rows-"] tbody tr')).toHaveCount(expectedTrades);
+  // Why the first trade ended, stored with it.
+  await expect(detail.locator('table[data-testid^="results-explorer-trade-rows-"] tbody tr').first().locator('td').last()).toHaveText('訊號');
 });
 
 // ---- 2026-09-17 acceptance review regressions ----

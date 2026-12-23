@@ -42,6 +42,7 @@ const trade = (pnl: number, exitTime: number, pnlPct = 0.01): ClosedTrade => ({
   pnl,
   pnlPct,
   bars: 1,
+  reason: 'signal',
 });
 
 const risingEquity = (n: number): EquityPoint[] =>

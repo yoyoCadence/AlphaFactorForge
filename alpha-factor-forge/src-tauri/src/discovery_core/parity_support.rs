@@ -4,7 +4,7 @@
 
 use serde::Deserialize;
 
-use super::metrics::{Metrics, TradeSide};
+use super::metrics::{ExitReason, Metrics, TradeSide};
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct NumericTolerance {
@@ -28,6 +28,7 @@ pub struct ExpectedTrade {
     pub pnl: f64,
     pub pnl_pct: f64,
     pub bars: i64,
+    pub reason: ExitReason,
 }
 
 #[derive(Debug, Deserialize)]
@@ -196,6 +197,7 @@ pub fn assert_trades(
         assert_eq!(actual.exit_time, expected.exit_time, "{path}.exitTime");
         assert_eq!(actual.side, expected.side, "{path}.side");
         assert_eq!(actual.bars, expected.bars, "{path}.bars");
+        assert_eq!(actual.reason, Some(expected.reason), "{path}.reason");
         assert_close(
             &format!("{path}.entryPrice"),
             actual.entry_price,

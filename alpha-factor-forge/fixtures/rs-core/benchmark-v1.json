@@ -16,7 +16,7 @@
     "referenceRuntime": "typescript",
     "sourceHashEncoding": "utf8-lf-v1",
     "sourceHashes": {
-      "generator": "sha256:bec496b55575dd22522fa01cf4da45c6eb866e8aa4c66c41171678ed781e7401",
+      "generator": "sha256:61722fb61afeae979a34e8d3f7ed3d78116ba882b037ca2989a87e938b35cc24",
       "parityEncode": "sha256:52bd558a9f608c766c1683737c0c0de3254e83301d5173dccbcb6ecf089204a8",
       "nonFinite": "sha256:01b67e4ac992dc4eea5235fe9b787a254de69bbbb514f9bccfe97185be0dbc07",
       "benchmarks": "sha256:d87c527c4899f7b1ef902d0846e6780f8b4886d1fc2a70bdcba70a0637be112c",
@@ -25,8 +25,8 @@
       "strategySignals": "sha256:a64567ab4a958309fb3cf64dc79be5d665d6b5c99191e6de6342722defe31309",
       "strategy": "sha256:ea06fe20f142dc6f9bf7c38161583c54a135390820747edf5192a3a20ed397f4",
       "indicators": "sha256:046dd9b97ee52d091ce69ff8f4809f59fc6ef049cb8fcdf129f7b0b9603583b5",
-      "backtest": "sha256:0c562ee057140c1502c45fa146c88d3f16a21facfe8f0f7118ec69be82270a9a",
-      "metrics": "sha256:008d09216ec3b90e2f98b847c54bdf10fb08d7c5cf13647a604a3cb87fa82b50",
+      "backtest": "sha256:68a026bcabae9254db8a695d7f090fe89db69309e2ed8c58a8fa03bc1f9b29c3",
+      "metrics": "sha256:bc5a57f23c9859095c141ae31a8f2b9d7d6cfec58bc314574d91cf23755bad2e",
       "sampleData": "sha256:7f4d2bc3a8a1a3d542bb1d522e3da29edcf318eec863d0bb5def798e1c205100"
     }
   },
@@ -471,7 +471,8 @@
                   "exitPrice": 111,
                   "pnl": 1100,
                   "pnlPct": 0.11,
-                  "bars": 9
+                  "bars": 9,
+                  "reason": "eod"
                 }
               ],
               "equity": [
@@ -2823,7 +2824,8 @@
                   "exitPrice": 94.66063475465054,
                   "pnl": -551.2579570755203,
                   "pnlPct": -0.055153358605405794,
-                  "bars": 239
+                  "bars": 239,
+                  "reason": "eod"
                 }
               ],
               "equity": [
@@ -4908,7 +4910,8 @@
                   "exitPrice": 94.92332697254842,
                   "pnl": -102.26818128763195,
                   "pnlPct": -0.010231931537827576,
-                  "bars": 120
+                  "bars": 120,
+                  "reason": "signal"
                 }
               ],
               "equity": [
@@ -5956,7 +5959,8 @@
                   "exitPrice": 89.7400727904802,
                   "pnl": -1032.7190004317517,
                   "pnlPct": -0.10332353599319676,
-                  "bars": 103
+                  "bars": 103,
+                  "reason": "signal"
                 }
               ],
               "equity": [
@@ -9065,7 +9069,8 @@
                   "exitPrice": 340,
                   "pnl": 7000,
                   "pnlPct": 0.7,
-                  "bars": 259
+                  "bars": 259,
+                  "reason": "eod"
                 }
               ],
               "equity": [
@@ -10194,7 +10199,8 @@
                   "exitPrice": 340,
                   "pnl": 4655.172413793103,
                   "pnlPct": 0.46551724137931033,
-                  "bars": 27
+                  "bars": 27,
+                  "reason": "eod"
                 }
               ],
               "equity": [
@@ -11323,7 +11329,8 @@
                   "exitPrice": 340,
                   "pnl": 22692.307692307695,
                   "pnlPct": 2.2692307692307696,
-                  "bars": 59
+                  "bars": 59,
+                  "reason": "eod"
                 }
               ],
               "equity": [
@@ -13791,7 +13798,8 @@
                   "exitPrice": 125.9748,
                   "pnl": 879.6132435158784,
                   "pnlPct": 0.17601061002752724,
-                  "bars": 20
+                  "bars": 20,
+                  "reason": "eod"
                 }
               ],
               "equity": [
@@ -14927,7 +14935,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             },
             {
               "entryTime": 0,
@@ -14937,7 +14946,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 4
+              "bars": 4,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -16457,7 +16467,8 @@
               "exitPrice": 99.46221230594055,
               "pnl": 5.238082811392107,
               "pnlPct": 0.0005240701852797802,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             },
             {
               "entryTime": 1704931200000,
@@ -16467,7 +16478,8 @@
               "exitPrice": 98.52148077663661,
               "pnl": -24.924808667582376,
               "pnlPct": -0.0024924215561404205,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1705536000000,
@@ -16477,7 +16489,8 @@
               "exitPrice": 99.67908888554844,
               "pnl": 131.90656757025047,
               "pnlPct": 0.013223284402899391,
-              "bars": 7
+              "bars": 7,
+              "reason": "signal"
             },
             {
               "entryTime": 1706313600000,
@@ -16487,7 +16500,8 @@
               "exitPrice": 100.10711999994199,
               "pnl": -48.9095642532872,
               "pnlPct": -0.004839097626572103,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             },
             {
               "entryTime": 1706745600000,
@@ -16497,7 +16511,8 @@
               "exitPrice": 99.98359688546934,
               "pnl": -64.37048830135343,
               "pnlPct": -0.006399750357469303,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1707523200000,
@@ -16507,7 +16522,8 @@
               "exitPrice": 96.65250384185059,
               "pnl": -93.86563576355391,
               "pnlPct": -0.009392252634949671,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1708300800000,
@@ -16517,7 +16533,8 @@
               "exitPrice": 96.2888334084255,
               "pnl": -90.90585602578527,
               "pnlPct": -0.009182294604287874,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1708905600000,
@@ -16527,7 +16544,8 @@
               "exitPrice": 97.2911253497144,
               "pnl": -16.88671964744421,
               "pnlPct": -0.001721507365203361,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1709164800000,
@@ -16537,7 +16555,8 @@
               "exitPrice": 99.50089260517231,
               "pnl": 106.04428223049906,
               "pnlPct": 0.010829259476716648,
-              "bars": 4
+              "bars": 4,
+              "reason": "signal"
             },
             {
               "entryTime": 1709683200000,
@@ -16547,7 +16566,8 @@
               "exitPrice": 101.86308925482346,
               "pnl": 71.61134042326593,
               "pnlPct": 0.007234655014554533,
-              "bars": 3
+              "bars": 3,
+              "reason": "signal"
             },
             {
               "entryTime": 1710201600000,
@@ -16557,7 +16577,8 @@
               "exitPrice": 102.45904166569329,
               "pnl": -45.347644616531944,
               "pnlPct": -0.004548431486578999,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1710460800000,
@@ -16567,7 +16588,8 @@
               "exitPrice": 104.606364122197,
               "pnl": 143.64518901681075,
               "pnlPct": 0.01447361049560734,
-              "bars": 4
+              "bars": 4,
+              "reason": "signal"
             },
             {
               "entryTime": 1711238400000,
@@ -16577,7 +16599,8 @@
               "exitPrice": 105.36110222180214,
               "pnl": -48.56297008634391,
               "pnlPct": -0.004823401102270672,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1711843200000,
@@ -16587,7 +16610,8 @@
               "exitPrice": 105.37411584024866,
               "pnl": 33.551618224701045,
               "pnlPct": 0.0033485778675133044,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             },
             {
               "entryTime": 1712188800000,
@@ -16597,7 +16621,8 @@
               "exitPrice": 107.07063076220534,
               "pnl": 42.31120878048662,
               "pnlPct": 0.004208731774111873,
-              "bars": 3
+              "bars": 3,
+              "reason": "signal"
             },
             {
               "entryTime": 1712793600000,
@@ -16607,7 +16632,8 @@
               "exitPrice": 108.75782589971222,
               "pnl": 180.8573603835742,
               "pnlPct": 0.01791467444043914,
-              "bars": 5
+              "bars": 5,
+              "reason": "signal"
             },
             {
               "entryTime": 1713657600000,
@@ -16617,7 +16643,8 @@
               "exitPrice": 107.58767831695857,
               "pnl": 19.07580818891163,
               "pnlPct": 0.0018562998243232668,
-              "bars": 3
+              "bars": 3,
+              "reason": "signal"
             },
             {
               "entryTime": 1715299200000,
@@ -16627,7 +16654,8 @@
               "exitPrice": 107.10374145085973,
               "pnl": 503.32943796417584,
               "pnlPct": 0.04888914891192896,
-              "bars": 11
+              "bars": 11,
+              "reason": "signal"
             },
             {
               "entryTime": 1716681600000,
@@ -16637,7 +16665,8 @@
               "exitPrice": 105.33766237623816,
               "pnl": -70.08233619835228,
               "pnlPct": -0.00649006789140988,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             },
             {
               "entryTime": 1717200000000,
@@ -16647,7 +16676,8 @@
               "exitPrice": 108.76128913916224,
               "pnl": 372.3917541170085,
               "pnlPct": 0.03471099749116686,
-              "bars": 8
+              "bars": 8,
+              "reason": "signal"
             },
             {
               "entryTime": 1718323200000,
@@ -16657,7 +16687,8 @@
               "exitPrice": 109.96256346212816,
               "pnl": -24.71975952268823,
               "pnlPct": -0.0022268937472844363,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             },
             {
               "entryTime": 1718841600000,
@@ -16667,7 +16698,8 @@
               "exitPrice": 112.0710704067537,
               "pnl": 66.76727476672765,
               "pnlPct": 0.006028185750403017,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             },
             {
               "entryTime": 1719273600000,
@@ -16677,7 +16709,8 @@
               "exitPrice": 112.48102672499743,
               "pnl": -19.408837663339227,
               "pnlPct": -0.001741861642374205,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.11287453037315509
@@ -17067,7 +17100,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 0
+              "bars": 0,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.02
@@ -17452,7 +17486,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0
@@ -17788,7 +17823,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             }
           ],
           "netReturn": 0
@@ -17925,7 +17961,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 1
+              "bars": 1,
+              "reason": "signal"
             }
           ],
           "netReturn": 0
@@ -19321,7 +19358,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -19513,7 +19551,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -19705,7 +19744,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -19897,7 +19937,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -19928,7 +19969,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -20120,7 +20162,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
@@ -20493,7 +20536,8 @@
               "exitPrice": 101,
               "pnl": 10,
               "pnlPct": 0.1,
-              "bars": 2
+              "bars": 2,
+              "reason": "signal"
             }
           ],
           "netReturn": 0.05
