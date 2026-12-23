@@ -1,10 +1,13 @@
 # P13c-4b-3-design immutable input pinning contract v1
 
-Status: design only (docs and unconsumed data). Baseline `main` @ `6dc93e5`.
+Status: design (docs and data), implemented by 4b-3a, 4b-3b and 4b-3c. Baseline `main` @ `6dc93e5`.
 Decision 2026-12-15 (maintainer, option 3): a limit for each kind of input plus one joint
 limit, with the numbers measured when this contract is written.
 Amended 2026-12-16 (4b-3a): raw files take all four media types of
 `provenance::RAW_MEDIA_TYPES`; `text/plain` (`.txt`) was missing from §3 and the fixture.
+Amended 2026-12-20 (4b-3c): `Tpin` (§2.2) is the measured scratch of the stages as built, not
+a sum of named buffers; the preimage is streamed into the hasher (§4); buffers are moved into
+`Arc<Vec<_>>`, never copied.
 
 This contract freezes how the confirmation side reads the bytes and candles that the sealed
 row graph only names, and what it may claim about them afterwards. It follows the scope note
@@ -79,11 +82,21 @@ the dataset's `exchange`, `symbol` and `interval` (each at most 4096 through the
 - `Pin = Σ_f byte_len_f + 48n` (bytes held after pinning; checked `≤ J`)
 - `Wpin = Σ_f byte_len_f + 19 + 109 + s + 48n` (bytes hashed: each file once, and the
   `dataset-content-v2` preimage once)
-- `Tpin = 48n + (109 + s + 48n) + 8 * 1000000 + 8n` (reserved scratch: the decoded rows, the
-  preimage encoding, the expected timestamps at their limit, the observed timestamps)
+- `Tpin = max(48n + 48 * max(⌈n/2⌉, min(n, 166666)), 88n, 12582912) + 65536` (reserved
+  scratch, the largest stage, never summed across stages): `candles` holds the decoded rows
+  and the stable sort's scratch inside `normalize_dataset_candles` (Rust's driftsort takes
+  `max(⌈n/2⌉, min(n, 8000000 / 48))` elements); `occupied_support` with matching timestamps
+  holds less than `88n` (the expected bar starts and the per-timestamp counts at their
+  power-of-two capacities, mid-growth, and three copies of the timestamps); when it refuses
+  before the coverage audit it holds only the expected bar starts, at most `1000000`, which
+  peak at `8 * (2^19 + 2^20)` bytes during their last doubling; 64 KiB covers the rest.
 
 `Wpin` and `Tpin` follow from `Pin`, `n` and `s` and are not gated separately. At the limits
-`Tpin` is at most 112012397 bytes, so the reserved peak is at most `J + Tpin`. The
+`Tpin` is at most 88065536 bytes, so the reserved peak is at most `J + Tpin`. The first
+version summed a decoded copy, a preimage buffer, `8 * 1000000` and `8n` (112012397 at the
+limits); measured on the built stages it was exceeded from about 300000 candles (growth of the
+preimage vector inside `identity.rs`, the sort's scratch, the audit's own copies), so 4b-3c
+streams the preimage and replaces the formula with the measured stages above. The
 preimage is `"dataset-content-v2" NUL` followed by the mapping string (`u32` big-endian
 length, 73 bytes), the three metadata strings, `start_time` and `end_time` (`i64`), `n`
 (`u32`), then per candle sorted by timestamp the timestamp (`i64`) and five `f64` with
@@ -129,7 +142,10 @@ transaction. There is no time-range filter: a row outside the dataset's bounds m
 not hidden. Any row count other than `n` refuses `pin_candle_count_mismatch`. Normalize with
 `normalize_dataset_candles` and recompute the `dataset-content-v2` hash with the captured
 `datasets` row (`exchange`, `symbol`, `interval`, `start_time`, `end_time`, `candle_count`);
-it must equal the captured `dataset_hash`, else `pin_dataset_hash_mismatch`. A
+it must equal the captured `dataset_hash`, else `pin_dataset_hash_mismatch`. The preimage is
+written into the hasher as it is produced, never buffered (`identity.rs` is source-pinned and
+its own encoder grows a whole-preimage vector); every positive control compares the result
+with the original `dataset_content_hash`. A
 `legacy-unversioned` or any other value is a mismatch with no special case. The normalized
 `Vec<Candle>` becomes the pinned candles; the decoded rows and the preimage are dropped.
 
@@ -153,7 +169,8 @@ dropped after the comparison. The series is never loaded twice.
 4. Allocate exactly `byte_len` bytes and `read_exact` them; then one more read must return
    end of file. A short read or extra bytes refuse `pin_file_length_mismatch`.
 5. SHA-256 of the buffer must equal the row's hash, else `pin_file_hash_mismatch`.
-6. The buffer becomes an immutable shared slice (`Arc<[u8]>`) keyed by path.
+6. The buffer is moved, not copied, into an immutable shared `Arc<Vec<u8>>` keyed by path
+   (`Arc<[u8]>::from` a vector would hold the file twice).
 
 `ArtifactStore::read` is never used: it allocates from the row and reads to end of file
 before checking either.

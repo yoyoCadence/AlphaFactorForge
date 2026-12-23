@@ -1,12 +1,13 @@
 //! Original document/row consistency only; no current-head or payload authority.
 use super::{constructed, copy, enter_payload, invalid, require, AppResult, Documents, Scope};
+use crate::research::confirmation_inputs::source_rows::graph::pinning::Support;
 use crate::{
     market::{provenance::RAW_MEDIA_TYPES, registry::InstrumentDraft},
     research::{canonical_json, sha256_hex},
 };
 use alpha_factor_forge::discovery_core::market_foundation::{
     interval_ms, parse_instrument_id, sources_share_origin, validate_calendar, AssetType,
-    CalendarKind, Market, SessionCalendar,
+    CalendarKind, Market, SessionCalendar, Suspension,
 };
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
@@ -77,7 +78,33 @@ fn specification(v: Option<f64>, bits: Option<u64>) -> bool {
             Some(n) => n.is_finite() && n > 0.0,
         }
 }
-fn instrument(d: &Documents<'_>, calendar: &SessionCalendar) -> AppResult<AssetType> {
+/// What input pinning's `occupied_support` stage takes from this verification:
+/// the validated calendar and the instrument's listing window and suspensions,
+/// moved out of the verified documents, never copied.
+pub(in crate::research::confirmation_inputs) struct VerifiedSupport {
+    calendar: SessionCalendar,
+    listed_from: Option<i64>,
+    delisted_at: Option<i64>,
+    suspensions: Vec<Suspension>,
+}
+impl VerifiedSupport {
+    pub(in crate::research::confirmation_inputs) fn get(&self) -> Support<'_> {
+        Support {
+            calendar: &self.calendar,
+            listed_from: self.listed_from,
+            delisted_at: self.delisted_at,
+            suspensions: &self.suspensions,
+        }
+    }
+}
+struct Instrument {
+    asset: AssetType,
+    listed_from: Option<i64>,
+    delisted_at: Option<i64>,
+    suspensions: Vec<Suspension>,
+}
+
+fn instrument(d: &Documents<'_>, calendar: &SessionCalendar) -> AppResult<Instrument> {
     let r = &d.rows.instrument;
     keys(
         &d.instrument,
@@ -157,7 +184,12 @@ fn instrument(d: &Documents<'_>, calendar: &SessionCalendar) -> AppResult<AssetT
     require(original == d.instrument)?;
     require(canonical_json(&original)? == canonical_json(&d.instrument)?)?;
     hash(&d.instrument, &r.content_hash)?;
-    Ok(asset)
+    Ok(Instrument {
+        asset,
+        listed_from: draft.listed_from,
+        delisted_at: draft.delisted_at,
+        suspensions: draft.suspensions,
+    })
 }
 fn provenance(
     d: &Scope<'_>,
@@ -344,9 +376,15 @@ fn snapshot(d: &Documents<'_>, asset: AssetType) -> AppResult<()> {
     coverage(d)?;
     hash(&d.snapshot, &s.snapshot_id)
 }
-pub(super) fn all(d: &Documents<'_>) -> AppResult<()> {
+pub(super) fn all(d: &Documents<'_>) -> AppResult<VerifiedSupport> {
     enter_payload();
     let calendar = calendar(d)?;
-    let asset = instrument(d, &calendar)?;
-    snapshot(d, asset)
+    let instrument = instrument(d, &calendar)?;
+    snapshot(d, instrument.asset)?;
+    Ok(VerifiedSupport {
+        calendar,
+        listed_from: instrument.listed_from,
+        delisted_at: instrument.delisted_at,
+        suspensions: instrument.suspensions,
+    })
 }

@@ -9,6 +9,7 @@ use serde_json::Value;
 
 pub(super) mod measure;
 mod verify;
+pub(in crate::research::confirmation_inputs) use verify::VerifiedSupport;
 
 fn invalid() -> AppError {
     AppError::Other("original_market_invalid".into())
@@ -201,10 +202,20 @@ pub(super) fn observe(
 ) -> AppResult<OriginalMarketProjectionObservation> {
     observe_inner(rows).map_err(|_| invalid())
 }
+/// `observe`, keeping what input pinning's `occupied_support` stage needs from
+/// the verified calendar and instrument.
+pub(super) fn observe_with_support(
+    rows: &SourceRowsObservation,
+) -> AppResult<(OriginalMarketProjectionObservation, VerifiedSupport)> {
+    let none = Work { bytes: 0, nodes: 0 };
+    let (result, (), support) =
+        observe_composed_with_support(rows, none, |_| Ok((0, 0, 0, 0, 0)), || {}, |_, _| Ok(()))
+            .map_err(|_| invalid())?;
+    Ok((result, support))
+}
 fn observe_inner(rows: &SourceRowsObservation) -> AppResult<OriginalMarketProjectionObservation> {
     let none = Work { bytes: 0, nodes: 0 };
-    let (result, ()) =
-        observe_composed(rows, none, |_| Ok((0, 0, 0, 0, 0)), || {}, |_, _| Ok(()))?;
+    let (result, ()) = observe_composed(rows, none, |_| Ok((0, 0, 0, 0, 0)), || {}, |_, _| Ok(()))?;
     Ok(result)
 }
 
@@ -219,6 +230,17 @@ pub(super) fn observe_composed<T>(
     on_reserved: impl FnOnce(),
     after: impl FnOnce(&PreparedOriginalLineage<'_>, &OriginalWarmupObservation) -> AppResult<T>,
 ) -> AppResult<(OriginalMarketProjectionObservation, T)> {
+    let (result, later, _) =
+        observe_composed_with_support(rows, extra_parse, measure_extra, on_reserved, after)?;
+    Ok((result, later))
+}
+fn observe_composed_with_support<T>(
+    rows: &SourceRowsObservation,
+    extra_parse: Work,
+    measure_extra: impl FnOnce(&PreparedOriginalLineage<'_>) -> AppResult<ExtraWork>,
+    on_reserved: impl FnOnce(),
+    after: impl FnOnce(&PreparedOriginalLineage<'_>, &OriginalWarmupObservation) -> AppResult<T>,
+) -> AppResult<(OriginalMarketProjectionObservation, T, VerifiedSupport)> {
     let prepared = prepare(rows, extra_parse)?;
     let lineage = semantics::reserve(&prepared.lineage)?;
     let warm = warmup::reserved_work(&prepared.lineage, &lineage)?;
@@ -248,7 +270,7 @@ pub(super) fn observe_composed<T>(
         limit: work.clones,
     };
     let verified = lineage.verify()?;
-    verify::all(&prepared.documents)?;
+    let support = verify::all(&prepared.documents)?;
     let warmup = warmup::finish(&prepared.lineage, verified)?;
     let later = after(&prepared.lineage, &warmup)?;
     let result = OriginalMarketProjectionObservation {
@@ -258,7 +280,7 @@ pub(super) fn observe_composed<T>(
         instrument_revision_hash: rows.instrument.content_hash.clone(),
         calendar_hash: rows.calendar.content_hash.clone(),
     };
-    Ok((result, later))
+    Ok((result, later, support))
 }
 
 #[cfg(test)]

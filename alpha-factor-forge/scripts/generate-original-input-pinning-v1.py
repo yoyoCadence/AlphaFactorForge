@@ -191,7 +191,7 @@ def measure(files, n, s):
     pinned = file_bytes + CANDLE_BYTES * n
     pre = preimage_formula(s, n)
     hashed = file_bytes + pre['hashedBytes']
-    transient = CANDLE_BYTES * n + pre['encodedBytes'] + 8 * MAX_CANDLES + 8 * n
+    transient = reserved_transient(n)
     result = {'distinctFiles': len(seen), 'fileBytes': file_bytes, 'candleBytes': CANDLE_BYTES * n,
               'pinnedBytes': pinned, 'hashBytes': hashed, 'reservedTransientBytes': transient,
               'reservedPeakBytes': pinned + transient}
@@ -237,6 +237,22 @@ def recipes():
     return out, s
 
 
+SORT_FULL_ALLOC_BYTES = 8_000_000  # std driftsort: scratch is min(len, 8 MB) or half, whichever is more
+EXPECTED_GROWTH_PEAK = 8 * (2 ** 19 + 2 ** 20)  # expected bar starts up to 1000000, at their last doubling
+SMALL_ALLOCATIONS = 65536
+
+
+def reserved_transient(n):
+    """Tpin (amended 2026-12-20): the measured stages, never summed across them.
+    candles: the decoded rows plus the stable sort's scratch inside normalize_dataset_candles
+    (the dataset-content-v2 preimage is streamed into the hasher, no buffer).
+    occupied_support with matching timestamps: < 88n (expected and the counted vectors at
+    their power-of-two capacities, the observed copies, the per-timestamp counts mid-growth).
+    occupied_support refused before the audit: the expected bar starts alone."""
+    sort = CANDLE_BYTES * max(n - n // 2, min(n, SORT_FULL_ALLOC_BYTES // CANDLE_BYTES))
+    return max(CANDLE_BYTES * n + sort, 88 * n, EXPECTED_GROWTH_PEAK) + SMALL_ALLOCATIONS
+
+
 def joint_room():
     """What J admits at the extremes, for the contract's capacity table."""
     return {
@@ -244,8 +260,7 @@ def joint_room():
         'fullFilesBesideMaxCandles': (J - CANDLE_BYTES * MAX_CANDLES) // F,
         'fullFilesAlone': J // F,
         'roomBesideMaxCandles': J - CANDLE_BYTES * MAX_CANDLES,
-        'worstReservedTransient': CANDLE_BYTES * MAX_CANDLES + preimage_formula(3 * 4096, MAX_CANDLES)['encodedBytes']
-        + 8 * MAX_CANDLES + 8 * MAX_CANDLES,
+        'worstReservedTransient': reserved_transient(MAX_CANDLES),
     }
 
 
