@@ -48,7 +48,7 @@ use super::commands::{
 };
 use super::control_api::random_hex;
 use super::{open_workspace_with, Workspace};
-use crate::db::repositories::{self, Candle, Dataset, StrategyDef};
+use crate::db::repositories::{self, Candle, Dataset, LibraryStrategy, StrategyDef};
 use crate::db::{
     self,
     ownership::{HolderKind, HEARTBEAT_PERIOD},
@@ -410,7 +410,7 @@ pub fn catalog() -> Vec<Entry> {
             name: "strategy.list",
             kind: Kind::Read,
             scope: Scope::Host,
-            summary: "Every library strategy's id, name, type, source, lifecycle and identity (no definitions).",
+            summary: "Every library strategy's id, name, type, source, lifecycle, identity and whether it is hidden from the app's list (no definitions).",
             input_schema: object(json!({}), &[]),
             output_schema: object(json!({ "strategies": { "type": "array" } }), &["strategies"]),
             errors: &["Busy"],
@@ -439,6 +439,26 @@ pub fn catalog() -> Vec<Entry> {
             errors: &["Validation", "NotFound", "Busy"],
             boundary: &[],
             example_payload: json!({ "strategyId": 1 }),
+        },
+        Entry {
+            name: "strategy.setHidden",
+            kind: Kind::Mutating,
+            scope: Scope::Host,
+            summary: "Hide a strategy from the app's library list, or list it again. Nothing is deleted: its results, runs and research history stay. Refused for a strategy that a person saved.",
+            input_schema: object(
+                json!({
+                    "strategyId": { "type": "integer", "minimum": 1 },
+                    "hidden": { "type": "boolean" },
+                }),
+                &["strategyId", "hidden"],
+            ),
+            output_schema: object(
+                json!({ "strategyId": { "type": "integer" }, "hidden": { "type": "boolean" } }),
+                &["strategyId", "hidden"],
+            ),
+            errors: &["Validation", "NotFound", "Busy"],
+            boundary: &["B6"],
+            example_payload: json!({ "strategyId": 1, "hidden": true }),
         },
         Entry {
             name: "evaluation.run",
@@ -1483,15 +1503,16 @@ fn host_command(
         }
         "strategy.list" => {
             only_keys(payload, &[])?;
-            let rows = repositories::list_strategies(conn).map_err(CommandError::from)?;
+            let rows = repositories::list_library(conn).map_err(CommandError::from)?;
             Ok(json!({
-                "strategies": rows.iter().map(|row| json!({
+                "strategies": rows.iter().map(|LibraryStrategy { strategy: row, hidden }| json!({
                     "strategyId": row.id,
                     "name": row.name,
                     "type": row.kind,
                     "source": row.source,
                     "lifecycle": row.lifecycle,
                     "strategyHash": row.strategy_hash,
+                    "hidden": hidden,
                 })).collect::<Vec<_>>(),
             }))
         }
@@ -1511,6 +1532,22 @@ fn host_command(
                 "parentStrategyId": row.parent_strategy_id,
                 "definition": definition,
             }))
+        }
+        "strategy.setHidden" => {
+            only_keys(payload, &["strategyId", "hidden"])?;
+            let id = positive_id(payload, "strategyId")?;
+            let hidden = payload
+                .get("hidden")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| validation("payload.hidden must be true or false"))?;
+            let row = repositories::get_strategy_by_id(conn, id).map_err(CommandError::from)?;
+            if row.source == "manual" {
+                return Err(validation(format!(
+                    "agent profile (B6): a person saved strategy {id}; only a person hides or lists it"
+                )));
+            }
+            repositories::set_strategy_hidden(conn, id, hidden).map_err(CommandError::from)?;
+            Ok(json!({ "strategyId": id, "hidden": hidden }))
         }
         "validation.list" => {
             only_keys(payload, &["strategyId", "datasetId", "limit"])?;
@@ -2928,7 +2965,7 @@ pub fn render_markdown() -> String {
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
-    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).\n");
+    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, a strategy that a person saved cannot be hidden, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).\n");
     out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
@@ -3140,7 +3177,15 @@ mod tests {
             .filter(|e| e.boundary.contains(&"B6"))
             .map(|e| e.name)
             .collect();
-        assert_eq!(b6, ["strategy.validate", "strategy.save", "evaluation.run"]);
+        assert_eq!(
+            b6,
+            [
+                "strategy.validate",
+                "strategy.save",
+                "strategy.setHidden",
+                "evaluation.run"
+            ]
+        );
         let b2: Vec<&str> = entries
             .iter()
             .filter(|e| e.boundary.contains(&"B2"))

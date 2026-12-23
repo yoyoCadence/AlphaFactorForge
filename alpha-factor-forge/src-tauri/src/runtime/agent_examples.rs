@@ -354,6 +354,7 @@ mod tests {
             "array" => value.is_array(),
             "string" => value.is_string(),
             "null" => value.is_null(),
+            "boolean" => value.is_boolean(),
             "number" => value.is_number(),
             "integer" => value.as_f64().is_some_and(|n| n.fract() == 0.0),
             other => panic!("unknown type {other}"),

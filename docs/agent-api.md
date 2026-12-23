@@ -70,7 +70,7 @@ A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v
 - **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
 - **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
-- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).
+- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, a strategy that a person saved cannot be hidden, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).
 - **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
 - **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
@@ -90,8 +90,9 @@ A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v
 | `market.snapshot.list` | read | Market snapshots, newest first: which dataset is a complete series of which instrument, and as of when. |
 | `strategy.validate` | read | Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. |
 | `strategy.save` | mutating | Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged. |
-| `strategy.list` | read | Every library strategy's id, name, type, source, lifecycle and identity (no definitions). |
+| `strategy.list` | read | Every library strategy's id, name, type, source, lifecycle, identity and whether it is hidden from the app's list (no definitions). |
 | `strategy.get` | read | One library strategy with its verified definition. |
+| `strategy.setHidden` | mutating | Hide a strategy from the app's library list, or list it again. Nothing is deleted: its results, runs and research history stay. Refused for a strategy that a person saved. |
 | `evaluation.run` | long-running | Evaluate one library params strategy on one dataset under the frozen agent profile (single-candidate discovery, default Gate/Score, 200 Random Entry runs); waits in the foreground and returns Train/Validation evidence, the trial count and a reproducibility record. |
 | `validation.list` | read | Validation records (append-only Train/Validation assessments), newest first, without their documents. |
 | `validation.get` | read | One validation record with its document; refused whole if the document carries any key outside the Train/Validation allowlist (B7). |
@@ -1264,7 +1265,7 @@ alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload '
 
 ### `strategy.list`
 
-Every library strategy's id, name, type, source, lifecycle and identity (no definitions). Kind: read. Idempotency: none. Errors: Busy.
+Every library strategy's id, name, type, source, lifecycle, identity and whether it is hidden from the app's list (no definitions). Kind: read. Idempotency: none. Errors: Busy.
 
 Input schema:
 
@@ -1374,6 +1375,59 @@ Example:
 
 ```bash
 alpha-factor-forge-service call strategy.get --data-dir ./workspace --payload '{"strategyId":1}'
+```
+
+### `strategy.setHidden`
+
+Hide a strategy from the app's library list, or list it again. Nothing is deleted: its results, runs and research history stay. Refused for a strategy that a person saved. Kind: mutating. Idempotency: content. Errors: Validation, NotFound, Busy. Boundary: B6.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "hidden": {
+      "type": "boolean"
+    },
+    "strategyId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "strategyId",
+    "hidden"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "hidden": {
+      "type": "boolean"
+    },
+    "strategyId": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "strategyId",
+    "hidden"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call strategy.setHidden --data-dir ./workspace --payload '{"hidden":true,"strategyId":1}'
 ```
 
 ### `evaluation.run`

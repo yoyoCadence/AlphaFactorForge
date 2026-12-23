@@ -77,3 +77,41 @@ test('a delayed strategy preparation cannot replace newer editor changes', async
   await expect(page.getByLabel('手續費 %')).toHaveValue('0.2');
   await expect(page.getByText(/已載入策略：Saved source/)).toHaveCount(0);
 });
+
+test('hides a strategy from the list, finds it again, and keeps its results', async ({ page }) => {
+  await page.goto('/?mock=1');
+  await page.getByTestId('load-sample').click();
+  const hide = page.getByTestId('hide-strategy');
+  await expect(hide).toBeDisabled();
+  await page.getByTestId('run-backtest').click();
+  await page.getByTestId('strategy-name').fill('Clutter');
+  await page.getByTestId('save-result').click();
+
+  const library = page.getByTestId('strategy-library-select');
+  const clutter = library.locator('option', { hasText: 'Clutter' });
+  const showHidden = page.getByTestId('show-hidden-strategies');
+  await expect(clutter).toHaveCount(1);
+  await expect(showHidden).toHaveCount(0);
+  await library.selectOption('0');
+  await expect(hide).toBeDisabled(); // the built-in strategy is not a saved one
+  await library.selectOption({ label: 'Clutter · params' });
+  await hide.click();
+  await expect(page.getByText(/已隱藏「Clutter」/)).toBeVisible();
+  await expect(clutter).toHaveCount(0);
+  await expect(library).toHaveValue('');
+  await expect(library.locator('option').first()).toHaveText('尚無已存策略');
+  await expect(page.getByTestId('strategy-name')).toHaveValue('Clutter');
+
+  await page.getByTestId('results-explorer-toggle').click();
+  await page.getByTestId('results-explorer-view-summaries').click();
+  await expect(page.getByTestId('results-explorer').getByRole('row', { name: /Clutter/ })).toBeVisible();
+
+  await showHidden.check();
+  await expect(clutter).toHaveText('Clutter · params（已隱藏）');
+  await library.selectOption({ label: 'Clutter · params（已隱藏）' });
+  await expect(hide).toHaveText('取消隱藏');
+  await hide.click();
+  await expect(clutter).toHaveText('Clutter · params');
+  await expect(hide).toHaveText('隱藏');
+  await expect(showHidden).toHaveCount(0);
+});
