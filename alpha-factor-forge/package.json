@@ -25,6 +25,7 @@
     "fixtures:noise-simulation-v2": "vite-node scripts/generate-noise-simulation-v2-fixtures.ts",
     "fixtures:confirmation-candidates": "vite-node scripts/generate-confirmation-candidates-fixtures.ts",
     "fixtures:confirmation-statistics-v2": "vite-node scripts/generate-confirmation-statistics-v2-fixtures.ts",
+    "fonts": "vite-node scripts/bundle-fonts.ts",
     "e2e": "playwright test",
     "tauri": "tauri"
   },

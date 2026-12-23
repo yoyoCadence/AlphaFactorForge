@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The app ships its fonts now (`FONT-OFFLINE-001`). Every skin shows its own typefaces in the desktop app and without a network; before, the security rules blocked Google Fonts and all skins fell back to system fonts. 20 families, all under the SIL Open Font License 1.1, whose text is installed as `licenses/fonts.txt`. The installed app grows by 22 MB. The security rules did not change.
 - An unknown interval is refused now instead of being annualized as daily bars (`INTERVAL-CONTRACT-001`): backtests, benchmarks and discovery accept 1m, 3m, 5m, 15m, 1h, 4h and 1d (`market-interval-v1`). Imports already refused other labels, so only a dataset from an older version is affected: it can be opened, but not backtested until it is imported again. Results for the seven intervals do not change, so `metrics-v2` and `benchmark-suite-v1` keep their versions. Missing bars still shorten the time that annualization sees (`METRIC-ANNUALIZATION-001`).
 - The mouse wheel over the chart scrolls the page now; Ctrl or Cmd with the wheel zooms the chart (`UX-LAYOUT-001`). In the separate chart window, which has nothing to scroll, the wheel alone still zooms.
 - New strategies now fill at the next bar's open instead of at the close of the bar that gave the signal (`EXECUTION-TIMING-DECISION-001`). A saved strategy or a stored draft keeps its own setting, so earlier results do not change. No contract, hash or schema change.

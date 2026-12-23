@@ -8,7 +8,7 @@
 // the other windows follow it through the storage event.
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_SKIN, FONT_HREF, getTheme, isSkinId, type SkinId, type Theme } from './theme';
+import { DEFAULT_SKIN, getTheme, isSkinId, type SkinId, type Theme } from './theme';
 import { applyTheme } from './themeCss';
 
 const STORE_KEY = 'afs.ui.skin';
@@ -40,23 +40,10 @@ interface ThemeCtx {
 
 const Ctx = createContext<ThemeCtx | null>(null);
 
-/** Load every skin's font families once, up front — switching must not FOUT. */
-function useFonts(): void {
-  useEffect(() => {
-    if (document.getElementById('afs-fonts')) return;
-    const link = document.createElement('link');
-    link.id = 'afs-fonts';
-    link.rel = 'stylesheet';
-    link.href = FONT_HREF;
-    document.head.appendChild(link);
-  }, []);
-}
-
 export function ThemeProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [skin, setSkinState] = useState<SkinId>(readSkin);
   const theme = useMemo(() => getTheme(skin), [skin]);
   const rootRef = useRef<HTMLDivElement>(null);
-  useFonts();
   // Vars go on the app root AND documentElement: the root covers the app tree,
   // documentElement covers the window background behind it (and any portal).
   useEffect(() => {

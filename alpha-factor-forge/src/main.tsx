@@ -14,6 +14,7 @@ import { MetricsPopoutWindow } from './components/MetricsPopoutWindow';
 import { RememberedState } from './components/RememberedState';
 import { SkinPicker } from './components/SkinPicker';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
+import './assets/fonts/fonts.css';
 import './styles.css';
 
 function App(): React.ReactElement {
