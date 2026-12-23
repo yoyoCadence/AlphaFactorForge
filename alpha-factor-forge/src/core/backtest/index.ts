@@ -61,24 +61,55 @@ export interface BacktestResult {
   metrics: Metrics;
 }
 
-interface OpenPos {
-  side: 'LONG' | 'SHORT';
-  entryIdx: number;
-  entryTime: number;
+type Side = 'LONG' | 'SHORT';
+
+/** The money side of an open position. */
+interface Holding {
+  side: Side;
   entryPrice: number;
   entryNotional: number;
   entryFee: number;
   qty: number;
 }
 
+interface OpenPos extends Holding {
+  entryIdx: number;
+  entryTime: number;
+}
+
 interface PendingNextOpen {
   exit: boolean;
-  entrySide: 'LONG' | 'SHORT' | null;
+  entrySide: Side | null;
 }
 
 /** Apply per-side slippage to a fill price (buys pay up, sells receive less). */
 function fill(price: number, buy: boolean, slip: number): number {
   return buy ? price * (1 + slip) : price * (1 - slip);
+}
+
+/** Size a position from free cash, or null when nothing can be bought. */
+function enter(cash: number, side: Side, price: number, sizingPct: number, feePct: number): Holding | null {
+  const budget = cash * sizingPct;
+  // sizingPct budgets entry notional + its fee, so 100% sizing never makes
+  // free cash negative merely to pay the entry commission.
+  const entryNotional = budget / (1 + feePct);
+  const entryFee = entryNotional * feePct;
+  const qty = price > 0 ? entryNotional / price : 0;
+  return qty <= 0 ? null : { side, entryPrice: price, entryNotional, entryFee, qty };
+}
+
+/** What closing at `price` earns, and what it returns to free cash. */
+function leave(pos: Holding, price: number, feePct: number): { pnl: number; proceeds: number } {
+  const exitNotional = price * pos.qty;
+  const exitFee = exitNotional * feePct;
+  const grossPnl = pos.side === 'LONG'
+    ? (price - pos.entryPrice) * pos.qty
+    : (pos.entryPrice - price) * pos.qty;
+  return {
+    pnl: grossPnl - pos.entryFee - exitFee,
+    // Phase A short = unleveraged 1x collateral + realised price PnL.
+    proceeds: pos.side === 'LONG' ? exitNotional - exitFee : pos.entryNotional + grossPnl - exitFee,
+  };
 }
 
 function assertNormalizedFraction(path: string, value: number, allowZero: boolean): void {
@@ -122,18 +153,8 @@ export function runBacktest(candles: Candle[], signals: Signals, cfg: BacktestCo
 
   const close = (i: number, price: number, reason: ExitReason) => {
     if (!pos) return;
-    const exitNotional = price * pos.qty;
-    const exitFee = exitNotional * feePct;
-    const grossPnl = pos.side === 'LONG'
-      ? (price - pos.entryPrice) * pos.qty
-      : (pos.entryPrice - price) * pos.qty;
-    const pnl = grossPnl - pos.entryFee - exitFee;
-    if (pos.side === 'LONG') {
-      cash += exitNotional - exitFee;
-    } else {
-      // Phase A short = unleveraged 1x collateral + realised price PnL.
-      cash += pos.entryNotional + grossPnl - exitFee;
-    }
+    const { pnl, proceeds } = leave(pos, price, feePct);
+    cash += proceeds;
     trades.push({
       entryTime: pos.entryTime,
       exitTime: candles[i].t,
@@ -148,20 +169,15 @@ export function runBacktest(candles: Candle[], signals: Signals, cfg: BacktestCo
     pos = null;
   };
 
-  const open = (i: number, side: 'LONG' | 'SHORT', px: number) => {
-    const budget = cash * sizingPct;
-    // sizingPct budgets entry notional + its fee, so 100% sizing never makes
-    // free cash negative merely to pay the entry commission.
-    const entryNotional = budget / (1 + feePct);
-    const entryFee = entryNotional * feePct;
-    const qty = px > 0 ? entryNotional / px : 0;
-    if (qty <= 0) return;
-    cash -= entryNotional + entryFee;
-    pos = { side, entryIdx: i, entryTime: candles[i].t, entryPrice: px, entryNotional, entryFee, qty };
+  const open = (i: number, side: Side, px: number) => {
+    const holding = enter(cash, side, px, sizingPct, feePct);
+    if (!holding) return;
+    cash -= holding.entryNotional + holding.entryFee;
+    pos = { ...holding, entryIdx: i, entryTime: candles[i].t };
   };
 
-  const requestedEntrySide = (): 'LONG' | 'SHORT' => direction === 'short' ? 'SHORT' : 'LONG';
-  const requestedBothSide = (i: number): 'LONG' | 'SHORT' | null => (
+  const requestedEntrySide = (): Side => direction === 'short' ? 'SHORT' : 'LONG';
+  const requestedBothSide = (i: number): Side | null => (
     signals.entry[i] ? 'LONG' : signals.exit[i] ? 'SHORT' : null
   );
 
@@ -260,4 +276,38 @@ export function runBacktest(candles: Candle[], signals: Signals, cfg: BacktestCo
   });
 
   return { trades, equity, metrics };
+}
+
+/** A round trip at known bars; both sides fill at the close. */
+export interface PlannedTrade {
+  side: Side;
+  entryIdx: number;
+  exitIdx: number;
+}
+
+/**
+ * The net return of trades that were placed, not signalled: one after the
+ * other, each filled at the closes of its bars. Uses the engine's own fills and
+ * accounting, so for trades that signals can express it equals
+ * `runBacktest(...).metrics.netReturn`. Unlike the engine it can hold both
+ * sides with idle time in between.
+ */
+export function settlePlannedTrades(
+  candles: Candle[],
+  trades: readonly PlannedTrade[],
+  cfg: { sizingPct: number; cost: CostModel; startEquity?: number },
+): number {
+  const { feePct, slippagePct } = cfg.cost;
+  assertNormalizedFraction('exec.sizingPct', cfg.sizingPct, true);
+  assertNormalizedFraction('cost.feePct', feePct, true);
+  assertNormalizedFraction('cost.slippagePct', slippagePct, true);
+  const start = cfg.startEquity ?? 10_000;
+  let cash = start;
+  for (const { side, entryIdx, exitIdx } of trades) {
+    const holding = enter(cash, side, fill(candles[entryIdx].c, side === 'LONG', slippagePct), cfg.sizingPct, feePct);
+    if (!holding) continue;
+    cash -= holding.entryNotional + holding.entryFee;
+    cash += leave(holding, fill(candles[exitIdx].c, side === 'SHORT', slippagePct), feePct).proceeds;
+  }
+  return start > 0 ? cash / start - 1 : 0;
 }

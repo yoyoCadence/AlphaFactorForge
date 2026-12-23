@@ -15,6 +15,7 @@
     "fixtures:backtest": "vite-node scripts/generate-backtest-fixtures.ts",
     "fixtures:signals-split": "vite-node scripts/generate-signals-split-fixtures.ts",
     "fixtures:benchmarks": "vite-node scripts/generate-benchmark-fixtures.ts",
+    "fixtures:random-entry-v2": "vite-node scripts/generate-random-entry-v2-fixtures.ts",
     "fixtures:gate-score": "vite-node scripts/generate-gate-score-fixtures.ts",
     "fixtures:runner-config": "vite-node scripts/generate-runner-config-fixtures.ts",
     "fixtures:market-data-quality": "vite-node scripts/generate-market-data-quality-fixtures.ts",

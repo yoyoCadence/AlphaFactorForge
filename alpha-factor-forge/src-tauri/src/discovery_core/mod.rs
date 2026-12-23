@@ -27,6 +27,7 @@ pub mod noise_simulation_v2;
 pub mod precision;
 pub mod prng;
 pub mod random_entry;
+pub mod random_entry_v2;
 pub mod score;
 pub mod seed;
 pub mod signals;
@@ -53,6 +54,8 @@ mod market_foundation_parity_tests;
 mod no_lookahead_tests;
 #[cfg(test)]
 mod parity_support;
+#[cfg(test)]
+mod random_entry_v2_tests;
 #[cfg(test)]
 mod runner_config_parity_tests;
 #[cfg(test)]

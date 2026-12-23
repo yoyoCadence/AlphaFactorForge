@@ -19,6 +19,10 @@ import type { RandomEntryBenchmark } from './randomEntry';
 /** Version recorded with persisted Gate verdicts; see docs/gate-contract.md. */
 export const GATE_CONTRACT_VERSION = 'gate-v1';
 
+/** `gate-v1` judged with `random-entry-v2`: the same criteria and thresholds,
+ *  and a candidate that closed no trades is rejected instead of being an error. */
+export const GATE_V2_CONTRACT_VERSION = 'gate-v2';
+
 export interface GateConfig {
   /** Minimum closed trades in the segment (>= threshold passes). */
   minTrades: number;
@@ -84,8 +88,9 @@ export interface EvaluateGateArgs {
   candidateResult: BacktestResult;
   /** All four deterministic §6 benchmarks over the same candles × segment. */
   benchmarks: BenchmarkRun[];
-  /** The Random Entry Monte Carlo output for the same candidate/segment. */
-  randomEntry: RandomEntryBenchmark;
+  /** The Random Entry Monte Carlo output for the same candidate/segment, or
+   *  null when the candidate closed no trades (`random-entry-v2` only). */
+  randomEntry: RandomEntryBenchmark | null;
   /** Threshold overrides; unspecified fields keep the §5.1 defaults. */
   config?: Partial<GateConfig>;
 }
@@ -290,13 +295,13 @@ export function evaluateGate(args: EvaluateGateArgs): GateVerdict {
     ...(lost.length > 0 ? { detail: `not beaten: ${lost.join(', ')}` } : {}),
   });
 
+  const percentile = args.randomEntry?.candidatePercentile ?? null;
   criteria.push({
     id: 'randomEntryPercentile',
-    pass:
-      Number.isFinite(args.randomEntry.candidatePercentile) &&
-      args.randomEntry.candidatePercentile >= config.minRandomEntryPercentile,
-    value: args.randomEntry.candidatePercentile,
+    pass: percentile != null && Number.isFinite(percentile) && percentile >= config.minRandomEntryPercentile,
+    value: percentile,
     threshold: config.minRandomEntryPercentile,
+    ...(args.randomEntry == null ? { detail: 'the candidate closed no trades' } : {}),
   });
 
   return { pass: criteria.every((c) => c.pass), criteria, config };

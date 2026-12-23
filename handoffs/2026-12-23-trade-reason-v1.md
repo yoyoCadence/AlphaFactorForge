@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `213cf79`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #330
 
 ## Why
 
@@ -37,4 +37,5 @@ were always empty. The maintainer accepted to keep it ([decision 9](2026-12-22-o
 
 ## Resolution
 
-<pending>
+Delivered by [#330](https://github.com/yoyoCadence/AlphaFactorForge/pull/330): head `fcc1e91633f009bfe38ceb456d8852321554bb40`, merge `13f77b34cd9a9d32e2f3d307825bf23010ac7695`, workflow 51374549110.
+All jobs passed on that head; the Codex review had no findings.
