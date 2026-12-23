@@ -31,7 +31,7 @@ const metrics = (): Metrics => ({
 });
 
 const result = (startTime: number): BacktestResult => ({
-  trades: [{ entryTime: startTime, exitTime: startTime + 2, side: 'LONG', entryPrice: 100, exitPrice: 105, pnl: 5, pnlPct: 0.05, bars: 2 }],
+  trades: [{ entryTime: startTime, exitTime: startTime + 2, side: 'LONG', entryPrice: 100, exitPrice: 105, pnl: 5, pnlPct: 0.05, bars: 2, reason: 'signal' }],
   equity: Array.from({ length: 10 }, (_, i) => ({ time: startTime + i, equity: 1000 + i })),
   metrics: metrics(),
 });

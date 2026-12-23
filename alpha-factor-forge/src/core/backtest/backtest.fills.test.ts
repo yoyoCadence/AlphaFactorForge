@@ -182,3 +182,25 @@ describe('runBacktest — EOD exit slippage', () => {
     expect(result.trades[0].exitPrice).toBe(exitPrice);
   });
 });
+
+describe('runBacktest — exit reasons', () => {
+  const flat = Array.from({ length: 5 }, (_, t) => bar(t, 100, 100, 100, 100));
+  const reasons = (candles: Candle[], entries: number[], exits: number[], overrides: Parameters<typeof config>[0]) =>
+    runBacktest(candles, signals(candles.length, entries, exits), config(overrides)).trades.map((trade) => trade.reason);
+
+  it.each(['close', 'nextOpen'] as const)('tells a signal, a reversal and the end of the range apart (%s)', (fillMode) => {
+    expect(reasons(flat, [0, 2], [1], { fillMode })).toEqual(['signal', 'eod']);
+    expect(reasons(flat, [0, 2], [1], { fillMode, direction: 'short' })).toEqual(['signal', 'eod']);
+    expect(reasons(flat, [0, 2], [1], { fillMode, direction: 'both' })).toEqual(['reverse', 'reverse', 'eod']);
+  });
+
+  it('names the stop and the target, and the stop when one candle touches both', () => {
+    const risk = { stopLossPct: 0.1, takeProfitPct: 0.1 };
+    const after = (riskBar: Candle, direction: Direction = 'long') => reasons([flat[0], riskBar], [0], [], { risk, direction });
+    expect(after(bar(1, 100, 100, 85, 90))).toEqual(['stop-loss']);
+    expect(after(bar(1, 100, 115, 100, 110))).toEqual(['take-profit']);
+    expect(after(bar(1, 100, 115, 85, 100))).toEqual(['stop-loss']);
+    expect(after(bar(1, 100, 100, 85, 90), 'short')).toEqual(['take-profit']);
+    expect(after(bar(1, 100, 115, 100, 110), 'short')).toEqual(['stop-loss']);
+  });
+});

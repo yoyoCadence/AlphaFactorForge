@@ -1930,6 +1930,7 @@ mod tests {
                 pnl: 2.0,
                 pnl_pct: 2.0 / 101.0,
                 bars: 2,
+                reason: None,
             }],
             net_return: 0.02,
         };

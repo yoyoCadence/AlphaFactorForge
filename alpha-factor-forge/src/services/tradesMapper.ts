@@ -1,8 +1,8 @@
 // THE single camelCase ClosedTrade -> snake_case TradeRow mapping.
 //
 // Persistence callers use this module instead of duplicating field mappings.
-// `bars` has no Phase A SQLite column, and the core currently exposes no
-// per-trade exit reason, so the persisted reason is explicitly NULL.
+// `bars` has no Phase A SQLite column. Rows saved before TRADE-REASON-001 have
+// a NULL reason; it cannot be recovered without running the backtest again.
 
 import type { ClosedTrade } from '../core/metrics';
 import type { TradeRow } from '../tauri-client/commands';
@@ -16,7 +16,7 @@ export function tradeToRow(trade: ClosedTrade): TradeRow {
     exit_price: trade.exitPrice,
     pnl: trade.pnl,
     pnl_pct: trade.pnlPct,
-    reason: null,
+    reason: trade.reason,
   };
 }
 

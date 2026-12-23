@@ -18,6 +18,7 @@ import {
   fmtPct,
   fmtGateValue,
   fmtStamp,
+  exitReasonText,
   fmtTime,
   hideTestSegments,
   latestSummariesFor,
@@ -138,6 +139,8 @@ describe('formatting', () => {
     expect(byLabel['交易數']).toBe('3');
     expect(fmtPct(Number.NaN)).toBe('—');
     expect(fmtTime(Date.UTC(2024, 0, 2, 3, 4))).toBe('2024-01-02 03:04');
+    // A row from before the reason was kept, and one this version does not know.
+    expect(['stop-loss', 'eod', null, 'liquidation', 'toString'].map(exitReasonText)).toEqual(['停損', '區段結束', '—', 'liquidation', 'toString']);
     expect(shortHash('strategy-v2:0123456789abcdef0123456789abcdef')).toBe('01234567…cdef');
     expect(shortHash(null)).toBe('—');
   });

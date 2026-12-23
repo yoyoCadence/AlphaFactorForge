@@ -23,6 +23,7 @@ import type {
 } from '../tauri-client/commands';
 import { BENCHMARK_RECORD_VERSION, VALIDATION_RECORD_VERSION } from './validationRecord';
 import { barsPerYear, isKnownInterval } from './backtestRunner';
+import type { ExitReason } from '../core/metrics';
 import { annualizationYears, type AnnualizationSample } from './sampleSpan';
 
 // ---------- visibility ----------
@@ -147,6 +148,21 @@ export function describeDataset(datasets: readonly Dataset[], id: number): strin
 // ---------- formatting (persisted values only) ----------
 
 export const DASH = '—';
+
+const EXIT_REASON_LABEL: Record<ExitReason, string> = {
+  signal: '訊號',
+  'stop-loss': '停損',
+  'take-profit': '停利',
+  reverse: '反向',
+  eod: '區段結束',
+};
+
+/** Why a trade ended. Rows saved before the engine kept it have no reason, and
+ *  an unknown one is shown as it is stored. */
+export function exitReasonText(reason: string | null | undefined): string {
+  if (reason == null) return DASH;
+  return Object.prototype.hasOwnProperty.call(EXIT_REASON_LABEL, reason) ? EXIT_REASON_LABEL[reason as ExitReason] : reason;
+}
 
 export function fmtPct(x: number | null | undefined): string {
   return typeof x === 'number' && Number.isFinite(x) ? `${(x * 100).toFixed(2)}%` : DASH;

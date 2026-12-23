@@ -5,8 +5,8 @@ import type { ClosedTrade, Metrics } from '../core/metrics';
 import type { BacktestResult } from '../core/backtest';
 
 const trades: ClosedTrade[] = [
-  { entryTime: 1_000_000, exitTime: 2_000_000, side: 'LONG', entryPrice: 100, exitPrice: 110, pnl: 10, pnlPct: 0.1, bars: 5 },
-  { entryTime: 3_000_000, exitTime: 4_000_000, side: 'SHORT', entryPrice: 120, exitPrice: 118, pnl: 2, pnlPct: 0.016, bars: 3 },
+  { entryTime: 1_000_000, exitTime: 2_000_000, side: 'LONG', entryPrice: 100, exitPrice: 110, pnl: 10, pnlPct: 0.1, bars: 5, reason: 'signal' },
+  { entryTime: 3_000_000, exitTime: 4_000_000, side: 'SHORT', entryPrice: 120, exitPrice: 118, pnl: 2, pnlPct: 0.016, bars: 3, reason: 'stop-loss' },
 ];
 // export just passes metrics through, so a partial cast is enough for these tests
 const metrics = { netReturn: 0.12, tradeCount: 2 } as unknown as Metrics;
@@ -70,7 +70,7 @@ describe('tradesToCsv', () => {
   it('emits a header + one row per trade', () => {
     const lines = tradesToCsv(trades).split('\n');
     expect(lines).toHaveLength(3); // header + 2 trades
-    expect(lines[0]).toBe('entry_time,entry_time_iso,exit_time,exit_time_iso,side,entry_price,exit_price,pnl,pnl_pct,bars');
+    expect(lines[0]).toBe('entry_time,entry_time_iso,exit_time,exit_time_iso,side,entry_price,exit_price,pnl,pnl_pct,bars,reason');
     expect(lines[1]).toContain('LONG');
     expect(lines[1].split(',')[1]).toBe(new Date(1_000_000).toISOString()); // entry_time_iso
     expect(lines[2]).toContain('SHORT');

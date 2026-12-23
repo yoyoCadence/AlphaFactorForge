@@ -40,7 +40,7 @@ function context(overrides: {
 function result(netReturn = 0.25): BacktestResult {
   return {
     trades: [
-      { entryTime: 1, exitTime: 2, side: 'LONG', entryPrice: 100, exitPrice: 110, pnl: 10, pnlPct: 0.1, bars: 3 },
+      { entryTime: 1, exitTime: 2, side: 'LONG', entryPrice: 100, exitPrice: 110, pnl: 10, pnlPct: 0.1, bars: 3, reason: 'signal' },
     ],
     equity: [{ time: 1, equity: 10_000 }],
     metrics: {

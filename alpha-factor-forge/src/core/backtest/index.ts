@@ -7,7 +7,7 @@
 // the DSL compiler feed signals in; this engine never knows about indicators.
 // Adopted semantics and phased correction status: docs/backtest-execution-contract.md.
 
-import { computeMetrics, type ClosedTrade, type EquityPoint, type Metrics } from '../metrics';
+import { computeMetrics, type ClosedTrade, type EquityPoint, type ExitReason, type Metrics } from '../metrics';
 
 export interface Candle {
   t: number;
@@ -120,7 +120,7 @@ export function runBacktest(candles: Candle[], signals: Signals, cfg: BacktestCo
   const equity: EquityPoint[] = [];
   let pendingNextOpen: PendingNextOpen | null = null;
 
-  const close = (i: number, price: number, _reason: string) => {
+  const close = (i: number, price: number, reason: ExitReason) => {
     if (!pos) return;
     const exitNotional = price * pos.qty;
     const exitFee = exitNotional * feePct;
@@ -143,6 +143,7 @@ export function runBacktest(candles: Candle[], signals: Signals, cfg: BacktestCo
       pnl,
       pnlPct: pos.entryNotional > 0 ? pnl / pos.entryNotional : 0,
       bars: i - pos.entryIdx,
+      reason,
     });
     pos = null;
   };
@@ -172,7 +173,7 @@ export function runBacktest(candles: Candle[], signals: Signals, cfg: BacktestCo
     if (fillMode === 'nextOpen' && pendingNextOpen) {
       const pendingExitPos = pos as OpenPos | null;
       if (pendingNextOpen.exit && pendingExitPos) {
-        close(i, fill(c.o, pendingExitPos.side === 'SHORT', slippagePct), 'signal');
+        close(i, fill(c.o, pendingExitPos.side === 'SHORT', slippagePct), direction === 'both' ? 'reverse' : 'signal');
       }
       if (pendingNextOpen.entrySide && !pos) {
         const side = pendingNextOpen.entrySide;

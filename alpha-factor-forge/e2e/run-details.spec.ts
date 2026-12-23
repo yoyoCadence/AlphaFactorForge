@@ -32,6 +32,7 @@ test('monthly returns and trades follow the run', async ({ page }) => {
   await expect(trades.locator('table')).toBeHidden();
   await trades.locator('summary').click();
   await expect(trades.locator('tbody tr')).toHaveCount(count);
+  await expect(trades.locator('tbody tr').first().locator('td').last()).toHaveText('訊號');
   await expect(page.getByTestId('run-trades-more')).toHaveCount(0);
   // Still open after the next run, so comparing two runs needs no extra click.
   await page.getByTestId('run-backtest').click();
