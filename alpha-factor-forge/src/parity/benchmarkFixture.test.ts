@@ -47,6 +47,7 @@ describe('RS-CORE benchmark parity fixture', () => {
     expect(fixture.contracts.execution).toBe('backtest-execution-v1');
     expect(fixture.contracts.prng).toBe('mulberry32-v1');
     expect(fixture.contracts.metrics).toBe('metrics-v2');
+    expect(fixture.contracts.interval).toBe('market-interval-v1');
     expect(fixture.contracts.signals).toBe('params-signals-v1');
     expect(fixture.contracts.benchmarks).toBe('benchmark-suite-v1');
     expect(fixture.contracts.randomEntry).toBe('random-entry-v1');
@@ -63,7 +64,7 @@ describe('RS-CORE benchmark parity fixture', () => {
       'suite-small-no-cost',
       'suite-sample-daily-costs',
       'suite-sma-cross-trades',
-      'suite-subrange-prototype-key-interval',
+      'suite-subrange',
     ]);
     expect(fixture.plannerCases.map((c) => c.id)).toEqual([
       'planner-basic',
@@ -87,7 +88,10 @@ describe('RS-CORE benchmark parity fixture', () => {
       close *= 1.01;
     }
     expect(risingCase.input.candles.map((candle) => candle.close)).toEqual(recurrenceCloses);
-    expect(fixture.benchmarkErrorCases.map((c) => c.id)).toEqual(['benchmarks-empty-candles']);
+    expect(fixture.benchmarkErrorCases.map((c) => c.id)).toEqual([
+      'benchmarks-empty-candles',
+      'benchmarks-unknown-interval',
+    ]);
     expect(fixture.randomEntryErrorCases.map((c) => c.id)).toEqual([
       'random-entry-zero-runs',
       'random-entry-runs-above-cap',
@@ -96,6 +100,7 @@ describe('RS-CORE benchmark parity fixture', () => {
       'random-entry-empty-candles',
       'random-entry-inverted-segment',
       'random-entry-no-candidate-trades',
+      'random-entry-unknown-interval',
     ]);
   });
 

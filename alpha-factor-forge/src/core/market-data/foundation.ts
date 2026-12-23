@@ -42,10 +42,10 @@ export const MARKET_SNAPSHOT_VERSION = 'market-snapshot-v1';
  * Bar cadence in milliseconds (`market-interval-v1`). Strict on purpose: an
  * unknown interval is an error, never a silent daily fallback.
  *
- * This is NOT `barsPerYear` (src/services/backtestRunner.ts), which keeps its
- * documented legacy behaviour including the unknown-interval fallback and
- * `1d` -> 365. Cadence and annualisation are different questions; P08 versions
- * the annualisation one for ETFs without touching either of them here.
+ * `barsPerYear` (src/services/backtestRunner.ts) knows the same intervals and
+ * refuses every other one since INTERVAL-CONTRACT-001, but keeps `1d` -> 365.
+ * Cadence and annualisation are different questions; P08 versions the
+ * annualisation one for ETFs without touching either of them here.
  */
 export const INTERVAL_MS: Readonly<Record<string, number>> = Object.freeze({
   '1m': 60_000,

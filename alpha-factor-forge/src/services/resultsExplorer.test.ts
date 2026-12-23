@@ -62,6 +62,12 @@ describe('saved summary annualization evidence', () => {
     expect(summaryAnnualizationSample({ ...full, segment: 'train' }, dataset)).toBeNull();
   });
 
+  it('leaves the basis of an interval that is no longer accepted unknown', () => {
+    const benchmark_result_json = JSON.stringify({ version: 'bench-record-v1', interval: '2h', validationRange: { from: 420, to: 599 } });
+    expect(summaryAnnualizationSample(full, { ...dataset, interval: '2h' })).toBeNull();
+    expect(summaryAnnualizationSample({ ...full, segment: 'validation', benchmark_result_json }, dataset)).toBeNull();
+  });
+
   it('does not invent evidence for unreadable, legacy or invalid ranges', () => {
     for (const benchmark_result_json of ['not-json', '{}', JSON.stringify({ version: 'future', interval: '1h', validationRange: { from: 0, to: 10 } }), JSON.stringify({ version: 'bench-record-v1', interval: '1h', validationRange: { from: 2, to: 1 } }), JSON.stringify({ version: 'bench-record-v1', interval: '1h', validationRange: { from: 0.5, to: 10 } })]) {
       expect(summaryAnnualizationSample({ ...full, segment: 'validation', benchmark_result_json }, dataset)).toBeNull();

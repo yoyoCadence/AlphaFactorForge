@@ -521,12 +521,16 @@ fn run_snapshot(db: &SharedDb, run_id: i64) -> (RunStateSnapshot, JobStateSnapsh
 /// internally consistent so `verify_dataset_identity` still passes — without it
 /// the fail-closed test would pass for the wrong reason, reporting an identity
 /// mismatch instead of a market-data rejection.
-fn insert_stored_dataset_bypassing_admission(db: &SharedDb, candles: &[Candle]) -> (i64, String) {
+fn insert_stored_dataset_bypassing_admission(
+    db: &SharedDb,
+    candles: &[Candle],
+    interval: &str,
+) -> (i64, String) {
     let mut dataset = Dataset {
         id: None,
         exchange: "runner-test".into(),
         symbol: "BTCUSDT".into(),
-        interval: "1d".into(),
+        interval: interval.into(),
         start_time: candles.iter().map(|c| c.timestamp).min().expect("min"),
         end_time: candles.iter().map(|c| c.timestamp).max().expect("max"),
         candle_count: candles.len() as i64,
@@ -592,6 +596,33 @@ fn table_count(db: &SharedDb, table: &str) -> i64 {
     .unwrap_or_else(|error| panic!("count {table}: {error}"))
 }
 
+/// INTERVAL-CONTRACT-001: a dataset from before the import checks can carry an
+/// interval that has no annualization. It is refused before a run exists.
+#[test]
+fn a_stored_dataset_with_an_unknown_interval_starts_no_run() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    let db = migrated_db();
+    let (dataset_id, dataset_hash) = insert_stored_dataset_bypassing_admission(&db, &candles, "1D");
+    let sink = Arc::new(RecordingSink::new(db.clone()));
+    let error = DiscoveryRunner::default()
+        .start(
+            db.clone(),
+            sink,
+            runner_config(dataset_id, &dataset_hash, 1),
+        )
+        .expect_err("an unknown interval must reject start")
+        .to_string();
+    assert!(
+        error.contains(&format!(
+            "dataset {dataset_id}: unsupported interval \"1D\""
+        )),
+        "{error}"
+    );
+    for table in ["discovery_runs", "discovery_jobs", "strategy_def"] {
+        assert_eq!(table_count(&db, table), 0, "{table}");
+    }
+}
+
 /// DATA-QUALITY-001 (planning decision 2) — a dataset stored BEFORE the
 /// market-data contract existed must fail closed at `load_verified_dataset`,
 /// which runs before any run row is inserted. `start` therefore returns `Err`
@@ -606,7 +637,7 @@ fn table_count(db: &SharedDb, table: &str) -> i64 {
 fn stored_invalid_dataset_fails_closed_on_start_without_writing_anything() {
     let candles = alternating_candles(240, 8_500_000_000_000_000);
     let db = migrated_db();
-    let (dataset_id, dataset_hash) = insert_stored_dataset_bypassing_admission(&db, &candles);
+    let (dataset_id, dataset_hash) = insert_stored_dataset_bypassing_admission(&db, &candles, "1d");
     let config = runner_config(dataset_id, &dataset_hash, 1);
     let sink = Arc::new(RecordingSink::new(db.clone()));
     let runner = DiscoveryRunner::default();
