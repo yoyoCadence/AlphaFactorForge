@@ -21,7 +21,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: e2eUrl,
-    // The app asks a CDN for its fonts. No test may depend on another host's speed.
+    // The app needs no other host, and no test may depend on one.
     launchOptions: { args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] },
     trace: 'on-first-retry',
   },

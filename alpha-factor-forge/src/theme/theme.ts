@@ -755,28 +755,3 @@ export function isSkinId(id: string | null | undefined): id is SkinId {
 export function getTheme(id: string | null | undefined): Theme {
   return isSkinId(id) ? THEMES[id] : THEMES[DEFAULT_SKIN];
 }
-
-/** Google Fonts families every skin needs, in one request. */
-export const FONT_HREF =
-  'https://fonts.googleapis.com/css2' +
-  '?family=IBM+Plex+Sans:wght@400;500;600;700' +
-  '&family=IBM+Plex+Mono:wght@400;500;600;700' +
-  '&family=JetBrains+Mono:wght@400;500;700' +
-  '&family=Space+Grotesk:wght@400;500;700' +
-  '&family=Manrope:wght@400;500;600;700' +
-  '&family=Barlow+Semi+Condensed:wght@400;500;600;700' +
-  '&family=Noto+Sans+TC:wght@400;500;700' +
-  '&family=Noto+Serif+TC:wght@400;600;700' +
-  '&family=LXGW+WenKai+TC:wght@400;700' +
-  '&family=Chiron+Hei+HK:wght@400;500;700' +
-  '&family=Chiron+Sung+HK:wght@400;600;700' +
-  '&family=Chiron+GoRound+TC:wght@400;500;700' +
-  '&family=Spectral:wght@400;600;700' +
-  '&family=Archivo:wght@500;700;900' +
-  '&family=Space+Mono:wght@400;700' +
-  '&family=Jost:wght@300;400;500' +
-  '&family=Sora:wght@300;400;600' +
-  '&family=Iansui' +
-  '&family=Noto+Sans+HK:wght@300;700;900' +
-  '&family=Huninn' +
-  '&display=swap';

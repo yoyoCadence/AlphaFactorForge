@@ -427,7 +427,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   1. [x] **EXECUTION-TIMING-DECISION-001** — new strategies fill at the next bar's open.
   2. [x] **UX-LAYOUT-001** — the wheel scrolls the page; Ctrl or Cmd with the wheel zooms the chart.
   3. [x] **INTERVAL-CONTRACT-001** and **METRIC-ANNUALIZATION-001** — refuse unknown intervals; keep counting bars.
-  4. [ ] **FONT-OFFLINE-001** — ship the fonts with the app.
+  4. [x] **FONT-OFFLINE-001** — ship the fonts with the app.
   5. [ ] **SEC-NPM-AUDIT-SCHEDULE-001** — a weekly audit that reports and blocks nothing.
   6. [ ] **PARITY-003** — hide strategies; the migration also does **DB-CANDLE-INDEX-001**.
   7. [ ] **DECISION-ZERO-TRADE-001**, **BENCH-RANDOM-CONTRACT-001** and **TRADE-REASON-001** — one design note, then new contract versions.
@@ -688,7 +688,8 @@ Correctness and contracts:
 
 Desktop and UI:
 
-- [ ] **FONT-OFFLINE-001 (P2, decision)** — the packaged app's CSP blocks the Google Fonts stylesheet, so every skin falls back to system fonts; bundle a reviewed local subset without widening the CSP (2026-08-07 review).
+- [x] **FONT-OFFLINE-001 (P2, decision)** — the packaged app's CSP blocks the Google Fonts stylesheet, so every skin falls back to system fonts; bundle a reviewed local subset without widening the CSP (2026-08-07 review).
+  - 2026-12-23: the 20 font families of the skins ship with the app (22 MB, all OFL-1.1, unmodified files). The Chinese ones hold the most frequent characters, all of the interface included. The CSP is unchanged. [Handoff](handoffs/2026-12-23-fonts-offline-v1.md). Delivery pending.
 - [x] **UX-LAYOUT-001 (P2)** — Run sits about 1,550 px down a 900 px window and the chart consumes wheel scrolling; restructure the workspace (tabs, pinned action bar). The wheel behaviour is a *decision*: `zoom.spec.ts` and `pan.spec.ts` lock it.
   - 2026-12-22, the bar: Run, what it runs on, and the last result stay at the bottom of the window. Open: the wheel (decision), and whether tabs are still needed. [Handoff](handoffs/2026-12-22-ux-layout-run-bar-v1.md). Delivered by [#315](https://github.com/yoyoCadence/AlphaFactorForge/pull/315) (head `e29340e`/merge `8fec136`, workflow 51125556526, all exact-head jobs successful; the Codex review had no findings).
   - 2026-12-23, the wheel: it scrolls the page, and Ctrl or Cmd with the wheel zooms the chart. No tabs. [Handoff](handoffs/2026-12-23-chart-wheel-v1.md). Delivered by [#322](https://github.com/yoyoCadence/AlphaFactorForge/pull/322) (head `c6ec331`/merge `2e7245f`, workflow 51253984346, all exact-head jobs successful; the Codex review had no findings).
@@ -877,7 +878,7 @@ The detailed evidence, shortest reproductions, contract cautions, and per-task a
 #### Accepted contracts requiring an explicit decision before code changes
 
 - [x] **INTERVAL-CONTRACT-001** — decide whether unknown/alias intervals remain the intentionally tested daily fallback or become a strict canonical interval set. If changed, version the contract, update TS/Rust parity fixtures and annualization tests, and record the behavior change in `CHANGELOG.md`; do not fold this decision silently into DATA-QUALITY-001.
-  - 2026-12-23: an unknown interval is refused by backtests, benchmarks, discovery and evaluations. All use the seven intervals of `market-interval-v1`. [Handoff](handoffs/2026-12-23-interval-contract-v1.md). Delivery pending.
+  - 2026-12-23: an unknown interval is refused by backtests, benchmarks, discovery and evaluations. All use the seven intervals of `market-interval-v1`. [Handoff](handoffs/2026-12-23-interval-contract-v1.md). Delivered by [#323](https://github.com/yoyoCadence/AlphaFactorForge/pull/323) (head `d777345`/merge `735123b`, workflow 51256305438, all exact-head jobs successful; the Codex review had no findings).
 - [ ] **DECISION-ZERO-TRADE-001** — decide whether a zero-trade candidate should continue to fail Random Entry/run execution under `random-entry-v1`, or become a persisted Gate rejection with explicit insufficient-evidence status. Any implementation requires coordinated Random Entry/Gate/record contract versioning and mixed/all-zero runner tests.
 
 ### Legacy-parity gaps (split out of the UI port umbrella, 2026-07-30)

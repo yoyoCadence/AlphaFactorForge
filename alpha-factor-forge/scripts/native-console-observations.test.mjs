@@ -4,7 +4,7 @@ import { nativeConsoleObserver } from './native-console-observations.mjs';
 
 const deniedConnect = command => `Connecting to 'http://ipc.localhost/${command}' violates the following Content Security Policy directive: "default-src 'self'". Note that 'connect-src' was not explicitly set, so 'default-src' is used as a fallback. The action has been blocked.`;
 const deniedFetch = command => `Fetch API cannot load http://ipc.localhost/${command}. Refused to connect because it violates the document's Content Security Policy.`;
-const deniedFont = `Loading the stylesheet 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans&display=swap' violates the following Content Security Policy directive: "style-src 'self' 'unsafe-inline'".`;
+const deniedFont = `Loading the font 'data:font/woff2;base64,d09GMg' violates the following Content Security Policy directive: "default-src 'self'". Note that 'font-src' was not explicitly set, so 'default-src' is used as a fallback. The action has been blocked.`;
 const message = (text, type = 'error') => ({ text: () => text, type: () => type });
 
 test('early main attachment retains the observed CI startup denials as evidence', () => {
@@ -12,11 +12,10 @@ test('early main attachment retains the observed CI startup denials as evidence'
   const observe = nativeConsoleObserver(errors, observations);
   const texts = ['plugin%3Aevent%7Clisten', 'get_host_status', 'get_datasets',
     'get_strategies', 'get_ui_state', 'init_database'].flatMap(command => [deniedConnect(command), deniedFetch(command)]);
-  texts.push(deniedFont);
   texts.forEach(text => observe(message(text)));
   assert.deepEqual(errors, []);
   assert.deepEqual(observations.map(entry => entry.text), texts);
-  assert.equal(observations.at(-1).reason, 'FONT-OFFLINE-001');
+  assert.equal(observations.at(-1).reason, 'locked Tauri IPC fallback');
 });
 
 test('late attachment and metrics attachment keep their own unexpected errors fatal', () => {
@@ -27,8 +26,8 @@ test('late attachment and metrics attachment keep their own unexpected errors fa
   observe(message(deniedFont));
   observe(message(deniedConnect('get_datasets')));
   observe(message('Uncaught TypeError: result synchronization failed'));
-  assert.equal(observations.length, 3);
-  assert.deepEqual(errors, ['metrics: ' + deniedConnect('get_datasets'),
+  assert.equal(observations.length, 2);
+  assert.deepEqual(errors, ['metrics: ' + deniedFont, 'metrics: ' + deniedConnect('get_datasets'),
     'metrics: Uncaught TypeError: result synchronization failed']);
 });
 
