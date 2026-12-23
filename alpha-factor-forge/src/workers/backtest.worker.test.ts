@@ -3,6 +3,7 @@ import { runParamSweep, type RunParamSweepArgs } from '../services/paramSweep';
 import { defaultStrategy } from '../services/strategy';
 import { makeSampleCandles } from '../services/sampleData';
 import { toCoreCandles } from '../services/candleAdapter';
+import { stressTrades, type TradePath } from '../services/tradeStress';
 import type { BacktestWorkerRequest, BacktestWorkerResponse } from './backtest.worker';
 
 const args: RunParamSweepArgs = {
@@ -32,6 +33,15 @@ function dispatch(payload: RunParamSweepArgs, jobId: string): BacktestWorkerResp
   scope.onmessage!({ data: structuredClone({ type: 'runSweep', jobId, payload }) } as MessageEvent<BacktestWorkerRequest>);
   return responses[responses.length - 1];
 }
+
+describe('real stress worker handler', () => {
+  it('returns what the same call returns outside the worker', () => {
+    const payload: TradePath[] = [1.2, 0.9, 1.1, 0.7].map((end) => ({ end, low: Math.min(1, end), high: Math.max(1, end), drawdown: Math.max(0, 1 - end) }));
+    scope.onmessage!({ data: structuredClone({ type: 'stress', jobId: 's', payload }) } as MessageEvent<BacktestWorkerRequest>);
+    expect(responses).toStrictEqual([{ type: 'stressResult', jobId: 's', payload: stressTrades(payload) }]);
+    expect(responses[0].payload).not.toBeNull();
+  });
+});
 
 describe('real sweep worker handler', () => {
   it('returns all 256 fixed-seed cells exactly like the unchanged synchronous engine', () => {

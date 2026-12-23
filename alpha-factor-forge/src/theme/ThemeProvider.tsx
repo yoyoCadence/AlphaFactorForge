@@ -3,10 +3,9 @@
 // Drop-in target: alpha-factor-forge/src/theme/ThemeProvider.tsx
 //
 // Persistence rule (README「不可妥協的邊界」): the selected skin is a
-// NON-SENSITIVE UI preference, so localStorage is allowed during the Tauri
-// migration. When `app_settings` gets a typed wrapper, swap readSkin/writeSkin
-// for db.getSetting('ui.skin') / db.setSetting('ui.skin', id) — nothing else in
-// this file changes.
+// NON-SENSITIVE UI preference, so localStorage is allowed. It stays there rather
+// than in `components/RememberedState`: it is read before the first paint, and
+// the other windows follow it through the storage event.
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_SKIN, FONT_HREF, getTheme, isSkinId, type SkinId, type Theme } from './theme';

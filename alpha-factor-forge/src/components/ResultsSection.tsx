@@ -10,7 +10,7 @@
 // exports all come from that artifact's snapshots — never from the live editor
 // or the live dataset selection, which may already describe a different run.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { files } from '../tauri-client/dataClient';
 import { popoutWindows, type MetricsWindowSnapshot } from '../tauri-client/windowBridge';
 import { reportToJson, suggestedFilename, tradesToCsv } from '../services/reportExport';
@@ -19,7 +19,18 @@ import { metricsSampleColumns } from '../services/sampleSpan';
 import { barsPerYear } from '../services/backtestRunner';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
-import { MetricsTable } from './MetricsTable';
+import { METRIC_ROWS, MetricsTable } from './MetricsTable';
+import { KpiTiles } from './KpiTiles';
+import { useRemembered } from './RememberedState';
+import { fmtPct } from '../services/resultsExplorer';
+import { MonthlyReturns, RunTrades } from './RunDetails';
+import { monthlyGrid } from '../services/monthlyGrid';
+import { RESULTS_ID } from './RunBar';
+import { RiskFlags } from './RiskFlags';
+import { TradeStress, useTradeStress } from './TradeStress';
+import { assessOverfitRisk, type SweepEvidence } from '../services/overfitRisk';
+import { EquityChart } from '../charts/EquityChart';
+import { buildEquityCurve } from '../charts/equityCurve';
 import { AnnualizationNote } from './AnnualizationNote';
 import { PoppedOutNote } from './PoppedOutNote';
 import { makeStyles } from './panelStyles';
@@ -32,6 +43,8 @@ export interface ResultsSectionProps {
   /** True when a run HAS completed but its inputs have since changed — the
    *  metrics disappeared on purpose and the user needs to be told why. */
   stale: boolean;
+  /** The last finished sweep, which may belong to other inputs. */
+  sweep: SweepEvidence | null;
   /** Current strategy name (used to label the exported JSON report). A display
    *  label only: it changes neither the result nor the durable strategy
    *  identity, so renaming after a run must not force a re-run. */
@@ -42,12 +55,13 @@ export interface ResultsSectionProps {
   /** The panel's setErr / setMsg (stable). */
   onError: (message: string | null) => void;
   onMessage: (message: string | null) => void;
-  help: { metrics: string; save: string };
+  help: { metrics: string; save: string; equity: string; monthly: string; risk: string };
 }
 
 export function ResultsSection({
   artifact,
   stale,
+  sweep,
   stratName,
   saving,
   saveAsNewVersion = false,
@@ -61,6 +75,10 @@ export function ResultsSection({
   const [exporting, setExporting] = useState<'json' | 'csv' | null>(null);
   const [exportNotice, setExportNotice] = useState<{ kind: 'busy' | 'done'; text: string } | null>(null);
   const [poppedMetrics, setPoppedMetrics] = useState(false);
+  // Kept here, not in the lists, because those unmount on every run.
+  const [metricsOpen, setMetricsOpen] = useRemembered('metricsOpen');
+  const [tradesOpen, setTradesOpen] = useRemembered('tradesOpen');
+  const [stressOpen, setStressOpen] = useRemembered('stressOpen');
   const [nativeMetricsOpened, setNativeMetricsOpened] = useState(false);
   const [openingNativeMetrics, setOpeningNativeMetrics] = useState(false);
 
@@ -83,6 +101,16 @@ export function ResultsSection({
       }
     : null;
   const sampleColumns = metricsSampleColumns(metricsWindowSnapshot?.samples, artifact?.holdoutResult != null);
+  const equityCurve = useMemo(
+    () => artifact && buildEquityCurve(artifact.result.equity, artifact.baseline.buyHold, artifact.baseline.startEquity),
+    [artifact],
+  );
+  // One month alone would only repeat the net return.
+  const months = useMemo(() => {
+    const returns = artifact?.result.metrics.monthlyReturns ?? {};
+    return Object.keys(returns).length > 1 ? monthlyGrid(returns) : [];
+  }, [artifact]);
+  const stress = useTradeStress(artifact?.result ?? null, artifact?.baseline.startEquity ?? 0);
   const metricsWindowSnapshotRef = useRef(metricsWindowSnapshot);
   metricsWindowSnapshotRef.current = metricsWindowSnapshot;
 
@@ -161,17 +189,17 @@ export function ResultsSection({
 
   return (
     <>
-      <section style={S.card}>
+      <section id={RESULTS_ID} style={S.card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px' }}>
           <h2 style={{ ...S.h2, margin: 0 }}>回測績效</h2>
           <HelpTip id="metrics" label="回測績效" text={help.metrics} />
           {artifact && popoutWindows.isAvailable() && (
-            <button data-testid="native-popout-metrics" title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeMetricsWindow} disabled={openingNativeMetrics} aria-busy={openingNativeMetrics}>
+            <button data-testid="native-popout-metrics" aria-label={openingNativeMetrics ? undefined : '在新視窗開啟績效'} title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeMetricsWindow} disabled={openingNativeMetrics} aria-busy={openingNativeMetrics}>
               {openingNativeMetrics ? '開啟中…' : '↗ 新視窗'}
             </button>
           )}
           {artifact && (
-            <button data-testid="popout-metrics" title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedMetrics((v) => !v)}>
+            <button data-testid="popout-metrics" aria-label={poppedMetrics ? '收合績效' : '放大績效'} title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedMetrics((v) => !v)}>
               {poppedMetrics ? '⤡ 收合' : '⤢ 放大'}
             </button>
           )}
@@ -187,8 +215,43 @@ export function ResultsSection({
         )}
         {artifact && (
           <>
-            {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && <MetricsTable data={metricsWindowSnapshot} fontSize={12} />}
+            {equityCurve && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <h3 style={{ ...S.label, margin: 0 }}>權益曲線與回撤</h3>
+                  <HelpTip id="equity" label="權益曲線與回撤" text={help.equity} />
+                </div>
+                <EquityChart curve={equityCurve} splitIndex={artifact.context.range.holdout?.splitIndex ?? null} />
+              </div>
+            )}
+            <RiskFlags flags={assessOverfitRisk(artifact, sweep, stress)} help={help.risk} />
+            {metricsWindowSnapshot && equityCurve && (
+              <KpiTiles data={metricsWindowSnapshot} buyHoldReturn={fmtPct(equityCurve.buyHold[equityCurve.buyHold.length - 1])} />
+            )}
+            {poppedMetrics ? <PoppedOutNote label="回測績效" onClose={() => setPoppedMetrics(false)} /> : metricsWindowSnapshot && (
+              <details data-testid="all-metrics" style={{ marginTop: 10 }} open={metricsOpen} onToggle={(e) => setMetricsOpen(e.currentTarget.open)}>
+                <summary style={{ ...S.label, cursor: 'pointer' }}>全部指標（{METRIC_ROWS.length} 項）</summary>
+                <MetricsTable data={metricsWindowSnapshot} fontSize={12} />
+              </details>
+            )}
             <AnnualizationNote columns={sampleColumns} />
+
+            {months.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <h3 style={{ ...S.label, margin: 0 }}>每月報酬（%）</h3>
+                  <HelpTip id="monthly" label="每月報酬" text={help.monthly} />
+                </div>
+                <MonthlyReturns rows={months} />
+              </div>
+            )}
+            <TradeStress
+              outcome={stress}
+              actual={artifact.result.metrics}
+              open={stressOpen}
+              onOpenChange={setStressOpen}
+            />
+            <RunTrades trades={artifact.result.trades} open={tradesOpen} onOpenChange={setTradesOpen} />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
               <button data-testid="export-json" style={S.btnGhost} onClick={() => exportResult('json')} disabled={exporting != null} aria-busy={exporting === 'json'}>

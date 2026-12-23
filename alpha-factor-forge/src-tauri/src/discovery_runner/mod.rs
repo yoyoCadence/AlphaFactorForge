@@ -11,6 +11,7 @@
 //! `runtime::boundary_tests` asserts no `tauri` symbol re-enters here.
 
 pub(crate) mod execution;
+pub(crate) mod numeric_admission;
 /// RUNNER-UI-001a: asserts the emitted `discovery-event-v1` JSON against the
 /// authored fixture the TypeScript client parses. Test-only; no runtime effect.
 #[cfg(test)]
@@ -28,6 +29,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
+use alpha_factor_forge::discovery_core::benchmarks::bars_per_year;
 use alpha_factor_forge::discovery_core::config::{parse_discovery_config, ResolvedDiscoveryConfig};
 use alpha_factor_forge::discovery_core::enumerate::{
     enumerate_candidates, CandidatePlan, EnumeratedCandidate, EnumerationCounts,
@@ -93,6 +95,38 @@ fn pause_failed_message(run_id: i64) -> String {
 
 fn pause_cancelled_message(run_id: i64) -> String {
     format!("discovery run {run_id} was cancelled while draining for pause")
+}
+
+/// DSL-WARMUP-NOT-001 S3 (docs/plans/dsl-warmup-not-v1.md §4.3, D3): a NEW
+/// run refuses any DSL base whose document is v1 and uses `NOT`. Only the
+/// start path calls this; resume re-reads the stored config without it, so a
+/// run created before this rule continues unchanged.
+fn refuse_legacy_negation(config: &ResolvedDiscoveryConfig) -> AppResult<()> {
+    #[cfg(test)]
+    if ADMIT_LEGACY_NEGATION_FOR_TESTS.with(std::cell::Cell::get) {
+        return Ok(());
+    }
+    for (index, base) in config.bases.iter().enumerate() {
+        if base.strategy["mode"] == "dsl"
+            && alpha_factor_forge::discovery_core::dsl::uses_legacy_negation(&base.strategy["dsl"])
+        {
+            return Err(other(format!(
+                "discoveryConfig.bases[{index}] (\"{}\") is a strategy-dsl-v1 document that uses NOT: \
+                 under v1, NOT turns warm-up and missing values into signals, so new runs refuse it \
+                 (DSL-WARMUP-NOT-001). Write it as strategy-dsl-v2 (same grammar, three-valued logic) \
+                 and pin contracts.strategyDsl to strategy-dsl-v2",
+                base.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Test seam only: lets a test create the kind of v1 run that existed
+    /// before S3, to prove that resume still continues it.
+    static ADMIT_LEGACY_NEGATION_FOR_TESTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 fn other(message: impl Into<String>) -> AppError {
@@ -625,7 +659,9 @@ impl DiscoveryRunner {
             parse_discovery_config(&raw_config, logical_cores as f64)
                 .map_err(|error| other(error.to_string()))?,
         );
+        refuse_legacy_negation(&config)?;
         let plan = enumerate_candidates(&config).map_err(|error| other(error.to_string()))?;
+        numeric_admission::refuse_unstorable_numbers(&raw_config, &plan.candidates)?;
         let raw_config_json = serde_json::to_string(&raw_config)?;
 
         let (run_id, prepared) = {
@@ -1210,7 +1246,16 @@ impl DiscoveryRunner {
         thread::Builder::new()
             .name(format!("discovery-coordinator-{run_id}"))
             .spawn(move || {
-                runner.coordinator_loop(db, sink, run_id, control.clone(), prepared);
+                let ended = catch_unwind(AssertUnwindSafe(|| {
+                    runner.coordinator_loop(db.clone(), sink.clone(), run_id, control.clone(), prepared);
+                }));
+                if let Err(payload) = ended {
+                    let message = format!("discovery coordinator panic: {}", panic_payload_message(payload.as_ref()));
+                    // The sink may be what panics, and this tells it about the failure.
+                    let _ = catch_unwind(AssertUnwindSafe(|| {
+                        fail_run_after_panic(&db, sink.as_ref(), run_id, &control, &message);
+                    }));
+                }
                 runner.remove_control(run_id, &control);
             })?;
         Ok(())
@@ -1624,6 +1669,10 @@ fn load_verified_dataset(
             config.dataset.id
         )));
     }
+    // INTERVAL-CONTRACT-001: before a run exists, instead of failing its first
+    // candidate. Only a dataset from before the import checks can get here.
+    bars_per_year(&dataset.interval)
+        .map_err(|error| other(format!("dataset {}: {error}", config.dataset.id)))?;
     let candles = repositories::get_candles(
         conn,
         config.dataset.id,
@@ -2334,6 +2383,28 @@ fn fail_run_after_commit(
             changed.notify_all();
             eprintln!("failed to persist discovery run failure: {error}");
         }
+    }
+}
+
+/// A panic poisons the locks that the coordinator held at that moment. What
+/// they guard is still sound: the control state changes only after a commit,
+/// and an open transaction was rolled back while unwinding. If one is open all
+/// the same, the database stays locked until the next start repairs the run.
+fn fail_run_after_panic(
+    db: &SharedDb,
+    sink: &dyn DiscoveryEventSink,
+    run_id: i64,
+    control: &RunControl,
+    message: &str,
+) {
+    if let Err(poisoned) = db.lock() {
+        if poisoned.into_inner().is_autocommit() {
+            db.clear_poison();
+        }
+    }
+    control.state.clear_poison();
+    if let Ok(mut state) = control.state.lock() {
+        fail_run_after_commit(db, sink, run_id, &mut state, &control.changed, message);
     }
 }
 

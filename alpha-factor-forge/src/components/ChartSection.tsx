@@ -24,6 +24,7 @@ import type { Dataset } from '../tauri-client/commands';
 import { HelpTip } from './HelpTip';
 import { FloatingPanel } from './FloatingPanel';
 import { PoppedOutNote } from './PoppedOutNote';
+import { useRemembered } from './RememberedState';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
@@ -48,6 +49,8 @@ export interface ChartSectionProps {
   candles: CoreCandle[];
   strat: ParamsStrategy;
   result: BacktestResult | null;
+  /** First out-of-sample bar under the current Holdout setting, or null. */
+  splitIndex: number | null;
   selected: Dataset | null;
   loadingCandles: boolean;
   /** Keys the last sweep-apply set — drives the quick row's blue ✓ highlight. */
@@ -59,6 +62,7 @@ export interface ChartSectionProps {
   onError: (message: string | null) => void;
   /** The panel's setMsg (stable). */
   onMessage: (message: string | null) => void;
+  helpChartText: string;
   helpReplayText: string;
 }
 
@@ -66,17 +70,19 @@ export function ChartSection({
   candles,
   strat,
   result,
+  splitIndex,
   selected,
   loadingCandles,
   appliedKeys,
   onChangeParam,
   onError,
   onMessage,
+  helpChartText,
   helpReplayText,
 }: ChartSectionProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [show, setShow] = useState<OverlayToggles>({ ma: true, ema: false, bb: false, rsi: true, vol: true, trades: true, volUpDown: false });
+  const [show, setShow] = useRemembered('overlays');
   // Bar replay (Slice 6-1): step a cursor through the loaded candles; the chart
   // clips to bars [.., cursor]. Cursor resets to the latest bar when candles change.
   const [replayOn, setReplayOn] = useState(false);
@@ -143,10 +149,30 @@ export function ChartSection({
     strat,
     show,
     trades: result?.trades ?? [],
+    splitIndex,
     upto: replayOn ? replayCursor : undefined,
   };
   const chartWindowSnapshotRef = useRef(chartWindowSnapshot);
   chartWindowSnapshotRef.current = chartWindowSnapshot;
+  // The candles the window last got. Null: none yet, or it may have missed them.
+  const sentCandlesRef = useRef<ChartWindowSnapshot['candles'] | null>(null);
+
+  /** Bring the chart window up to date; the candles go along only if they are new to it. */
+  async function publishNativeChart(everything: boolean) {
+    const snapshot = chartWindowSnapshotRef.current;
+    const { candles: current, ...view } = snapshot;
+    if (!everything && sentCandlesRef.current === current) {
+      await popoutWindows.publishChartView(view);
+      return;
+    }
+    sentCandlesRef.current = current;
+    try {
+      await popoutWindows.publishChart(snapshot);
+    } catch (e) {
+      sentCandlesRef.current = null;
+      throw e;
+    }
+  }
 
   // Child window registers its listeners first, then asks the main window for
   // the latest complete snapshot. This avoids an open-vs-listen race.
@@ -154,7 +180,7 @@ export function ChartSection({
     let disposed = false;
     let unlisten: (() => void) | undefined;
     popoutWindows.onChartReady(() => {
-      void popoutWindows.publishChart(chartWindowSnapshotRef.current).catch((e) => !disposed && onError(String(e)));
+      void publishNativeChart(true).catch((e) => !disposed && onError(String(e)));
     })
       .then((off) => {
         if (disposed) off();
@@ -167,12 +193,11 @@ export function ChartSection({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Full snapshots are for substantive chart changes. Replay ticks use the
-  // small cursor event below so autoplay never re-sends the full candle array.
+  // Replay ticks use the still smaller cursor event below.
   useEffect(() => {
     if (!nativeChartOpened) return;
-    void popoutWindows.publishChart(chartWindowSnapshotRef.current).catch((e) => onError(String(e)));
-  }, [nativeChartOpened, candles, strat, show, result?.trades, selected]); // eslint-disable-line react-hooks/exhaustive-deps
+    void publishNativeChart(false).catch((e) => onError(String(e)));
+  }, [nativeChartOpened, candles, strat, show, result?.trades, splitIndex, selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!nativeChartOpened) return;
@@ -187,7 +212,7 @@ export function ChartSection({
       setNativeChartOpened(true);
       // Existing windows are focused rather than recreated, so push immediately;
       // a newly created window also requests this state through the ready event.
-      await popoutWindows.publishChart(chartWindowSnapshotRef.current);
+      await publishNativeChart(true);
       onMessage('已開啟原生圖表視窗；可拖曳到其他螢幕。');
     } catch (e) {
       onError(`無法開啟原生圖表視窗：${String(e)}`);
@@ -227,7 +252,7 @@ export function ChartSection({
   // Chart content, factored out so it can render inline OR (Slice 8a) enlarged
   // inside a FloatingPanel. Same state either way -> edits reflow live.
   const renderChart = (chartHeight: number) => (
-    <CandleChart candles={candles} strat={strat} show={show} trades={result?.trades} upto={replayOn ? replayCursor : undefined} onHoverBar={setHoverBar} height={chartHeight} />
+    <CandleChart candles={candles} strat={strat} show={show} trades={result?.trades} splitIndex={splitIndex} upto={replayOn ? replayCursor : undefined} onHoverBar={setHoverBar} height={chartHeight} />
   );
 
   return (
@@ -236,6 +261,7 @@ export function ChartSection({
         <section style={{ ...S.card, marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
             <h2 style={{ ...S.h2, margin: 0 }}>圖表</h2>
+            <HelpTip id="chart" label="圖表" text={helpChartText} />
             <div style={{ display: 'flex', gap: 10, fontSize: 11, color: t.color.muted }}>
               {(['ma', 'ema', 'bb', 'rsi', 'vol', 'trades'] as (keyof OverlayToggles)[]).map((k) => (
                 <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
@@ -259,12 +285,13 @@ export function ChartSection({
             <span style={{ fontFamily: t.font.mono, fontSize: 11, color: t.color.muted }}>
               {loadingCandles ? '載入中…' : `${selected?.symbol ?? ''} · ${candles.length} 根`}
             </span>
+            <span data-testid="chart-zoom-hint" style={{ fontSize: 11, color: t.color.muted }}>Ctrl＋滾輪縮放</span>
             {popoutWindows.isAvailable() && (
-              <button data-testid="native-popout-chart" title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeChartWindow} disabled={openingNativeChart} aria-busy={openingNativeChart}>
+              <button data-testid="native-popout-chart" aria-label={openingNativeChart ? undefined : '在新視窗開啟圖表'} title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeChartWindow} disabled={openingNativeChart} aria-busy={openingNativeChart}>
                 {openingNativeChart ? '開啟中…' : '↗ 新視窗'}
               </button>
             )}
-            <button data-testid="popout-chart" title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedChart((v) => !v)}>
+            <button data-testid="popout-chart" aria-label={poppedChart ? '收合圖表' : '放大圖表'} title="放大到獨立面板" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: popoutWindows.isAvailable() ? 0 : 'auto' }} onClick={() => setPoppedChart((v) => !v)}>
               {poppedChart ? '⤡ 收合' : '⤢ 放大'}
             </button>
           </div>
@@ -278,20 +305,21 @@ export function ChartSection({
             <HelpTip id="replay" label="回放" text={helpReplayText} />
             {replayOn && (
               <>
-                <button data-testid="replay-reset" style={{ ...S.btnGhost, padding: '3px 8px' }} title="回到最新" onClick={() => setReplayCursor(Math.max(0, candles.length - 1))}>⏮</button>
-                <button data-testid="replay-back" style={{ ...S.btnGhost, padding: '3px 8px' }} title="上一根" onClick={() => setReplayCursor((c) => Math.max(0, c - 1))}>◀</button>
-                <button data-testid="replay-play" style={{ ...S.btnGhost, padding: '3px 8px' }} title={replayPlaying ? '暫停' : '播放'} onClick={toggleReplayPlay}>{replayPlaying ? '⏸' : '⏵'}</button>
+                <button data-testid="replay-reset" aria-label="回到最新" style={{ ...S.btnGhost, padding: '3px 8px' }} title="回到最新" onClick={() => setReplayCursor(Math.max(0, candles.length - 1))}>⏮</button>
+                <button data-testid="replay-back" aria-label="上一根" style={{ ...S.btnGhost, padding: '3px 8px' }} title="上一根" onClick={() => setReplayCursor((c) => Math.max(0, c - 1))}>◀</button>
+                <button data-testid="replay-play" aria-label={replayPlaying ? '暫停' : '播放'} style={{ ...S.btnGhost, padding: '3px 8px' }} title={replayPlaying ? '暫停' : '播放'} onClick={toggleReplayPlay}>{replayPlaying ? '⏸' : '⏵'}</button>
                 <input
                   type="range"
                   data-testid="replay-cursor"
+                  aria-label="回放位置"
                   min={0}
                   max={Math.max(0, candles.length - 1)}
                   value={Math.min(replayCursor, candles.length - 1)}
                   onChange={(e) => setReplayCursor(Number(e.target.value))}
                   style={{ flex: 1, minWidth: 140 }}
                 />
-                <button data-testid="replay-fwd" style={{ ...S.btnGhost, padding: '3px 8px' }} title="下一根" onClick={() => setReplayCursor((c) => Math.min(candles.length - 1, c + 1))}>▶</button>
-                <select data-testid="replay-speed" value={replaySpeed} onChange={(e) => setReplaySpeed(Number(e.target.value))} title="播放速度" style={{ ...S.input, width: 56, fontSize: 11, padding: '3px 4px' }}>
+                <button data-testid="replay-fwd" aria-label="下一根" style={{ ...S.btnGhost, padding: '3px 8px' }} title="下一根" onClick={() => setReplayCursor((c) => Math.min(candles.length - 1, c + 1))}>▶</button>
+                <select data-testid="replay-speed" aria-label="播放速度" value={replaySpeed} onChange={(e) => setReplaySpeed(Number(e.target.value))} title="播放速度" style={{ ...S.input, width: 56, fontSize: 11, padding: '3px 4px' }}>
                   <option value={1}>1×</option>
                   <option value={2}>2×</option>
                   <option value={4}>4×</option>

@@ -10,6 +10,10 @@
 import type {
   Candle,
   Dataset,
+  DatasetUse,
+  DownloadProgress,
+  DownloadRequest,
+  DownloadResult,
   StrategyDef,
   BacktestResultDetail,
   BacktestSummary,
@@ -49,14 +53,20 @@ import {
   type InvalidEventHandler,
   type RunStatus,
 } from './events';
-import { axisValues, type DiscoveryAxis } from '../services/discoveryConfig';
+import { DISCOVERY_HARD_CANDIDATE_CAP, type DiscoveryBase } from '../services/discoveryConfig';
+import { countCandidates } from '../services/discoveryRunConfig';
 import { prepareDatasetImport, type ImportCandlesInput } from './dbClient';
 import { assertValidBundle } from '../services/validationRecord';
 import { strategyHashFromDefinitionJson } from '../core/hashing';
 import { canonicalize, sha256BytesHex } from '../core/hashing';
+import { INTERVAL_MS } from '../services/candleSpacing';
+import { makeSampleCandles } from '../services/sampleData';
 import { CAMPAIGN_CONTRACTS } from '../services/campaignAuthoring';
 import { DISCOVERY_CONFIG_VERSION_V3, parseDiscoveryConfig } from '../services/discoveryConfig';
 import { seedHistory } from './mockHistorySeed';
+
+/** Where the mock keeps the workspace state (see `getUiState`). */
+type MockGlobal = typeof globalThis & { __mockUiState?: string };
 import { assertMockLegacyNumericSupport, LEGACY_NUMERIC_POLICY, manualNumericPolicy } from '../services/manualStrategyDefinition';
 
 /**
@@ -249,6 +259,17 @@ export function makeMockClient() {
   const tradesBySummaryId = new Map<number, TradeRow[]>();
   const validationRecords: ValidationRecordRow[] = [];
   let nextId = 1;
+  let download: (DownloadProgress & { cancelled: boolean }) | null = null;
+  // `?downloadEarlier=1`: one that began before the page was loaded and runs until it is cancelled.
+  if (mockSearchParam('downloadEarlier') === '1') {
+    const earlier = { requests: 7, file: 'BTCUSDT-1h-2023-07.zip', cancelled: false };
+    download = earlier;
+    const timer = globalThis.setInterval(() => {
+      if (!earlier.cancelled) return;
+      globalThis.clearInterval(timer);
+      download = null;
+    }, 50);
+  }
   const detailDelayMs = mockDetailDelayMs();
   let replaceBeforeDetail = mockReplaceBeforeDetail();
   let failNextResultsRead = mockExplorerFailOnce();
@@ -348,6 +369,52 @@ export function makeMockClient() {
       candlesByDs.set(id, prepared.candles.map((row) => ({ ...row })));
       return id;
     },
+    // PARITY-002: one file per month, `downloadStep` ms each. `downloadGap=1`
+    // leaves out the last day; `downloadFail=1` ends the way a refused request does.
+    downloadCandles: async ({ instrumentId, interval, from, to }: DownloadRequest): Promise<DownloadResult | null> => {
+      if (download !== null) throw new Error('another download is still running');
+      const running = { requests: 0, file: '', cancelled: false };
+      download = running;
+      try {
+        const symbol = instrumentId.split(':')[2];
+        for (const month = new Date(`${from.slice(0, 7)}-01`); month.toISOString().slice(0, 10) <= to; month.setUTCMonth(month.getUTCMonth() + 1)) {
+          if (running.cancelled) return null;
+          running.requests += 1;
+          running.file = `${symbol}-${interval}-${month.toISOString().slice(0, 7)}.zip`;
+          await new Promise((resolve) => globalThis.setTimeout(resolve, Number(mockSearchParam('downloadStep') ?? 0)));
+        }
+        if (mockSearchParam('downloadFail') === '1') throw new Error(`mock: ${running.file} answered HTTP 451`);
+        const stepMs = INTERVAL_MS[interval];
+        const startTime = Date.parse(from);
+        const count = (Date.parse(to) + INTERVAL_MS['1d'] - startTime) / stepMs;
+        const lost = mockSearchParam('downloadGap') === '1' ? INTERVAL_MS['1d'] / stepMs : 0;
+        const datasetId = await importDataset({
+          exchange: 'binance', symbol, interval, source: 'exchange',
+          candles: makeSampleCandles({ count: count - lost, startTime, intervalMs: stepMs }),
+        });
+        const missing = lost > 0 ? [{ firstMs: Date.parse(to), lastMs: Date.parse(to) + INTERVAL_MS['1d'] - stepMs, bars: lost }] : [];
+        return { datasetId, bars: count - lost, missing, refused: [], conflict: false };
+      } finally {
+        download = null;
+      }
+    },
+    getDownloadProgress: async () => download && { requests: download.requests, file: download.file },
+    cancelDownload: async () => { if (download !== null) download.cancelled = true; },
+    deleteDataset: async (datasetId: number): Promise<DatasetUse[]> => {
+      const uses = [
+        { table: 'backtest_summary', rows: summaries.filter((row) => row.dataset_id === datasetId).length },
+        { table: 'validation_records', rows: validationRecords.filter((row) => row.dataset_id === datasetId).length },
+      ].filter((use) => use.rows > 0);
+      const at = datasets.findIndex((row) => row.id === datasetId);
+      if (uses.length === 0 && at >= 0) {
+        datasets.splice(at, 1);
+        candlesByDs.delete(datasetId);
+      }
+      return uses;
+    },
+    // On the page, so that an E2E test can carry it over a reload.
+    getUiState: async () => (globalThis as MockGlobal).__mockUiState ?? null,
+    saveUiState: async (stateJson: string) => { (globalThis as MockGlobal).__mockUiState = stateJson; },
     saveStrategy: async (def: StrategyDef) => {
       const parsed = JSON.parse(def.original_definition_json) as Record<string, unknown>;
       const numericPolicy = manualNumericPolicy(parsed);
@@ -699,10 +766,17 @@ export function makeMockClient() {
       strategyId: 1000 + candidateIndex,
       strategyHash: `strategy-v2:${String(candidateIndex).padStart(64, '0')}`,
       datasetId: 1,
-      validationRecordId: 500 + candidateIndex,
+      validationRecordId: nextId++,
       gatePassed,
       score: gatePassed ? Number((0.5 + candidateIndex / 100).toFixed(4)) : null,
     };
+    // The row the event points at. An old version, because no backtest ran here
+    // whose metrics a current one could hold.
+    validationRecords.push({
+      id: payload.validationRecordId, strategy_id: payload.strategyId, dataset_id: payload.datasetId,
+      record_version: 'mock-record-v0', gate_passed: gatePassed, score: payload.score, record_json: '{}',
+      discovery_run_id: run.runId, created_at: new Date().toISOString(),
+    });
     if (gatePassed) run.bestStrategyId = payload.strategyId;
     completeAttempt(run, candidateIndex, gatePassed, payload.score);
     for (const handler of resultHandlers) handler(payload as unknown as DiscoveryResultEvent);
@@ -760,12 +834,10 @@ export function makeMockClient() {
     run.timer = globalThis.setTimeout(step, discoveryStepMs);
   }
 
-  /** Candidate count of the submitted envelope's single axis, using the same
-   *  `axisValues` the real enumerator uses; no axes means one candidate. */
+  /** Candidate count of the submitted envelope, as the real enumerator counts. */
   function plannedCandidates(config: unknown): number {
-    const bases = (config as { bases?: { axes?: DiscoveryAxis[] }[] })?.bases ?? [];
-    const axes = bases[0]?.axes ?? [];
-    return axes.length === 0 ? 1 : axisValues(axes[0]).length;
+    const { bases: [base] } = config as { bases: DiscoveryBase[] };
+    return countCandidates(base.strategy, base.axes, DISCOVERY_HARD_CANDIDATE_CAP).valid!;
   }
 
   const discovery = {

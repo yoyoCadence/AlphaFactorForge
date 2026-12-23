@@ -22,7 +22,7 @@ alpha-factor-forge-service call <command> --data-dir <workspace> [--payload '<js
 
 - `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.
 - Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.
-- Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.
+- Stdout is exactly one JSON document: `{"result": …}` or `{"error": {"code", "message", "retryable"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`, `strategy.save`, `market.fetch`) do not act twice on the same content.
 - Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.
 - Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.
 - `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.
@@ -48,7 +48,17 @@ The same catalog served as MCP tools (JSON-RPC 2.0, one message per line; design
 
 ## Evaluate a strategy
 
-1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.
+```bash
+alpha-factor-forge-service call dataset.import --data-dir ./workspace --payload-file candles.json     # result.datasetId
+alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload-file strategy.json    # result.strategyId
+alpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload '{"strategyId":1,"datasetId":1}'
+```
+
+Start both files from the example of their command below. Every example there runs as written: only the values marked `<…>` have to be filled in, from the command that the mark names, and the ids are those of a workspace whose first dataset is your own. `strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.
+
+No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","from":"2025-01-01","to":"2025-12-31"}'`. It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. Its snapshot serves no campaign: a maintainer has to confirm the cost model and the listing date first.
+
+The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.
 
 ### Search cost (non-authoritative)
 
@@ -60,7 +70,7 @@ A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v
 - **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
 - **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).
 - **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
-- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.
+- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).
 - **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
 - **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.
 - Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.
@@ -72,9 +82,12 @@ A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v
 | `commands.list` | read | This catalog: every command with its kind, JSON Schemas, errors and boundary rules. Needs no workspace. |
 | `system.info` | read | Identity of the opened workspace and the protocol versions this build speaks. |
 | `dataset.list` | read | Every dataset in the workspace with its content hash and the agent-visible prefix (B2). |
-| `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. |
+| `dataset.import` | mutating | Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content. |
 | `dataset.splitPlan` | read | The v1 Train/Validation/Test bar ranges of a dataset for an embargo (ranges only, never Test results). |
 | `dataset.candles` | read | A page of a dataset's candles by bar index, only inside the agent-visible prefix before any possible Test bar (B2). |
+| `market.instrument.list` | read | The instruments market.fetch can download and those this workspace has registered. |
+| `market.fetch` | mutating | Download candles from Binance as a dataset, checked against the published checksums. Needs data.binance.vision, and api.binance.com for about the last two days. Files that arrived are kept, so a repeated or interrupted download continues from them. |
+| `market.snapshot.list` | read | Market snapshots, newest first: which dataset is a complete series of which instrument, and as of when. |
 | `strategy.validate` | read | Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. |
 | `strategy.save` | mutating | Save a valid params strategy to the library as an agent candidate (source ai, lifecycle candidate). Idempotent by content; an existing identical strategy is returned unchanged. |
 | `strategy.list` | read | Every library strategy's id, name, type, source, lifecycle and identity (no definitions). |
@@ -299,7 +312,7 @@ alpha-factor-forge-service call dataset.list --data-dir ./workspace --payload '{
 
 ### `dataset.import`
 
-Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content. Kind: mutating. Idempotency: content. Errors: Validation, Busy. Boundary: B2.
+Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content. Kind: mutating. Idempotency: content. Errors: Validation, Busy. Boundary: B2.
 
 Input schema:
 
@@ -324,6 +337,7 @@ Input schema:
             "type": "number"
           },
           "timestamp": {
+            "description": "The bar's start, Unix milliseconds, UTC.",
             "type": "integer"
           },
           "volume": {
@@ -351,8 +365,15 @@ Input schema:
           "type": "string"
         },
         "interval": {
-          "minLength": 1,
-          "type": "string"
+          "enum": [
+            "1m",
+            "3m",
+            "5m",
+            "15m",
+            "1h",
+            "4h",
+            "1d"
+          ]
         },
         "source": {
           "type": "string"
@@ -435,7 +456,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call dataset.import --data-dir ./workspace --payload '{"candles":[{"close":1.0,"high":1.0,"low":1.0,"open":1.0,"timestamp":1704067200000,"volume":1.0}],"dataset":{"exchange":"binance","interval":"1h","source":"agent-file","symbol":"BTCUSDT"}}'
+alpha-factor-forge-service call dataset.import --data-dir ./workspace --payload '{"candles":[{"close":42475.23,"high":42554.57,"low":42261.02,"open":42283.58,"timestamp":1704067200000,"volume":1271.68},{"close":42613.56,"high":42775.0,"low":42431.65,"open":42475.23,"timestamp":1704070800000,"volume":1196.37}],"dataset":{"exchange":"binance","interval":"1h","source":"agent-file","symbol":"BTCUSDT"}}'
 ```
 
 ### `dataset.splitPlan`
@@ -567,6 +588,374 @@ Example:
 alpha-factor-forge-service call dataset.candles --data-dir ./workspace --payload '{"datasetId":1,"from":0,"limit":500}'
 ```
 
+### `market.instrument.list`
+
+The instruments market.fetch can download and those this workspace has registered. Kind: read. Idempotency: none. Errors: Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {},
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "instruments": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "downloadable": {
+            "type": "boolean"
+          },
+          "instrumentId": {
+            "type": "string"
+          },
+          "registration": {
+            "additionalProperties": false,
+            "description": "The newest registered revision; null until the first download registers it. A null listing date, lot size or price step was never confirmed.",
+            "properties": {
+              "assetType": {
+                "type": "string"
+              },
+              "delistedAtMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "listedAtMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "lotSize": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "minNotional": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "priceStep": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "revision",
+              "assetType",
+              "listedAtMs",
+              "delistedAtMs",
+              "lotSize",
+              "priceStep",
+              "minNotional"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "instrumentId",
+          "downloadable",
+          "registration"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "instruments"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call market.instrument.list --data-dir ./workspace --payload '{}'
+```
+
+### `market.fetch`
+
+Download candles from Binance as a dataset, checked against the published checksums. Needs data.binance.vision, and api.binance.com for about the last two days. Files that arrived are kept, so a repeated or interrupted download continues from them. Kind: mutating. Idempotency: content. Errors: Validation, NotFound, Busy. Boundary: B2.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "from": {
+      "description": "The first UTC day.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "type": "string"
+    },
+    "instrumentId": {
+      "description": "A downloadable one from market.instrument.list.",
+      "type": "string"
+    },
+    "interval": {
+      "enum": [
+        "1m",
+        "3m",
+        "5m",
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+      ]
+    },
+    "to": {
+      "description": "The last UTC day, included. Bars that have not closed yet are left out.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "instrumentId",
+    "interval",
+    "from",
+    "to"
+  ],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "conflict": {
+      "description": "Two files give different values for one bar, so nothing was imported.",
+      "type": "boolean"
+    },
+    "dataset": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "agentVisibleBars": {
+              "type": "integer"
+            },
+            "candleCount": {
+              "type": "integer"
+            },
+            "datasetHash": {
+              "type": "string"
+            },
+            "datasetId": {
+              "type": "integer"
+            },
+            "endTime": {
+              "type": "integer"
+            },
+            "exchange": {
+              "type": "string"
+            },
+            "interval": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "startTime": {
+              "type": "integer"
+            },
+            "symbol": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "datasetId",
+            "exchange",
+            "symbol",
+            "interval",
+            "source",
+            "startTime",
+            "endTime",
+            "candleCount",
+            "datasetHash",
+            "agentVisibleBars"
+          ],
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null when nothing was imported."
+    },
+    "missing": {
+      "description": "Bars of the range that Binance does not have.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bars": {
+            "type": "integer"
+          },
+          "firstMs": {
+            "description": "Unix milliseconds, UTC.",
+            "type": "integer"
+          },
+          "lastMs": {
+            "description": "Unix milliseconds, UTC.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "firstMs",
+          "lastMs",
+          "bars"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "refused": {
+      "description": "Files whose checksum or content was wrong. They are not used.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "snapshotId": {
+      "description": "Null when the dataset has a gap.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "dataset",
+    "snapshotId",
+    "missing",
+    "refused",
+    "conflict"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call market.fetch --data-dir ./workspace --payload '{"from":"2024-07-15","instrumentId":"crypto:binance:BTCUSDT","interval":"1h","to":"2024-07-15"}'
+```
+
+### `market.snapshot.list`
+
+Market snapshots, newest first: which dataset is a complete series of which instrument, and as of when. Kind: read. Idempotency: none. Errors: Validation, Busy.
+
+Input schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+Output (`result`) schema:
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "snapshots": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "asOfMs": {
+            "description": "Unix milliseconds, UTC.",
+            "type": "integer"
+          },
+          "campaignEligible": {
+            "description": "Whether a campaign may use it. One from market.fetch is not: a maintainer has to confirm the cost model and the listing date.",
+            "type": "boolean"
+          },
+          "datasetHash": {
+            "type": "string"
+          },
+          "datasetId": {
+            "type": "integer"
+          },
+          "instrumentId": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "snapshotId": {
+            "type": "string"
+          },
+          "status": {
+            "description": "`degraded`: something was not confirmed, for example the cost model.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshotId",
+          "instrumentId",
+          "interval",
+          "datasetId",
+          "datasetHash",
+          "asOfMs",
+          "status",
+          "campaignEligible"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "snapshots"
+  ],
+  "type": "object"
+}
+```
+
+Example:
+
+```bash
+alpha-factor-forge-service call market.snapshot.list --data-dir ./workspace --payload '{"limit":20}'
+```
+
 ### `strategy.validate`
 
 Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it. Kind: read. Idempotency: none. Errors: Validation. Boundary: B6.
@@ -578,7 +967,7 @@ Input schema:
   "additionalProperties": false,
   "properties": {
     "strategy": {
-      "description": "A params strategy (docs/strategy-dsl-contract.md for DSL envelopes)",
+      "description": "The strategy strategy.save takes, or a DSL candidate (`mode` `dsl`, docs/strategy-dsl-contract.md).",
       "type": "object"
     }
   },
@@ -630,7 +1019,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call strategy.validate --data-dir ./workspace --payload '{"strategy":{"...":"the 25 params-strategy keys","mode":"params"}}'
+alpha-factor-forge-service call strategy.validate --data-dir ./workspace --payload '{"strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}'
 ```
 
 ### `strategy.save`
@@ -649,7 +1038,188 @@ Input schema:
       "type": "string"
     },
     "strategy": {
-      "description": "A params strategy (mode params); code, blocks and DSL are refused (B6)",
+      "additionalProperties": false,
+      "description": "A params strategy: exactly these 25 fields. Fields its two signals do not use must still be present and valid. With `direction` `both`, `entrySig` opens or turns to a long position and `exitSig` to a short one.",
+      "properties": {
+        "bbMult": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "bbPeriod": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "direction": {
+          "enum": [
+            "long",
+            "short",
+            "both"
+          ]
+        },
+        "emaPeriod": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "entryCode": {
+          "description": "Unused in params mode: \"\".",
+          "type": "string"
+        },
+        "entryRules": {
+          "description": "Unused in params mode: [].",
+          "type": "array"
+        },
+        "entrySig": {
+          "description": "maCrossUp: SMA(fastMA) crosses above SMA(slowMA); maCrossDown: SMA(fastMA) crosses below SMA(slowMA); emaCrossUp: close crosses above EMA(emaPeriod); emaCrossDown: close crosses below EMA(emaPeriod); priceAboveSlow: close is above SMA(slowMA); priceBelowSlow: close is below SMA(slowMA); rsiOversold: RSI(rsiPeriod) crosses back above rsiBuy; rsiOverbought: RSI(rsiPeriod) crosses back below rsiSell; macdCrossUp: the MACD line crosses above its signal line; macdCrossDown: the MACD line crosses below its signal line; bbLowerTouch: close is below the lower Bollinger band; bbUpperTouch: close is above the upper Bollinger band",
+          "enum": [
+            "maCrossUp",
+            "maCrossDown",
+            "emaCrossUp",
+            "emaCrossDown",
+            "priceAboveSlow",
+            "priceBelowSlow",
+            "rsiOversold",
+            "rsiOverbought",
+            "macdCrossUp",
+            "macdCrossDown",
+            "bbLowerTouch",
+            "bbUpperTouch"
+          ]
+        },
+        "exitCode": {
+          "description": "Unused in params mode: \"\".",
+          "type": "string"
+        },
+        "exitRules": {
+          "description": "Unused in params mode: [].",
+          "type": "array"
+        },
+        "exitSig": {
+          "description": "The same signals as `entrySig`.",
+          "enum": [
+            "maCrossUp",
+            "maCrossDown",
+            "emaCrossUp",
+            "emaCrossDown",
+            "priceAboveSlow",
+            "priceBelowSlow",
+            "rsiOversold",
+            "rsiOverbought",
+            "macdCrossUp",
+            "macdCrossDown",
+            "bbLowerTouch",
+            "bbUpperTouch"
+          ]
+        },
+        "fastMA": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "feePct": {
+          "description": "Fee per side in percent: 0.05 is 0.05%.",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "fillMode": {
+          "description": "nextOpen: a signal is filled at the next bar's open. close: at the signal bar's own close, the price that produced it, which is optimistic.",
+          "enum": [
+            "close",
+            "nextOpen"
+          ]
+        },
+        "macdFast": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "macdSignal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "macdSlow": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "mode": {
+          "const": "params"
+        },
+        "rsiBuy": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "rsiPeriod": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rsiSell": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "sizePct": {
+          "description": "Percent of equity in each position.",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "type": "number"
+        },
+        "slPct": {
+          "description": "Stop loss, percent from the entry price; 0 is off.",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "slipPct": {
+          "description": "Slippage per side in percent.",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "slowMA": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "tpPct": {
+          "description": "Take profit, percent from the entry price; 0 is off.",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "mode",
+        "fastMA",
+        "slowMA",
+        "emaPeriod",
+        "rsiPeriod",
+        "rsiBuy",
+        "rsiSell",
+        "macdFast",
+        "macdSlow",
+        "macdSignal",
+        "bbPeriod",
+        "bbMult",
+        "entrySig",
+        "exitSig",
+        "entryRules",
+        "exitRules",
+        "entryCode",
+        "exitCode",
+        "slPct",
+        "tpPct",
+        "feePct",
+        "slipPct",
+        "sizePct",
+        "fillMode",
+        "direction"
+      ],
       "type": "object"
     }
   },
@@ -689,7 +1259,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload '{"name":"agent candidate 1","strategy":{"...":"the 25 params-strategy keys","mode":"params"}}'
+alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload '{"name":"agent candidate 1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}'
 ```
 
 ### `strategy.list`
@@ -1514,7 +2084,7 @@ Input schema:
   "additionalProperties": false,
   "properties": {
     "declaration": {
-      "description": "docs/research-campaign-declaration-v1.md",
+      "description": "The declaration campaign.freeze takes.",
       "type": "object"
     }
   },
@@ -1549,7 +2119,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"...":"see docs/research-campaign-declaration-v1.md"}}'
+alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
 ```
 
 ### `campaign.admission`
@@ -1816,7 +2386,241 @@ Input schema:
 
 ```json
 {
-  "description": "A discovery-config-v1/v2/v3 envelope (docs/discovery-config-contract.md). Agent profile: gateConfig and scoreConfig must equal the frozen defaults.",
+  "additionalProperties": false,
+  "description": "A discovery config; every rule is in docs/discovery-config-contract.md. `benchmarkCosts` must equal every base's costs. `walkForward` belongs to v3 only, which requires it. Agent profile (B5): gateConfig and scoreConfig must equal the frozen defaults.",
+  "properties": {
+    "bases": {
+      "description": "Each base is one strategy, swept over the product of its axes.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "axes": {
+            "description": "Values min + i*step up to max, at most 64 per axis. Empty tests the strategy as it is.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "enum": [
+                    "fastMA",
+                    "slowMA",
+                    "emaPeriod",
+                    "rsiPeriod",
+                    "rsiBuy",
+                    "rsiSell",
+                    "macdFast",
+                    "macdSlow",
+                    "macdSignal",
+                    "bbPeriod",
+                    "bbMult",
+                    "slPct",
+                    "tpPct"
+                  ]
+                },
+                "max": {
+                  "type": "number"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "step": {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "min",
+                "max",
+                "step"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "presetVersion": {
+            "description": "The second for a DSL base, whose axes must be empty.",
+            "enum": [
+              "discovery-preset-v1",
+              "discovery-dsl-preset-v1"
+            ]
+          },
+          "strategy": {
+            "description": "The strategy object strategy.save takes, or a DSL candidate.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "presetVersion",
+          "strategy",
+          "axes"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "benchmarkCosts": {
+      "additionalProperties": false,
+      "properties": {
+        "feePct": {
+          "type": "number"
+        },
+        "slipPct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "feePct",
+        "slipPct"
+      ],
+      "type": "object"
+    },
+    "caps": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "contracts": {
+      "description": "Exact version pins of this envelope version. Copy them from an example: discovery.start shows v1, campaign.start v3.",
+      "type": "object"
+    },
+    "dataset": {
+      "additionalProperties": false,
+      "properties": {
+        "contentHash": {
+          "description": "That dataset's datasetHash.",
+          "type": "string"
+        },
+        "id": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "contentHash"
+      ],
+      "type": "object"
+    },
+    "embargo": {
+      "additionalProperties": false,
+      "properties": {
+        "holdingAllowanceBars": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "holdingAllowanceBars"
+      ],
+      "type": "object"
+    },
+    "envelopeVersion": {
+      "description": "v1: params bases. v2: params and DSL bases. v3: v2 with `walkForward`; required by campaign.start.",
+      "enum": [
+        "discovery-config-v1",
+        "discovery-config-v2",
+        "discovery-config-v3"
+      ]
+    },
+    "execution": {
+      "additionalProperties": false,
+      "properties": {
+        "startEquity": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "startEquity"
+      ],
+      "type": "object"
+    },
+    "gateConfig": {
+      "description": "The frozen defaults, exactly as in the example (B5).",
+      "type": "object"
+    },
+    "maxConcurrency": {
+      "description": "null: chosen from the processor count.",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "randomEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "runs": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runs"
+      ],
+      "type": "object"
+    },
+    "rootSeed": {
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "scoreConfig": {
+      "description": "The frozen defaults, exactly as in the example (B5).",
+      "type": "object"
+    },
+    "walkForward": {
+      "additionalProperties": false,
+      "properties": {
+        "foldCount": {
+          "minimum": 2,
+          "type": "integer"
+        },
+        "foldValidationBars": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "minimumTrainBars": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "minimumTrainBars",
+        "foldValidationBars",
+        "foldCount"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "envelopeVersion",
+    "contracts",
+    "dataset",
+    "bases",
+    "embargo",
+    "execution",
+    "benchmarkCosts",
+    "randomEntry",
+    "gateConfig",
+    "scoreConfig",
+    "rootSeed",
+    "caps",
+    "maxConcurrency"
+  ],
   "type": "object"
 }
 ```
@@ -1842,7 +2646,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call discovery.start --data-dir ./workspace --payload '{"...":"see docs/discovery-config-contract.md","envelopeVersion":"discovery-config-v1"}'
+alpha-factor-forge-service call discovery.start --data-dir ./workspace --payload '{"bases":[{"axes":[{"key":"fastMA","max":20,"min":5,"step":5}],"id":"ma-cross","presetVersion":"discovery-preset-v1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}],"benchmarkCosts":{"feePct":0.05,"slipPct":0.02},"caps":{"candidates":256},"contracts":{"backtest":"backtest-execution-v1","benchmarks":"benchmark-suite-v1","datasetHash":"dataset-content-v2","embargo":"embargo-derivation-v1","enumeration":"discovery-enumeration-v1","gate":"gate-v1","metrics":"metrics-v2","randomEntry":"random-entry-v1","score":"score-v1","seed":"seed-v1","split":"validation-split-v1","strategyHash":"strategy-v2"},"dataset":{"contentHash":"<datasetHash from dataset.list>","id":1},"embargo":{"holdingAllowanceBars":0},"envelopeVersion":"discovery-config-v1","execution":{"startEquity":10000},"gateConfig":{"maxDrawdown":0.35,"maxMonthlyContribution":0.4,"maxSingleTradeContribution":0.25,"minAvgTradeReturn":0.0,"minRandomEntryPercentile":95.0,"minRollingPositiveRatio":0.55,"minTrades":30,"rollingWindowBars":30},"maxConcurrency":null,"randomEntry":{"runs":200},"rootSeed":1,"scoreConfig":{"caps":{"cagr":1.0,"calmar":5.0,"complexityUnits":40.0,"consistencySigmaScale":10.0,"dataMiningLog10":4.0,"profitFactor":3.0,"sortino":5.0,"turnover":0.1},"weights":{"cagr":1.0,"calmar":1.0,"complexity":0.5,"consistency":1.0,"dataMining":1.0,"profitFactor":1.0,"regime":0.0,"sortino":1.0,"turnover":0.5}}}'
 ```
 
 ### `discovery.pause`
@@ -1994,7 +2798,140 @@ Input schema:
   "additionalProperties": false,
   "properties": {
     "declaration": {
-      "description": "docs/research-campaign-declaration-v1.md",
+      "additionalProperties": false,
+      "description": "Every rule is in docs/research-campaign-declaration-v1.md. `fromMs` and `toMs` are the first and last bar's start.",
+      "properties": {
+        "contractVersion": {
+          "const": "research-campaign-declaration-v1"
+        },
+        "contracts": {
+          "description": "Exact version pins; copy them from the example.",
+          "type": "object"
+        },
+        "instruments": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "datasetHash": {
+                "type": "string"
+              },
+              "delistedAtMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "fromMs": {
+                "description": "Unix milliseconds, UTC.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "instrumentId": {
+                "description": "<market>:<venue>:<symbol>",
+                "type": "string"
+              },
+              "interval": {
+                "type": "string"
+              },
+              "listedAtMs": {
+                "description": "Unix milliseconds, UTC.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "samplePolicy": {
+                "additionalProperties": false,
+                "properties": {
+                  "foldCount": {
+                    "minimum": 2,
+                    "type": "integer"
+                  },
+                  "foldValidationBars": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "minimumTotalBars": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "minimumTrainBars": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "rationale": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "minimumTotalBars",
+                  "minimumTrainBars",
+                  "foldValidationBars",
+                  "foldCount",
+                  "rationale"
+                ],
+                "type": "object"
+              },
+              "snapshotId": {
+                "type": "string"
+              },
+              "toMs": {
+                "description": "Unix milliseconds, UTC.",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "instrumentId",
+              "listedAtMs",
+              "delistedAtMs",
+              "snapshotId",
+              "datasetHash",
+              "interval",
+              "fromMs",
+              "toMs",
+              "samplePolicy"
+            ],
+            "type": "object"
+          },
+          "maxItems": 128,
+          "minItems": 1,
+          "type": "array"
+        },
+        "sampling": {
+          "additionalProperties": false,
+          "properties": {
+            "alphaPpm": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "bootstrapSamples": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxBootstrapSamples": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxRelativeStandardErrorPpm": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "alphaPpm",
+            "maxRelativeStandardErrorPpm",
+            "bootstrapSamples",
+            "maxBootstrapSamples"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "contracts",
+        "sampling",
+        "instruments"
+      ],
       "type": "object"
     }
   },
@@ -2025,7 +2962,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload '{"declaration":{"...":"see docs/research-campaign-declaration-v1.md"}}'
+alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
 ```
 
 ### `campaign.start`
@@ -2042,7 +2979,7 @@ Input schema:
       "type": "string"
     },
     "config": {
-      "description": "A discovery-config-v1/v2/v3 envelope (docs/discovery-config-contract.md). Agent profile: gateConfig and scoreConfig must equal the frozen defaults.",
+      "description": "The config discovery.start takes, as `discovery-config-v3` with `walkForward`. B5 applies.",
       "type": "object"
     },
     "instrumentId": {
@@ -2079,5 +3016,5 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.start --data-dir ./workspace --payload '{"campaignId":"<64 hex>","config":{"...":"discovery config"},"instrumentId":"crypto:binance:BTCUSDT"}'
+alpha-factor-forge-service call campaign.start --data-dir ./workspace --payload '{"campaignId":"<campaignId from campaign.freeze>","config":{"bases":[{"axes":[{"key":"fastMA","max":20,"min":5,"step":5}],"id":"ma-cross","presetVersion":"discovery-preset-v1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}],"benchmarkCosts":{"feePct":0.05,"slipPct":0.02},"caps":{"candidates":256},"contracts":{"backtest":"backtest-execution-v1","benchmarks":"benchmark-suite-v1","datasetHash":"dataset-content-v2","embargo":"embargo-derivation-v1","enumeration":"discovery-enumeration-v2","gate":"gate-v1","metrics":"metrics-v2","randomEntry":"random-entry-v1","score":"score-v1","seed":"seed-v1","split":"validation-split-v1","strategyDsl":"strategy-dsl-v1","strategyHash":"strategy-v2","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"dataset":{"contentHash":"<datasetHash from dataset.list>","id":1},"embargo":{"holdingAllowanceBars":0},"envelopeVersion":"discovery-config-v3","execution":{"startEquity":10000},"gateConfig":{"maxDrawdown":0.35,"maxMonthlyContribution":0.4,"maxSingleTradeContribution":0.25,"minAvgTradeReturn":0.0,"minRandomEntryPercentile":95.0,"minRollingPositiveRatio":0.55,"minTrades":30,"rollingWindowBars":30},"maxConcurrency":null,"randomEntry":{"runs":200},"rootSeed":1,"scoreConfig":{"caps":{"cagr":1.0,"calmar":5.0,"complexityUnits":40.0,"consistencySigmaScale":10.0,"dataMiningLog10":4.0,"profitFactor":3.0,"sortino":5.0,"turnover":0.1},"weights":{"cagr":1.0,"calmar":1.0,"complexity":0.5,"consistency":1.0,"dataMining":1.0,"profitFactor":1.0,"regime":0.0,"sortino":1.0,"turnover":0.5}},"walkForward":{"foldCount":3,"foldValidationBars":500,"minimumTrainBars":1000}},"instrumentId":"crypto:binance:BTCUSDT"}'
 ```

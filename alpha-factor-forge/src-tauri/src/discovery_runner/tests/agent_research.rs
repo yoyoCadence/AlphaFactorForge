@@ -22,7 +22,7 @@ fn refused(dir: &std::path::Path, command: &str, payload: Value) -> Value {
 }
 
 /// A workspace with one completed agent evaluation: (guard, dir, its result).
-fn evaluated() -> (super::agent_cli::TempDir, std::path::PathBuf, Value) {
+fn evaluated() -> (crate::test_dir::TestDir, std::path::PathBuf, Value) {
     let (guard, dir, _, _) = workspace_with_dataset();
     let (dataset_id, _) = imported_dataset(&dir, &alternating_candles(240, 1_600_000_000_000));
     let (strategy_id, _) = saved_strategy(&dir);

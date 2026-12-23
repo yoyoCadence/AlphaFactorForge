@@ -73,6 +73,7 @@ For both sides, `pnlPct = netTradePnl / entryNotional`.
 
 ## Fill time and risk exits (BUG-003)
 
+- A new strategy starts with `nextOpen` (`newStrategy()`, decided 2026-12-23). `close` fills at the price that produced the signal, which nobody can trade exactly, so its results are optimistic. Both modes stay supported, and a stored strategy keeps its own.
 - `nextOpen` signals create a pending order only when another tested candle exists. That order fills at the start of the next candle, before its risk checks and equity point; trade time and holding bars use the execution candle. A final-candle signal cannot fill beyond the tested range.
 - SL/TP uses a gap-aware base price and normal closing-side slippage: long SL `min(open, stop)`, long TP `max(open, target)`, short SL `max(open, stop)`, and short TP `min(open, target)` before sell-side (long) or buy-side (short) slippage.
 - Without sub-bars, a candle touching both SL and TP resolves conservatively as SL first.

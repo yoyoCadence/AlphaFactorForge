@@ -10,6 +10,8 @@
 import React from 'react';
 import {
   OPERAND_IDS,
+  withCodeLogic,
+  withMode,
   type ParamsStrategy,
   type SignalId,
   type Rule,
@@ -30,7 +32,7 @@ import type { NumKey } from './panelTypes';
 // the spinner and arrow keys land on legal values, and `NumberInput` clamps to
 // `min` on blur. A typed or pasted value still reaches the strategy unchanged
 // (2.5 satisfies min=1), so `validateStrategyParams` remains the enforcement.
-const IND_FIELDS: { key: NumKey; label: string; min: number; max?: number; step: number }[] = [
+export const IND_FIELDS: { key: NumKey; label: string; min: number; max?: number; step: number }[] = [
   { key: 'fastMA', label: '快線 MA', min: 1, step: 1 },
   { key: 'slowMA', label: '慢線 MA', min: 1, step: 1 },
   { key: 'emaPeriod', label: 'EMA', min: 1, step: 1 },
@@ -46,7 +48,7 @@ const IND_FIELDS: { key: NumKey; label: string; min: number; max?: number; step:
   { key: 'bbMult', label: 'BB 倍數', min: 0.1, step: 0.1 },
 ];
 
-const EXEC_FIELDS: { key: NumKey; label: string }[] = [
+export const EXEC_FIELDS: { key: NumKey; label: string }[] = [
   { key: 'feePct', label: '手續費 %' },
   { key: 'slipPct', label: '滑價 %' },
   { key: 'sizePct', label: '部位 %' },
@@ -54,7 +56,7 @@ const EXEC_FIELDS: { key: NumKey; label: string }[] = [
   { key: 'tpPct', label: '停利 %' },
 ];
 
-const SIG_LABEL: Record<SignalId, string> = {
+export const SIG_LABEL: Record<SignalId, string> = {
   maCrossUp: 'MA 金叉', maCrossDown: 'MA 死叉',
   emaCrossUp: '價格上穿 EMA', emaCrossDown: '價格下穿 EMA',
   priceAboveSlow: '價格 > 慢線', priceBelowSlow: '價格 < 慢線',
@@ -73,7 +75,9 @@ const OPERAND_LABEL: Record<OperandId, string> = {
 const RULE_OPS: RuleOp[] = ['>', '<', '>=', '<=', 'crossUp', 'crossDown'];
 const OP_LABEL: Record<RuleOp, string> = { '>': '>', '<': '<', '>=': '≥', '<=': '≤', crossUp: '上穿', crossDown: '下穿' };
 
-const MODE_LABEL: Record<ParamsStrategy['mode'], string> = { params: '參數', blocks: '積木', code: '程式碼' };
+export const MODE_LABEL: Record<ParamsStrategy['mode'], string> = { params: '參數', blocks: '積木', code: '程式碼' };
+export const DIRECTION_LABEL: Record<ParamsStrategy['direction'], string> = { long: '做多', short: '做空', both: '雙向' };
+export const FILL_LABEL: Record<ParamsStrategy['fillMode'], string> = { close: '當根收盤', nextOpen: '次根開盤' };
 
 interface CodeExpressionValidation {
   entryError: string | null;
@@ -91,7 +95,7 @@ function expressionError(value: string): string | null {
 }
 
 /** Validate both manual code-mode expressions through the same interpreter used at run time. */
-function validateCodeExpressions(entryCode: string, exitCode: string): CodeExpressionValidation {
+export function validateCodeExpressions(entryCode: string, exitCode: string): CodeExpressionValidation {
   const entryError = expressionError(entryCode);
   const exitError = expressionError(exitCode);
   return { entryError, exitError, valid: entryError == null && exitError == null };
@@ -105,7 +109,7 @@ function RuleRows({ title, rules, onChange }: { title: string; rules: Rule[]; on
   const add = () => onChange([...rules, { l: 'price', op: '>', r: 'maSlow' }]);
   const remove = (i: number) => onChange(rules.filter((_, idx) => idx !== i));
   return (
-    <div style={{ marginBottom: 8 }}>
+    <div role="group" aria-label={title} style={{ marginBottom: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <span style={S.label}>{title}（全部成立才觸發）</span>
         <button style={{ ...S.btnGhost, padding: '2px 8px' }} onClick={add}>＋ 規則</button>
@@ -113,14 +117,14 @@ function RuleRows({ title, rules, onChange }: { title: string; rules: Rule[]; on
       {rules.length === 0 && <div style={{ fontSize: 11, color: t.color.muted }}>（無規則 → 不觸發）</div>}
       {rules.map((r, i) => (
         <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 58px 1fr 22px', gap: 4, marginBottom: 4 }}>
-          <select value={r.l} onChange={(e) => update(i, { l: e.target.value as OperandId })} style={{ ...S.input, fontSize: 11 }}>
+          <select aria-label={`第 ${i + 1} 條左側`} value={r.l} onChange={(e) => update(i, { l: e.target.value as OperandId })} style={{ ...S.input, fontSize: 11 }}>
             {OPERAND_IDS.map((id) => <option key={id} value={id}>{OPERAND_LABEL[id]}</option>)}
           </select>
-          <select value={r.op} onChange={(e) => update(i, { op: e.target.value as RuleOp })} style={{ ...S.input, fontSize: 11, padding: '5px 2px' }}>
+          <select aria-label={`第 ${i + 1} 條比較`} value={r.op} onChange={(e) => update(i, { op: e.target.value as RuleOp })} style={{ ...S.input, fontSize: 11, padding: '5px 2px' }}>
             {RULE_OPS.map((op) => <option key={op} value={op}>{OP_LABEL[op]}</option>)}
           </select>
-          <input list="operand-list" value={r.r} onChange={(e) => update(i, { r: e.target.value })} placeholder="series 或數字" style={{ ...S.input, fontSize: 11 }} />
-          <button onClick={() => remove(i)} title="刪除" style={{ ...S.btnGhost, padding: '2px 0' }}>×</button>
+          <input aria-label={`第 ${i + 1} 條右側`} list="operand-list" value={r.r} onChange={(e) => update(i, { r: e.target.value })} placeholder="series 或數字" style={{ ...S.input, fontSize: 11 }} />
+          <button aria-label={`刪除第 ${i + 1} 條`} onClick={() => remove(i)} title="刪除" style={{ ...S.btnGhost, padding: '2px 0' }}>×</button>
         </div>
       ))}
     </div>
@@ -152,6 +156,9 @@ function CodeField({ id, label, value, error, onChange }: { id: string; label: s
   );
 }
 
+/** Stands for the built-in strategy in the library list; stored ids start at 1. */
+export const DEFAULT_STRATEGY_ID = 0;
+
 export interface StrategySectionProps {
   strat: ParamsStrategy;
   onStratChange: React.Dispatch<React.SetStateAction<ParamsStrategy>>;
@@ -169,10 +176,7 @@ export interface StrategySectionProps {
   onHoldoutToggle: (checked: boolean) => void;
   holdoutPct: number;
   onHoldoutPctChange: (n: number) => void;
-  running: boolean;
-  canRun: boolean;
-  onRun: () => void;
-  help: { strategy: string; exec: string; holdout: string; run: string };
+  help: { strategy: string; exec: string; holdout: string };
 }
 
 export function StrategySection({
@@ -192,9 +196,6 @@ export function StrategySection({
   onHoldoutToggle,
   holdoutPct,
   onHoldoutPctChange,
-  running,
-  canRun,
-  onRun,
   help,
 }: StrategySectionProps): React.ReactElement {
   const t = useTheme();
@@ -209,10 +210,9 @@ export function StrategySection({
   const appliedLabelStyle = (key: NumKey): React.CSSProperties =>
     isAppliedKey(key) ? { ...S.label, color: t.color.accent, fontWeight: 700 } : S.label;
   const codeValidation = validateCodeExpressions(strat.entryCode, strat.exitCode);
-  const codeModeAllowsRun = strat.mode !== 'code' || codeValidation.valid;
   // STRATEGY-VALIDATION-001 — the same validator the run and save boundaries
   // enforce, so the button state can never disagree with what they would do.
-  // Issues block Run (mirroring codeModeAllowsRun); warnings only inform.
+  // Issues block Run; warnings only inform.
   const paramValidation = validateStrategyParams(strat);
   const issueKeys = new Set<NumKey>(paramValidation.issues.map((issue) => issue.key));
 
@@ -229,7 +229,7 @@ export function StrategySection({
               key={mode}
               data-testid={`strategy-mode-${mode}`}
               aria-pressed={strat.mode === mode}
-              onClick={() => onStratChange((s) => ({ ...s, mode }))}
+              onClick={() => onStratChange((s) => withMode(s, mode))}
               style={{
                 ...S.btnGhost,
                 padding: '3px 10px',
@@ -265,6 +265,7 @@ export function StrategySection({
             disabled={loadingStrategies}
           >
             <option value="">{loadingStrategies ? '讀取中…' : savedStrategies.length === 0 ? '尚無已存策略' : '選擇已存策略'}</option>
+            <option value={DEFAULT_STRATEGY_ID}>預設策略</option>
             {savedStrategies.filter((row) => row.id != null).map((row) => (
               <option key={row.id} value={row.id} disabled={!['params', 'blocks', 'code'].includes(row.type)}>
                 {row.name} · {row.type}
@@ -277,6 +278,7 @@ export function StrategySection({
         </button>
         <button
           data-testid="refresh-strategies"
+          aria-label="重新整理策略庫"
           title="重新讀取策略庫"
           style={S.btnGhost}
           onClick={onRefreshStrategies}
@@ -328,6 +330,25 @@ export function StrategySection({
           <div style={{ fontSize: 10, color: t.color.muted, marginTop: 4 }}>
             code 模式為手動專用，AI 不會使用；以安全直譯器求值（無 eval）。
           </div>
+          {/* DSL-WARMUP-NOT-001 S2: which logic the run (and the saved identity) uses. */}
+          {strat.codeLogic === undefined ? (
+            <div data-testid="code-logic-legacy" style={{ fontSize: 10, color: t.color.warn, marginTop: 4, lineHeight: 1.5 }}>
+              此策略使用舊版邏輯：指標暖機或缺值時比較視為「否」，經 ! 取反後會發出訊號。
+              <button
+                data-testid="code-logic-upgrade"
+                onClick={() => onStratChange((s) => withCodeLogic(s))}
+                style={{ ...S.btnGhost, padding: '1px 8px', marginLeft: 6, fontSize: 10 }}
+              >
+                改用三值邏輯
+              </button>
+              <br />
+              改用後策略識別碼會改變，暖機與缺值期間的結果可能不同。
+            </div>
+          ) : (
+            <div data-testid="code-logic-kleene" style={{ fontSize: 10, color: t.color.muted, marginTop: 4 }}>
+              三值邏輯：指標暖機或缺值時條件為「未知」，不會發出訊號。
+            </div>
+          )}
         </div>
       )}
 
@@ -351,9 +372,11 @@ export function StrategySection({
       {/* STRATEGY-VALIDATION-001: name the offending field instead of letting the
           run produce a confident zero-trade result. */}
       {paramValidation.issues.length > 0 && (
-        <ul data-testid="strategy-issues" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11, color: t.color.danger }}>
-          {paramValidation.issues.map((issue) => <li key={issue.key}>{issue.message}</li>)}
-        </ul>
+        <div role="alert">
+          <ul data-testid="strategy-issues" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11, color: t.color.danger }}>
+            {paramValidation.issues.map((issue) => <li key={issue.key}>{issue.message}</li>)}
+          </ul>
+        </div>
       )}
       {paramValidation.warnings.length > 0 && (
         <ul data-testid="strategy-warnings" style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 11, color: t.color.warn }}>
@@ -375,16 +398,13 @@ export function StrategySection({
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={S.label}>方向</span>
           <select value={strat.direction} onChange={(e) => onStratChange((s) => ({ ...s, direction: e.target.value as ParamsStrategy['direction'] }))} style={S.input}>
-            <option value="long">做多</option>
-            <option value="short">做空</option>
-            <option value="both">雙向</option>
+            {Object.entries(DIRECTION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={S.label}>成交價</span>
           <select value={strat.fillMode} onChange={(e) => onStratChange((s) => ({ ...s, fillMode: e.target.value as ParamsStrategy['fillMode'] }))} style={S.input}>
-            <option value="close">當根收盤</option>
-            <option value="nextOpen">次根開盤</option>
+            {Object.entries(FILL_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
       </div>
@@ -415,18 +435,6 @@ export function StrategySection({
         <HelpTip id="holdout" label="Holdout" text={help.holdout} />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-        <button
-          data-testid="run-backtest"
-          style={{ ...S.btn, flex: 1 }}
-          onClick={onRun}
-          disabled={running || !canRun || !codeModeAllowsRun || !paramValidation.ok}
-          aria-busy={running}
-        >
-          {running ? '回測中…' : '▶ 執行回測'}
-        </button>
-        <HelpTip id="run" label="執行回測" text={help.run} align="right" />
-      </div>
     </section>
   );
 }

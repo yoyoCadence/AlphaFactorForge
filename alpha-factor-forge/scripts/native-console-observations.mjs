@@ -3,12 +3,12 @@
 // of how early CDP attaches; never turn unrelated console errors into success.
 const STARTUP_COMMANDS = new Set([
   'plugin%3Aevent%7Clisten', 'get_host_status', 'get_datasets',
-  'get_strategies', 'init_database',
+  'get_strategies', 'get_ui_state', 'init_database',
 ]);
 
 export function nativeConsoleObserver(errors, observations, surface = 'main') {
-  const commands = surface === 'metrics'
-    ? new Set(['plugin%3Aevent%7Clisten']) : STARTUP_COMMANDS;
+  const commands = surface === 'main'
+    ? STARTUP_COMMANDS : new Set(['plugin%3Aevent%7Clisten']);
   return message => {
     const text = message.text();
     const deniedIpc = [...commands].some(command => {

@@ -16,6 +16,7 @@ export function HelpTip({
   label,
   text,
   align = 'left',
+  opens = 'down',
 }: {
   /** Stable ascii key for the test hook (`help-<id>`) + aria wiring. */
   id: string;
@@ -26,6 +27,8 @@ export function HelpTip({
   /** Which edge of the "?" the popover is anchored to (avoids overflow near a
    *  container's right edge). Defaults to opening rightward. */
   align?: 'left' | 'right';
+  /** `up` for a marker at the bottom of the window. */
+  opens?: 'down' | 'up';
 }): React.ReactElement {
   const t = useTheme();
   const [open, setOpen] = useState(false);
@@ -93,7 +96,7 @@ export function HelpTip({
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
-            top: 20,
+            [opens === 'up' ? 'bottom' : 'top']: 20,
             [align]: 0,
             zIndex: 20,
             width: 240,

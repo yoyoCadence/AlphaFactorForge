@@ -93,6 +93,15 @@ run and paired jobs, transition the run to `running`, and then start its pool.
 Execution-boundary validation failures after the run exists must use the
 persisted failure path; they must not leave a nonterminal orphan.
 
+Before the first write, a start also refuses any config or candidate number
+that the runner's own storage round trip would change (NUMERIC-JSON-002b;
+[config contract](discovery-config-contract.md)). Without it, the start failed
+with an identity mismatch after saving the candidates before the failing one,
+or a paused run could not resume because its re-read config no longer matched
+the frozen attempt fingerprints. Axis values computed under
+`discovery-enumeration-v3` are decimals that survive this round trip, so
+ordinary fractional sweeps start, pause and resume (NUMERIC-SWEEP-001).
+
 ### Pause
 
 Pause ordering is mandatory:

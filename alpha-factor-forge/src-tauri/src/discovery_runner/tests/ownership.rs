@@ -2,32 +2,17 @@
 use super::*;
 use crate::db::ownership::HolderKind;
 use crate::runtime::{open_workspace_with, OwnershipHandle, Workspace};
+use crate::test_dir::TestDir;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-struct TempRoot(PathBuf);
+struct TempRoot(TestDir);
 impl TempRoot {
     fn new(label: &str) -> Self {
-        let root =
-            std::env::temp_dir().join(format!("aff-epoch-test-{}-{label}", std::process::id()));
-        assert!(!root.exists());
-        Self(root)
+        Self(TestDir::new(&format!("epoch-test-{label}")))
     }
     fn path(&self) -> PathBuf {
         self.0.join("workspace.sqlite3")
-    }
-}
-impl Drop for TempRoot {
-    fn drop(&mut self) {
-        assert_eq!(self.0.parent(), Some(std::env::temp_dir().as_path()));
-        assert!(self
-            .0
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .starts_with("aff-epoch-test-"));
-        std::fs::remove_dir_all(&self.0).expect("remove closed ownership test workspace");
     }
 }
 fn open(path: &Path, kind: HolderKind) -> Workspace {

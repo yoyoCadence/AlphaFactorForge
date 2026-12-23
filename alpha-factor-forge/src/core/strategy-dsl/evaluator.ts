@@ -1,8 +1,15 @@
-// Pure evaluator for already-admitted `strategy-dsl-v1` trees.
+// Pure evaluator for already-admitted `strategy-dsl-v1` / `-v2` trees.
+//
+// One three-valued evaluator serves both versions (DSL-WARMUP-NOT-001,
+// docs/plans/dsl-warmup-not-v1.md). A comparison on a non-finite value yields
+// `unknown`: `false` under v1 (its legacy meaning, so `NOT` turns warm-up into a
+// signal), `null` under v2. With unknown spelled `false`, Kleene logic
+// reproduces v1 exactly, so the legacy path cannot drift. Only a known-true
+// root fires.
 
 import type { Candle, Signals } from '../backtest';
 import { atr, ema, highest, lowest, roc, rsi, sma, stddev, wma } from '../indicators';
-import type { ExprNode, ParamSpec, PriceSource, StrategyDSL } from './schema';
+import { STRATEGY_DSL_VERSION_V2, type ExprNode, type ParamSpec, type PriceSource, type StrategyDSL } from './schema';
 import { validateDSL } from './validator';
 
 export interface DslEvaluation {
@@ -12,9 +19,40 @@ export interface DslEvaluation {
   parameterCount: number;
 }
 
+/** `true`, `false`, or `null` for unknown (v2 only; v1's unknown is `false`). */
+type Logical = boolean | null;
+
 type Evaluated =
   | { type: 'number'; values: number[] }
-  | { type: 'boolean'; values: boolean[] };
+  | { type: 'boolean'; values: Logical[] };
+
+/** Kleene AND: false wins, then unknown. */
+function kleeneAnd(left: Logical, right: Logical): Logical {
+  if (left === false || right === false) return false;
+  return left === true && right === true ? true : null;
+}
+
+/**
+ * Kleene AND over `count` values read by `at`. A known false decides it at
+ * once, so the scan returns there (long RISING/FALLING windows stay as cheap
+ * as v1's early return); an unknown must NOT stop the scan, because a later
+ * false still decides the result. Exported for its tests only.
+ */
+export function kleeneEvery(count: number, at: (index: number) => Logical): Logical {
+  let all: Logical = true;
+  for (let index = 0; index < count; index++) {
+    const value = at(index);
+    if (value === false) return false;
+    all = kleeneAnd(all, value);
+  }
+  return all;
+}
+
+/** Kleene OR: true wins, then unknown. */
+function kleeneOr(left: Logical, right: Logical): Logical {
+  if (left === true || right === true) return true;
+  return left === false && right === false ? false : null;
+}
 
 function source(candles: readonly Candle[], id: PriceSource): number[] {
   return candles.map((candle) => {
@@ -44,7 +82,7 @@ function numeric(result: Evaluated): number[] {
   return result.values;
 }
 
-function logical(result: Evaluated): boolean[] {
+function logical(result: Evaluated): Logical[] {
   if (result.type !== 'boolean') throw new TypeError('validated DSL type invariant failed');
   return result.values;
 }
@@ -53,6 +91,7 @@ function evaluate(
   node: ExprNode,
   candles: readonly Candle[],
   values: ReadonlyMap<string, number>,
+  unknown: Logical,
 ): Evaluated {
   if ('ind' in node) {
     if (['CLOSE', 'OPEN', 'HIGH', 'LOW', 'HLC3'].includes(node.ind)) {
@@ -79,12 +118,12 @@ function evaluate(
   if (node.op === 'CONST') {
     return { type: 'number', values: new Array(candles.length).fill(scalar(node.v, values)) };
   }
-  const children = (node.args ?? []).map((child) => evaluate(child, candles, values));
+  const children = (node.args ?? []).map((child) => evaluate(child, candles, values, unknown));
   if (node.op === 'SHIFT') {
     const offset = scalar(node.n, values);
     if (children[0].type === 'boolean') {
       const input = logical(children[0]);
-      return { type: 'boolean', values: input.map((_, index) => index >= offset && input[index - offset]) };
+      return { type: 'boolean', values: input.map((_, index) => (index >= offset ? input[index - offset] : unknown)) };
     }
     const input = numeric(children[0]);
     return { type: 'number', values: input.map((_, index) => index >= offset ? input[index - offset] : Number.NaN) };
@@ -95,41 +134,48 @@ function evaluate(
     return {
       type: 'boolean',
       values: input.map((_, index) => {
-        if (index < periods) return false;
-        for (let offset = 0; offset < periods; offset++) {
+        if (index < periods) return unknown;
+        // Kleene AND over the window's pairs: one finite pair against the
+        // direction is false even if another pair is unknown.
+        return kleeneEvery(periods, (offset) => {
           const current = input[index - offset];
           const previous = input[index - offset - 1];
-          if (!Number.isFinite(current) || !Number.isFinite(previous)) return false;
-          if (node.op === 'RISING' ? current <= previous : current >= previous) return false;
-        }
-        return true;
+          return Number.isFinite(current) && Number.isFinite(previous)
+            ? (node.op === 'RISING' ? current > previous : current < previous)
+            : unknown;
+        });
       }),
     };
   }
   if (node.op === 'AND' || node.op === 'OR') {
     const left = logical(children[0]);
     const right = logical(children[1]);
-    return { type: 'boolean', values: left.map((value, index) => node.op === 'AND' ? value && right[index] : value || right[index]) };
+    return { type: 'boolean', values: left.map((value, index) => node.op === 'AND' ? kleeneAnd(value, right[index]) : kleeneOr(value, right[index])) };
   }
   if (node.op === 'NOT') {
-    return { type: 'boolean', values: logical(children[0]).map((value) => !value) };
+    return { type: 'boolean', values: logical(children[0]).map((value) => (value === null ? null : !value)) };
   }
   const left = numeric(children[0]);
   const right = children[1] ? numeric(children[1]) : [];
   if (['GT', 'LT', 'GTE', 'LTE', 'CROSS_UP', 'CROSS_DOWN'].includes(node.op)) {
+    // A comparison is unknown when either side is not finite.
+    const compare = (a: number, b: number, op: string): Logical => {
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return unknown;
+      if (op === 'GT') return a > b;
+      if (op === 'LT') return a < b;
+      if (op === 'GTE') return a >= b;
+      return a <= b;
+    };
     return {
       type: 'boolean',
       values: left.map((a, index) => {
         const b = right[index];
-        if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-        if (node.op === 'GT') return a > b;
-        if (node.op === 'LT') return a < b;
-        if (node.op === 'GTE') return a >= b;
-        if (node.op === 'LTE') return a <= b;
-        if (index === 0 || !Number.isFinite(left[index - 1]) || !Number.isFinite(right[index - 1])) return false;
-        return node.op === 'CROSS_UP'
-          ? left[index - 1] <= right[index - 1] && a > b
-          : left[index - 1] >= right[index - 1] && a < b;
+        if (node.op !== 'CROSS_UP' && node.op !== 'CROSS_DOWN') return compare(a, b, node.op);
+        // A cross is the Kleene AND of the previous bar's and the current
+        // bar's comparisons; bar 0 has no previous bar.
+        const [before, now] = node.op === 'CROSS_UP' ? ['LTE', 'GT'] : ['GTE', 'LT'];
+        const previous = index === 0 ? unknown : compare(left[index - 1], right[index - 1], before);
+        return kleeneAnd(previous, compare(a, b, now));
       }),
     };
   }
@@ -156,10 +202,14 @@ export function evaluateDSL(candles: readonly Candle[], input: unknown): DslEval
   if (!validation.ok) throw new RangeError(`invalid ${validation.errors.join('; ')}`);
   const dsl = input as StrategyDSL;
   const values = parameterValues(dsl);
-  const entry = evaluate(dsl.entry, candles, values);
-  const exit = evaluate(dsl.exit, candles, values);
+  const unknown: Logical = dsl.version === STRATEGY_DSL_VERSION_V2 ? null : false;
+  // Only a known-true root fires.
+  const fires = (result: Evaluated) => logical(result).map((value) => value === true);
   return {
-    signals: { entry: logical(entry), exit: logical(exit) },
+    signals: {
+      entry: fires(evaluate(dsl.entry, candles, values, unknown)),
+      exit: fires(evaluate(dsl.exit, candles, values, unknown)),
+    },
     maxLookbackBars: validation.maxLookbackBars,
     nodeCount: validation.nodeCount,
     parameterCount: validation.parameterCount,

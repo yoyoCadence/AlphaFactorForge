@@ -11,7 +11,7 @@
 // See docs/discovery-config-contract.md for the recorded conventions.
 
 import { DATASET_HASH_VERSION, STRATEGY_HASH_VERSION } from '../core/hashing';
-import { STRATEGY_DSL_VERSION, type StrategyDSL } from '../core/strategy-dsl/schema';
+import { STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSIONS, type StrategyDSL, type StrategyDslVersion } from '../core/strategy-dsl/schema';
 import { validateDSL } from '../core/strategy-dsl/validator';
 import { DEFAULT_GATE_CONFIG, GATE_CONTRACT_VERSION, type GateConfig } from './gate';
 import { DEFAULT_SCORE_CONFIG, SCORE_FORMULA_VERSION, type ScoreConfig } from './score';
@@ -32,6 +32,13 @@ export const DISCOVERY_PRESET_VERSION = 'discovery-preset-v1';
 export const DISCOVERY_DSL_PRESET_VERSION = 'discovery-dsl-preset-v1';
 export const DISCOVERY_ENUMERATION_VERSION = 'discovery-enumeration-v1';
 export const DISCOVERY_ENUMERATION_VERSION_V2 = 'discovery-enumeration-v2';
+/** NUMERIC-SWEEP-001: every envelope may pin this instead of its own version.
+ *  It changes only which values an axis produces (see `axisGrid`). */
+export const DISCOVERY_ENUMERATION_VERSION_V3 = 'discovery-enumeration-v3';
+export type DiscoveryEnumerationVersion =
+  | typeof DISCOVERY_ENUMERATION_VERSION
+  | typeof DISCOVERY_ENUMERATION_VERSION_V2
+  | typeof DISCOVERY_ENUMERATION_VERSION_V3;
 
 /** Every contract this input envelope is pinned to. A run whose recorded
  *  versions differ from the build's is rejected rather than reinterpreted. */
@@ -49,20 +56,30 @@ export const DISCOVERY_CONTRACT_VERSIONS = {
   seed: DISCOVERY_SEED_VERSION,
   enumeration: DISCOVERY_ENUMERATION_VERSION,
 } as const;
-export type DiscoveryContractVersions = typeof DISCOVERY_CONTRACT_VERSIONS;
+export type DiscoveryContractVersions = Omit<typeof DISCOVERY_CONTRACT_VERSIONS, 'enumeration'> & {
+  enumeration: DiscoveryEnumerationVersion;
+};
 
 export const DISCOVERY_CONTRACT_VERSIONS_V2 = {
   ...DISCOVERY_CONTRACT_VERSIONS,
   enumeration: DISCOVERY_ENUMERATION_VERSION_V2,
   strategyDsl: STRATEGY_DSL_VERSION,
 } as const;
-export type DiscoveryContractVersionsV2 = typeof DISCOVERY_CONTRACT_VERSIONS_V2;
+/** `strategyDsl` pins either DSL version (DSL-WARMUP-NOT-001); the constant
+ *  above keeps pinning v1 so existing configs stay byte-for-byte unchanged. */
+export type DiscoveryContractVersionsV2 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V2, 'strategyDsl' | 'enumeration'> & {
+  enumeration: DiscoveryEnumerationVersion;
+  strategyDsl: StrategyDslVersion;
+};
 export const DISCOVERY_CONTRACT_VERSIONS_V3 = {
   ...DISCOVERY_CONTRACT_VERSIONS_V2,
   walkForward: 'research-walk-forward-v1',
   walkForwardEvidence: 'walk-forward-evidence-v1',
 } as const;
-export type DiscoveryContractVersionsV3 = typeof DISCOVERY_CONTRACT_VERSIONS_V3;
+export type DiscoveryContractVersionsV3 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V3, 'strategyDsl' | 'enumeration'> & {
+  enumeration: DiscoveryEnumerationVersion;
+  strategyDsl: StrategyDslVersion;
+};
 
 /** Resolution D2 caps. The default is the UI-facing budget; the hard cap may
  *  only move with a config-contract bump plus performance evidence. */
@@ -501,7 +518,7 @@ function parseDslStrategy(value: unknown, path: string): DslCandidateStrategy {
 
 const BASE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
-function parseAxis(value: unknown, path: string): DiscoveryAxis {
+function parseAxis(value: unknown, path: string, enumeration: DiscoveryEnumerationVersion): DiscoveryAxis {
   const object = requireObject(value, path);
   requireExactKeys(object, path, ['key', 'min', 'max', 'step']);
   const key = requireLiteral(object, path, 'key', DISCOVERY_AXIS_KEYS);
@@ -517,20 +534,79 @@ function parseAxis(value: unknown, path: string): DiscoveryAxis {
       }
     }
   }
+  // A longer number is not one of the decimals v3 enumerates, so the grid
+  // could start below `min` or miss it altogether.
+  if (enumeration === DISCOVERY_ENUMERATION_VERSION_V3) {
+    for (const [name, bound] of [['min', min], ['max', max], ['step', step]] as const) {
+      if (decimal15(bound) !== bound) {
+        fail(`${path}.${name} must have at most 15 significant digits under ${DISCOVERY_ENUMERATION_VERSION_V3}`);
+      }
+    }
+  }
   return { key, min, max, step };
 }
 
 /**
- * Inclusive axis values `min + i*step` while `<= max`.
+ * The nearest decimal of at most 15 significant digits (half away from zero,
+ * as `toPrecision` rounds), read back as a binary64. `1.9000000000000001`
+ * becomes `1.9`. An integer is already exact and is never changed.
+ */
+export function decimal15(value: number): number {
+  return Number.isInteger(value) ? value : Number(value.toPrecision(15));
+}
+
+/**
+ * Inclusive axis values `min + i*step` while `<= max`, as
+ * `discovery-enumeration-v1` and `-v2` define them.
  *
  * Values are computed by MULTIPLICATION, never by accumulating `+= step`:
  * accumulation drifts differently once a float step is involved, and the Rust
  * port must produce bit-identical values.
  */
 export function axisValues(axis: DiscoveryAxis): number[] {
+  return collectAxisValues(axis, (value) => value);
+}
+
+/**
+ * The values an axis produces under a run's pinned enumeration version. v3
+ * takes `decimal15` of each value BEFORE the `<= max` check, so a fractional
+ * sweep produces the decimals the user meant, including a `max` on the grid.
+ */
+export function axisGrid(axis: DiscoveryAxis, enumeration: DiscoveryEnumerationVersion): number[] {
+  return enumeration === DISCOVERY_ENUMERATION_VERSION_V3
+    ? collectAxisValues(axis, decimal15)
+    : axisValues(axis);
+}
+
+/**
+ * The version a new config should pin (NUMERIC-SWEEP-001 D2): v3 only when it
+ * changes the grid, otherwise the envelope's own `current` version, so every
+ * other config stays byte-for-byte what it was. Bounds v3 does not accept also
+ * keep `current`.
+ */
+export function enumerationVersionForAxes(
+  axes: readonly DiscoveryAxis[],
+  current: DiscoveryEnumerationVersion,
+): DiscoveryEnumerationVersion {
+  if (!axes.every((axis) => [axis.min, axis.max, axis.step].every((bound) => decimal15(bound) === bound))) {
+    return current;
+  }
+  const grid = (axis: DiscoveryAxis, enumeration: DiscoveryEnumerationVersion): string | null => {
+    try {
+      return axisGrid(axis, enumeration).join();
+    } catch {
+      return null; // too many values: the parser reports it
+    }
+  };
+  return axes.some((axis) => grid(axis, current) !== grid(axis, DISCOVERY_ENUMERATION_VERSION_V3))
+    ? DISCOVERY_ENUMERATION_VERSION_V3
+    : current;
+}
+
+function collectAxisValues(axis: DiscoveryAxis, round: (value: number) => number): number[] {
   const values: number[] = [];
   for (let i = 0; ; i++) {
-    const value = axis.min + i * axis.step;
+    const value = round(axis.min + i * axis.step);
     if (!(value <= axis.max)) break;
     if (values.length >= DISCOVERY_MAX_AXIS_VALUES) {
       throw new RangeError(
@@ -549,6 +625,7 @@ function parseBase(
   value: unknown,
   path: string,
   envelopeVersion: typeof DISCOVERY_CONFIG_VERSION | typeof DISCOVERY_CONFIG_VERSION_V2 | typeof DISCOVERY_CONFIG_VERSION_V3,
+  enumeration: DiscoveryEnumerationVersion,
 ): AnyDiscoveryBase {
   const object = requireObject(value, path);
   requireExactKeys(object, path, ['id', 'presetVersion', 'strategy', 'axes']);
@@ -581,11 +658,11 @@ function parseBase(
   const axes: DiscoveryAxis[] = [];
   const seen = new Set<DiscoveryAxisKey>();
   for (let index = 0; index < rawAxes.length; index++) {
-    const axis = parseAxis(rawAxes[index], `${path}.axes[${index}]`);
+    const axis = parseAxis(rawAxes[index], `${path}.axes[${index}]`, enumeration);
     if (seen.has(axis.key)) fail(`${path}.axes[${index}] repeats axis key "${axis.key}"`);
     seen.add(axis.key);
     // Every generated value must satisfy the same domain as the base field.
-    for (const generated of axisValues(axis)) {
+    for (const generated of axisGrid(axis, enumeration)) {
       const problem = checkNumericParam(axis.key, generated);
       if (problem) fail(`${path}.axes[${index}] generates an invalid value: ${problem}`);
     }
@@ -745,8 +822,28 @@ export function parseDiscoveryConfig(
 
   const contractsObject = requireObject(object.contracts, `${path}.contracts`);
   requireExactKeys(contractsObject, `${path}.contracts`, contractKeys);
+  // DSL-WARMUP-NOT-001: `strategyDsl` pins either DSL version; every DSL base
+  // must carry the pinned version (checked after the bases).
+  let dslPin: StrategyDslVersion | null = null;
+  // NUMERIC-SWEEP-001: `enumeration` pins the envelope's own version or v3.
+  let enumeration: DiscoveryEnumerationVersion = expectedContracts.enumeration;
   for (const key of contractKeys) {
     const recorded = requireString(contractsObject, `${path}.contracts`, key);
+    if (key === 'strategyDsl') {
+      if (!(STRATEGY_DSL_VERSIONS as readonly string[]).includes(recorded)) {
+        fail(`${path}.contracts.strategyDsl must be one of ${STRATEGY_DSL_VERSIONS.join(', ')} (recorded "${recorded}")`);
+      }
+      dslPin = recorded as StrategyDslVersion;
+      continue;
+    }
+    if (key === 'enumeration') {
+      const allowed: readonly string[] = [expectedContracts.enumeration, DISCOVERY_ENUMERATION_VERSION_V3];
+      if (!allowed.includes(recorded)) {
+        fail(`${path}.contracts.enumeration must be one of ${allowed.join(', ')} (recorded "${recorded}")`);
+      }
+      enumeration = recorded as DiscoveryEnumerationVersion;
+      continue;
+    }
     const expected = expectedContracts[key as keyof typeof expectedContracts];
     if (recorded !== expected) {
       fail(
@@ -773,7 +870,10 @@ export function parseDiscoveryConfig(
   const bases: AnyDiscoveryBase[] = [];
   const baseIds = new Set<string>();
   for (let index = 0; index < rawBases.length; index++) {
-    const base = parseBase(rawBases[index], `${path}.bases[${index}]`, envelopeVersion);
+    const base = parseBase(rawBases[index], `${path}.bases[${index}]`, envelopeVersion, enumeration);
+    if (base.strategy.mode === 'dsl' && base.strategy.dsl.version !== dslPin) {
+      fail(`${path}.bases[${index}].strategy.dsl.version must equal ${path}.contracts.strategyDsl ("${dslPin ?? ''}")`);
+    }
     if (baseIds.has(base.id)) fail(`${path}.bases[${index}] repeats base id "${base.id}"`);
     baseIds.add(base.id);
     bases.push(base);
@@ -870,7 +970,7 @@ export function parseDiscoveryConfig(
 
   const resolvedConfig = {
     envelopeVersion,
-    contracts: { ...expectedContracts },
+    contracts: { ...expectedContracts, enumeration, ...(dslPin === null ? {} : { strategyDsl: dslPin }) },
     dataset: { id: datasetId, contentHash },
     bases,
     embargo: { holdingAllowanceBars },

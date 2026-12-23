@@ -1,4 +1,5 @@
-// Pure structural + semantic admission gate for `strategy-dsl-v1`.
+// Pure structural + semantic admission gate for `strategy-dsl-v1` and `-v2`
+// (identical admission; they differ only in evaluation).
 // The Rust runner mirrors this contract and re-validates every DSL before it
 // can be enumerated, persisted, or executed.
 
@@ -8,6 +9,8 @@ import {
   OPERATOR_WHITELIST,
   PRICE_SOURCES,
   STRATEGY_DSL_VERSION,
+  STRATEGY_DSL_VERSION_V2,
+  STRATEGY_DSL_VERSIONS,
   type ExpressionType,
   type ParamSpec,
   type ValidatorLimits,
@@ -42,6 +45,25 @@ const SUSPICIOUS = [
   'sessionstorage', 'document', 'window', 'globalthis', '=>', 'while', 'for(',
   'constructor', '__proto__', 'prototype', 'settimeout', 'setinterval', '`',
 ];
+
+/**
+ * DSL-NAME-FALSEPOS-001: `name` is the payload's only free text; every other
+ * string is a whitelisted enum or an identifier. Scanning it with the word
+ * list above refused ordinary names ("rolling window", "process momentum"),
+ * so `name` is scanned with code-shaped tokens only. Each contains a token of
+ * SUSPICIOUS, so no name the old scan admitted is refused now (stored
+ * documents are re-validated on resume, so admission must never tighten).
+ */
+export const NAME_SUSPICIOUS = [
+  'eval(', 'function(', 'new function', 'import(', 'require(', 'fetch(', 'xmlhttp',
+  'process.', 'child_process', 'fs.', 'readfile', 'writefile', 'localstorage',
+  'sessionstorage', 'document.', 'window.', 'globalthis', '=>', 'while(', 'for(',
+  '.constructor', 'constructor(', '__proto__', '.prototype', 'prototype.',
+  'settimeout', 'setinterval', '`',
+] as const;
+
+/** The general list, exported so the subset property can be tested. */
+export const PAYLOAD_SUSPICIOUS: readonly string[] = SUSPICIOUS;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -81,11 +103,17 @@ export function validateDSL(
   });
 
   try {
-    const encoded = JSON.stringify(input);
+    // The general scan covers everything but `name`, which gets its own list.
+    const name = isPlainObject(input) && typeof input.name === 'string' ? input.name : null;
+    const encoded = JSON.stringify(name === null ? input : { ...(input as Record<string, unknown>), name: '' });
     if (encoded === undefined) throw new TypeError('not serializable');
     const raw = encoded.toLowerCase();
     for (const token of SUSPICIOUS) {
       if (raw.includes(token)) errors.push(`suspicious token in payload: "${token}"`);
+    }
+    const lowerName = name?.toLowerCase() ?? '';
+    for (const token of NAME_SUSPICIOUS) {
+      if (lowerName.includes(token)) errors.push(`suspicious token in name: "${token}"`);
     }
   } catch {
     errors.push('payload is not JSON-serializable');
@@ -97,8 +125,8 @@ export function validateDSL(
     return result();
   }
   exactFields(input, ROOT_KEYS, 'DSL', errors);
-  if (input.version !== STRATEGY_DSL_VERSION) {
-    errors.push(`DSL.version must be "${STRATEGY_DSL_VERSION}"`);
+  if (!(STRATEGY_DSL_VERSIONS as readonly unknown[]).includes(input.version)) {
+    errors.push(`DSL.version must be "${STRATEGY_DSL_VERSION}" or "${STRATEGY_DSL_VERSION_V2}"`);
   }
   if (typeof input.name !== 'string' || input.name.trim().length === 0) errors.push('missing name');
 
@@ -193,7 +221,7 @@ export function validateDSL(
 
     if (hasInd) {
       if (typeof node.ind !== 'string' || !INDICATORS.has(node.ind)) {
-        errors.push(`${path}: indicator "${String(node.ind)}" not executable in ${STRATEGY_DSL_VERSION}`);
+        errors.push(`${path}: indicator "${String(node.ind)}" not executable in ${STRATEGY_DSL_VERSION} or ${STRATEGY_DSL_VERSION_V2}`);
         return undefined;
       }
       if (RAW_INDICATORS.has(node.ind)) {

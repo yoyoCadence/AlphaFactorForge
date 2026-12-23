@@ -12,11 +12,11 @@ test('chart pop-out opens, leaves the left column usable, and closes', async ({ 
   await expect(page.getByTestId('chart-popout')).toHaveCount(0);
 
   // enlarge the chart into a floating panel (positioned over the results area,
-  // so the left-column strategy controls stay clear)
+  // so the left-column strategy controls and the bar's Run stay clear)
   await page.getByTestId('popout-chart').click();
   await expect(page.getByTestId('chart-popout')).toBeVisible();
 
-  // non-modal: the left-column 執行回測 is still clickable while the panel is
+  // non-modal: 執行回測 in the bar is still clickable while the panel is
   // open, and running a backtest reveals the 回測績效 放大 button
   await page.getByTestId('run-backtest').click();
   await expect(page.getByTestId('popout-metrics')).toBeVisible();

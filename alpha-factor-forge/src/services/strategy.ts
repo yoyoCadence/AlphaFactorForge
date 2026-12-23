@@ -72,6 +72,12 @@ export interface ParamsStrategy {
   // code-mode expressions (manual-only; evaluated by the safe interpreter)
   entryCode: string;
   exitCode: string;
+  /** DSL-WARMUP-NOT-001 S2: present only on a code-mode strategy whose
+   *  expressions use three-valued logic (see CODE_LOGIC_KLEENE). Absent means
+   *  the legacy meaning. It is part of the saved definition, so it is covered
+   *  by the strategy-v2 identity, and a run is always evaluated with exactly the
+   *  logic its identity names. Never present outside code mode (withMode). */
+  codeLogic?: CodeLogic;
   // risk (legacy percent units; 0 = off)
   slPct: number;
   tpPct: number;
@@ -83,7 +89,43 @@ export interface ParamsStrategy {
   direction: Direction;
 }
 
-/** Defaults copied verbatim from the legacy defStrat() params subset. */
+/**
+ * DSL-WARMUP-NOT-001 S2 (docs/plans/dsl-warmup-not-v1.md §4.2): code-mode
+ * three-valued logic. A comparison on a non-finite value is unknown (NaN)
+ * instead of 0, and `!`, `&&`, `||` and the crosses follow Kleene logic, so a
+ * negated condition cannot fire while an indicator is warming up or after a
+ * division by zero. Without the marker, code mode keeps its legacy meaning,
+ * where `!NaN` is 1.
+ */
+export const CODE_LOGIC_KLEENE = 'kleene-nan-v1' as const;
+export type CodeLogic = typeof CODE_LOGIC_KLEENE;
+
+/**
+ * Switch the editing mode. Entering code mode from another mode is new
+ * authoring, so it gets three-valued logic; leaving code mode drops the marker,
+ * which no other mode carries; staying in code mode keeps whatever the
+ * strategy already had, so a loaded legacy strategy stays legacy until the
+ * user upgrades it explicitly (withCodeLogic).
+ */
+export function withMode(strategy: ParamsStrategy, mode: ParamsStrategy['mode']): ParamsStrategy {
+  if (mode === strategy.mode) return strategy;
+  const { codeLogic: _dropped, ...rest } = strategy;
+  return mode === 'code' ? { ...rest, mode, codeLogic: CODE_LOGIC_KLEENE } : { ...rest, mode };
+}
+
+/** Explicitly move a legacy code strategy to three-valued logic. Its identity
+ *  changes, and results can change on warm-up and missing-value bars. */
+export function withCodeLogic(strategy: ParamsStrategy): ParamsStrategy {
+  if (strategy.mode !== 'code') throw new Error('codeLogic applies to code mode only');
+  return { ...strategy, codeLogic: CODE_LOGIC_KLEENE };
+}
+
+/**
+ * Defaults copied verbatim from the legacy defStrat() params subset. They fill
+ * what old stored definitions left out and are the base of the parity fixtures,
+ * so they keep the legacy fill at the signal bar's close. What a person or the
+ * app starts from is newStrategy().
+ */
 export function defaultStrategy(): ParamsStrategy {
   return {
     mode: 'params',
@@ -112,4 +154,14 @@ export function defaultStrategy(): ParamsStrategy {
     fillMode: 'close',
     direction: 'long',
   };
+}
+
+/**
+ * The strategy a new draft starts from (EXECUTION-TIMING-DECISION-001): the
+ * defaults, filled at the next bar's open. A fill at the close of the bar that
+ * gave the signal uses a price that is known only once it can no longer be
+ * traded.
+ */
+export function newStrategy(): ParamsStrategy {
+  return { ...defaultStrategy(), fillMode: 'nextOpen' };
 }

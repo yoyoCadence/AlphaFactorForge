@@ -8,7 +8,7 @@
 
 import { sma, ema, rsi, macd, bbands, type Series } from '../core/indicators';
 import type { Candle } from '../core/backtest';
-import { OPERAND_IDS, type ParamsStrategy, type SignalId, type Rule, type RuleOp, type OperandId } from './strategy';
+import { CODE_LOGIC_KLEENE, OPERAND_IDS, type ParamsStrategy, type SignalId, type Rule, type RuleOp, type OperandId } from './strategy';
 import { compileExpression, isTruthy } from './exprInterpreter';
 
 export interface SignalSeries {
@@ -173,8 +173,11 @@ export function buildBlocksSignals(candles: Candle[], strat: ParamsStrategy): Si
 export function buildCodeSignals(candles: Candle[], strat: ParamsStrategy): SignalSeries {
   const n = candles.length;
   const series = resolveSeries(candles, strat);
-  const entryExpr = compileExpression(strat.entryCode, OPERAND_IDS);
-  const exitExpr = compileExpression(strat.exitCode, OPERAND_IDS);
+  // DSL-WARMUP-NOT-001 S2: the marker in the strategy (and so in its saved,
+  // hash-covered definition) selects the logic; unmarked keeps the legacy rule.
+  const logic = strat.codeLogic === CODE_LOGIC_KLEENE ? 'kleene' : 'legacy';
+  const entryExpr = compileExpression(strat.entryCode, OPERAND_IDS, undefined, logic);
+  const exitExpr = compileExpression(strat.exitCode, OPERAND_IDS, undefined, logic);
 
   const entry = new Array<boolean>(n);
   const exit = new Array<boolean>(n);

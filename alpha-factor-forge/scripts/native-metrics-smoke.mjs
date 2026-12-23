@@ -5,7 +5,7 @@ import path from 'node:path';
 import { expect } from '@playwright/test';
 import { nativeConsoleObserver } from './native-console-observations.mjs';
 
-async function importDailyBars(page, length) {
+export async function importDailyBars(page, length) {
   const candles = Array.from({ length }, (_, i) => {
     const c = 100 + i;
     return { t: Date.UTC(2024, 0, 1) + i * 86_400_000, o: c, h: c + 1, l: c - 1, c, v: 100 };
@@ -13,7 +13,7 @@ async function importDailyBars(page, length) {
   await page.locator('textarea').first().fill(JSON.stringify({
     symbol: 'NATIVE-METRICS', interval: '1d', candles,
   }));
-  await page.getByRole('button', { name: '匯入 JSON', exact: true }).click();
+  await page.getByRole('button', { name: '匯入', exact: true }).click();
   await expect(page.getByTestId('run-backtest')).toBeEnabled();
 }
 
@@ -37,6 +37,8 @@ export async function verifyMetricsWindows(page, context, artifactDirectory, err
   await page.getByLabel('滑價 %', { exact: true }).fill('0');
   await page.getByTestId('holdout-toggle').check();
   await page.getByTestId('run-backtest').click();
+  // The full table is folded by default and stays open across later runs.
+  await page.getByTestId('all-metrics').locator('summary').click();
   await expect(page.getByTestId('col-樣本外')).toBeVisible();
   await expectInfiniteRatios(page, 3);
   const note = page.getByTestId('annualization-note');
@@ -92,7 +94,31 @@ export async function verifyMetricsWindows(page, context, artifactDirectory, err
   await expect.poll(() => metricRows(child)).toEqual(fullYearRows);
   await child.screenshot({ path: path.join(artifactDirectory, 'native-metrics-full-year.png') });
   await expect(page.getByTestId('status-error')).toHaveCount(0);
+
+  // FEAT-UI-STATE-001: what was left open comes back from SQLite. The dataset is
+  // the one that a fresh start would not select.
+  const dataset = page.getByLabel('資料集', { exact: true });
+  await dataset.selectOption({ label: 'NATIVE-METRICS · 1d · 600 根' });
+  await page.getByTestId('results-explorer-toggle').click();
+  await expect.poll(() => page.evaluate(async () => {
+    const text = await window.__TAURI_INTERNALS__.invoke('get_ui_state');
+    return JSON.parse(text ?? '{}').resultsOpen;
+  })).toBe(true);
+  await page.reload();
+  await expect(dataset.locator('option:checked')).toHaveText('NATIVE-METRICS · 1d · 600 根');
+  await expect(page.getByLabel('進場訊號')).toHaveValue('priceAboveSlow');
+  await expect(page.getByLabel('手續費 %', { exact: true })).toHaveValue('0');
+  await expect(page.getByTestId('results-explorer-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await dataset.selectOption({ label: 'NATIVE-METRICS · 1d · 365 根' });
+
+  // The real delete command: nothing was saved for this dataset, so it goes
+  // and the earlier one is selected again.
+  await page.getByTestId('delete-dataset').click();
+  await page.getByTestId('delete-dataset-confirm').click();
+  await expect(page.getByTestId('status-message')).toHaveText(/已刪除「NATIVE-METRICS · 1d · 365 根」/);
+  await expect(page.getByLabel('資料集', { exact: true }).locator('option')).toHaveText(['NATIVE-METRICS · 1d · 600 根']);
   return {
+    datasetDeleted: true, workspaceStateRestored: true,
     status: 'passed', childUrl: child.url(), holdoutRows, holdoutNote, fullYearRows,
     nonFiniteColumns: 3, invalidationCleared: true, updated: true,
     listenerReloaded: true, existingWindowReused: true, osCloseReopen: 'not exercised',

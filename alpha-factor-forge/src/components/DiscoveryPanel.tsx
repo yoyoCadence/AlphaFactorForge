@@ -30,6 +30,7 @@ import { discovery, discoveryEvents, runtime, runtimeEvents } from '../tauri-cli
 import type { HostMode, HostStatus } from '../tauri-client/commands';
 import {
   createThrottle,
+  type DiscoveryProgressCounts,
   type DiscoveryProgressEvent,
   type RunStatus,
 } from '../tauri-client/events';
@@ -41,14 +42,18 @@ import {
 } from '../services/discoveryFeed';
 import {
   DISCOVERY_AXIS_KEYS,
-  axisValues,
+  DISCOVERY_DEFAULT_CANDIDATE_CAP,
   type DiscoveryAxis,
   type DiscoveryAxisKey,
 } from '../services/discoveryConfig';
-import { buildDiscoveryConfig, randomRootSeed } from '../services/discoveryRunConfig';
+import { newStrategy } from '../services/strategy';
+import { buildDiscoveryConfig, countCandidates, randomRootSeed } from '../services/discoveryRunConfig';
 import type { RunContext } from '../services/runArtifact';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
+import { SectionToggle } from './SectionToggle';
 import { NumberInput } from './NumberInput';
+import { RowPick } from './RowPick';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -72,6 +77,9 @@ const AXIS_LABEL: Record<DiscoveryAxisKey, string> = {
   slPct: '停損%', tpPct: '停利%',
 };
 
+/** Only for the preview, before a dataset is loaded. */
+const FALLBACK_STRATEGY = newStrategy();
+
 type PendingAction = 'start' | 'pause' | 'resume' | 'cancel' | 'refresh' | 'host';
 
 /** P04b: what the host-mode badge says. */
@@ -86,13 +94,17 @@ export interface DiscoveryPanelProps {
    *  is what keeps Start disabled while there is nothing to run on. */
   liveContext: RunContext | null;
   onMessage: (message: string) => void;
+  /** Show the validation record of a finished candidate. */
+  onOpenRecord: (recordId: number) => void;
 }
 
-export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps): React.ReactElement {
+export function DiscoveryPanel({ liveContext, onMessage, onOpenRecord }: DiscoveryPanelProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
-  const [axis, setAxis] = useState<DiscoveryAxis>({ key: 'fastMA', min: 5, max: 11, step: 3 });
+  const [open, setOpen] = useRemembered('discoveryOpen');
+  const [axes, setAxes] = useState<DiscoveryAxis[]>([{ key: 'fastMA', min: 5, max: 11, step: 3 }]);
+  const changeAxis = (index: number, patch: Partial<DiscoveryAxis>) =>
+    setAxes((all) => all.map((axis, i) => (i === index ? { ...axis, ...patch } : axis)));
   const [holdingAllowanceBars, setHoldingAllowanceBars] = useState(0);
   const [rootSeed, setRootSeed] = useState(() => randomRootSeed());
   // All ordering lives in the pure reducer (see services/discoveryFeed.ts). The
@@ -114,15 +126,16 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
   const runIdRef = useRef<number | null>(null);
   runIdRef.current = run?.runId ?? null;
 
+  const baseStrategy = liveContext?.strategy ?? FALLBACK_STRATEGY;
   const combinations = useMemo(() => {
     try {
-      return axisValues(axis).length;
+      return countCandidates(baseStrategy, axes);
     } catch {
       // An invalid axis is reported by Start through the shared parser; the
       // preview simply has nothing to show until then.
       return null;
     }
-  }, [axis]);
+  }, [axes, baseStrategy]);
 
   // Subscribe before reading the initial snapshot: a bridge notification sent
   // before the WebView was ready is covered by that read. Reads are serialized;
@@ -260,12 +273,13 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
 
   const start = (): Promise<void> => act('start', async () => {
     if (liveContext == null) throw new Error('請先選擇資料集');
+    if (combinations?.valid === null) throw new Error(`組合數 ${combinations.raw} 超過上限 ${DISCOVERY_DEFAULT_CANDIDATE_CAP}，請縮小範圍或加大間距`);
     // Built and validated before any command is called (b-1), so a bad axis,
     // seed, or strategy fails here with the admission parser's own message.
     const { envelope } = buildDiscoveryConfig({
       dataset: { id: liveContext.dataset.id, hash: liveContext.dataset.hash },
       strategy: liveContext.strategy,
-      options: { axes: [axis], holdingAllowanceBars, rootSeed },
+      options: { axes, holdingAllowanceBars, rootSeed },
       logicalCores: logicalCores(),
     });
     // Stop following the previous run BEFORE the command is sent. The backend
@@ -320,6 +334,7 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
 
   const active = run != null && !isTerminalStatus(run.status);
   const busy = pending != null;
+  const freeKey = DISCOVERY_AXIS_KEYS.find((key) => axes.every((axis) => axis.key !== key));
   const canStart = liveContext != null && !active && !busy;
   const hostLost = host?.hostMode === 'desktop-connect' && !serviceReachable;
   const serviceMissing = host?.hostMode === 'desktop-embedded' && !host.serviceExecutablePresent;
@@ -331,11 +346,9 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
         <HelpTip
           id="discovery"
           label="策略探索"
-          text="以目前策略為基礎，在後端逐一驗證一個參數軸上的候選策略：每個候選都跑 Train／Validation 分段、基準比較與 Gate／Score，結果寫入資料庫。Test 段永不執行。"
+          text="以目前策略為基礎，在後端逐一驗證參數軸組合出的候選策略：每個候選都跑 Train／Validation 分段、基準比較與 Gate／Score，結果寫入資料庫。Test 段永不執行。候選越多，最好的一組越可能只是運氣，所以 Score 會隨候選數扣分。"
         />
-        <button data-testid="discovery-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setOpen((o) => !o)}>
-          {open ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="discovery-toggle" name="策略探索" open={open} onToggle={() => setOpen((o) => !o)} />
         {run != null && (
           <span data-testid="discovery-status" style={{ fontSize: 11, color: t.color.muted }}>
             {run.name} · {STATUS_LABEL[run.status]}
@@ -374,28 +387,60 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
 
       {open && (
         <>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 150 }}>
-              <span style={S.label}>掃描參數</span>
-              <select
-                data-testid="discovery-axis-key"
-                value={axis.key}
-                onChange={(e) => setAxis((a) => ({ ...a, key: e.target.value as DiscoveryAxisKey }))}
-                style={{ ...S.input, fontSize: 11 }}
-              >
-                {DISCOVERY_AXIS_KEYS.map((key) => <option key={key} value={key}>{AXIS_LABEL[key]}</option>)}
-              </select>
-            </label>
-            {([['min', '起'], ['max', '迄'], ['step', '間距']] as const).map(([field, label]) => (
-              <label key={field} style={{ display: 'flex', flexDirection: 'column', gap: 3, width: 76 }}>
-                <span style={S.label}>{label}</span>
-                <NumberInput
-                  value={axis[field]}
-                  onChange={(n) => setAxis((a) => ({ ...a, [field]: n }))}
+          {axes.map((axis, index) => (
+            <div
+              key={index}
+              role="group"
+              aria-label={`參數軸 ${index + 1}`}
+              style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 8 }}
+            >
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 150 }}>
+                <span style={S.label}>掃描參數</span>
+                <select
+                  data-testid="discovery-axis-key"
+                  value={axis.key}
+                  onChange={(e) => changeAxis(index, { key: e.target.value as DiscoveryAxisKey })}
                   style={{ ...S.input, fontSize: 11 }}
-                />
+                >
+                  {DISCOVERY_AXIS_KEYS.map((key) => (
+                    <option key={key} value={key} disabled={key !== axis.key && axes.some((other) => other.key === key)}>{AXIS_LABEL[key]}</option>
+                  ))}
+                </select>
               </label>
-            ))}
+              {([['min', '起'], ['max', '迄'], ['step', '間距']] as const).map(([field, label]) => (
+                <label key={field} style={{ display: 'flex', flexDirection: 'column', gap: 3, width: 76 }}>
+                  <span style={S.label}>{label}</span>
+                  <NumberInput
+                    value={axis[field]}
+                    onChange={(n) => changeAxis(index, { [field]: n })}
+                    style={{ ...S.input, fontSize: 11 }}
+                  />
+                </label>
+              ))}
+              {axes.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={`移除參數軸 ${index + 1}`}
+                  style={{ ...S.btnGhost, padding: '3px 10px' }}
+                  onClick={() => setAxes((all) => all.filter((_, i) => i !== index))}
+                >
+                  移除
+                </button>
+              )}
+              {index === axes.length - 1 && freeKey !== undefined && (
+                <button
+                  type="button"
+                  data-testid="discovery-add-axis"
+                  style={{ ...S.btnGhost, padding: '3px 10px' }}
+                  // One value, the strategy's own, so adding an axis changes nothing yet.
+                  onClick={() => setAxes((all) => [...all, { key: freeKey, min: baseStrategy[freeKey], max: baseStrategy[freeKey], step: 1 }])}
+                >
+                  ＋ 參數軸
+                </button>
+              )}
+            </div>
+          ))}
+          <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 3, width: 110 }}>
               <span style={S.label}>持倉寬限(根)</span>
               <NumberInput value={holdingAllowanceBars} min={0} step={1} onChange={setHoldingAllowanceBars} style={{ ...S.input, fontSize: 11 }} />
@@ -428,7 +473,11 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
               重新查詢
             </button>
             <span data-testid="discovery-combos" style={{ fontSize: 11, color: t.color.muted }}>
-              {combinations == null ? '參數範圍無效' : `候選 ${combinations} 組`}
+              {combinations === null
+                ? '參數範圍無效'
+                : combinations.valid === null
+                  ? `組合數 ${combinations.raw}，超過上限 ${DISCOVERY_DEFAULT_CANDIDATE_CAP}`
+                  : `候選 ${combinations.valid} 組${combinations.valid < combinations.raw ? `（略過 ${combinations.raw - combinations.valid} 組不合理的組合，例如快線不短於慢線）` : ''}`}
             </span>
           </div>
 
@@ -437,7 +486,7 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
               請先選擇並載入資料集，探索才能取得資料集識別碼。
             </div>
           )}
-          {err && <div data-testid="discovery-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{err}</div>}
+          {err && <div role="alert" data-testid="discovery-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{err}</div>}
           {/* A dropped payload is surfaced, never swallowed: the database still
               holds the truth, so the user is told to re-query rather than left
               looking at a silently frozen view. */}
@@ -454,6 +503,7 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
                 {run.counts.failedCandidates > 0 && ` · 失敗 ${run.counts.failedCandidates}`}
                 {run.counts.skippedCandidates > 0 && ` · 略過 ${run.counts.skippedCandidates}`}
               </div>
+              <ProgressBar counts={run.counts} />
               {run.bestStrategyId != null && (
                 <div data-testid="discovery-best">目前最佳策略 #{run.bestStrategyId}</div>
               )}
@@ -474,8 +524,16 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
               </thead>
               <tbody>
                 {results.map((result) => (
-                  <tr key={result.sequence} data-testid={`discovery-result-${result.candidateIndex}`}>
-                    <td style={{ padding: '3px 8px' }}>#{result.candidateIndex}</td>
+                  <tr
+                    key={result.sequence}
+                    data-testid={`discovery-result-${result.candidateIndex}`}
+                    style={{ ...S.tableRow, cursor: 'pointer' }}
+                    title="開啟這個候選的驗證紀錄"
+                    onClick={() => onOpenRecord(result.validationRecordId)}
+                  >
+                    <td style={{ padding: '3px 8px' }}>
+                      <RowPick label={`開啟候選 #${result.candidateIndex} 的驗證紀錄`}>#{result.candidateIndex}</RowPick>
+                    </td>
                     <td style={{ padding: '3px 8px' }}>#{result.strategyId}</td>
                     <td style={{ padding: '3px 8px', color: result.gatePassed ? t.color.accent : t.color.muted }}>
                       {result.gatePassed ? '通過' : '未通過'}
@@ -490,6 +548,27 @@ export function DiscoveryPanel({ liveContext, onMessage }: DiscoveryPanelProps):
         </>
       )}
     </section>
+  );
+}
+
+/** Finished candidates as a filled part, those that failed or were skipped apart. */
+export function ProgressBar({ counts }: { counts: DiscoveryProgressCounts }): React.ReactElement {
+  const t = useTheme();
+  const total = Math.max(1, counts.totalCandidates);
+  const unusable = counts.failedCandidates + counts.skippedCandidates;
+  const part = (n: number): string => `${(n / total) * 100}%`;
+  return (
+    <div
+      role="progressbar"
+      aria-label="探索進度"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={counts.completedCandidates + unusable}
+      style={{ display: 'flex', height: 6, maxWidth: 420, margin: '6px 0', background: t.color.accentWash, border: `1px solid ${t.color.line}` }}
+    >
+      <div style={{ width: part(counts.completedCandidates), background: t.color.accent }} />
+      <div style={{ width: part(unusable), background: t.color.danger }} />
+    </div>
   );
 }
 

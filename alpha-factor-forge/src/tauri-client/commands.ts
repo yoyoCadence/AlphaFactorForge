@@ -12,7 +12,34 @@ import type { DiscoveryProgressCounts, RunStatus } from './events';
 
 export { isTauri };
 
+/** PARITY-002 (Rust `market/download.rs`). Days are `YYYY-MM-DD` in UTC, both included. */
+export interface DownloadRequest {
+  instrumentId: string;
+  interval: string;
+  from: string;
+  to: string;
+}
+export interface DownloadProgress {
+  requests: number;
+  file: string;
+}
+export interface DownloadResult {
+  /** Null when nothing was imported. */
+  datasetId: number | null;
+  bars: number;
+  missing: { firstMs: number; lastMs: number; bars: number }[];
+  /** Files whose checksum or content was refused. */
+  refused: string[];
+  /** Two files disagree about a bar, so nothing was imported. */
+  conflict: boolean;
+}
+
 // ---- shared shapes (mirror Rust DTOs / SQLite schema) ----
+/** Rows of one table that depend on a dataset. */
+export interface DatasetUse {
+  table: string;
+  rows: number;
+}
 export interface Dataset {
   id?: number;
   exchange: string;
@@ -136,6 +163,18 @@ export const db = {
     invoke<Candle[]>('get_candles', { datasetId: dataset_id, from, to }),
   importCandles: (dataset: Dataset, candles: Candle[]) =>
     invoke<number>('import_candles', { dataset, candles }),
+  /** Resolves when it is done, which can take minutes; to null when cancelled. */
+  downloadCandles: (request: DownloadRequest) =>
+    invoke<DownloadResult | null>('download_candles', { request }),
+  /** Null when no download is running. */
+  getDownloadProgress: () => invoke<DownloadProgress | null>('get_download_progress'),
+  cancelDownload: () => invoke<void>('cancel_download'),
+  /** Deletes the dataset unless something depends on it. Resolves to what does. */
+  deleteDataset: (dataset_id: number) =>
+    invoke<DatasetUse[]>('delete_dataset', { datasetId: dataset_id }),
+  /** What the last session left open, as `services/workspaceState` wrote it. */
+  getUiState: () => invoke<string | null>('get_ui_state'),
+  saveUiState: (stateJson: string) => invoke<void>('save_ui_state', { stateJson }),
   saveStrategy: (strategy: StrategyDef) => invoke<number>('save_strategy', { strategy }),
   getStrategies: () => invoke<StrategyDef[]>('get_strategies'),
   prepareSavedStrategy: (strategyId: number) =>

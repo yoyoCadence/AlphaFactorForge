@@ -8,11 +8,16 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, isTauri, importDataset } from '../tauri-client/dataClient';
-import type { Candle, Dataset, StrategyDef } from '../tauri-client/commands';
-import { defaultStrategy, type ParamsStrategy } from '../services/strategy';
-import { runParamsBacktest } from '../services/backtestRunner';
+import type { Dataset, StrategyDef } from '../tauri-client/commands';
+import type { ImportCandlesInput } from '../tauri-client/dbClient';
+import { newStrategy, type ParamsStrategy } from '../services/strategy';
+import { isKnownInterval, runParamsBacktest } from '../services/backtestRunner';
+import { runBuyHold } from '../services/buyHoldCurve';
 import { SWEEP_MAX_COMBOS } from '../services/paramSweep';
+import type { CompletedSweep } from '../services/sweepArtifact';
+import { DEFAULT_MIN_TRADES } from '../services/sweepStability';
 import {
+  RUN_START_EQUITY,
   createRunArtifact,
   datasetCandleKey,
   describeRunContext,
@@ -22,20 +27,26 @@ import {
 } from '../services/runArtifact';
 import { toCoreCandles } from '../services/candleAdapter';
 import { firstMarketDataIssue } from '../core/market-data/quality';
+import { datasetName, describeDatasetUses } from '../services/datasetText';
 import { makeSampleCandles } from '../services/sampleData';
+import { sessionRun, type SessionRun } from '../services/sessionLog';
 import { buildStrategyDef } from '../services/strategyRecord';
 import { strategyFromPrepared } from '../services/strategyLibrary';
+import { validateStrategyParams } from '../services/strategyValidation';
 import { metricsToBacktestSummary } from '../services/metricsMapper';
 import { tradesToRows } from '../services/tradesMapper';
+import { useRemembered } from './RememberedState';
 import { SweepSection } from './SweepSection';
 import { DiscoveryPanel } from './DiscoveryPanel';
 import { CampaignPanel } from './CampaignPanel';
-import { ResultsExplorer } from './ResultsExplorer';
+import { ResultsExplorer, type RecordRequest } from './ResultsExplorer';
 import { ResearchHistory } from './ResearchHistory';
 import { ChartSection } from './ChartSection';
 import { DatasetSection } from './DatasetSection';
 import { ResultsSection } from './ResultsSection';
-import { StrategySection } from './StrategySection';
+import { RunBar } from './RunBar';
+import { SessionLog } from './SessionLog';
+import { DEFAULT_STRATEGY_ID, StrategySection, validateCodeExpressions } from './StrategySection';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 import type { NumKey } from './panelTypes';
@@ -44,43 +55,28 @@ import type { Candle as CoreCandle } from '../core/backtest';
 // Slice 5c — short explanations shown by the "?" HelpTip markers. Kept as one
 // map so the copy is easy to review/edit without hunting through the JSX.
 const HELP: Record<string, string> = {
-  dataset: '選擇或匯入 K 線資料集：載入內建樣本、貼上 JSON 匯入，或選既有資料集（SQLite）。回測與掃描都以此資料為輸入。',
+  dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。有回測摘要、驗證紀錄或探索依賴的資料集不能刪除。回測與掃描都以此資料為輸入。',
   strategy: '定義進出場邏輯。參數＝挑現成訊號；積木＝用運算元組規則；程式碼＝手動撰寫安全運算式（AI 不會使用此模式）。',
-  exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價（當根收盤或次根開盤）。',
+  exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價。「次根開盤」在訊號出現後的下一根 K 線開盤成交，是新策略的預設；「當根收盤」用產生訊號的那個收盤價成交，實際上買不到，結果偏樂觀。',
   holdout: '把最後 N% 的 K 線留作樣本外（out-of-sample）。回測會同時列出全期／樣本內／樣本外，用來檢查是否過度擬合。',
   metrics: '策略在此資料集上的表現：淨報酬、CAGR、最大回撤、Sharpe／Sortino／Calmar、勝率、交易數、獲利因子等。',
+  equity: '上圖是資金從回測起點算起的累積報酬，和同期、同手續費與滑價的「買進持有」比較。下圖是離前一個資金高點的跌幅。滑鼠移到圖上，或點選後按 ← →，可以讀每一根的數值。開啟 Holdout 時會畫出樣本外的起點；曲線是全期連續的一次回測，樣本外欄位則從分界點重新起算，所以兩者的報酬不會相同。',
+  monthly: '全期回測每個月的報酬，月份以 UTC 劃分；顏色越深代表漲跌幅越大。頭尾兩個月通常不是完整月份。「全年」是當年已回測月份的複利報酬。若獲利集中在一兩個月，整體績效就很依賴那段行情。',
+  risk: '列出不該太快相信這次結果的理由。各項規則按每一列的「?」查看。沒有綠燈，也沒有總分：「沒有發現」不代表可靠。模擬顯示，優勢已經消失的策略，約有一半不會觸發樣本外的警訊。',
   sweep: `自動改變 1–2 個參數掃過設定範圍，用熱力圖找較佳組合（上限 ${SWEEP_MAX_COMBOS} 組）。注意：歷史最佳常過度擬合，務必再用樣本外驗證。開啟 Holdout 時，掃描只使用樣本內資料（末段樣本外不參與最佳化）。`,
-  run: '以目前策略與執行模型，在選定資料集上跑一次回測；結果顯示於右側「回測績效」。',
+  run: '以目前策略與執行模型，在選定資料集上跑一次回測；結果顯示於「回測績效」。',
   save: '把策略、回測摘要與交易明細寫入資料庫（strategy_def + backtest_summary + trades，segment=full）。',
   runSweep: `對每個參數組合各回測一次並畫成熱力圖（上限 ${SWEEP_MAX_COMBOS} 組）；掃描期間畫面顯示「掃描中…」。`,
   applyBest: '把最佳組合的參數套回策略表單（也可直接點熱力圖任一格套用該格的組合）。',
+  stability: '單一格特別好、鄰格卻很差，多半是運氣。這裡把每個組合當成「它和相鄰組合中最差的結果」來看，並挑出最差結果最好的那一個（◆）。鄰格是相差一個間距的組合，所以間距越小，鄰格自然越像，不代表更可靠。範圍邊緣的組合不列入，因為外側沒有測過。',
+  sessionLog: '這次開啟程式後，每次「執行回測」都會記在這裡，關閉程式就清空。試過越多種設定，最好的那個越可能只是運氣，所以上面會計數；同一種設定重跑不重複計算，掃描過的組合另外計算。「還原」把那一次的策略設定放回表單，不會改變資料集與 Holdout。勾選兩次可以並排比較。',
+  chart: '滑鼠移到 K 棒上看該根的時間與數值；按住 Ctrl（Mac 用 ⌘）轉滾輪可縮放，放大後可拖曳平移；獨立圖表視窗不必按 Ctrl。鍵盤：用 Tab 選到圖表後，← / → 移動一根（加 Shift 為十根），Home / End 到頭尾，＋ / － 縮放。時間皆為 UTC。',
   replay: '回放模式：用滑桿或 ◀ / ▶ 一根一根前進，或按 ⏵ 自動播放（速度 1×–4×）；圖表只畫到目前這根，並顯示此根的進出場訊號與持倉（持倉依上次回測），之後的 K 線與買賣點會被隱藏，像重播當時看到的行情。',
 };
-
-/** Read a finite number from one of several candidate keys, else throw. */
-function pickNum(o: Record<string, unknown>, keys: string[]): number {
-  for (const k of keys) {
-    const v = o[k];
-    if (typeof v === 'number' && Number.isFinite(v)) return v;
-  }
-  throw new Error('K 線欄位需為數字（t/o/h/l/c/v 或 timestamp/open/high/low/close/volume）');
-}
 
 /** Stable "no candles" identity: the derived candle list must keep one reference
  *  across renders, or every consumer's candle-keyed effect re-fires each time. */
 const NO_CANDLES: CoreCandle[] = [];
-
-function normalizeCandle(x: unknown): Candle {
-  const o = (x ?? {}) as Record<string, unknown>;
-  return {
-    timestamp: pickNum(o, ['timestamp', 't']),
-    open: pickNum(o, ['open', 'o']),
-    high: pickNum(o, ['high', 'h']),
-    low: pickNum(o, ['low', 'l']),
-    close: pickNum(o, ['close', 'c']),
-    volume: pickNum(o, ['volume', 'v']),
-  };
-}
 
 /** UX-FEEDBACK-001 — a status message clears itself after this long. An error
  *  never does: it stays until it is dismissed or replaced. */
@@ -107,13 +103,13 @@ export function BacktestPanel(): React.ReactElement {
   const theme = useTheme();
   const S = makeStyles(theme);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [selId, setSelId] = useState<number | null>(null);
-  const [strat, setStrat] = useState<ParamsStrategy>(defaultStrategy);
-  const [stratName, setStratName] = useState('');
+  const [selId, setSelId] = useRemembered('datasetId');
+  const [strat, setStrat] = useRemembered('strategy');
+  const [stratName, setStratName] = useRemembered('strategyName');
   const [savedStrategies, setSavedStrategies] = useState<StrategyDef[]>([]);
   const [savedStrategyId, setSavedStrategyId] = useState<number | null>(null);
   const [loadingStrategies, setLoadingStrategies] = useState(false);
-  const [sourceStrategy, setSourceStrategy] = useState<StrategyDef | null>(null);
+  const [sourceStrategyId, setSourceStrategyId] = useRemembered('sourceStrategyId');
   const [preparingStrategyGen, setPreparingStrategyGen] = useState<number | null>(null);
   const strategyLoadOwnerRef = useRef(0);
   const savedStrategyIdRef = useRef(savedStrategyId);
@@ -123,11 +119,18 @@ export function BacktestPanel(): React.ReactElement {
   // BUG-RESULT-CONTEXT-001 — a finished backtest is kept as an immutable
   // artifact bound to the inputs that produced it, never as a bare result.
   const [completed, setCompleted] = useState<CompletedRun | null>(null);
+  // FEAT-ROBUSTNESS-001 — the session's tries: finished runs, and swept combinations by dataset.
+  const [sessionRuns, setSessionRuns] = useState<SessionRun[]>([]);
+  const [sweptCombos, setSweptCombos] = useState<Record<string, number>>({});
+  // BUG-SWEEP-CONTEXT-001 — a finished sweep is kept as an immutable artifact
+  // bound to the inputs it optimised over, never as a bare grid.
+  const [completedSweep, setCompletedSweep] = useState<CompletedSweep | null>(null);
+  const [sweepMinTrades, setSweepMinTrades] = useState(DEFAULT_MIN_TRADES);
   const completedRef = useRef(completed);
   completedRef.current = completed;
+  const [recordRequest, setRecordRequest] = useState<RecordRequest | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyData, setBusyData] = useState(false);
-  const [importText, setImportText] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
   // Every emission has its own identity, including repeated identical text.
@@ -146,8 +149,8 @@ export function BacktestPanel(): React.ReactElement {
   // Candle readiness is stored WITH the dataset identity it was loaded for, so
   // another dataset can never adopt a leftover array (repro B in the audit).
   const [loadedCandles, setLoadedCandles] = useState<{ key: string; rows: CoreCandle[] } | null>(null);
-  const [holdout, setHoldout] = useState(false);
-  const [holdoutPct, setHoldoutPct] = useState(30); // last N% of bars = out-of-sample
+  const [holdout, setHoldout] = useRemembered('holdout');
+  const [holdoutPct, setHoldoutPct] = useRemembered('holdoutPct'); // last N% of bars = out-of-sample
   // Which strategy params the last sweep-apply set — highlighted in the form +
   // chart quick row so the user sees what the heatmap selection changed. A param
   // drops out of the set the moment it is hand-edited (no longer "from sweep").
@@ -212,7 +215,9 @@ export function BacktestPanel(): React.ReactElement {
   const refresh = useCallback(async () => {
     const ds = await db.getDatasets();
     setDatasets(ds);
-    setSelId((prev) => prev ?? ds[0]?.id ?? null);
+    // A remembered dataset may be gone.
+    setSelId((prev) => (ds.some((row) => row.id === prev) ? prev : ds[0]?.id ?? null));
+    return ds;
   }, []);
 
   const refreshStrategies = useCallback(async () => {
@@ -220,7 +225,9 @@ export function BacktestPanel(): React.ReactElement {
     try {
       const rows = await db.getStrategies();
       setSavedStrategies(rows);
-      setSavedStrategyId((current) => current != null && rows.some((row) => row.id === current) ? current : null);
+      const known = (current: number | null) => (rows.some((row) => row.id === current) ? current : null);
+      setSavedStrategyId((current) => (current === DEFAULT_STRATEGY_ID ? current : known(current)));
+      setSourceStrategyId(known);
       return rows;
     } finally {
       setLoadingStrategies(false);
@@ -328,6 +335,17 @@ export function BacktestPanel(): React.ReactElement {
   const artifact = completed != null && sameRunContext(completed.context, liveContext) ? completed : null;
   const staleResult = completed != null && artifact == null;
 
+  /** Why Run is off, for the bar: the cause can be far away on the page. */
+  function runBlocked(): string | null {
+    if (selected === null) return '還沒有資料：請先載入或選擇資料集';
+    if (!isKnownInterval(selected.interval)) return `不支援週期「${selected.interval}」，無法計算年化指標：請重新匯入這份資料`;
+    if (loadingCandles || preparingStrategyGen != null) return '載入中…';
+    if (liveContext === null) return '這份資料集沒有可用的 K 線';
+    const valid = validateStrategyParams(strat).ok
+      && (strat.mode !== 'code' || validateCodeExpressions(strat.entryCode, strat.exitCode).valid);
+    return valid ? null : '策略設定有誤：請看「策略」區塊的說明';
+  }
+
   // Set a numeric strategy param + drop it from the sweep applied-highlight (it's
   // now a hand edit). Passed to ChartSection (quick row) and StrategySection.
   const setNum = (key: NumKey, value: number) => {
@@ -352,23 +370,39 @@ export function BacktestPanel(): React.ReactElement {
     }
   }
 
-  async function importJson() {
+  async function importCandles(input: ImportCandlesInput): Promise<boolean> {
     setBusyData(true);
     setErr(null);
     setMsg(null);
     try {
-      const raw: unknown = JSON.parse(importText);
-      const rec = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {});
-      const arr = Array.isArray(raw) ? raw : rec.candles;
-      if (!Array.isArray(arr) || arr.length === 0) throw new Error('JSON 需為非空的 K 線陣列，或 { candles: [...] }');
-      const candles = arr.map(normalizeCandle);
-      const symbol = typeof rec.symbol === 'string' ? rec.symbol : 'IMPORT';
-      const interval = typeof rec.interval === 'string' ? rec.interval : '1h';
-      const id = await importDataset({ exchange: 'import', symbol, interval, source: 'import', candles });
+      const id = await importDataset(input);
       await refresh();
       selectDataset(id);
-      setImportText('');
-      setMsg(`已匯入 ${candles.length} 根 K 線（${symbol} · ${interval}）`);
+      setMsg(`已匯入 ${input.candles.length} 根 K 線（${input.symbol} · ${input.interval}）`);
+      return true;
+    } catch (e) {
+      setErr(String(e));
+      return false;
+    } finally {
+      setBusyData(false);
+    }
+  }
+
+  async function deleteDataset(dataset: Dataset) {
+    if (dataset.id == null) return;
+    const name = datasetName(dataset);
+    setBusyData(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const uses = await db.deleteDataset(dataset.id);
+      if (uses.length > 0) {
+        setErr(`沒有刪除「${name}」，因為還有資料依賴它：${describeDatasetUses(uses)}`);
+        return;
+      }
+      const rest = await refresh();
+      selectDataset(rest[0]?.id ?? null);
+      setMsg(`已刪除「${name}」`);
     } catch (e) {
       setErr(String(e));
     } finally {
@@ -380,9 +414,14 @@ export function BacktestPanel(): React.ReactElement {
     // The run executes the context, so nothing downstream can disagree about
     // which strategy / dataset / range produced the result.
     const context = liveContext;
-    const source = sourceStrategy == null ? null : structuredClone(sourceStrategy);
+    const source = structuredClone(savedStrategies.find((row) => row.id === sourceStrategyId) ?? null);
     if (!context) {
       setErr(selected == null ? '請先選擇資料集' : '此資料集沒有 K 線');
+      return;
+    }
+    // Without it the result would be saved as a strategy with no parent.
+    if (source === null && sourceStrategyId !== null) {
+      setErr('還沒讀到這份草稿的來源策略，請按策略庫的「重新整理」後再執行');
       return;
     }
     const gen = nextGeneration();
@@ -394,7 +433,11 @@ export function BacktestPanel(): React.ReactElement {
     try {
       const { strategy, dataset, range } = context;
       const interval = dataset.interval;
-      const result = runParamsBacktest({ candles, strat: strategy, interval });
+      const result = runParamsBacktest({ candles, strat: strategy, interval, startEquity: RUN_START_EQUITY });
+      const buyHold = runBuyHold({
+        candles, interval, startEquity: RUN_START_EQUITY,
+        costs: { feePct: strategy.feePct, slipPct: strategy.slipPct },
+      });
       const holdoutResult = range.holdout
         // Same candles (so indicators keep full history); from/to restrict which
         // bars are traded -> proper in-sample vs out-of-sample split.
@@ -409,7 +452,13 @@ export function BacktestPanel(): React.ReactElement {
       // Both halves of the guard: still the newest run, and the inputs it was
       // started for are still the live ones.
       if (runOwnerRef.current !== gen || !sameRunContext(context, liveContextRef.current)) return;
-      setCompleted(createRunArtifact({ context, strategyHash, sourceStrategy: source, result, holdoutResult }));
+      const done = createRunArtifact({
+        context, strategyHash, sourceStrategy: source, result, holdoutResult,
+        baseline: { startEquity: RUN_START_EQUITY, buyHold: buyHold.equity },
+      });
+      const finishedAt = Date.now();
+      setCompleted(done);
+      setSessionRuns((runs) => [...runs, sessionRun(done, { no: runs.length + 1, finishedAt, strategyName: stratName })]);
     } catch (e) {
       if (runOwnerRef.current !== gen) return;
       setErr(String(e));
@@ -446,7 +495,7 @@ export function BacktestPanel(): React.ReactElement {
       if (saved && completedRef.current === artifact && sameRunContext(artifact.context, liveContextRef.current)) {
         // The new version is now the source of subsequent same-hash saves.
         // A late save must not replace a newer editor/result's provenance.
-        setSourceStrategy(structuredClone(saved));
+        setSourceStrategyId(saved.id!);
         setCompleted(createRunArtifact({ ...artifact, sourceStrategy: saved }));
       }
       setMsg(`已存檔：strategy #${strategyId}（type=${def.type}）· dataset #${dataset.id} · ${artifact.result.trades.length} trades`);
@@ -458,6 +507,12 @@ export function BacktestPanel(): React.ReactElement {
   }
 
   async function loadSavedStrategy() {
+    if (savedStrategyId === DEFAULT_STRATEGY_ID) {
+      adoptStrategy(newStrategy(), '', null);
+      setCompleted(null);
+      setMsg('已載入預設策略；請重新執行回測。');
+      return;
+    }
     const def = savedStrategies.find((row) => row.id === savedStrategyId);
     if (!def || def.id == null) return;
     const source = structuredClone(def);
@@ -472,19 +527,29 @@ export function BacktestPanel(): React.ReactElement {
       const prepared = await db.prepareSavedStrategy(source.id!);
       if (!stillSelected()) return;
       const loaded = strategyFromPrepared(source, prepared);
-      invalidateRun();
-      setStrat(loaded);
-      setSourceStrategy(source);
-      setStratName(source.name);
+      adoptStrategy(loaded, source.name, source.id!);
       setCompleted(null);
-      setSweepResetSignal((n) => n + 1); // clear the (now-stale) sweep heatmap in SweepSection
-      setAppliedKeys([]);
       setMsg(`已載入策略：${source.name}（${source.type}）；請重新執行回測。`);
     } catch (e) {
       if (stillSelected()) setErr(`無法載入「${source.name}」：${String(e)}`);
     } finally {
       setPreparingStrategyGen((current) => current === generation ? null : current);
     }
+  }
+
+  /** Replace the draft, and with it everything that described the old one. */
+  function adoptStrategy(strategy: ParamsStrategy, name: string, sourceId: number | null) {
+    changeStrategy(strategy);
+    setSourceStrategyId(sourceId);
+    setStratName(name);
+    setSweepResetSignal((n) => n + 1); // clear the (now-stale) sweep heatmap in SweepSection
+    setAppliedKeys([]);
+  }
+
+  /** Put a logged run's strategy back in the editor. */
+  function restoreRun(run: SessionRun) {
+    adoptStrategy(structuredClone(run.strategy), run.strategyName, run.sourceStrategy?.id ?? null);
+    setMsg(`已還原第 ${run.no} 次的策略設定；請重新執行回測。`);
   }
 
   // Candles proven to belong to the SELECTED dataset. This used to fetch and
@@ -521,12 +586,14 @@ export function BacktestPanel(): React.ReactElement {
         candles={candles}
         strat={strat}
         result={artifact?.result ?? null}
+        splitIndex={liveContext?.range.holdout?.splitIndex ?? null}
         selected={selected}
         loadingCandles={loadingCandles}
         appliedKeys={appliedKeys}
         onChangeParam={setNum}
         onError={setErr}
         onMessage={setMsg}
+        helpChartText={HELP.chart}
         helpReplayText={HELP.replay}
       />
 
@@ -537,14 +604,16 @@ export function BacktestPanel(): React.ReactElement {
             datasets={datasets}
             selId={selId}
             busyData={busyData}
-            importText={importText}
+            candles={candles}
             tauriAvailable={isTauri()}
             helpText={HELP.dataset}
             onSelectDataset={selectDataset}
             onLoadSample={loadSample}
             onRefresh={() => refresh().catch((e) => setErr(String(e)))}
-            onImportTextChange={setImportText}
-            onImportJson={importJson}
+            onDownloaded={refresh}
+            onDelete={deleteDataset}
+            onImport={importCandles}
+            onImportError={setErr}
           />
 
           <StrategySection
@@ -570,10 +639,7 @@ export function BacktestPanel(): React.ReactElement {
               invalidateRun(); // a stale split no longer matches the new %
               setHoldoutPct(n);
             }}
-            running={running}
-            canRun={liveContext != null && !loadingCandles && preparingStrategyGen == null}
-            onRun={run}
-            help={{ strategy: HELP.strategy, exec: HELP.exec, holdout: HELP.holdout, run: HELP.run }}
+            help={{ strategy: HELP.strategy, exec: HELP.exec, holdout: HELP.holdout }}
           />
         </div>
 
@@ -581,13 +647,14 @@ export function BacktestPanel(): React.ReactElement {
         <ResultsSection
           artifact={artifact}
           stale={staleResult}
+          sweep={completedSweep && { completed: completedSweep, minTrades: sweepMinTrades }}
           stratName={stratName}
           saving={saving}
           saveAsNewVersion={artifact?.sourceStrategy != null && artifact.strategyHash !== artifact.sourceStrategy.strategy_hash}
           onSave={save}
           onError={setErr}
           onMessage={setMsg}
-          help={{ metrics: HELP.metrics, save: HELP.save }}
+          help={{ metrics: HELP.metrics, save: HELP.save, equity: HELP.equity, monthly: HELP.monthly, risk: HELP.risk }}
         />
       </div>
 
@@ -606,24 +673,52 @@ export function BacktestPanel(): React.ReactElement {
             setMsg(message);
           }}
           onClearApplied={() => setAppliedKeys([])}
+          completedSweep={completedSweep}
+          onCompletedSweep={setCompletedSweep}
+          minTrades={sweepMinTrades}
+          onMinTrades={setSweepMinTrades}
+          onSwept={(combos) => {
+            if (datasetKey != null) setSweptCombos((all) => ({ ...all, [datasetKey]: (all[datasetKey] ?? 0) + combos }));
+          }}
           resetSignal={sweepResetSignal}
-          help={{ sweep: HELP.sweep, runSweep: HELP.runSweep, applyBest: HELP.applyBest }}
+          help={{ sweep: HELP.sweep, runSweep: HELP.runSweep, applyBest: HELP.applyBest, stability: HELP.stability }}
         />
       )}
+
+      <SessionLog
+        runs={sessionRuns}
+        datasetKey={datasetKey}
+        sweptCombos={(datasetKey != null && sweptCombos[datasetKey]) || 0}
+        helpText={HELP.sessionLog}
+        onRestore={restoreRun}
+      />
 
       {/* RUNNER-UI-001b-2: the backend discovery runner reads the same live
           description the interactive run and the sweep do. Mounted
           unconditionally, unlike the sweep, because it must be able to adopt a
           run that startup recovery left paused even before a dataset is chosen. */}
-      <DiscoveryPanel liveContext={liveContext} onMessage={setMsg} />
+      <DiscoveryPanel liveContext={liveContext} onMessage={setMsg} onOpenRecord={(recordId) => setRecordRequest({ recordId })} />
       <CampaignPanel strategy={strat} />
 
       {/* P01: re-open saved validation records / summaries / trades. Reads on
           demand only, so a run finishing in the panel above never swaps out
           what the user is looking at here. */}
-      <ResultsExplorer />
+      <ResultsExplorer request={recordRequest} />
       <ResearchHistory />
 
+      <RunBar
+        setting={[
+          selected ? datasetName(selected) : null,
+          stratName.trim() || '未命名的策略',
+          holdout ? `末 ${holdoutPct}% 為樣本外` : null,
+        ].filter((part) => part !== null).join(' ／ ')}
+        blocked={runBlocked()}
+        running={running}
+        metrics={artifact?.result.metrics ?? null}
+        stale={staleResult}
+        helpText={HELP.run}
+        onRun={run}
+      />
     </div>
   );
 }

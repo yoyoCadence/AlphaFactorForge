@@ -21,10 +21,12 @@ import {
   DISCOVERY_CONTRACT_VERSIONS,
   DISCOVERY_DEFAULT_CANDIDATE_CAP,
   DISCOVERY_ENUMERATION_VERSION,
+  DISCOVERY_ENUMERATION_VERSION_V3,
   DISCOVERY_HARD_CANDIDATE_CAP,
   DISCOVERY_MAX_AXIS_VALUES,
   DISCOVERY_PRESET_VERSION,
   DISCOVERY_SUPPORTED_SIGNAL_IDS,
+  axisGrid,
   axisValues,
   parseDiscoveryConfig,
   resolveConcurrency,
@@ -161,6 +163,16 @@ function envelope(bases: BaseSpec[], overrides: JsonObject = {}): JsonObject {
 const SINGLE_AXIS_CONFIG = envelope([
   { id: 'ma-cross', axes: [{ key: 'fastMA', min: 5, max: 11, step: 3 }] },
 ]);
+
+const ENUMERATION_V3 = {
+  contracts: { ...DISCOVERY_CONTRACT_VERSIONS, enumeration: DISCOVERY_ENUMERATION_VERSION_V3 },
+};
+
+// v1 enumerates only three of these four values: its fourth is above `max`.
+const FRACTIONAL_V3_CONFIG = envelope(
+  [{ id: 'stop-sweep', axes: [{ key: 'slPct', min: 0, max: 0.3, step: 0.1 }] }],
+  ENUMERATION_V3,
+);
 
 const MULTI_BASE_CONFIG = envelope(
   [
@@ -327,6 +339,23 @@ export async function buildRunnerConfigParityFixture(
     ] as [string, DiscoveryAxis][]
   ).map(([id, input]) => ({ id, input, expected: axisValues(input) }));
 
+  // NUMERIC-SWEEP-001: the same axes under `discovery-enumeration-v3`.
+  const axisV3Cases: AxisCase[] = (
+    [
+      ['axis-v3-integer-unchanged', { key: 'fastMA', min: 5, max: 12, step: 3 }],
+      ['axis-v3-exact-halves', { key: 'bbMult', min: 1.5, max: 2.5, step: 0.5 }],
+      ['axis-v3-no-binary-drift', { key: 'tpPct', min: 0, max: 0.5, step: 0.1 }],
+      // v1 stops at 1.8 here: its 1.9000000000000001 is above `max`.
+      ['axis-v3-max-on-the-grid', { key: 'slPct', min: 0, max: 1.9, step: 0.1 }],
+      ['axis-v3-small-magnitude', { key: 'slPct', min: 1e-7, max: 9e-7, step: 2e-7 }],
+      // Exact ties at the 15th digit round away from zero, in both signs.
+      ['axis-v3-tie', { key: 'slPct', min: 100000000000000, max: 100000000000002, step: 0.5 }],
+      ['axis-v3-negative-tie', { key: 'slPct', min: -100000000000002, max: -100000000000000, step: 0.5 }],
+      // A 16-digit integer is exact already, so it is not rounded.
+      ['axis-v3-large-integer', { key: 'fastMA', min: 1000000000000001, max: 1000000000000003, step: 1 }],
+    ] as [string, DiscoveryAxis][]
+  ).map(([id, input]) => ({ id, input, expected: axisGrid(input, DISCOVERY_ENUMERATION_VERSION_V3) }));
+
   const axisErrorCases: ErrorCase<DiscoveryAxis>[] = (
     [
       ['axis-above-value-cap', { key: 'fastMA', min: 1, max: 65, step: 1 }, `axis "fastMA" produces more than ${DISCOVERY_MAX_AXIS_VALUES} values`],
@@ -441,6 +470,10 @@ export async function buildRunnerConfigParityFixture(
     ['config-score-profit-factor-cap-invalid', broken((config) => { ((config.scoreConfig as JsonObject).caps as JsonObject).profitFactor = 1; }), 'cap profitFactor must be > 1 (1 is the break-even floor)'],
     ['config-score-negative-weight', broken((config) => { ((config.scoreConfig as JsonObject).weights as JsonObject).cagr = -1; }), 'weight cagr must be finite and >= 0'],
     ['config-score-regime-weight-deferred', broken((config) => { ((config.scoreConfig as JsonObject).weights as JsonObject).regime = 0.1; }), 'regime weight must stay 0 until REGIME-001 implements the regime classifier'],
+    // NUMERIC-SWEEP-001: each envelope admits its own enumeration version or v3.
+    ['config-enumeration-version-unknown', broken((config) => { (config.contracts as JsonObject).enumeration = 'discovery-enumeration-v2'; }), 'contracts.enumeration must be one of discovery-enumeration-v1, discovery-enumeration-v3 (recorded "discovery-enumeration-v2")'],
+    ['config-axis-v3-long-bound', broken((config) => { Object.assign(config, clone(ENUMERATION_V3)); firstBase(config).axes = [{ key: 'slPct', min: 0.30000000000000004, max: 1, step: 0.1 }]; }), 'axes[0].min must have at most 15 significant digits under discovery-enumeration-v3'],
+    ['config-axis-v3-above-value-cap', broken((config) => { Object.assign(config, clone(ENUMERATION_V3)); firstBase(config).axes = [{ key: 'slPct', min: 0.1, max: 25.7, step: 0.4 }]; }), `produces more than ${DISCOVERY_MAX_AXIS_VALUES} values`],
   ];
 
   const configErrorCases: (ErrorCase<JsonObject> & { logicalCores: number })[] =
@@ -460,6 +493,7 @@ export async function buildRunnerConfigParityFixture(
     ['enumerate-cross-base-duplicates', 8, DUPLICATE_CONFIG],
     ['enumerate-disjoint-bases', 8, DISJOINT_CONFIG],
     ['enumerate-disjoint-bases-reversed', 8, DISJOINT_REVERSED_CONFIG],
+    ['enumerate-fractional-sweep-v3', 8, FRACTIONAL_V3_CONFIG],
   ];
   const enumerationCases: EnumerationCase[] = [];
   for (const [id, logicalCores, input] of enumerationSpecs) {
@@ -526,6 +560,7 @@ export async function buildRunnerConfigParityFixture(
     seedCases,
     seedErrorCases,
     axisCases,
+    axisV3Cases,
     axisErrorCases,
     concurrencyCases,
     concurrencyErrorCases,

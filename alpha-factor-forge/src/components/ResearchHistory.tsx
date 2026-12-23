@@ -11,6 +11,9 @@ import { research } from '../tauri-client/dataClient';
 import type { ResearchAttempt, ResearchAttemptDetail, ResearchAttemptStatus } from '../tauri-client/commands';
 import { DASH, fmtNum, fmtPct, fmtStamp, shortHash } from '../services/resultsExplorer';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
+import { SectionToggle } from './SectionToggle';
+import { RowPick } from './RowPick';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -52,7 +55,7 @@ function outcomeText(attempt: ResearchAttempt): string {
 export function ResearchHistory(): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRemembered('historyOpen');
   const [state, setState] = useState<LoadState>('idle');
   const [err, setErr] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<ResearchAttempt[]>([]);
@@ -113,9 +116,7 @@ export function ResearchHistory(): React.ReactElement {
           label="研究歷史"
           text="探索任務的每一次嘗試：執行前凍結的假說、輸入與引擎指紋、結果或失敗原因，以及完成時保存的不可變結果檔。重跑會新增嘗試，不會改寫舊的；上方「歷史結果」顯示的是最新投影。"
         />
-        <button data-testid="research-history-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setOpen((o) => !o)}>
-          {open ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="research-history-toggle" name="研究歷史" open={open} onToggle={() => setOpen((o) => !o)} />
         {open && (
           <button data-testid="research-history-refresh" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => void load()} disabled={state === 'loading'}>
             重新讀取
@@ -128,7 +129,7 @@ export function ResearchHistory(): React.ReactElement {
 
       {open && (
         <>
-          {err != null && <div data-testid="research-history-error" style={{ fontSize: 12, color: t.color.danger }}>{err}</div>}
+          {err != null && <div role="alert" data-testid="research-history-error" style={{ fontSize: 12, color: t.color.danger }}>{err}</div>}
           {state === 'ready' && attempts.length === 0 && (
             <div data-testid="research-history-empty" style={{ fontSize: 12, color: t.color.muted }}>
               還沒有研究嘗試。啟動探索任務後，每個候選都會在這裡留下一筆。
@@ -152,7 +153,7 @@ export function ResearchHistory(): React.ReactElement {
                     style={{ cursor: 'pointer', background: row.id === selectedId ? t.color.surface2 : undefined }}
                     onClick={() => void select(row.id)}
                   >
-                    <td style={cell}>#{row.id}</td>
+                    <td style={cell}><RowPick selected={row.id === selectedId} label={`查看研究嘗試 #${row.id}`}>#{row.id}</RowPick></td>
                     <td style={cell}>{row.discoveryRunId ?? DASH}</td>
                     <td style={cell}>{row.candidateIndex ?? DASH}</td>
                     <td style={cell}>{STATUS_LABEL[row.status] ?? row.status}</td>
@@ -167,7 +168,7 @@ export function ResearchHistory(): React.ReactElement {
               </tbody>
             </table>
           )}
-          {detailErr != null && <div data-testid="research-history-detail-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{detailErr}</div>}
+          {detailErr != null && <div role="alert" data-testid="research-history-detail-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{detailErr}</div>}
           {detail != null && (
             <div data-testid="research-history-detail" style={{ marginTop: 10, fontSize: 12, display: 'grid', gap: 4 }}>
               <div>

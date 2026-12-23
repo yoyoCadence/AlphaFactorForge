@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bbands, ema, rsi, sma } from '../core/indicators';
 import type { Candle } from '../core/backtest';
 import type { ClosedTrade } from '../core/metrics';
-import { computeChartSeries, tradeMarkers } from './chartSeries';
+import { computeChartSeries, tradeMarks } from './chartSeries';
 
 // PERF-CHART-COMPUTE-001 moved the chart's full-series computation out of the
 // per-repaint draw() so it can be memoized. These pin that the extracted
@@ -40,23 +40,25 @@ describe('computeChartSeries', () => {
   });
 });
 
-describe('tradeMarkers', () => {
+describe('tradeMarks', () => {
   const trade = (entryBar: number, exitBar: number, side: 'LONG' | 'SHORT'): ClosedTrade =>
     ({ entryTime: candles[entryBar].t, exitTime: candles[exitBar].t, side }) as ClosedTrade;
 
   it('maps entry/exit times to bar indices with the side-dependent marker', () => {
-    expect(tradeMarkers(candles, [trade(3, 8, 'LONG'), trade(10, 15, 'SHORT')])).toEqual([
+    const marks = tradeMarks(candles, [trade(3, 8, 'LONG'), trade(10, 15, 'SHORT')]);
+    expect(marks.legs).toEqual([
       { index: 3, kind: 'buy', leg: 'entry' },
       { index: 8, kind: 'sell', leg: 'exit' },
       { index: 10, kind: 'sell', leg: 'entry' },
       { index: 15, kind: 'buy', leg: 'exit' },
     ]);
+    expect(marks.spans).toEqual([{ from: 3, to: 8, side: 'LONG' }, { from: 10, to: 15, side: 'SHORT' }]);
   });
 
-  it('drops legs whose time is not a loaded bar, and returns nothing without trades', () => {
+  it('drops legs and spans whose time is not a loaded bar, and returns nothing without trades', () => {
     const offGrid = { entryTime: candles[2].t + 1, exitTime: candles[4].t, side: 'LONG' } as ClosedTrade;
-    expect(tradeMarkers(candles, [offGrid])).toEqual([{ index: 4, kind: 'sell', leg: 'exit' }]);
-    expect(tradeMarkers(candles, [])).toEqual([]);
-    expect(tradeMarkers(candles, undefined)).toEqual([]);
+    expect(tradeMarks(candles, [offGrid])).toEqual({ legs: [{ index: 4, kind: 'sell', leg: 'exit' }], spans: [] });
+    expect(tradeMarks(candles, [])).toEqual({ legs: [], spans: [] });
+    expect(tradeMarks(candles, undefined)).toEqual({ legs: [], spans: [] });
   });
 });

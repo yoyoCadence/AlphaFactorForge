@@ -2,6 +2,7 @@
 //! when it is free, connect when a service publishes it, hand an in-flight
 //! run over to a service at a checkpoint and take it back, and refuse to
 //! hand over while an embedded command is still running.
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
@@ -12,28 +13,12 @@ use crate::runtime::connect::LedgerEventSink;
 use crate::runtime::host::{self, Admission, HostError, HostMode, ServiceLauncher};
 use crate::runtime::service::{self, RunOptions, ServiceError};
 use crate::runtime::{lease, open_workspace};
+use crate::test_dir::TestDir;
 
 fn fresh_dir() -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     std::env::temp_dir().join(format!("aff-host-test-{}-{n}", std::process::id()))
-}
-
-struct TempDir(PathBuf);
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        if !self.0.exists() {
-            return;
-        }
-        // A failed test may leave a service (and its database) alive in this
-        // process; a second panic here would abort the whole test binary and
-        // hide the first one, so the leftover is reported but not fatal.
-        match std::fs::remove_dir_all(&self.0) {
-            Ok(()) => {}
-            Err(error) if std::thread::panicking() => eprintln!("temp dir {} not removed: {error}", self.0.display()),
-            Err(error) => panic!("temp dir {} not removed: {error}", self.0.display()),
-        }
-    }
 }
 
 /// Records what a window would have been told.
@@ -274,7 +259,7 @@ fn startup_failure(wait: impl FnOnce() -> ServiceThread) -> String {
 #[test]
 fn a_service_that_exits_before_publishing_is_reported_with_its_error() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     // Someone else owns the workspace, so the service refuses to start.
     let _foreign_lock = lease::try_lock_workspace(&dir).unwrap();
     let started = Instant::now();
@@ -291,7 +276,7 @@ fn a_service_that_exits_before_publishing_is_reported_with_its_error() {
 #[test]
 fn a_late_publication_is_timed_and_the_service_is_stopped() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let service_dir = dir.clone();
     let (outcome_tx, outcome_rx) = mpsc::channel();
     let message = startup_failure(|| {
@@ -326,7 +311,7 @@ fn assert_nothing_is_left(dir: &std::path::Path) {
 #[test]
 fn a_service_that_starts_after_a_failed_wait_cannot_take_the_workspace() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let service_dir = dir.clone();
     let (go_tx, go_rx) = mpsc::channel::<()>();
     let (outcome_tx, outcome_rx) = mpsc::channel();
@@ -357,7 +342,7 @@ fn a_service_that_starts_after_a_failed_wait_cannot_take_the_workspace() {
 #[test]
 fn a_service_already_starting_when_the_wait_fails_is_brought_down() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let service_dir = dir.clone();
     let (outcome_tx, outcome_rx) = mpsc::channel();
     let message = startup_failure(|| {
@@ -380,7 +365,7 @@ fn a_service_already_starting_when_the_wait_fails_is_brought_down() {
 #[test]
 fn a_service_that_never_publishes_fails_after_a_finite_wait_with_the_evidence() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("half-started.marker"), b"12345").unwrap();
     let (release_tx, release_rx) = mpsc::channel::<()>();
@@ -417,7 +402,7 @@ fn embedded_epoch(slot: &Mutex<HostMode>) -> i64 {
 #[test]
 fn the_desktop_owns_a_free_workspace_and_connects_to_a_published_service() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
 
     // Free: own it (epoch 1), exactly as before P04b.
     let first = host::open_or_connect(&dir).unwrap();
@@ -475,7 +460,7 @@ fn the_desktop_owns_a_free_workspace_and_connects_to_a_published_service() {
 #[test]
 fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_take_back_returns_it() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let mut workspace = open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::DesktopEmbedded).unwrap();
     let candles = alternating_candles(240, 1_577_836_800_000);
     let (dataset_id, dataset_hash) = import_dataset(&workspace.db, &candles);
@@ -565,7 +550,7 @@ fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_tak
 #[test]
 fn a_hand_over_waits_for_admitted_commands_and_a_failed_launch_returns_to_embedded() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let workspace = open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::DesktopEmbedded).unwrap();
     let slot = Mutex::new(HostMode::Embedded(workspace));
     let admission = Admission::default();
@@ -602,7 +587,7 @@ fn a_hand_over_waits_for_admitted_commands_and_a_failed_launch_returns_to_embedd
 #[test]
 fn a_take_back_after_the_service_died_still_re_owns_the_workspace() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let service = published_service(&dir);
     let connected = match host::open_or_connect(&dir) {
         Ok(HostMode::Connected(connected)) => connected,
@@ -631,7 +616,7 @@ fn a_take_back_after_the_service_died_still_re_owns_the_workspace() {
 #[test]
 fn the_executable_launcher_hands_over_to_a_real_service_process_when_the_binary_is_built() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     // target/debug/deps/<test exe> -> target/debug/<service exe>
     let exe = std::env::current_exe()
         .ok()
@@ -711,7 +696,7 @@ fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 #[test]
 fn a_failed_take_back_keeps_forwarding_the_services_events() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let (dataset_id, dataset_hash) = seeded_workspace(&dir);
     let (service, connected, sink) = connected_and_following(&dir);
     let slot = Mutex::new(HostMode::Connected(connected));
@@ -755,7 +740,7 @@ fn a_failed_take_back_keeps_forwarding_the_services_events() {
 #[test]
 fn a_missing_terminal_ledger_row_makes_the_window_re_read_once() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let (dataset_id, dataset_hash) = seeded_workspace(&dir);
     let (service, connected, sink) = connected_and_following(&dir);
     let proxy = connected.proxy();
@@ -789,7 +774,10 @@ fn a_missing_terminal_ledger_row_makes_the_window_re_read_once() {
     thread::sleep(crate::runtime::connect::FORWARD_POLL + Duration::from_millis(500));
     let notifications = sink.resnapshots.lock().unwrap().clone();
     assert_eq!(notifications.iter().filter(|(reason, _)| reason.contains("gap")).count(), 1, "{notifications:?}");
-    assert!(notifications.len() <= 2, "at most one initial sync plus one gap notification: {notifications:?}");
+    // The state can also move without a ledger row before the gap, which is one
+    // more fact to re-read for. Each is announced once.
+    let causes: HashSet<&str> = notifications.iter().map(|(reason, _)| reason.as_str()).collect();
+    assert_eq!(causes.len(), notifications.len(), "{notifications:?}");
     assert_eq!(sink.lost.load(Ordering::SeqCst), 0);
 
     connected.db.lock().unwrap().execute_batch("DROP TRIGGER deny_done;").unwrap();
@@ -806,7 +794,7 @@ fn a_missing_terminal_ledger_row_makes_the_window_re_read_once() {
 #[test]
 fn a_restarted_service_is_rediscovered_and_another_workspaces_endpoint_is_refused() {
     let dir = fresh_dir();
-    let _guard = TempDir(dir.clone());
+    let _guard = TestDir::at(dir.clone());
     let (dataset_id, dataset_hash) = seeded_workspace(&dir);
     let (first_service, connected, sink) = connected_and_following(&dir);
     let old_proxy = connected.proxy();
@@ -820,7 +808,7 @@ fn a_restarted_service_is_rediscovered_and_another_workspaces_endpoint_is_refuse
     // Another workspace's live endpoint copied into this directory must
     // not be mistaken for ours.
     let other_dir = fresh_dir();
-    let _other_guard = TempDir(other_dir.clone());
+    let _other_guard = TestDir::at(other_dir.clone());
     let other_service = published_service(&other_dir);
     for name in [crate::runtime::control_api::MANIFEST_FILE_NAME, crate::runtime::control_api::TOKEN_FILE_NAME] {
         std::fs::copy(other_dir.join(name), dir.join(name)).unwrap();

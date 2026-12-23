@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tools.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "fixtures:indicators": "vite-node scripts/generate-indicator-fixtures.ts",
@@ -36,12 +36,13 @@
   "devDependencies": {
     "@playwright/test": "^1.61.1",
     "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "^20.19.43",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.5.4",
-    "vite": "6.4.3",
+    "vite": "6.4.6",
     "vite-node": "3.2.4",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

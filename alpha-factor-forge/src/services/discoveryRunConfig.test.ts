@@ -4,6 +4,7 @@ import {
   DISCOVERY_DEFAULT_START_EQUITY,
   DISCOVERY_ENVELOPE_KEYS,
   buildDiscoveryConfig,
+  countCandidates,
   randomRootSeed,
   type BuildDiscoveryConfigInput,
   type DiscoveryRunOptions,
@@ -16,6 +17,7 @@ import {
   parseDiscoveryConfig,
   type DiscoveryAxis,
 } from './discoveryConfig';
+import { enumerateCandidates } from './candidateEnumeration';
 import { DEFAULT_GATE_CONFIG } from './gate';
 import { DEFAULT_SCORE_CONFIG } from './score';
 import { DEFAULT_RANDOM_ENTRY_RUNS } from './randomEntry';
@@ -143,6 +145,33 @@ describe('buildDiscoveryConfig', () => {
   });
 });
 
+describe('countCandidates', () => {
+  it('counts what the enumeration of the run then gives', async () => {
+    const sweeps: DiscoveryAxis[][] = [
+      [],
+      [AXIS],
+      [{ key: 'slPct', min: 0, max: 1.9, step: 0.1 }],
+      [AXIS, { key: 'slowMA', min: 8, max: 14, step: 3 }],
+      [{ key: 'rsiBuy', min: 20, max: 80, step: 20 }, { key: 'rsiSell', min: 50, max: 70, step: 10 }, AXIS],
+    ];
+    for (const axes of sweeps) {
+      const { resolved } = buildDiscoveryConfig({
+        dataset: DATASET, strategy: defaultStrategy(), logicalCores: 8,
+        options: { axes, holdingAllowanceBars: 0, rootSeed: 1 },
+      });
+      const { raw, finalUnique } = (await enumerateCandidates(resolved)).counts;
+      expect(countCandidates(defaultStrategy(), axes)).toEqual({ raw, valid: finalUnique });
+    }
+    expect(countCandidates(defaultStrategy(), sweeps[3])).toEqual({ raw: 9, valid: 6 });
+  });
+
+  it('gives no count above the cap', () => {
+    const axes: DiscoveryAxis[] = [AXIS, { key: 'slowMA', min: 21, max: 23, step: 1 }];
+    expect(countCandidates(defaultStrategy(), axes, 9)).toEqual({ raw: 9, valid: 9 });
+    expect(countCandidates(defaultStrategy(), axes, 8)).toEqual({ raw: 9, valid: null });
+  });
+});
+
 describe('rejection before any invoke', () => {
   // Every case below would otherwise have been a backend rejection AFTER the
   // command was called.
@@ -221,6 +250,20 @@ describe('rejection before any invoke', () => {
     // 64 x 64 = 4096 raw combinations against a 256 cap: admissible envelope,
     // impossible run.
     expect(resolved.bases[0].axes).toHaveLength(2);
+  });
+
+  // NUMERIC-SWEEP-001 D2: only a sweep whose grid changes pins v3.
+  it('pins the decimal enumeration for a drifting fractional sweep only', () => {
+    const contracts = (axes: DiscoveryAxis[]) => {
+      const { envelope, resolved } = buildDiscoveryConfig(input({ options: { axes } }));
+      expect(resolved.contracts).toEqual(envelope.contracts);
+      return envelope.contracts;
+    };
+    expect(contracts([{ key: 'slPct', min: 0, max: 1.9, step: 0.1 }]))
+      .toEqual({ ...DISCOVERY_CONTRACT_VERSIONS, enumeration: 'discovery-enumeration-v3' });
+    for (const axes of [[], [AXIS], [{ key: 'slPct', min: 1, max: 2, step: 0.25 }]] as DiscoveryAxis[][]) {
+      expect(contracts(axes)).toEqual(DISCOVERY_CONTRACT_VERSIONS);
+    }
   });
 
   // The per-axis limit IS an envelope rule, so that one does fail here.

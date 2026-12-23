@@ -37,7 +37,7 @@ test('a status message clears itself; an error stays until dismissed', async ({ 
 
   // An error: importing text that is not JSON.
   await page.locator('textarea').first().fill('not json');
-  await page.getByRole('button', { name: '匯入 JSON' }).click();
+  await page.getByRole('button', { name: '匯入', exact: true }).click();
   const error = page.getByTestId('status-error');
   await expect(error).toBeVisible();
   await expect(error).toHaveAttribute('role', 'alert');

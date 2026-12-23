@@ -14,8 +14,13 @@ export type ManualStrategyDefinition = ParamsStrategy & {
 };
 
 export function manualStrategyDefinition(strategy: ParamsStrategy): ManualStrategyDefinition {
+  // DSL-WARMUP-NOT-001 S2: `codeLogic` is written exactly as the strategy
+  // carries it in code mode (the run was evaluated with it), and never in any
+  // other mode, so params/blocks definitions and their hashes are unchanged.
+  const { codeLogic, ...rest } = strategy;
   return {
-    ...strategy,
+    ...rest,
+    ...(strategy.mode === 'code' && codeLogic !== undefined ? { codeLogic } : {}),
     definitionVersion: MANUAL_DEFINITION_VERSION,
     numericPolicy: MANUAL_NUMERIC_POLICY,
   };

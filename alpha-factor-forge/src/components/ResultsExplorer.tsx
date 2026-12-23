@@ -63,6 +63,9 @@ import {
 import { AnnualizationNote } from './AnnualizationNote';
 import { priceDecimals } from '../charts/scale';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
+import { SectionToggle } from './SectionToggle';
+import { RowPick } from './RowPick';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -108,10 +111,16 @@ const GATE_LABEL: Record<string, string> = {
   randomEntryPercentile: 'Random Entry 百分位',
 };
 
-export function ResultsExplorer(): React.ReactElement {
+/** Asks the explorer to show one record. Every request is a new object, so that
+ *  asking for the same record again shows it again. */
+export interface RecordRequest {
+  recordId: number;
+}
+
+export function ResultsExplorer({ request }: { request: RecordRequest | null }): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRemembered('resultsOpen');
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [err, setErr] = useState<string | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
@@ -166,6 +175,32 @@ export function ResultsExplorer(): React.ReactElement {
     if (open && status === 'idle' && isTauri()) void load();
   }, [open, status, load]);
   const loading = status === 'loading';
+
+  // A request from elsewhere: open, read the list again unless it already has the
+  // record, then select it. The filters stay as they are.
+  const [wanted, setWanted] = useState<RecordRequest | null>(null);
+  const [revealed, setRevealed] = useState<RecordRequest | null>(null);
+  const readForRef = useRef<RecordRequest | null>(null);
+  useEffect(() => {
+    if (request === null) return;
+    setOpen(true);
+    setView('records');
+    setWanted(request);
+  }, [request, setOpen]);
+  useEffect(() => {
+    if (wanted === null || loading) return;
+    if (data?.records.some((row) => row.id === wanted.recordId)) {
+      setSelectedRecordId(wanted.recordId);
+      setRevealed(wanted);
+      setWanted(null);
+    } else if (readForRef.current !== wanted) {
+      readForRef.current = wanted;
+      void load();
+    } else {
+      if (status !== 'failed') setErr(`找不到驗證紀錄 #${wanted.recordId}`);
+      setWanted(null);
+    }
+  }, [wanted, loading, status, data, load]);
 
   const rankedRecords = useMemo(
     () => (data ? rankValidationRecords(filterRecords(data.records, filters)) : []),
@@ -229,9 +264,7 @@ export function ResultsExplorer(): React.ReactElement {
           label="歷史結果"
           text="重新開啟資料庫裡已保存的結果：驗證紀錄（依 Validation 的 Gate／Score 排名，Test 永不顯示）與回測摘要（最新結果投影）及其交易明細。此處只讀取，不重算；空值以「—」呈現。"
         />
-        <button data-testid="results-explorer-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setOpen((o) => !o)}>
-          {open ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="results-explorer-toggle" name="歷史結果" open={open} onToggle={() => setOpen((o) => !o)} />
         {data != null && (
           <span data-testid="results-explorer-loaded-at" data-loaded-at={data.loadedAt} style={{ fontSize: 11, color: t.color.muted }}>
             載入於 {fmtTime(data.loadedAt)} UTC · 紀錄 {data.records.length} · 摘要 {data.summaries.length}
@@ -294,7 +327,7 @@ export function ResultsExplorer(): React.ReactElement {
             <div style={{ fontSize: 11, color: t.color.muted, marginTop: 8 }}>瀏覽器模式沒有資料庫可讀。</div>
           )}
           {err && (
-            <div data-testid="results-explorer-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>
+            <div role="alert" data-testid="results-explorer-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>
               讀取失敗：{err}
               {data != null ? '　下方仍是上次載入的資料。' : ''}
               　按「重新整理」再試。
@@ -308,6 +341,7 @@ export function ResultsExplorer(): React.ReactElement {
               selected={selectedRecord}
               selectedListed={selectedRecordListed}
               onSelect={setSelectedRecordId}
+              revealed={revealed}
               trades={trades}
               listLoading={loading}
               tradesLoading={tradesLoading}
@@ -357,7 +391,12 @@ interface ListProps<Row> {
   rowStyle: (selected: boolean) => React.CSSProperties;
 }
 
-function RecordsView(props: ListProps<ValidationRecordRow>): React.ReactElement {
+interface RecordListProps extends ListProps<ValidationRecordRow> {
+  /** The last answered request; its record scrolls into view and takes the focus. */
+  revealed: RecordRequest | null;
+}
+
+function RecordsView(props: RecordListProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
   const { data, rows, selected, selectedListed, onSelect, cell, rowStyle } = props;
@@ -387,7 +426,7 @@ function RecordsView(props: ListProps<ValidationRecordRow>): React.ReactElement 
                 onClick={() => onSelect(row.id!)}
               >
                 <td style={cell}>{index + 1}</td>
-                <td style={cell}>#{row.id}</td>
+                <td style={cell}><RowPick selected={row.id === selected?.id} label={`查看驗證紀錄 #${row.id}`}>#{row.id}</RowPick></td>
                 <td style={cell}>{describeStrategy(data.strategies, row.strategy_id)}</td>
                 <td style={cell}>{describeDataset(data.datasets, row.dataset_id)}</td>
                 <td style={{ ...cell, color: row.gate_passed ? t.color.accent : t.color.muted }}>{row.gate_passed ? '通過' : '未通過'}</td>
@@ -413,17 +452,23 @@ function RecordsView(props: ListProps<ValidationRecordRow>): React.ReactElement 
   );
 }
 
-function RecordDetail(props: ListProps<ValidationRecordRow> & { record: ValidationRecordRow }): React.ReactElement {
+function RecordDetail(props: RecordListProps & { record: ValidationRecordRow }): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const { data, record, cell } = props;
+  const { data, record, cell, revealed } = props;
+  const shown = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (revealed?.recordId !== record.id) return;
+    shown.current?.focus({ preventScroll: true });
+    shown.current?.scrollIntoView({ block: 'start' });
+  }, [revealed]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new request moves the page
   const parsed = useMemo(() => parseValidationRecordJson(record), [record]);
   const latest = latestSummariesFor(data.summaries, record.strategy_id, record.dataset_id);
   const sectionTitle: React.CSSProperties = { fontSize: 12, fontWeight: 700, marginTop: 12, marginBottom: 4 };
   const mono: React.CSSProperties = { fontFamily: t.font.mono, fontSize: 11 };
 
   return (
-    <div data-testid="results-explorer-record-detail" style={{ marginTop: 12, borderTop: `1px solid ${t.color.line}`, paddingTop: 10, fontSize: 12 }}>
+    <div ref={shown} tabIndex={-1} data-testid="results-explorer-record-detail" style={{ marginTop: 12, scrollMarginTop: 150, outline: 'none', borderTop: `1px solid ${t.color.line}`, paddingTop: 10, fontSize: 12 }}>
       <div style={mono}>
         <b>驗證紀錄 #{record.id}</b> · {describeStrategy(data.strategies, record.strategy_id)} · {describeDataset(data.datasets, record.dataset_id)}
         <br />
@@ -623,7 +668,7 @@ function SummariesView(props: ListProps<BacktestSummary>): React.ReactElement {
                 style={rowStyle(row.id === selected?.id)}
                 onClick={() => onSelect(row.id!)}
               >
-                <td style={cell}>#{row.id}</td>
+                <td style={cell}><RowPick selected={row.id === selected?.id} label={`查看回測摘要 #${row.id}`}>#{row.id}</RowPick></td>
                 <td style={cell}>{describeStrategy(data.strategies, row.strategy_id)}</td>
                 <td style={cell}>{describeDataset(data.datasets, row.dataset_id)}</td>
                 <td style={cell}>{SEGMENT_LABEL[row.segment]}</td>
@@ -679,7 +724,7 @@ function SummariesView(props: ListProps<BacktestSummary>): React.ReactElement {
 
 /** Decimals for one trade's prices: the explorer's usual four, and more for a
  *  sub-cent instrument, which four decimals would print as 0.0000. */
-function tradePriceDigits(trade: TradeRow): number {
+export function tradePriceDigits(trade: Pick<TradeRow, 'entry_price' | 'exit_price'>): number {
   const prices = [trade.entry_price, trade.exit_price].filter((price) => typeof price === 'number' && Number.isFinite(price));
   return prices.length === 0 ? 4 : Math.max(4, priceDecimals(Math.min(...prices), Math.max(...prices)));
 }
@@ -748,7 +793,7 @@ function TradesBlock<Row>(props: ListProps<Row> & { summary: BacktestSummary; la
         </table>
       )}
       {tradesErr && tradesLoading == null && detail == null && (
-        <div data-testid="results-explorer-trades-error" style={{ fontSize: 12, color: t.color.danger }}>{tradesErr}</div>
+        <div role="alert" data-testid="results-explorer-trades-error" style={{ fontSize: 12, color: t.color.danger }}>{tradesErr}</div>
       )}
     </div>
   );

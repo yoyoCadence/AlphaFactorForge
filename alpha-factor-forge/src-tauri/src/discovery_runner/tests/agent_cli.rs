@@ -3,33 +3,18 @@
 //! the foreground for a started run to stop, replay by request id, refuse with
 //! structured errors, enforce the agent profile (B5), and release.
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 use crate::db::ownership::HolderKind;
 use crate::error::AppError;
+use crate::market::http::{testing::FakeFetcher, HttpFetcher};
 use crate::runtime::agent_cli::{self, CallOutput, EXIT_OK, EXIT_REFUSED};
 use crate::runtime::open_workspace;
+use crate::test_dir::TestDir;
 
-pub(super) struct TempDir(PathBuf);
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        if self.0.exists() {
-            if let Err(error) = std::fs::remove_dir_all(&self.0) {
-                if !std::thread::panicking() {
-                    panic!("temp dir {} not removed: {error}", self.0.display());
-                }
-            }
-        }
-    }
-}
-
-pub(super) fn workspace_with_dataset() -> (TempDir, PathBuf, i64, String) {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("aff-agent-cli-test-{}-{n}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let guard = TempDir(dir.clone());
+pub(super) fn workspace_with_dataset() -> (TestDir, PathBuf, i64, String) {
+    let guard = TestDir::new("agent-cli-test");
+    let dir = guard.to_path_buf();
     let conn = crate::db::open_at(&dir.join(crate::db::DB_FILE_NAME)).unwrap();
     let db: SharedDb = Arc::new(Mutex::new(conn));
     let (dataset_id, dataset_hash) =
@@ -44,13 +29,24 @@ pub(super) fn call(
     payload: Value,
     request_id: Option<&str>,
 ) -> (CallOutput, String) {
+    call_from(&FakeFetcher::new(), dir, command, payload, request_id)
+}
+
+pub(super) fn call_from(
+    fetcher: &dyn HttpFetcher,
+    dir: &std::path::Path,
+    command: &str,
+    payload: Value,
+    request_id: Option<&str>,
+) -> (CallOutput, String) {
     let mut progress = Vec::new();
-    let output = agent_cli::call(
+    let output = agent_cli::call_with(
         dir,
         command,
         &payload.to_string(),
         request_id.map(str::to_owned),
         &mut progress,
+        fetcher,
     )
     .unwrap_or_else(|error| panic!("{command}: {error}"));
     (output, String::from_utf8(progress).unwrap())
@@ -214,7 +210,7 @@ fn a_workspace_owned_elsewhere_is_refused_before_any_dispatch() {
 
 pub(super) fn import_payload(candles: &[Candle]) -> Value {
     json!({
-        "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-test" },
+        "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1d", "source": "agent-test" },
         "candles": candles,
     })
 }
@@ -324,7 +320,7 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
         ("quality rule", import_payload(&bad_bar)),
         (
             "unknown key",
-            json!({ "dataset": { "exchange": "b", "symbol": "s", "interval": "1h", "source": "x" }, "candles": candles, "datasetHash": "forged" }),
+            json!({ "dataset": { "exchange": "b", "symbol": "s", "interval": "1d", "source": "x" }, "candles": candles, "datasetHash": "forged" }),
         ),
         (
             "missing metadata",
@@ -332,7 +328,7 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
         ),
         (
             "blank exchange",
-            json!({ "dataset": { "exchange": "", "symbol": "s", "interval": "1h", "source": "x" }, "candles": candles }),
+            json!({ "dataset": { "exchange": "", "symbol": "s", "interval": "1d", "source": "x" }, "candles": candles }),
         ),
     ] {
         let (output, _) = call(&dir, "dataset.import", payload, None);
@@ -341,6 +337,26 @@ fn invalid_imports_and_reads_are_refused_without_writes() {
             "{case}: {}",
             output.document
         );
+    }
+    assert_eq!(
+        ok(&dir, "dataset.list", json!({}))["datasets"]
+            .as_array()
+            .unwrap()
+            .len(),
+        before
+    );
+    // Daily bars filed under any other interval would be annualised wrongly.
+    for (interval, reason) in [
+        ("1h", "the bars are 86400000 ms apart (1d)"),
+        ("1w", "must be one of 1m, 3m, 5m, 15m, 1h, 4h, 1d"),
+        ("1D", "must be one of"),
+    ] {
+        let mut payload = import_payload(&candles);
+        payload["dataset"]["interval"] = json!(interval);
+        let (output, _) = call(&dir, "dataset.import", payload, None);
+        assert_eq!(output.document["error"]["code"], "Validation", "{interval}");
+        let message = output.document["error"]["message"].as_str().unwrap();
+        assert!(message.contains(reason), "{interval}: {message}");
     }
     assert_eq!(
         ok(&dir, "dataset.list", json!({}))["datasets"]
@@ -540,7 +556,9 @@ fn an_agent_save_never_relabels_a_persons_identical_strategy() {
 /// neighbouring binary64 and get a different identity than the desktop's.
 #[test]
 fn strategy_numbers_keep_the_callers_tokens_under_the_rounded_policy() {
-    const LITERAL: &str = "0.0036944444444444438";
+    // The default parse misreads this token, but the rounded value survives
+    // the runner's storage, so NUMERIC-JSON-002b admits it.
+    const LITERAL: &str = "0.00369444444444000169";
     let correctly_rounded: f64 = LITERAL.parse().unwrap();
     let default_parse: f64 = serde_json::from_str(LITERAL).unwrap();
     assert_ne!(

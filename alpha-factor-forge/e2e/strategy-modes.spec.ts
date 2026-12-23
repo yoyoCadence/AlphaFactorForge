@@ -43,6 +43,9 @@ test('params, blocks, and code state survives strategy-mode switches', async ({ 
   await expect(entrySignal).toHaveCount(0);
   await expect(blockRightOperands).toHaveCount(0);
   await expect(entryCode).toBeVisible();
+  // DSL-WARMUP-NOT-001 S2: a code strategy authored here uses three-valued logic.
+  await expect(page.getByTestId('code-logic-kleene')).toBeVisible();
+  await expect(page.getByTestId('code-logic-legacy')).toHaveCount(0);
   await entryCode.fill('price > maSlow');
   await expect(run).toBeEnabled();
 

@@ -1,0 +1,4 @@
+# Read by `cargo audit` in src-tauri. Every entry needs a reason and a board item
+# (docs/security-audit-cargo.md).
+[advisories]
+ignore = []

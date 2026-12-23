@@ -8,7 +8,7 @@ async function importBars(page: Page, length: number, interval: '1d' | '1h') {
   });
   await page.goto('/?mock=1', { waitUntil: 'domcontentloaded' });
   await page.locator('textarea').first().fill(JSON.stringify({ symbol: 'ANNUALIZATION', interval, candles }));
-  await page.getByRole('button', { name: '匯入 JSON', exact: true }).click();
+  await page.getByRole('button', { name: '匯入', exact: true }).click();
   await expect(page.getByTestId('run-backtest')).toBeEnabled();
 }
 
@@ -17,6 +17,7 @@ test('a short holdout warns in the main and expanded metrics views', async ({ pa
   await importBars(page, 600, '1d');
   await page.getByTestId('holdout-toggle').check();
   await page.getByTestId('run-backtest').click();
+  await page.getByTestId('all-metrics').locator('summary').click();
   await expect(page.getByTestId('col-樣本外')).toBeVisible();
   const note = page.getByTestId('annualization-note');
   await expect(note).toContainText('樣本外約 180 天');

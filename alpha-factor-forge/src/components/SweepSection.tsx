@@ -19,14 +19,17 @@ import {
   countSweepCombos,
   SWEEP_PARAM_KEYS,
   SWEEP_METRIC_IDS,
+  SWEEP_METRIC_LABEL,
   SWEEP_MAX_COMBOS,
   type SweepAxisConfig,
+  type SweepBest,
+  type SweepCell,
   type SweepConfig,
   type SweepMetricId,
   type SweepParamKey,
   type SweepResult,
 } from '../services/paramSweep';
-import { runSweepInWorker, type SweepWorkerJob } from '../services/sweepWorkerClient';
+import { runInWorker, type WorkerJob } from '../services/workerJob';
 import {
   createSweepArtifact,
   describeSweepContext,
@@ -37,17 +40,19 @@ import {
 import type { RunContext } from '../services/runArtifact';
 import type { Candle as CoreCandle } from '../core/backtest';
 import { HelpTip } from './HelpTip';
+import { useRemembered } from './RememberedState';
+import { SectionToggle } from './SectionToggle';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
-import { heatColor, heatTextColor } from '../charts/chartPaint';
+import { divergingHeat, heatColor, heatTextColor } from '../charts/chartPaint';
+import { gridMove, type GridCell } from '../services/gridKeys';
+import { shadedValue, strongestFromNeutral, sweepNeutral } from '../services/sweepHeat';
+import { GAP_LABEL, neighbourhoodFloor, stabilityView } from '../services/sweepStability';
 
 const SWEEP_PARAM_LABEL: Record<SweepParamKey, string> = {
   fastMA: '快線MA', slowMA: '慢線MA', emaPeriod: 'EMA週期', rsiPeriod: 'RSI週期',
   rsiBuy: 'RSI買', rsiSell: 'RSI賣', macdFast: 'MACD快', macdSlow: 'MACD慢', bbPeriod: '布林週期',
-};
-const SWEEP_METRIC_LABEL: Record<SweepMetricId, string> = {
-  net: '淨報酬', sharpe: '夏普', pf: '獲利因子', winRate: '勝率', calmar: '卡瑪', dd: '最小回撤',
 };
 
 /** Sweep metrics stored as ratios/percent (net/winRate/dd) render as %. */
@@ -58,20 +63,22 @@ function fmtSweepMetric(metric: SweepMetricId, v: number | null): string {
     : v.toFixed(2);
 }
 
-function sweepBestLabel(r: SweepResult): string {
-  if (!r.best) return '';
-  const x = `${SWEEP_PARAM_LABEL[r.xKey]}=${r.best.x}`;
-  const y = r.yKey != null && r.best.y != null ? ` · ${SWEEP_PARAM_LABEL[r.yKey]}=${r.best.y}` : '';
-  return `${x}${y} → ${fmtSweepMetric(r.metric, r.best.metric)}（${r.best.trades} 筆）`;
+/** 「快線MA=12 · 慢線MA=30」. */
+function comboLabel(r: SweepResult, { x, y }: { x: number; y: number | null }): string {
+  return `${SWEEP_PARAM_LABEL[r.xKey]}=${x}${r.yKey != null && y != null ? ` · ${SWEEP_PARAM_LABEL[r.yKey]}=${y}` : ''}`;
 }
 
+function sweepBestLabel(r: SweepResult): string {
+  if (!r.best) return '';
+  return `${comboLabel(r, r.best)} → ${fmtSweepMetric(r.metric, r.best.metric)}（${r.best.trades} 筆）`;
+}
 
 /** One sweep axis on a single wrap-safe row: param picker + min / max / step.
  *  Inline (not a column) so the optional 2-D Y row can't overlap neighbours. */
 function AxisEditor({ title, axis, onChange }: { title: string; axis: SweepAxisConfig; onChange: (a: SweepAxisConfig) => void }): React.ReactElement {
   const S = makeStyles(useTheme());
   return (
-    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
+    <div role="group" aria-label={title} style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 150 }}>
         <span style={S.label}>{title}</span>
         <select value={axis.key} onChange={(e) => onChange({ ...axis, key: e.target.value as SweepParamKey })} style={{ ...S.input, fontSize: 11 }}>
@@ -88,22 +95,113 @@ function AxisEditor({ title, axis, onChange }: { title: string; axis: SweepAxisC
   );
 }
 
-/** Red→yellow→green heatmap of a sweep grid. Every cell is clickable to apply
+/** Whether the best combination is a lone peak, and which one sits on the widest
+ *  safe ground (services/sweepStability.ts). */
+function SweepStability({
+  result,
+  best,
+  stability,
+  minTrades,
+  onMinTrades,
+  showFloors,
+  onShowFloors,
+  onApply,
+  help,
+}: {
+  result: SweepResult;
+  best: SweepBest;
+  stability: SweepResult;
+  minTrades: number;
+  onMinTrades: (minTrades: number) => void;
+  showFloors: boolean;
+  onShowFloors: (show: boolean) => void;
+  onApply: (x: number, y: number | null) => void;
+  help: string;
+}): React.ReactElement {
+  const t = useTheme();
+  const S = makeStyles(t);
+  const { xs, ys, metric } = result;
+  const around = neighbourhoodFloor(result.grid, best.y === null ? 0 : ys.indexOf(best.y), xs.indexOf(best.x), minTrades);
+  const tooNarrow = xs.length < 3 || (result.yKey !== null && ys.length < 3);
+  return (
+    <div data-testid="sweep-stability" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap', fontSize: 11 }}>
+      <span>
+        ★ 最佳 {fmtSweepMetric(metric, best.metric)}，{'worst' in around
+          ? <>和鄰格中最差的是 <b>{fmtSweepMetric(metric, around.worst)}</b></>
+          : GAP_LABEL[around.gap]}。
+      </span>
+      {stability.best ? (
+        <button type="button" data-testid="apply-stablest" style={S.btnGhost} onClick={() => onApply(stability.best!.x, stability.best!.y)}>
+          套用最穩：{comboLabel(result, stability.best)} → 鄰格最差 {fmtSweepMetric(metric, stability.best.metric)}
+        </button>
+      ) : (
+        <span>◆ 找不到最穩的組合：{tooNarrow ? '每個參數至少要掃 3 個值' : `沒有一組和它的鄰格都有 ${minTrades} 筆以上交易`}。</span>
+      )}
+      <HelpTip id="sweep-stability" label="鄰格穩定度" text={help} />
+      <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        每格至少
+        <NumberInput value={minTrades} onChange={(n) => onMinTrades(Math.max(1, Math.round(n)))} style={{ ...S.input, width: 56, fontSize: 11 }} />
+        筆交易
+      </label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <input type="checkbox" data-testid="sweep-show-floors" checked={showFloors} onChange={(e) => onShowFloors(e.target.checked)} />
+        熱力圖改顯示鄰格最差值
+      </label>
+    </div>
+  );
+}
+
+/** Heatmap of a sweep grid. A metric with a break-even point shades away from it
+ *  in both directions, so a map of losing combos cannot look like a good one.
+ * Every cell is clickable to apply
  *  its param combo; the best cell is outlined (★) and the applied cell is ringed
  *  (✓), so the user always sees which combo is currently on the strategy. */
 function SweepHeatmap({
   result,
+  best,
+  stablest,
+  valueName,
   applied,
   onPick,
 }: {
+  /** The values to show: the sweep itself or its `stabilityView`. */
   result: SweepResult;
+  best: SweepBest | null;
+  stablest: SweepBest | null;
+  /** What a cell shows, for the legend. */
+  valueName: string;
   applied: { x: number; y: number | null } | null;
   onPick: (x: number, y: number | null) => void;
 }): React.ReactElement {
   const t = useTheme();
-  const { xs, ys, grid, best, lo, hi, metric, xKey, yKey } = result;
+  const { xs, ys, grid, lo, hi, metric, xKey, yKey } = result;
   const is2d = yKey != null;
   const span = hi - lo;
+  // One cell takes part in the tab order; the arrow keys move from there.
+  const at = (point: { x: number; y: number | null } | null): GridCell | null => {
+    const row = point === null ? -1 : is2d ? ys.indexOf(point.y!) : 0;
+    const col = point === null ? -1 : xs.indexOf(point.x);
+    return row < 0 || col < 0 ? null : { row, col };
+  };
+  const [moved, setMoved] = useState<GridCell | null>(null);
+  const active = moved ?? at(applied) ?? at(best) ?? { row: 0, col: 0 };
+  const onCellKey = (e: React.KeyboardEvent<HTMLTableCellElement>, c: SweepCell) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault(); // Space would also scroll the page
+      onPick(c.x, c.y);
+      return;
+    }
+    const to = gridMove(e.key, active, grid.length, xs.length);
+    if (!to) return;
+    e.preventDefault();
+    setMoved(to);
+    e.currentTarget.closest('tbody')?.rows[to.row].querySelectorAll('td')[to.col].focus();
+  };
+  const neutral = sweepNeutral(metric);
+  const strongest = neutral === null ? 0 : strongestFromNeutral(grid, neutral);
+  const swatch = (background: string) => (
+    <span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, margin: '0 3px 0 6px', verticalAlign: '-1px', background, border: `1px solid ${t.chart.axis}` }} />
+  );
   const cell: React.CSSProperties = {
     padding: '4px 6px', textAlign: 'center', fontFamily: t.font.mono, fontSize: 11, minWidth: 48,
   };
@@ -113,12 +211,20 @@ function SweepHeatmap({
       <div style={{ fontSize: 11, color: t.color.muted, marginBottom: 6 }}>
         {/* 色階已由紅→黃→綠改為 token 單色階（冷 surface2 → 熱 accent），
             「越綠越佳」在多數皮膚會是錯的敘述，故改為描述強度。 */}
-        熱力圖 · 顏色越強烈越佳（{SWEEP_METRIC_LABEL[metric]}）；橫軸 {SWEEP_PARAM_LABEL[xKey]}
-        {is2d ? `、縱軸 ${SWEEP_PARAM_LABEL[yKey]}` : ''}。每格為指標值，括號為交易次數。
+        {neutral === null ? <>熱力圖 · 顏色越強烈越佳（{SWEEP_METRIC_LABEL[metric]}）；</> : (
+          <span data-testid="sweep-heat-legend">
+            熱力圖（{SWEEP_METRIC_LABEL[metric]}）
+            {swatch(divergingHeat(t.chart, neutral - 1, neutral, 1).background)}低於 {neutral}
+            {swatch(t.chart.surface2)}{neutral}
+            {swatch(divergingHeat(t.chart, neutral + 1, neutral, 1).background)}高於 {neutral}，顏色越深離 {neutral} 越遠；
+          </span>
+        )}
+        橫軸 {SWEEP_PARAM_LABEL[xKey]}
+        {is2d ? `、縱軸 ${SWEEP_PARAM_LABEL[yKey]}` : ''}。每格為{valueName}，括號為交易次數。
         {/* 「藍框」原本描述寫死的 #2f6df0；accent 現在隨皮膚變色，故移除顏色字眼。 */}
-        <b>點任一格</b>即套用該組合 · <span style={{ color: t.color.ink }}>★ 最佳</span> · <span style={{ color: t.color.accent }}>✓ 已套用</span>。
+        <b>點任一格</b>即套用該組合 · <span style={{ color: t.color.ink }}>★ 最佳 · ◆ 最穩</span> · <span style={{ color: t.color.accent }}>✓ 已套用</span>。
       </div>
-      <table style={{ borderCollapse: 'collapse' }}>
+      <table role="grid" aria-label="參數掃描結果" style={{ borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             <th style={{ ...head, color: t.color.muted }}>{is2d ? `${SWEEP_PARAM_LABEL[yKey]} \\ ${SWEEP_PARAM_LABEL[xKey]}` : SWEEP_PARAM_LABEL[xKey]}</th>
@@ -128,24 +234,32 @@ function SweepHeatmap({
         <tbody>
           {grid.map((row, ri) => (
             <tr key={ri}>
-              <th style={head}>{is2d ? String(ys[ri]) : ''}</th>
+              {is2d ? <th scope="row" style={head}>{ys[ri]}</th> : <th aria-hidden="true" style={head} />}
               {row.map((c, ci) => {
-                const isBest = best != null && c.x === best.x && c.y === best.y && c.metric === best.metric && c.trades > 0;
+                const isBest = best != null && c.x === best.x && c.y === best.y;
+                const isStablest = stablest != null && c.x === stablest.x && c.y === stablest.y;
                 const isApplied = applied != null && applied.x === c.x && applied.y === c.y;
                 // 原名 `t`，因本元件已取用 useTheme() 的 `t` 而更名，語意不變。
                 const ratio = c.metric == null ? 0 : span > 0 ? (c.metric - lo) / span : 1;
                 // 色階改由 chartPaint 的 token 版本產生：冷格 chart.surface2、熱格 chart.accent，
                 // 明暗皮膚共用同一組。空值格直接用冷端（= surface2），不再是寫死的灰。
-                const bg = c.metric == null ? t.chart.surface2 : heatColor(t.chart, ratio);
+                const shaded = neutral === null ? null : shadedValue(c, neutral);
+                const heat = neutral !== null && shaded !== null ? divergingHeat(t.chart, shaded, neutral, strongest) : null;
+                const bg = heat ? heat.background : c.metric == null ? t.chart.surface2 : heatColor(t.chart, ratio);
                 // The hot end of the ramp IS chart.accent, which in several skins
                 // is as dark as `ink` — the cell text has to flip with the fill or
                 // the best combos become unreadable.
-                const fg = c.metric == null ? t.chart.label : heatTextColor(t.chart, ratio);
+                const fg = heat ? heat.color : c.metric == null ? t.chart.label : heatTextColor(t.chart, ratio);
                 return (
                   <td
                     key={ci}
                     data-testid={`sweep-cell-${c.x}${is2d ? `-${c.y}` : ''}`}
+                    role="gridcell"
+                    tabIndex={ri === active.row && ci === active.col ? 0 : -1}
+                    aria-selected={isApplied}
                     onClick={() => onPick(c.x, c.y)}
+                    onFocus={() => setMoved({ row: ri, col: ci })}
+                    onKeyDown={(e) => onCellKey(e, c)}
                     title={`點擊套用 ${SWEEP_PARAM_LABEL[xKey]}=${c.x}${is2d ? ` · ${SWEEP_PARAM_LABEL[yKey]}=${c.y}` : ''}`}
                     style={{
                       ...cell,
@@ -156,18 +270,19 @@ function SweepHeatmap({
                       // fill: the hot end of the ramp IS the accent, so an
                       // ink/accent border would vanish on exactly the cells the
                       // user is looking for. ★ / ✓已套用 keep the two apart.
-                      border: isBest ? `2px solid ${fg}` : `1px solid ${t.color.cardBg}`,
+                      border: isBest || isStablest ? `2px solid ${fg}` : `1px solid ${t.color.cardBg}`,
                       outline: isApplied ? `3px solid ${fg}` : 'none',
                       outlineOffset: '-3px',
-                      fontWeight: isBest || isApplied ? 700 : 500,
+                      fontWeight: isBest || isStablest || isApplied ? 700 : 500,
                     }}
                   >
                     <div>{fmtSweepMetric(metric, c.metric)}</div>
                     <div style={{ fontSize: 9, color: fg, opacity: 0.8 }}>({c.trades})</div>
-                    {(isApplied || isBest) && (
+                    {(isApplied || isBest || isStablest) && (
                       <div style={{ fontSize: 9, fontWeight: 700, lineHeight: 1.2 }}>
                         {isApplied && <span data-testid="sweep-applied-marker" style={{ color: fg }}>✓已套用</span>}
                         {isBest && <span data-testid="sweep-best-marker" style={{ color: fg, marginLeft: isApplied ? 3 : 0 }}>★</span>}
+                        {isStablest && <span data-testid="sweep-stablest-marker" style={{ color: fg, marginLeft: isApplied || isBest ? 3 : 0 }}>◆</span>}
                       </div>
                     )}
                   </td>
@@ -196,10 +311,18 @@ export interface SweepSectionProps {
   onApplyCombo: (patch: Partial<Record<SweepParamKey, number>>, keys: SweepParamKey[], message: string) => void;
   /** Clear the panel's applied-key highlight (on sweep clear / rerun). */
   onClearApplied: () => void;
+  /** The last finished sweep and the trades each of its cells needs. The panel
+   *  owns both, because the risk flags of a backtest read them too. */
+  completedSweep: CompletedSweep | null;
+  onCompletedSweep: (sweep: CompletedSweep | null) => void;
+  minTrades: number;
+  onMinTrades: (minTrades: number) => void;
+  /** A sweep finished; how many combinations it tested. */
+  onSwept: (combos: number) => void;
   /** Bump to clear the shown sweep result + applied cell (e.g. a strategy was
    *  loaded from the library, so the old heatmap no longer matches the strategy). */
   resetSignal: number;
-  help: { sweep: string; runSweep: string; applyBest: string };
+  help: { sweep: string; runSweep: string; applyBest: string; stability: string };
 }
 
 export function SweepSection({
@@ -207,21 +330,24 @@ export function SweepSection({
   ensureCandles,
   onApplyCombo,
   onClearApplied,
+  completedSweep,
+  onCompletedSweep: setCompletedSweep,
+  minTrades,
+  onMinTrades: setMinTrades,
+  onSwept,
   resetSignal,
   help,
 }: SweepSectionProps): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
-  const [sweepOpen, setSweepOpen] = useState(false);
+  const [sweepOpen, setSweepOpen] = useRemembered('sweepOpen');
   const [sweepX, setSweepX] = useState<SweepAxisConfig>({ key: 'fastMA', min: 5, max: 20, step: 1 });
   const [sweepY, setSweepY] = useState<SweepAxisConfig>({ key: 'slowMA', min: 20, max: 40, step: 2 });
   const [sweepUse2d, setSweepUse2d] = useState(false);
   const [sweepMetric, setSweepMetric] = useState<SweepMetricId>('net');
-  // BUG-SWEEP-CONTEXT-001 — a finished sweep is kept as an immutable artifact
-  // bound to the inputs it optimised over, never as a bare grid.
-  const [completedSweep, setCompletedSweep] = useState<CompletedSweep | null>(null);
   const [sweepErr, setSweepErr] = useState<string | null>(null);
   const [appliedCell, setAppliedCell] = useState<{ x: number; y: number | null } | null>(null);
+  const [showFloors, setShowFloors] = useState(false);
 
   // One monotonically increasing token plus an owner ref, the same shape the
   // panel uses for dataset loads / runs: a completing sweep may only write while
@@ -231,7 +357,7 @@ export function SweepSection({
   const ownerRef = useRef(0);
   const [sweepingGen, setSweepingGen] = useState<number | null>(null);
   const sweeping = sweepingGen != null;
-  const workerJobRef = useRef<{ generation: number; job: SweepWorkerJob } | null>(null);
+  const workerJobRef = useRef<{ generation: number; job: WorkerJob<SweepResult> } | null>(null);
 
   function cancelOwnedSweep(): void {
     ownerRef.current = ++generationRef.current;
@@ -283,6 +409,7 @@ export function SweepSection({
   const sweep = completedSweep != null && sameSweepContext(completedSweep.context, liveSweepContext) ? completedSweep : null;
   const staleSweep = completedSweep != null && sweep == null;
   const sweepResult = sweep?.result ?? null;
+  const stability = useMemo(() => (sweepResult ? stabilityView(sweepResult, minTrades) : null), [sweepResult, minTrades]);
   // The Holdout split the sweep panel describes, read from the same live context
   // the run uses instead of a separate pair of props.
   const liveHoldout = liveContext?.range.holdout ?? null;
@@ -324,14 +451,15 @@ export function SweepSection({
       // now comes from the recorded context, which derives it from the same
       // holdoutSplitIndex run() uses — so the bars the grid is labelled with are
       // the bars it actually traded.
-      const job = runSweepInWorker({
+      const payload = {
         candles: cs,
         strat: run.strategy,
         interval: context.dataset.interval,
         sweep: context.config,
         from: context.range.from,
         to: context.range.to,
-      }, `sweep-${generation}`);
+      };
+      const job = runInWorker({ type: 'runSweep', jobId: `sweep-${generation}`, payload }, 'sweepResult');
       workerJobRef.current = { generation, job };
       const result = await job.promise;
       // Both halves of the guard: still the newest sweep, and the inputs it was
@@ -339,6 +467,7 @@ export function SweepSection({
       // silently — it must leave neither a grid nor an error behind.
       if (!sweepResultIsWritable({ started: context, live: liveSweepContextRef.current, generation, owner: ownerRef.current })) return;
       setCompletedSweep(createSweepArtifact({ context, result }));
+      onSwept(countSweepCombos(context.config));
     } catch (e) {
       if (!sweepResultIsWritable({ started: context, live: liveSweepContextRef.current, generation, owner: ownerRef.current })) return;
       setSweepErr(e instanceof Error ? e.message : String(e));
@@ -357,8 +486,7 @@ export function SweepSection({
       patch[r.yKey] = y;
       keys.push(r.yKey);
     }
-    const label = `${SWEEP_PARAM_LABEL[r.xKey]}=${x}${r.yKey != null && y != null ? ` · ${SWEEP_PARAM_LABEL[r.yKey]}=${y}` : ''}`;
-    onApplyCombo(patch, keys, `已套用：${label}（記得再用樣本外驗證）`);
+    onApplyCombo(patch, keys, `已套用：${comboLabel(r, { x, y })}（記得再用樣本外驗證）`);
   }
 
   function applySweepBest() {
@@ -372,9 +500,7 @@ export function SweepSection({
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: sweepOpen ? 10 : 0, flexWrap: 'wrap' }}>
         <h2 style={{ ...S.h2, margin: 0 }}>參數掃描（最佳化）</h2>
         <HelpTip id="sweep" label="參數掃描" text={help.sweep} />
-        <button data-testid="sweep-toggle" style={{ ...S.btnGhost, padding: '3px 10px' }} onClick={() => setSweepOpen((o) => !o)}>
-          {sweepOpen ? '收合' : '展開'}
-        </button>
+        <SectionToggle testId="sweep-toggle" name="參數掃描" open={sweepOpen} onToggle={() => setSweepOpen((o) => !o)} />
         <span style={{ fontSize: 10, color: t.color.muted }}>選 1–2 個參數掃範圍，找最佳值（上限 {SWEEP_MAX_COMBOS} 組）。</span>
       </div>
 
@@ -424,7 +550,7 @@ export function SweepSection({
             <span style={{ fontSize: 10, color: t.color.warn }}>注意：歷史最佳常為過度擬合，務必再用樣本外驗證。</span>
           </div>
 
-          {sweepErr && <div style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{sweepErr}</div>}
+          {sweepErr && <div role="alert" data-testid="sweep-error" style={{ fontSize: 12, color: t.color.danger, marginTop: 8 }}>{sweepErr}</div>}
           {/* BUG-SWEEP-CONTEXT-001: say the grid is gone and why, rather than
               leaving a heatmap on screen that no longer describes these inputs. */}
           {staleSweep && (
@@ -432,9 +558,25 @@ export function SweepSection({
               資料集、Holdout 或非掃描參數已變更 — 先前的掃描結果已失效（不會被套用）。請重新執行掃描。
             </div>
           )}
-          {sweepResult && (
-            <SweepHeatmap
+          {sweepResult?.best && stability && (
+            <SweepStability
               result={sweepResult}
+              best={sweepResult.best}
+              stability={stability}
+              minTrades={minTrades}
+              onMinTrades={setMinTrades}
+              showFloors={showFloors}
+              onShowFloors={setShowFloors}
+              onApply={(x, y) => applySweepCombo(sweepResult, x, y)}
+              help={help.stability}
+            />
+          )}
+          {sweepResult && stability && (
+            <SweepHeatmap
+              result={showFloors ? stability : sweepResult}
+              best={sweepResult.best}
+              stablest={stability.best}
+              valueName={showFloors ? '它和鄰格中的最差值' : '指標值'}
               applied={appliedCell}
               onPick={(x, y) => applySweepCombo(sweepResult, x, y)}
             />

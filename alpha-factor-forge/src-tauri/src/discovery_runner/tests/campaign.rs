@@ -3,9 +3,6 @@
 //! checked before any write, trials register under the declared snapshot's
 //! family, the admission decision is stored with the enqueue, and a
 //! `NOT_ELIGIBLE` run still explores.
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use super::*;
 use crate::db::ownership::{acquire, HolderKind};
 use crate::market::{
@@ -18,6 +15,7 @@ use crate::research::trial_ledger::{
     family_id_for, Admission, AdmissionBlocked, TrialBatchInput, TrialEventInput, TrialKind,
     TrialOrigin,
 };
+use crate::test_dir::TestDir;
 use alpha_factor_forge::discovery_core::market_foundation::{PriceBasis, SeriesRole};
 
 const BTC: &str = "crypto:binance:BTCUSDT";
@@ -27,7 +25,6 @@ const CAMPAIGN_FIXTURE: &str =
     include_str!("../../../../fixtures/rs-core/research-campaign-declaration-v1.json");
 
 struct Workspace {
-    dir: PathBuf,
     db: SharedDb,
     store: ArtifactStore,
     runner: DiscoveryRunner,
@@ -37,16 +34,7 @@ struct Workspace {
     dataset_id: i64,
     dataset_hash: String,
     snapshot_id: String,
-}
-
-impl Drop for Workspace {
-    fn drop(&mut self) {
-        let registry = crate::research::trial_ledger_workspace::registry_dir(&self.dir).ok();
-        let _ = std::fs::remove_dir_all(&self.dir);
-        if let Some(registry) = registry {
-            let _ = std::fs::remove_dir_all(registry);
-        }
-    }
+    _dir: TestDir,
 }
 
 fn raw_source(scope: &str) -> RawObservation {
@@ -95,13 +83,7 @@ fn build_snapshot(workspace: &Workspace, scope: &str) -> String {
 }
 
 fn workspace() -> Workspace {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "aff-campaign-run-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = TestDir::new("campaign-run");
     let db = migrated_db();
     let candles = alternating_candles(BARS, START);
     let (dataset_id, dataset_hash, epoch, workspace_id, ledger) = {
@@ -151,7 +133,6 @@ fn workspace() -> Workspace {
     .with_artifact_store(ArtifactStore::in_data_dir(&dir))
     .with_trial_ledger(ledger.clone(), &workspace_id);
     let mut workspace = Workspace {
-        dir,
         db,
         store,
         runner,
@@ -161,6 +142,7 @@ fn workspace() -> Workspace {
         dataset_id,
         dataset_hash,
         snapshot_id: String::new(),
+        _dir: dir,
     };
     workspace.snapshot_id = build_snapshot(&workspace, "first");
     workspace
@@ -668,6 +650,56 @@ fn freezing_saves_once_and_runs_start_from_the_saved_list() {
     ));
     assert_eq!(wrong_shape.unwrap_err().code, ErrorCode::Validation);
     assert_eq!(count(&workspace.db, "SELECT COUNT(*) FROM discovery_runs"), 1);
+}
+
+/// AGENT-API-8: the documented declaration and config, with only the values of
+/// this workspace's snapshot put in, and a strategy that trades on its 240
+/// sawtooth bars (`tests/agent_examples.rs` runs the example's own strategy).
+#[test]
+fn the_documented_campaign_examples_run_on_a_real_snapshot() {
+    use crate::runtime::agent_examples::{self, CAMPAIGN_ID, DATASET_HASH, SNAPSHOT_ID};
+    let workspace = workspace();
+    let dispatcher = dispatcher(&workspace);
+    let mut marks = vec![
+        (DATASET_HASH, workspace.dataset_hash.clone()),
+        (SNAPSHOT_ID, workspace.snapshot_id.clone()),
+    ];
+    let payload = |command: &str, marks: &[(&str, String)]| {
+        let entry = crate::runtime::agent_cli::find(command).unwrap();
+        super::agent_examples::fill(&entry.example_payload, marks)
+    };
+
+    let mut freeze = payload("campaign.freeze", &marks);
+    let binding = &mut freeze["declaration"]["instruments"][0];
+    binding["listedAtMs"] = json!(START);
+    binding["interval"] = json!("1d");
+    binding["fromMs"] = json!(START);
+    binding["toMs"] = json!(START + (BARS as i64 - 1) * 86_400_000);
+    for (key, bars) in [("minimumTotalBars", BARS), ("minimumTrainBars", 20), ("foldValidationBars", 8)] {
+        binding["samplePolicy"][key] = json!(bars);
+    }
+    let frozen = dispatcher
+        .dispatch(envelope(&workspace, "freeze", "campaign.freeze", freeze))
+        .unwrap();
+    marks.push((CAMPAIGN_ID, frozen["campaignId"].as_str().unwrap().to_owned()));
+
+    let mut start = payload("campaign.start", &marks);
+    assert_eq!(start["config"], super::agent_examples::fill(&agent_examples::campaign_config(), &marks));
+    start["config"]["dataset"]["id"] = json!(workspace.dataset_id);
+    let own = walk_forward_runner_config(workspace.dataset_id, &workspace.dataset_hash);
+    start["config"]["bases"][0]["strategy"] = own["bases"][0]["strategy"].clone();
+    start["config"]["bases"][0]["axes"] = own["bases"][0]["axes"].clone();
+    start["config"]["benchmarkCosts"] = own["benchmarkCosts"].clone();
+    start["config"]["walkForward"]["minimumTrainBars"] = json!(20);
+    start["config"]["walkForward"]["foldValidationBars"] = json!(8);
+    let started = dispatcher
+        .dispatch(envelope(&workspace, "start", "campaign.start", start))
+        .unwrap();
+    let run_id = started["runId"].as_i64().unwrap();
+    complete(&workspace, run_id);
+    let conn = workspace.db.lock().unwrap();
+    let admission = crate::db::campaign::get_campaign_admission(&conn, run_id).unwrap();
+    assert_eq!(admission.expect("a campaign run").campaign_id, marks[2].1);
 }
 
 #[test]

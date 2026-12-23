@@ -33,12 +33,15 @@ use serde_json::{json, Value};
 
 use alpha_factor_forge::discovery_core::config::parse_discovery_config;
 use alpha_factor_forge::discovery_core::config::{
-    validate_dsl_strategy, validate_params_strategy, ConfigError,
+    params_strategy_schema, validate_dsl_strategy, validate_params_strategy, ConfigError,
 };
 use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
+use alpha_factor_forge::discovery_core::market_foundation::{interval_ms, INTERVAL_MS};
 use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
 use alpha_factor_forge::discovery_core::split::plan_validation_split;
 
+use super::agent_examples;
+use super::agent_market;
 use super::commands::{
     CommandError, Dispatcher, ErrorCode, InFlightRequests, COMMAND_PROTOCOL_VERSION,
     EVENT_PROTOCOL_VERSION,
@@ -50,8 +53,10 @@ use crate::db::{
     self,
     ownership::{HolderKind, HEARTBEAT_PERIOD},
 };
+use crate::discovery_runner::numeric_admission::{first_unstorable_number, STORABLE_NUMBER_ADVICE};
 use crate::discovery_runner::{DiscoveryEvent, DiscoveryEventSink};
 use crate::identity::manual_definition::{MANUAL_DEFINITION_VERSION, ROUNDED_NUMERIC_POLICY};
+use crate::market::http::{HttpFetcher, UreqFetcher};
 
 pub const CATALOG_VERSION: &str = "command-catalog-v1";
 /// Where the rendered catalog lives, relative to the repository root.
@@ -128,7 +133,7 @@ pub struct Entry {
     pub example_payload: Value,
 }
 
-fn object(properties: Value, required: &[&str]) -> Value {
+pub(super) fn object(properties: Value, required: &[&str]) -> Value {
     json!({
         "type": "object",
         "properties": properties,
@@ -137,7 +142,7 @@ fn object(properties: Value, required: &[&str]) -> Value {
     })
 }
 
-fn dataset_schema() -> Value {
+pub(super) fn dataset_schema() -> Value {
     object(
         json!({
             "datasetId": { "type": "integer" },
@@ -210,10 +215,7 @@ fn search_schema() -> Value {
 }
 
 pub fn catalog() -> Vec<Entry> {
-    let discovery_config = json!({
-        "type": "object",
-        "description": "A discovery-config-v1/v2/v3 envelope (docs/discovery-config-contract.md). Agent profile: gateConfig and scoreConfig must equal the frozen defaults.",
-    });
+    let [market_instruments, market_fetch, market_snapshots] = agent_market::entries();
     vec![
         Entry {
             name: "commands.list",
@@ -267,14 +269,14 @@ pub fn catalog() -> Vec<Entry> {
             name: "dataset.import",
             kind: Kind::Mutating,
             scope: Scope::Host,
-            summary: "Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. Idempotent by content.",
+            summary: "Import candles as an immutable dataset; the content hash is computed here and the existing quality checks apply. `interval` must be a supported one and match the most common distance between the bars, because annualised metrics depend on it. Idempotent by content.",
             input_schema: object(
                 json!({
                     "dataset": object(
                         json!({
                             "exchange": { "type": "string", "minLength": 1 },
                             "symbol": { "type": "string", "minLength": 1 },
-                            "interval": { "type": "string", "minLength": 1 },
+                            "interval": { "enum": INTERVAL_MS.map(|(name, _)| name) },
                             "source": { "type": "string" },
                         }),
                         &["exchange", "symbol", "interval", "source"],
@@ -284,7 +286,7 @@ pub fn catalog() -> Vec<Entry> {
                         "minItems": 1,
                         "items": object(
                             json!({
-                                "timestamp": { "type": "integer" },
+                                "timestamp": { "type": "integer", "description": "The bar's start, Unix milliseconds, UTC." },
                                 "open": { "type": "number" },
                                 "high": { "type": "number" },
                                 "low": { "type": "number" },
@@ -302,7 +304,10 @@ pub fn catalog() -> Vec<Entry> {
             boundary: &["B2"],
             example_payload: json!({
                 "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "agent-file" },
-                "candles": [{ "timestamp": 1_704_067_200_000_i64, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0 }],
+                "candles": [
+                    { "timestamp": 1_704_067_200_000_i64, "open": 42283.58, "high": 42554.57, "low": 42261.02, "close": 42475.23, "volume": 1271.68 },
+                    { "timestamp": 1_704_070_800_000_i64, "open": 42475.23, "high": 42775.0, "low": 42431.65, "close": 42613.56, "volume": 1196.37 },
+                ],
             }),
         },
         Entry {
@@ -352,13 +357,16 @@ pub fn catalog() -> Vec<Entry> {
             boundary: &["B2"],
             example_payload: json!({ "datasetId": 1, "from": 0, "limit": 500 }),
         },
+        market_instruments,
+        market_fetch,
+        market_snapshots,
         Entry {
             name: "strategy.validate",
             kind: Kind::Read,
             scope: Scope::Host,
             summary: "Check a params strategy or a DSL candidate envelope with the engine's own rules; for params, also the identity the library would give it.",
             input_schema: object(
-                json!({ "strategy": { "type": "object", "description": "A params strategy (docs/strategy-dsl-contract.md for DSL envelopes)" } }),
+                json!({ "strategy": agent_examples::same_as("The strategy strategy.save takes, or a DSL candidate (`mode` `dsl`, docs/strategy-dsl-contract.md).") }),
                 &["strategy"],
             ),
             output_schema: object(
@@ -372,7 +380,7 @@ pub fn catalog() -> Vec<Entry> {
             ),
             errors: &["Validation"],
             boundary: &["B6"],
-            example_payload: json!({ "strategy": { "mode": "params", "...": "the 25 params-strategy keys" } }),
+            example_payload: json!({ "strategy": agent_examples::strategy() }),
         },
         Entry {
             name: "strategy.save",
@@ -382,7 +390,7 @@ pub fn catalog() -> Vec<Entry> {
             input_schema: object(
                 json!({
                     "name": { "type": "string", "minLength": 1, "maxLength": MAX_STRATEGY_NAME },
-                    "strategy": { "type": "object", "description": "A params strategy (mode params); code, blocks and DSL are refused (B6)" },
+                    "strategy": params_strategy_schema(),
                 }),
                 &["name", "strategy"],
             ),
@@ -396,7 +404,7 @@ pub fn catalog() -> Vec<Entry> {
             ),
             errors: &["Validation", "Busy"],
             boundary: &["B6"],
-            example_payload: json!({ "name": "agent candidate 1", "strategy": { "mode": "params", "...": "the 25 params-strategy keys" } }),
+            example_payload: json!({ "name": "agent candidate 1", "strategy": agent_examples::strategy() }),
         },
         Entry {
             name: "strategy.list",
@@ -665,7 +673,7 @@ pub fn catalog() -> Vec<Entry> {
             scope: Scope::Host,
             summary: "Validate a campaign declaration without storing it: the campaign id campaign.freeze would give and, per instrument, whether its declared snapshot resolves.",
             input_schema: object(
-                json!({ "declaration": { "type": "object", "description": "docs/research-campaign-declaration-v1.md" } }),
+                json!({ "declaration": agent_examples::same_as("The declaration campaign.freeze takes.") }),
                 &["declaration"],
             ),
             output_schema: object(
@@ -674,7 +682,7 @@ pub fn catalog() -> Vec<Entry> {
             ),
             errors: &["Validation", "Busy"],
             boundary: &[],
-            example_payload: json!({ "declaration": { "...": "see docs/research-campaign-declaration-v1.md" } }),
+            example_payload: json!({ "declaration": agent_examples::declaration() }),
         },
         Entry {
             name: "campaign.admission",
@@ -757,11 +765,11 @@ pub fn catalog() -> Vec<Entry> {
             kind: Kind::LongRunning,
             scope: Scope::Dispatcher,
             summary: "Start a discovery run from a discovery config; waits in the foreground until the run stops.",
-            input_schema: discovery_config.clone(),
+            input_schema: agent_examples::discovery_config_schema(),
             output_schema: run_id_output(),
             errors: &["Validation", "NotFound", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &["B5"],
-            example_payload: json!({ "envelopeVersion": "discovery-config-v1", "...": "see docs/discovery-config-contract.md" }),
+            example_payload: agent_examples::discovery_config(),
         },
         Entry {
             name: "discovery.pause",
@@ -802,13 +810,13 @@ pub fn catalog() -> Vec<Entry> {
             scope: Scope::Dispatcher,
             summary: "Validate and store a research campaign declaration; returns its content id.",
             input_schema: object(
-                json!({ "declaration": { "type": "object", "description": "docs/research-campaign-declaration-v1.md" } }),
+                json!({ "declaration": agent_examples::declaration_schema() }),
                 &["declaration"],
             ),
             output_schema: object(json!({ "campaignId": { "type": "string" } }), &["campaignId"]),
             errors: &["Validation", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &[],
-            example_payload: json!({ "declaration": { "...": "see docs/research-campaign-declaration-v1.md" } }),
+            example_payload: json!({ "declaration": agent_examples::declaration() }),
         },
         Entry {
             name: "campaign.start",
@@ -817,7 +825,7 @@ pub fn catalog() -> Vec<Entry> {
             summary: "Start discovery for one instrument of a frozen campaign; waits in the foreground until the run stops.",
             input_schema: object(
                 json!({
-                    "config": discovery_config,
+                    "config": agent_examples::same_as("The config discovery.start takes, as `discovery-config-v3` with `walkForward`. B5 applies."),
                     "campaignId": { "type": "string" },
                     "instrumentId": { "type": "string" },
                 }),
@@ -826,7 +834,11 @@ pub fn catalog() -> Vec<Entry> {
             output_schema: run_id_output(),
             errors: &["Validation", "NotFound", "DuplicateRequest", "Busy", "NotOwner", "StaleOwner"],
             boundary: &["B5"],
-            example_payload: json!({ "config": { "...": "discovery config" }, "campaignId": "<64 hex>", "instrumentId": "crypto:binance:BTCUSDT" }),
+            example_payload: json!({
+                "config": agent_examples::campaign_config(),
+                "campaignId": agent_examples::CAMPAIGN_ID,
+                "instrumentId": "crypto:binance:BTCUSDT",
+            }),
         },
     ]
 }
@@ -952,6 +964,26 @@ pub fn call(
     request_id: Option<String>,
     progress: &mut dyn Write,
 ) -> Result<CallOutput, crate::error::AppError> {
+    let binance = UreqFetcher::for_binance();
+    call_with(
+        data_dir,
+        command,
+        payload_text,
+        request_id,
+        progress,
+        &binance,
+    )
+}
+
+/// `call`, with the way out to the network that `market.fetch` uses.
+pub(crate) fn call_with(
+    data_dir: &Path,
+    command: &str,
+    payload_text: &str,
+    request_id: Option<String>,
+    progress: &mut dyn Write,
+    fetcher: &dyn HttpFetcher,
+) -> Result<CallOutput, crate::error::AppError> {
     // The text is kept: strategy definitions must read every number from the
     // caller's own token with the rounded policy, not from a lossy re-parse.
     let payload: Value = match serde_json::from_str(payload_text) {
@@ -1018,7 +1050,10 @@ pub fn call(
         );
     }
     if entry.scope == Scope::Host && command != "system.info" {
-        let result = {
+        let result = if command == agent_market::FETCH {
+            // It takes the lock itself, and not while it waits for the network.
+            agent_market::fetch(&workspace.db, data_dir, fetcher, &payload, progress)
+        } else {
             let mut conn = workspace
                 .db
                 .lock()
@@ -1167,7 +1202,7 @@ pub fn agent_visible_bars(total_bars: i64) -> i64 {
     plan_validation_split(total_bars, 0).map_or(0, |plan| plan.test.from)
 }
 
-fn validation(message: impl Into<String>) -> CommandError {
+pub(super) fn validation(message: impl Into<String>) -> CommandError {
     CommandError::new(ErrorCode::Validation, message, false)
 }
 
@@ -1179,7 +1214,7 @@ fn positive_id(payload: &Value, key: &str) -> Result<i64, CommandError> {
         .ok_or_else(|| validation(format!("payload.{key} must be a positive integer")))
 }
 
-fn optional_integer(
+pub(super) fn optional_integer(
     payload: &Value,
     key: &str,
     default: i64,
@@ -1199,7 +1234,7 @@ fn optional_integer(
     }
 }
 
-fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
+pub(super) fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
     match payload.as_object() {
         Some(object) => match object.keys().find(|key| !keys.contains(&key.as_str())) {
             Some(key) => Err(validation(format!("unknown payload key: {key}"))),
@@ -1209,7 +1244,7 @@ fn only_keys(payload: &Value, keys: &[&str]) -> Result<(), CommandError> {
     }
 }
 
-fn dataset_json(dataset: &Dataset) -> Value {
+pub(super) fn dataset_json(dataset: &Dataset) -> Value {
     json!({
         "datasetId": dataset.id,
         "exchange": dataset.exchange,
@@ -1224,7 +1259,10 @@ fn dataset_json(dataset: &Dataset) -> Value {
     })
 }
 
-fn find_dataset(conn: &rusqlite::Connection, dataset_id: i64) -> Result<Dataset, CommandError> {
+pub(super) fn find_dataset(
+    conn: &rusqlite::Connection,
+    dataset_id: i64,
+) -> Result<Dataset, CommandError> {
     repositories::list_datasets(conn)
         .map_err(CommandError::from)?
         .into_iter()
@@ -1238,6 +1276,40 @@ fn find_dataset(conn: &rusqlite::Connection, dataset_id: i64) -> Result<Dataset,
         })
 }
 
+/// A dataset's interval sets how its metrics are annualised (CAGR, Sharpe), and
+/// an unknown one is annualised as days, so a wrong label gives wrong numbers
+/// with nothing to show for it. The most common distance between neighbouring
+/// bars, the shorter on a tie, must be the interval's; gaps are allowed. The
+/// same rule as `src/services/candleSpacing.ts`. `candles` are in time order.
+fn check_interval(interval: &str, candles: &[Candle]) -> Result<(), CommandError> {
+    let Some(expected) = interval_ms(interval) else {
+        return Err(validation(format!(
+            "payload.dataset.interval must be one of {}",
+            INTERVAL_MS.map(|(name, _)| name).join(", ")
+        )));
+    };
+    let mut counts = std::collections::BTreeMap::<i64, usize>::new();
+    for pair in candles.windows(2) {
+        *counts
+            .entry(pair[1].timestamp - pair[0].timestamp)
+            .or_default() += 1;
+    }
+    let step = counts
+        .iter()
+        .max_by_key(|(distance, count)| (**count, std::cmp::Reverse(**distance)))
+        .map(|(distance, _)| *distance);
+    match step {
+        Some(step) if step != expected => Err(validation(format!(
+            "payload.dataset.interval is {interval} ({expected} ms), but the bars are {step} ms apart{}",
+            INTERVAL_MS
+                .iter()
+                .find(|(_, ms)| *ms == step)
+                .map_or(String::new(), |(name, _)| format!(" ({name})"))
+        ))),
+        _ => Ok(()),
+    }
+}
+
 fn host_command(
     conn: &mut rusqlite::Connection,
     command: &str,
@@ -1247,6 +1319,8 @@ fn host_command(
     ledger: Option<&crate::research::trial_ledger::TrialLedger>,
 ) -> Result<Value, CommandError> {
     match command {
+        "market.instrument.list" => agent_market::instruments(conn, payload),
+        "market.snapshot.list" => agent_market::snapshots(conn, payload),
         "dataset.list" => {
             only_keys(payload, &[])?;
             let datasets = repositories::list_datasets(conn).map_err(CommandError::from)?;
@@ -1282,6 +1356,7 @@ fn host_command(
                 source: text("source")?,
                 dataset_hash: String::new(),
             };
+            check_interval(&dataset.interval, &normalized)?;
             dataset.dataset_hash = crate::identity::dataset_content_hash(&dataset, &normalized)
                 .map_err(CommandError::from)?;
             let id = repositories::import_dataset_with_candles(conn, &dataset, &normalized)
@@ -1733,6 +1808,7 @@ fn validate_strategy(strategy: &Value, raw: &str) -> Value {
                     object.remove("numericPolicy");
                 }
                 validate_params_strategy(&definition).and_then(|()| {
+                    refuse_unstorable_strategy_number(&definition)?;
                     strategy_hash(&text)
                         .map(Some)
                         .map_err(|error| ConfigError(error.message))
@@ -1740,7 +1816,9 @@ fn validate_strategy(strategy: &Value, raw: &str) -> Value {
             }
             Err(error) => Err(ConfigError(error.message)),
         },
-        Some("dsl") => validate_dsl_strategy(strategy).map(|()| None),
+        Some("dsl") => validate_dsl_strategy(strategy)
+            .and_then(|()| refuse_unstorable_strategy_number(strategy))
+            .map(|()| None),
         Some(other) => Err(ConfigError(format!(
             "strategy.mode {other} is not available to agents (B6: params or dsl only)"
         ))),
@@ -1751,6 +1829,18 @@ fn validate_strategy(strategy: &Value, raw: &str) -> Value {
         Err(error) => {
             json!({ "valid": false, "mode": mode, "errors": [error.0], "strategyHash": null })
         }
+    }
+}
+
+/// NUMERIC-JSON-002b-1 (D2): the runner stores and re-reads a strategy with
+/// serde_json's default float parse, so a number that round trip changes could
+/// be saved here but never evaluated. Same check as a new run's own guard.
+fn refuse_unstorable_strategy_number(strategy: &Value) -> Result<(), ConfigError> {
+    match first_unstorable_number(strategy).map_err(|error| ConfigError(error.to_string()))? {
+        Some(number) => Err(ConfigError(format!(
+            "strategy.{number}: {STORABLE_NUMBER_ADVICE}"
+        ))),
+        None => Ok(()),
     }
 }
 
@@ -2804,7 +2894,7 @@ pub fn render_markdown() -> String {
     out.push_str("- `--data-dir` is the workspace directory (created on first use; defaults to `AFF_DATA_DIR`, then the desktop's data directory). ");
     out.push_str("Every workspace of one user shares the trial registry at `<local data dir>/com.alphafactorforge.trial-ledger` (Linux: `~/.local/share/…`), outside any workspace; keep it for durable trial counts.\n");
     out.push_str("- Each `call` owns the workspace for that one command and releases it. It is refused (exit 2) while the desktop or a service owns the same workspace.\n");
-    out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`) return the same result for the same content.\n");
+    out.push_str("- Stdout is exactly one JSON document: `{\"result\": …}` or `{\"error\": {\"code\", \"message\", \"retryable\"}}`. Each command declares its `idempotency`: `requestId` commands return `requestId`, and repeating a call with the same `--request-id` replays the first outcome instead of acting twice; `content` commands (`dataset.import`, `strategy.save`, `market.fetch`) do not act twice on the same content.\n");
     out.push_str("- Long-running commands wait in the foreground until the run is paused, completed, failed or cancelled and its coordinator has exited, print progress lines to stderr, and add the final snapshot as `finalRun`. An interrupted run is paused on the next open and can be continued with `discovery.resume`.\n");
     out.push_str("- Exit codes: 0 success; 1 refused (see `error.code`); 2 workspace owned by another host (`error.code` `NotOwner`, retryable once it is released); 3 workspace schema newer than this build; 64 usage. Every exit prints the JSON document.\n");
     out.push_str("- `--record-out <file>` (only `evaluation.run`) writes `result.record` as pretty JSON with LF line endings, creating parent directories; it is a client-side write, and no command takes a path. Commit records as `research-runs/agent/<first 12 hex of datasetHash>/<first 12 hex of evaluatedStrategyHash>-<rootSeed>.json`; never commit the workspace database or raw candles.\n\n");
@@ -2818,7 +2908,12 @@ pub fn render_markdown() -> String {
     out.push_str("Claude Code configuration (`.mcp.json`, after building the binary; never name the server `memory`):\n\n");
     out.push_str("```json\n{\n  \"mcpServers\": {\n    \"alphafactorforge\": {\n      \"command\": \"alpha-factor-forge/src-tauri/target/debug/alpha-factor-forge-service\",\n      \"args\": [\"mcp\", \"--data-dir\", \"./workspace\"]\n    }\n  }\n}\n```\n\n");
     out.push_str("## Evaluate a strategy\n\n");
-    out.push_str("1. `dataset.import` the candles (or reuse a `dataset.list` entry), 2. `strategy.validate` then `strategy.save` a params strategy, 3. `evaluation.run` with the two ids. ");
+    out.push_str("```bash\nalpha-factor-forge-service call dataset.import --data-dir ./workspace --payload-file candles.json     # result.datasetId\nalpha-factor-forge-service call strategy.save --data-dir ./workspace --payload-file strategy.json    # result.strategyId\nalpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload '{\"strategyId\":1,\"datasetId\":1}'\n```\n\n");
+    out.push_str("Start both files from the example of their command below. Every example there runs as written: only the values marked `<…>` have to be filled in, from the command that the mark names, and the ids are those of a workspace whose first dataset is your own. ");
+    out.push_str("`strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.\n\n");
+    out.push_str("No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{\"instrumentId\":\"crypto:binance:BTCUSDT\",\"interval\":\"1h\",\"from\":\"2025-01-01\",\"to\":\"2025-12-31\"}'`. ");
+    out.push_str("It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. ");
+    out.push_str("Its snapshot serves no campaign: a maintainer has to confirm the cost model and the listing date first.\n\n");
     out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
     out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
@@ -2833,7 +2928,7 @@ pub fn render_markdown() -> String {
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
     out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
-    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only.\n");
+    out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).\n");
     out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");
     out.push_str("- Not offered: shell, SQL, file paths inside the API, live trading, API keys, Test-segment results.\n\n");
@@ -3028,6 +3123,7 @@ mod tests {
         assert_eq!(of("discovery.start"), "requestId");
         assert_eq!(of("dataset.candles"), "none");
         assert_eq!(of("strategy.save"), "content");
+        assert_eq!(of("market.fetch"), "content");
         assert_eq!(
             of("evaluation.run"),
             "requestId",
@@ -3056,7 +3152,8 @@ mod tests {
                 "dataset.list",
                 "dataset.import",
                 "dataset.splitPlan",
-                "dataset.candles"
+                "dataset.candles",
+                "market.fetch"
             ]
         );
     }
@@ -3106,6 +3203,22 @@ mod tests {
             })
             .replace("\r\n", "\n");
         assert_eq!(actual, expected, "docs/agent-api.md drifted; regenerate with AFF_WRITE_AGENT_API_DOC=1 cargo test agent_api_doc_matches_the_catalog");
+    }
+
+    /// An agent starts at one of these two files; without the link it finds the
+    /// API only by searching.
+    #[test]
+    fn the_repository_entry_files_lead_to_the_agent_api() {
+        for file in ["AGENTS.md", "README.md"] {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(file);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(
+                text.contains(AGENT_API_DOC),
+                "{file} must name {AGENT_API_DOC}"
+            );
+        }
     }
 
     #[test]
@@ -3183,6 +3296,41 @@ mod tests {
         ] {
             assert!(parse_args(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_interval_must_be_the_most_common_distance_between_bars() {
+        const HOUR: i64 = 3_600_000;
+        let bars = |hours: &[i64]| -> Vec<Candle> {
+            hours
+                .iter()
+                .map(|hour| Candle {
+                    timestamp: 1_600_000_000_000 + hour * HOUR,
+                    open: 1.0,
+                    high: 1.0,
+                    low: 1.0,
+                    close: 1.0,
+                    volume: 1.0,
+                })
+                .collect()
+        };
+        // Gaps do not change it, and nothing contradicts a single bar.
+        for hours in [&[0, 1, 2, 3][..], &[0, 1, 2, 9, 10, 40], &[0]] {
+            assert!(check_interval("1h", &bars(hours)).is_ok(), "{hours:?}");
+        }
+        // On a tie the shorter distance is the bar and the longer one a gap.
+        assert!(check_interval("1h", &bars(&[0, 4, 5])).is_ok());
+        assert!(check_interval("4h", &bars(&[0, 4, 5])).is_err());
+        // More bars four hours apart than one: the hour is the odd one out.
+        assert!(check_interval("4h", &bars(&[0, 4, 5, 9])).is_ok());
+        // Two hours is regular, but no supported interval says so.
+        let error = check_interval("1h", &bars(&[0, 2, 4])).unwrap_err();
+        assert!(
+            error.message.ends_with("the bars are 7200000 ms apart"),
+            "{}",
+            error.message
+        );
+        assert!(check_interval("2h", &bars(&[0, 2, 4])).is_err());
     }
 
     #[test]

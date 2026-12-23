@@ -27,6 +27,7 @@ const HOST_AGNOSTIC_SOURCES: &[(&str, &str)] = &[
     ("db/validation_record.rs", include_str!("../db/validation_record.rs")),
     ("discovery_runner/mod.rs", include_str!("../discovery_runner/mod.rs")),
     ("discovery_runner/execution.rs", include_str!("../discovery_runner/execution.rs")),
+    ("discovery_runner/numeric_admission.rs", include_str!("../discovery_runner/numeric_admission.rs")),
     ("identity.rs", include_str!("../identity.rs")),
     ("research/mod.rs", include_str!("../research/mod.rs")),
     ("research/history.rs", include_str!("../research/history.rs")),

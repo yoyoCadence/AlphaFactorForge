@@ -1,0 +1,1103 @@
+{
+  "fixtureVersion": "strategy-dsl-parity-v2",
+  "contractVersion": "strategy-dsl-v2",
+  "numericPolicy": "indicator-v1 tolerance; boolean signals exact",
+  "provenance": "scripts/author-strategy-dsl-v2-fixture.py, an independent three-valued reference; expected = v2, legacyV1 = the same tree as strategy-dsl-v1",
+  "candles": [
+    {
+      "t": 0,
+      "o": 1,
+      "h": 1.5,
+      "l": 0.5,
+      "c": 1,
+      "v": 100
+    },
+    {
+      "t": 60000,
+      "o": 2,
+      "h": 2.5,
+      "l": 1.5,
+      "c": 2,
+      "v": 101
+    },
+    {
+      "t": 120000,
+      "o": 3,
+      "h": 3.5,
+      "l": 2.5,
+      "c": 3,
+      "v": 102
+    },
+    {
+      "t": 180000,
+      "o": 2,
+      "h": 2.5,
+      "l": 1.5,
+      "c": 2,
+      "v": 103
+    },
+    {
+      "t": 240000,
+      "o": 4,
+      "h": 4.5,
+      "l": 3.5,
+      "c": 4,
+      "v": 104
+    },
+    {
+      "t": 300000,
+      "o": 4,
+      "h": 4,
+      "l": 4,
+      "c": 4,
+      "v": 105
+    },
+    {
+      "t": 360000,
+      "o": 5,
+      "h": 5.5,
+      "l": 4.5,
+      "c": 5,
+      "v": 106
+    },
+    {
+      "t": 420000,
+      "o": 3,
+      "h": 3.5,
+      "l": 2.5,
+      "c": 3,
+      "v": 107
+    },
+    {
+      "t": 480000,
+      "o": 6,
+      "h": 6.5,
+      "l": 5.5,
+      "c": 6,
+      "v": 108
+    },
+    {
+      "t": 540000,
+      "o": 7,
+      "h": 7.5,
+      "l": 6.5,
+      "c": 7,
+      "v": 109
+    }
+  ],
+  "validCases": [
+    {
+      "id": "not-over-indicator-warmup",
+      "why": "NOT over a comparison whose SMA is still warming up: no signal until SMA(3) exists (v1 fired on bars 0-1).",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "not-over-indicator-warmup",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "GT",
+              "args": [
+                {
+                  "ind": "CLOSE"
+                },
+                {
+                  "ind": "SMA",
+                  "src": "CLOSE",
+                  "len": 3
+                }
+              ]
+            }
+          ]
+        },
+        "exit": {
+          "op": "GT",
+          "args": [
+            {
+              "ind": "CLOSE"
+            },
+            {
+              "ind": "SMA",
+              "src": "CLOSE",
+              "len": 3
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "not-over-shift-warmup",
+      "why": "The v1 fixture's one-bar-shift-and-trend case under v2: bar 0 has no previous bar, so NOT(SHIFT(...)) is unknown and does not fire.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "not-over-shift-warmup",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "SHIFT",
+              "args": [
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "op": "CONST",
+                      "v": 2
+                    }
+                  ]
+                }
+              ],
+              "n": 1
+            }
+          ]
+        },
+        "exit": {
+          "op": "OR",
+          "args": [
+            {
+              "op": "RISING",
+              "args": [
+                {
+                  "ind": "CLOSE"
+                }
+              ],
+              "n": 1
+            },
+            {
+              "op": "FALLING",
+              "args": [
+                {
+                  "ind": "CLOSE"
+                }
+              ],
+              "n": 1
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          true,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "not-over-rising-and-cross-warmup",
+      "why": "NOT over RISING(2) and over a CROSS_UP with SMA(2): warm-up and bar 0 are unknown, not false.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "not-over-rising-and-cross-warmup",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "RISING",
+              "args": [
+                {
+                  "ind": "CLOSE"
+                }
+              ],
+              "n": 2
+            }
+          ]
+        },
+        "exit": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "CROSS_UP",
+              "args": [
+                {
+                  "ind": "CLOSE"
+                },
+                {
+                  "ind": "SMA",
+                  "src": "CLOSE",
+                  "len": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        "exit": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "id": "not-over-mid-series-division-by-zero",
+      "why": "Bar 5 has HIGH == LOW, so the range position divides by zero mid-series: unknown, so neither the comparison nor its negation fires there.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "not-over-mid-series-division-by-zero",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "GT",
+              "args": [
+                {
+                  "op": "DIV",
+                  "args": [
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "ind": "CLOSE"
+                        },
+                        {
+                          "ind": "LOW"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "ind": "HIGH"
+                        },
+                        {
+                          "ind": "LOW"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "CONST",
+                  "v": 0.5
+                }
+              ]
+            }
+          ]
+        },
+        "exit": {
+          "op": "LTE",
+          "args": [
+            {
+              "op": "DIV",
+              "args": [
+                {
+                  "op": "SUB",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "ind": "LOW"
+                    }
+                  ]
+                },
+                {
+                  "op": "SUB",
+                  "args": [
+                    {
+                      "ind": "HIGH"
+                    },
+                    {
+                      "ind": "LOW"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "CONST",
+              "v": 0.5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ],
+        "exit": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "exit": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "complement-law",
+      "why": "P2: NOT(GT(a, b)) equals LTE(a, b) on every bar, warm-up included.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "complement-law",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "GT",
+              "args": [
+                {
+                  "ind": "CLOSE"
+                },
+                {
+                  "ind": "SMA",
+                  "src": "CLOSE",
+                  "len": 3
+                }
+              ]
+            }
+          ]
+        },
+        "exit": {
+          "op": "LTE",
+          "args": [
+            {
+              "ind": "CLOSE"
+            },
+            {
+              "ind": "SMA",
+              "src": "CLOSE",
+              "len": 3
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "de-morgan",
+      "why": "NOT(A AND B) equals NOT A OR NOT B on every bar under three-valued logic.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "de-morgan",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "AND",
+              "args": [
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "ind": "SMA",
+                      "src": "CLOSE",
+                      "len": 3
+                    }
+                  ]
+                },
+                {
+                  "op": "RISING",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    }
+                  ],
+                  "n": 1
+                }
+              ]
+            }
+          ]
+        },
+        "exit": {
+          "op": "OR",
+          "args": [
+            {
+              "op": "NOT",
+              "args": [
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "ind": "SMA",
+                      "src": "CLOSE",
+                      "len": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "NOT",
+              "args": [
+                {
+                  "op": "RISING",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    }
+                  ],
+                  "n": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          true,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "not-over-rising-with-a-missing-pair",
+      "why": "A RISING/FALLING window whose older pair is missing (SMA(3) not yet formed) is unknown unless another pair already breaks the direction: bar 3's FALLING window is false because 2.33 < 2 fails, so its negation fires.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "not-over-rising-with-a-missing-pair",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "RISING",
+              "args": [
+                {
+                  "ind": "SMA",
+                  "src": "CLOSE",
+                  "len": 3
+                }
+              ],
+              "n": 2
+            }
+          ]
+        },
+        "exit": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "FALLING",
+              "args": [
+                {
+                  "ind": "SMA",
+                  "src": "CLOSE",
+                  "len": 3
+                }
+              ],
+              "n": 2
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          true,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false,
+          false,
+          true,
+          true,
+          false
+        ],
+        "exit": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "unknown-does-not-end-the-scan",
+      "why": "The range position is 0.5 on every bar but the doji (bar 5, unknown). Bar 5's RISING(3) window starts with the unknown pair, yet an older finite pair is flat, so the window is false and its negation fires; the scan must not stop at the first unknown.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "unknown-does-not-end-the-scan",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "RISING",
+              "args": [
+                {
+                  "op": "DIV",
+                  "args": [
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "ind": "CLOSE"
+                        },
+                        {
+                          "ind": "LOW"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "ind": "HIGH"
+                        },
+                        {
+                          "ind": "LOW"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "n": 3
+            }
+          ]
+        },
+        "exit": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "FALLING",
+              "args": [
+                {
+                  "op": "DIV",
+                  "args": [
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "ind": "CLOSE"
+                        },
+                        {
+                          "ind": "LOW"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "SUB",
+                      "args": [
+                        {
+                          "ind": "HIGH"
+                        },
+                        {
+                          "ind": "LOW"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "n": 3
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "exit": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "exit": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "id": "false-beats-unknown",
+      "why": "Kleene: AND(unknown, false) is false, so its negation fires during warm-up; OR(unknown, false) stays unknown, so its negation does not.",
+      "dsl": {
+        "version": "strategy-dsl-v2",
+        "name": "false-beats-unknown",
+        "params": {},
+        "entry": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "AND",
+              "args": [
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "ind": "SMA",
+                      "src": "CLOSE",
+                      "len": 3
+                    }
+                  ]
+                },
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "op": "CONST",
+                      "v": 5.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "exit": {
+          "op": "NOT",
+          "args": [
+            {
+              "op": "OR",
+              "args": [
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "ind": "SMA",
+                      "src": "CLOSE",
+                      "len": 3
+                    }
+                  ]
+                },
+                {
+                  "op": "GT",
+                  "args": [
+                    {
+                      "ind": "CLOSE"
+                    },
+                    {
+                      "op": "CONST",
+                      "v": 5.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "entry": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "legacyV1": {
+        "entry": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "exit": [
+          true,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    }
+  ]
+}

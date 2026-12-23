@@ -25,6 +25,8 @@ import {
   DISCOVERY_CONTRACT_VERSIONS,
   DISCOVERY_DEFAULT_CANDIDATE_CAP,
   DISCOVERY_PRESET_VERSION,
+  axisGrid,
+  enumerationVersionForAxes,
   parseDiscoveryConfig,
   type DiscoveryAxis,
   type ResolvedDiscoveryConfig,
@@ -33,6 +35,7 @@ import { DEFAULT_GATE_CONFIG } from './gate';
 import { DEFAULT_SCORE_CONFIG } from './score';
 import { DEFAULT_RANDOM_ENTRY_RUNS } from './randomEntry';
 import { MAX_U32 } from './discoverySeed';
+import { candidateValidity } from './strategyValidation';
 import type { ParamsStrategy } from './strategy';
 
 /** `core/backtest` starts every run from this equity when none is given; the
@@ -42,6 +45,28 @@ export const DISCOVERY_DEFAULT_START_EQUITY = 10_000;
 /** Default base-preset id when the caller does not name one. Must match the
  *  envelope's lowercase-hyphenated id pattern. */
 export const DISCOVERY_DEFAULT_BASE_ID = 'workspace-strategy';
+
+/**
+ * How many candidates a run over these axes will have, for a preview: `raw`
+ * combinations, of which `valid` are reasonable ones. `valid` is null when `raw`
+ * is over `cap`, which the run would refuse. Throws on an axis without a grid.
+ */
+export function countCandidates(
+  strategy: ParamsStrategy,
+  axes: readonly DiscoveryAxis[],
+  cap = DISCOVERY_DEFAULT_CANDIDATE_CAP,
+): { raw: number; valid: number | null } {
+  // The same version choice `buildDiscoveryConfig` makes.
+  const enumeration = enumerationVersionForAxes(axes, DISCOVERY_CONTRACT_VERSIONS.enumeration);
+  const grids = axes.map((axis) => ({ key: axis.key, values: axisGrid(axis, enumeration) }));
+  const raw = grids.reduce((product, grid) => product * grid.values.length, 1);
+  if (raw > cap) return { raw, valid: null };
+  let candidates = [strategy];
+  for (const { key, values } of grids) {
+    candidates = candidates.flatMap((candidate) => values.map((value) => ({ ...candidate, [key]: value })));
+  }
+  return { raw, valid: candidates.filter((candidate) => candidateValidity(candidate) === null).length };
+}
 
 export interface DiscoveryRunOptions {
   /** Grid axes for the single base preset. Validated by `parseDiscoveryConfig`. */
@@ -116,7 +141,11 @@ export function buildDiscoveryConfig(input: BuildDiscoveryConfigInput): BuiltDis
     envelopeVersion: DISCOVERY_CONFIG_VERSION,
     // Copied from the owning constants, never retyped: the parser rejects any
     // recorded version that differs from this build's.
-    contracts: { ...DISCOVERY_CONTRACT_VERSIONS },
+    // NUMERIC-SWEEP-001 D2: v3 only when it changes the grid.
+    contracts: {
+      ...DISCOVERY_CONTRACT_VERSIONS,
+      enumeration: enumerationVersionForAxes(options.axes, DISCOVERY_CONTRACT_VERSIONS.enumeration),
+    },
     dataset: { id: dataset.id, contentHash: dataset.hash },
     bases: [
       {

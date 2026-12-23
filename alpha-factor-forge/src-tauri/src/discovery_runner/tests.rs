@@ -14,13 +14,17 @@ const TEST_TIMEOUT: Duration = Duration::from_secs(10);
 mod campaign;
 mod commands;
 mod control_api;
+mod coordinator_panic;
 mod history;
 mod agent_cli;
 mod agent_evaluation;
+mod agent_examples;
+mod agent_market;
 mod agent_search_cost;
 mod agent_research;
 mod agent_mcp;
 mod host;
+mod numeric_admission_controls;
 mod ownership;
 mod projection_controls;
 
@@ -517,12 +521,16 @@ fn run_snapshot(db: &SharedDb, run_id: i64) -> (RunStateSnapshot, JobStateSnapsh
 /// internally consistent so `verify_dataset_identity` still passes — without it
 /// the fail-closed test would pass for the wrong reason, reporting an identity
 /// mismatch instead of a market-data rejection.
-fn insert_stored_dataset_bypassing_admission(db: &SharedDb, candles: &[Candle]) -> (i64, String) {
+fn insert_stored_dataset_bypassing_admission(
+    db: &SharedDb,
+    candles: &[Candle],
+    interval: &str,
+) -> (i64, String) {
     let mut dataset = Dataset {
         id: None,
         exchange: "runner-test".into(),
         symbol: "BTCUSDT".into(),
-        interval: "1d".into(),
+        interval: interval.into(),
         start_time: candles.iter().map(|c| c.timestamp).min().expect("min"),
         end_time: candles.iter().map(|c| c.timestamp).max().expect("max"),
         candle_count: candles.len() as i64,
@@ -588,6 +596,33 @@ fn table_count(db: &SharedDb, table: &str) -> i64 {
     .unwrap_or_else(|error| panic!("count {table}: {error}"))
 }
 
+/// INTERVAL-CONTRACT-001: a dataset from before the import checks can carry an
+/// interval that has no annualization. It is refused before a run exists.
+#[test]
+fn a_stored_dataset_with_an_unknown_interval_starts_no_run() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    let db = migrated_db();
+    let (dataset_id, dataset_hash) = insert_stored_dataset_bypassing_admission(&db, &candles, "1D");
+    let sink = Arc::new(RecordingSink::new(db.clone()));
+    let error = DiscoveryRunner::default()
+        .start(
+            db.clone(),
+            sink,
+            runner_config(dataset_id, &dataset_hash, 1),
+        )
+        .expect_err("an unknown interval must reject start")
+        .to_string();
+    assert!(
+        error.contains(&format!(
+            "dataset {dataset_id}: unsupported interval \"1D\""
+        )),
+        "{error}"
+    );
+    for table in ["discovery_runs", "discovery_jobs", "strategy_def"] {
+        assert_eq!(table_count(&db, table), 0, "{table}");
+    }
+}
+
 /// DATA-QUALITY-001 (planning decision 2) — a dataset stored BEFORE the
 /// market-data contract existed must fail closed at `load_verified_dataset`,
 /// which runs before any run row is inserted. `start` therefore returns `Err`
@@ -602,7 +637,7 @@ fn table_count(db: &SharedDb, table: &str) -> i64 {
 fn stored_invalid_dataset_fails_closed_on_start_without_writing_anything() {
     let candles = alternating_candles(240, 8_500_000_000_000_000);
     let db = migrated_db();
-    let (dataset_id, dataset_hash) = insert_stored_dataset_bypassing_admission(&db, &candles);
+    let (dataset_id, dataset_hash) = insert_stored_dataset_bypassing_admission(&db, &candles, "1d");
     let config = runner_config(dataset_id, &dataset_hash, 1);
     let sink = Arc::new(RecordingSink::new(db.clone()));
     let runner = DiscoveryRunner::default();
@@ -1059,6 +1094,136 @@ fn admitted_dsl_is_persisted_with_lineage_before_runner_execution() {
         )
         .expect("count DSL lineage");
     assert_eq!(lineage, 1);
+}
+
+/// DSL-WARMUP-NOT-001 S3: `bases` DSL bases whose exit is `NOT(fast > slow)`,
+/// all in `version`, each with its own stop-loss so none deduplicate.
+fn negated_dsl_config(dataset_id: i64, dataset_hash: &str, version: &str, bases: usize) -> Value {
+    let mut input = dsl_runner_config(dataset_id, dataset_hash);
+    input["contracts"]["strategyDsl"] = json!(version);
+    let template = input["bases"][0].clone();
+    input["bases"] = Value::Array(
+        (0..bases)
+            .map(|index| {
+                let mut base = template.clone();
+                base["id"] = json!(format!("dsl-not-{index}"));
+                base["strategy"]["slPct"] = json!(2 + index);
+                let dsl = &mut base["strategy"]["dsl"];
+                dsl["version"] = json!(version);
+                // Exit once fast <= slow, written with NOT: it still trades
+                // like the plain cross-down exit.
+                dsl["exit"] = json!({"op": "NOT", "args": [{"op": "GT", "args": [
+                    {"ind": "SMA", "src": "CLOSE", "len": "$fast"},
+                    {"ind": "SMA", "src": "CLOSE", "len": "$slow"}
+                ]}]});
+                base
+            })
+            .collect(),
+    );
+    input
+}
+
+#[test]
+fn new_runs_refuse_v1_dsl_that_uses_not_and_write_nothing() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    let db = migrated_db();
+    let (dataset_id, dataset_hash) = import_dataset(&db, &candles);
+    let sink = Arc::new(RecordingSink::new(db.clone()));
+    let runner = DiscoveryRunner::default();
+
+    let refused = runner
+        .start(
+            db.clone(),
+            sink.clone(),
+            negated_dsl_config(dataset_id, &dataset_hash, "strategy-dsl-v1", 1),
+        )
+        .expect_err("a v1 document with NOT is refused for a new run");
+    let message = refused.to_string();
+    assert!(
+        message.contains("bases[0]")
+            && message.contains("strategy-dsl-v2")
+            && message.contains("NOT"),
+        "{message}"
+    );
+    for table in [
+        "discovery_runs",
+        "discovery_jobs",
+        "strategy_def",
+        "research_attempts",
+    ] {
+        assert_eq!(
+            table_count(&db, table),
+            0,
+            "{table}: a refused start writes nothing"
+        );
+    }
+
+    // The same tree as v2 is admitted and runs.
+    let run_id = runner
+        .start(
+            db.clone(),
+            sink.clone(),
+            negated_dsl_config(dataset_id, &dataset_hash, "strategy-dsl-v2", 1),
+        )
+        .expect("the v2 document starts");
+    wait_for_status(&runner, &db, run_id, RunStatus::Completed);
+    wait_for_coordinator_exit(&runner, run_id);
+}
+
+#[test]
+fn a_paused_v1_run_that_uses_not_still_resumes_after_the_rule() {
+    let candles = alternating_candles(240, 1_577_836_800_000);
+    let db = migrated_db();
+    let (dataset_id, dataset_hash) = import_dataset(&db, &candles);
+    let config = negated_dsl_config(dataset_id, &dataset_hash, "strategy-dsl-v1", 2);
+    let sink = Arc::new(RecordingSink::new(db.clone()));
+    let (started_tx, started_rx) = mpsc::channel();
+    let gate = Arc::new(PermitGate::new());
+    let runner = runner_with_executor(Arc::new(PermittedProductionExecutor {
+        started: started_tx,
+        gate: gate.clone(),
+    }));
+
+    // A run created before the rule existed.
+    ADMIT_LEGACY_NEGATION_FOR_TESTS.with(|admit| admit.set(true));
+    let run_id = runner
+        .start(db.clone(), sink.clone(), config.clone())
+        .expect("a pre-rule v1 run");
+    ADMIT_LEGACY_NEGATION_FOR_TESTS.with(|admit| admit.set(false));
+    started_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("first candidate reached executor");
+    let (pause_tx, pause_rx) = mpsc::channel();
+    let pause_runner = runner.clone();
+    let pause_db = db.clone();
+    thread::spawn(move || {
+        let _ = pause_tx.send(pause_runner.pause(&pause_db, run_id));
+    });
+    wait_for_phase(&runner, run_id, ControlPhase::PauseRequested);
+    gate.release();
+    pause_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("pause acknowledgement")
+        .expect("pause succeeds after drain");
+    let paused = wait_for_status(&runner, &db, run_id, RunStatus::Paused);
+    assert_eq!(paused.counts.queued_candidates, 1);
+
+    // A new start of the same document is refused now...
+    let refused = runner
+        .start(db.clone(), sink.clone(), config)
+        .expect_err("a new run of it is refused");
+    assert!(refused.to_string().contains("strategy-dsl-v2"), "{refused}");
+    // ...but the existing run resumes and finishes with its own v1 meaning.
+    runner
+        .resume(db.clone(), sink.clone(), run_id)
+        .expect("the existing v1 run resumes");
+    started_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("queued candidate starts after resume");
+    gate.release();
+    let completed = wait_for_status(&runner, &db, run_id, RunStatus::Completed);
+    wait_for_coordinator_exit(&runner, run_id);
+    assert_eq!(completed.counts.completed_candidates, 2);
 }
 
 #[test]

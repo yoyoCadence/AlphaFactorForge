@@ -65,7 +65,7 @@ fn rows(conn: &Connection, table: &str) -> Vec<BTreeMap<String, Cell>> {
     let mut stmt = conn
         .prepare(&format!("SELECT * FROM {table} ORDER BY {order}"))
         .unwrap();
-    let names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     stmt.query_map([], |row| {
         Ok(names
             .iter()
