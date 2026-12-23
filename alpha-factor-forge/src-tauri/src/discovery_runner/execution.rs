@@ -954,7 +954,7 @@ pub fn execute_candidate(
     let gate = evaluate_gate(&EvaluateGateArgs {
         candidate: GateCandidateView::from(&validation),
         benchmarks: &views,
-        random_entry: GateRandomEntryView::from(&random_entry),
+        random_entry: Some(GateRandomEntryView::from(&random_entry)),
         config: Some(gate_overrides(args.config.gate_config)),
     })
     .map_err(|error| context(error, "evaluate Gate"))?;

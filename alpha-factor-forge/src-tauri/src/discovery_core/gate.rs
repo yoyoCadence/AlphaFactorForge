@@ -15,6 +15,9 @@ use super::metrics::EquityPoint;
 use super::random_entry::RandomEntryBenchmark;
 
 pub const GATE_CONTRACT_VERSION: &str = "gate-v1";
+/// `gate-v1` judged with `random-entry-v2`: the same criteria and thresholds,
+/// and a candidate that closed no trades is rejected instead of being an error.
+pub const GATE_V2_CONTRACT_VERSION: &str = "gate-v2";
 const JS_MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 const JS_DATE_TIME_CLIP_MS: f64 = 8_640_000_000_000_000.0;
 const MILLIS_PER_DAY: i64 = 86_400_000;
@@ -147,7 +150,8 @@ impl From<&RandomEntryBenchmark> for GateRandomEntryView {
 pub struct EvaluateGateArgs<'a> {
     pub candidate: GateCandidateView<'a>,
     pub benchmarks: &'a [GateBenchmarkView<'a>],
-    pub random_entry: GateRandomEntryView,
+    /// `None` when the candidate closed no trades (`random-entry-v2` only).
+    pub random_entry: Option<GateRandomEntryView>,
     pub config: Option<GateConfigOverrides>,
 }
 
@@ -625,13 +629,16 @@ pub fn evaluate_gate(args: &EvaluateGateArgs<'_>) -> Result<GateVerdict, GateErr
         detail: (!lost.is_empty()).then(|| format!("not beaten: {}", lost.join(", "))),
     });
 
-    let percentile = args.random_entry.candidate_percentile;
+    let percentile = args.random_entry.map(|view| view.candidate_percentile);
     criteria.push(GateCriterion {
         id: GateCriterionId::RandomEntryPercentile,
-        pass: percentile.is_finite() && percentile >= config.min_random_entry_percentile,
-        value: Some(percentile),
+        pass: percentile
+            .is_some_and(|value| value.is_finite() && value >= config.min_random_entry_percentile),
+        value: percentile,
         threshold: config.min_random_entry_percentile,
-        detail: None,
+        detail: percentile
+            .is_none()
+            .then(|| "the candidate closed no trades".to_string()),
     });
 
     Ok(GateVerdict {

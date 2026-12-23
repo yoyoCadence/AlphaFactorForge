@@ -486,11 +486,11 @@ fn evaluate_gate_fixture(
                 .decode(&format!("{case_id}.candidate.metrics.maxDrawdown")),
         },
         benchmarks: &benchmarks,
-        random_entry: GateRandomEntryView {
+        random_entry: Some(GateRandomEntryView {
             candidate_percentile: input
                 .random_entry_percentile
                 .decode(&format!("{case_id}.randomEntryPercentile")),
-        },
+        }),
         config,
     };
     evaluate_gate(&args).map(|verdict| encode_gate_verdict(&verdict))

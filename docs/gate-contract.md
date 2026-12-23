@@ -20,6 +20,15 @@ The intended input is the **Validation** segment result. The hidden Test segment
 - Persisted/parity verdicts use the JSON-safe `gate-v1` encoder: a non-finite observed scalar becomes `value: null` plus an explicit `valueStatus`; genuinely insufficient evidence keeps both fields null.
 - Audit details distinguish a genuinely short curve/non-positive profit from `non-finite equity evidence`, `invalid trade exit-time evidence`, and `non-finite profit evidence`; invalid evidence is never mislabeled as ordinary insufficiency.
 
+## Version 2 (`gate-v2`, 2026-12-23)
+
+The criteria, their order, the thresholds and the arithmetic are those of `gate-v1`. Two things differ:
+
+- `randomEntryPercentile` is judged with [`random-entry-v2`](benchmark-suite-contract.md#random-entry-version-2-random-entry-v2-2026-12-23), so its numbers cannot be compared with those of version 1.
+- A candidate that closed no trades is rejected like any other: that criterion gets `value: null` and the detail `the candidate closed no trades`, and the other seven are computed. Version 1 cannot judge such a candidate, because its benchmark is an error without trades.
+
+One function judges both versions. Which version a run uses is part of its configuration.
+
 ## Non-goals
 
 - Score, weights, penalties, ranking order (§5.2) — later slices.

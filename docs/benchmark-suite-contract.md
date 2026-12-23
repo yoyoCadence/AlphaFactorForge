@@ -28,6 +28,18 @@ Status: adopted Phase B foundation, 2026-07-18.
 - Output is the per-run `netReturn` distribution plus the candidate's percentile — the fraction of runs it STRICTLY beats, 0..100. No pass/fail verdict is rendered here; the ">= 95th percentile" threshold belongs to the Gate slice.
 - Fail closed (`RangeError`): empty series or segment, a candidate with zero closed trades, invalid `runs`, or an invalid seed.
 
+## Random entry, version 2 (`random-entry-v2`, 2026-12-23)
+
+Version 1 compares a strategy with random LONG trades that use all the money, and drops the trades that do not fit. A short strategy without any skill therefore "beats" it 95% of the time in a falling market, and a strategy that is nearly always in the market almost never does. `src/services/randomEntryV2.ts` changes only what is compared; the measurements and the reasons are in the [design](plans/gate-v2-v1.md). Version 1 stays for runs that pinned it.
+
+- Each simulated run places the candidate's OWN trades at other times: every trade once, with its side and its holding time (at least 1 bar). Position size, fee and slippage are the candidate's. Fills are at the close, without stop or target.
+- Placement: a Fisher-Yates shuffle (k − 1 draws, from the last trade down), then k sorted start offsets `floor(rand × (free + 1))`, where `free` is the segment length in steps minus the held bars. A trade may start on the bar where the one before it ends. The last trade is cut at `to`; that can only cost one bar, when the candidate opened a trade on the last bar.
+- The return of a run comes from `settlePlannedTrades`, which uses the engine's own fill and accounting functions but not its signal loop: signals cannot express long and short trades with idle time in between.
+- The percentile counts the runs that the candidate beats by more than `1e-12 × max(1, |return|)`. Trades that fill the whole segment earn the same in every order, and rounding must not decide who wins.
+- A candidate without closed trades gives NO evidence (`null`), not an error. `gate-v2` rejects it.
+- Fail closed (`RangeError`): as version 1, and trades that cannot fit the segment.
+- A test on this code checks the purpose: 500 candidates that ignore the price, in each of six situations, must pass the 95th percentile about 5% of the time (2.5% to 8.5%).
+
 ## Non-goals
 
 - Gate comparison rules ("must beat all benchmarks", the 95th-percentile threshold), Score, ranking, persistence, UI.

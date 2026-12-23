@@ -104,14 +104,67 @@ impl std::fmt::Display for BacktestError {
 
 impl std::error::Error for BacktestError {}
 
-struct OpenPos {
+/// The money side of an open position.
+struct Holding {
     side: TradeSide,
-    entry_idx: i64,
-    entry_time: i64,
     entry_price: f64,
     entry_notional: f64,
     entry_fee: f64,
     qty: f64,
+}
+
+impl Holding {
+    /// Size a position from free cash, or `None` when nothing can be bought.
+    fn enter(
+        cash: f64,
+        side: TradeSide,
+        price: f64,
+        sizing_pct: f64,
+        fee_pct: f64,
+    ) -> Option<Self> {
+        let budget = cash * sizing_pct;
+        // sizingPct budgets entry notional + its fee, so 100% sizing never
+        // makes free cash negative merely to pay the entry commission.
+        let entry_notional = budget / (1.0 + fee_pct);
+        let entry_fee = entry_notional * fee_pct;
+        let qty = if price > 0.0 {
+            entry_notional / price
+        } else {
+            0.0
+        };
+        if qty <= 0.0 {
+            return None;
+        }
+        Some(Self {
+            side,
+            entry_price: price,
+            entry_notional,
+            entry_fee,
+            qty,
+        })
+    }
+
+    /// What closing at `price` earns, and what it returns to free cash.
+    fn leave(&self, price: f64, fee_pct: f64) -> (f64, f64) {
+        let exit_notional = price * self.qty;
+        let exit_fee = exit_notional * fee_pct;
+        let gross_pnl = match self.side {
+            TradeSide::Long => (price - self.entry_price) * self.qty,
+            TradeSide::Short => (self.entry_price - price) * self.qty,
+        };
+        let proceeds = match self.side {
+            TradeSide::Long => exit_notional - exit_fee,
+            // Phase A short = unleveraged 1x collateral + realised price PnL.
+            TradeSide::Short => self.entry_notional + gross_pnl - exit_fee,
+        };
+        (gross_pnl - self.entry_fee - exit_fee, proceeds)
+    }
+}
+
+struct OpenPos {
+    holding: Holding,
+    entry_idx: i64,
+    entry_time: i64,
 }
 
 struct PendingNextOpen {
@@ -175,27 +228,17 @@ impl EngineState {
         let Some(pos) = self.pos.take() else {
             return;
         };
-        let exit_notional = price * pos.qty;
-        let exit_fee = exit_notional * self.fee_pct;
-        let gross_pnl = match pos.side {
-            TradeSide::Long => (price - pos.entry_price) * pos.qty,
-            TradeSide::Short => (pos.entry_price - price) * pos.qty,
-        };
-        let pnl = gross_pnl - pos.entry_fee - exit_fee;
-        match pos.side {
-            TradeSide::Long => self.cash += exit_notional - exit_fee,
-            // Phase A short = unleveraged 1x collateral + realised price PnL.
-            TradeSide::Short => self.cash += pos.entry_notional + gross_pnl - exit_fee,
-        }
+        let (pnl, proceeds) = pos.holding.leave(price, self.fee_pct);
+        self.cash += proceeds;
         self.trades.push(ClosedTrade {
             entry_time: pos.entry_time,
             exit_time: candles[index as usize].timestamp,
-            side: pos.side,
-            entry_price: pos.entry_price,
+            side: pos.holding.side,
+            entry_price: pos.holding.entry_price,
             exit_price: price,
             pnl,
-            pnl_pct: if pos.entry_notional > 0.0 {
-                pnl / pos.entry_notional
+            pnl_pct: if pos.holding.entry_notional > 0.0 {
+                pnl / pos.holding.entry_notional
             } else {
                 0.0
             },
@@ -205,28 +248,15 @@ impl EngineState {
     }
 
     fn open(&mut self, candles: &[Candle], index: i64, side: TradeSide, price: f64) {
-        let budget = self.cash * self.sizing_pct;
-        // sizingPct budgets entry notional + its fee, so 100% sizing never
-        // makes free cash negative merely to pay the entry commission.
-        let entry_notional = budget / (1.0 + self.fee_pct);
-        let entry_fee = entry_notional * self.fee_pct;
-        let qty = if price > 0.0 {
-            entry_notional / price
-        } else {
-            0.0
-        };
-        if qty <= 0.0 {
+        let Some(holding) = Holding::enter(self.cash, side, price, self.sizing_pct, self.fee_pct)
+        else {
             return;
-        }
-        self.cash -= entry_notional + entry_fee;
+        };
+        self.cash -= holding.entry_notional + holding.entry_fee;
         self.pos = Some(OpenPos {
-            side,
+            holding,
             entry_idx: index,
             entry_time: candles[index as usize].timestamp,
-            entry_price: price,
-            entry_notional,
-            entry_fee,
-            qty,
         });
     }
 }
@@ -293,7 +323,7 @@ pub fn run_backtest(
         if fill_mode == FillMode::NextOpen {
             if let Some(pending) = pending_next_open.take() {
                 if pending.exit {
-                    if let Some(side) = state.pos.as_ref().map(|pos| pos.side) {
+                    if let Some(side) = state.pos.as_ref().map(|pos| pos.holding.side) {
                         let sell_side = side == TradeSide::Short;
                         let reason = if direction == Direction::Both {
                             ExitReason::Reverse
@@ -318,7 +348,10 @@ pub fn run_backtest(
         }
 
         // intrabar SL/TP check (approximate: order unknown without sub-bars)
-        let risk_snapshot = state.pos.as_ref().map(|pos| (pos.side, pos.entry_price));
+        let risk_snapshot = state
+            .pos
+            .as_ref()
+            .map(|pos| (pos.holding.side, pos.holding.entry_price));
         if let Some((side, entry_price)) = risk_snapshot {
             if stop_loss.is_some() || take_profit.is_some() {
                 let is_long = side == TradeSide::Long;
@@ -370,7 +403,7 @@ pub fn run_backtest(
             if direction == Direction::Both {
                 let desired = requested_both_side(index);
                 if let Some(desired_side) = desired {
-                    let current_side = state.pos.as_ref().map(|pos| pos.side);
+                    let current_side = state.pos.as_ref().map(|pos| pos.holding.side);
                     if current_side != Some(desired_side) {
                         if current_side.is_some() {
                             let sell_side = current_side == Some(TradeSide::Short);
@@ -392,7 +425,7 @@ pub fn run_backtest(
             } else {
                 if state.pos.is_some() && signal_at(&signals.exit, index) {
                     let sell_side =
-                        state.pos.as_ref().map(|pos| pos.side) == Some(TradeSide::Short);
+                        state.pos.as_ref().map(|pos| pos.holding.side) == Some(TradeSide::Short);
                     let price = fill(candle.close, sell_side, slippage_pct);
                     state.close(candles, index, price, ExitReason::Signal);
                 }
@@ -409,7 +442,7 @@ pub fn run_backtest(
         } else if index < to {
             if direction == Direction::Both {
                 if let Some(desired_side) = requested_both_side(index) {
-                    let current_side = state.pos.as_ref().map(|pos| pos.side);
+                    let current_side = state.pos.as_ref().map(|pos| pos.holding.side);
                     if current_side != Some(desired_side) {
                         pending_next_open = Some(PendingNextOpen {
                             exit: current_side.is_some(),
@@ -433,7 +466,7 @@ pub fn run_backtest(
 
         // mark-to-market equity
         let mut mark = state.cash;
-        if let Some(pos) = &state.pos {
+        if let Some(OpenPos { holding: pos, .. }) = &state.pos {
             mark += match pos.side {
                 TradeSide::Long => candle.close * pos.qty,
                 TradeSide::Short => pos.entry_notional + (pos.entry_price - candle.close) * pos.qty,
@@ -449,7 +482,7 @@ pub fn run_backtest(
 
     // Force-close at the end using the normal closing side of slippage. A
     // final nextOpen signal has no execution candle and cannot create a fill.
-    if let Some(side) = state.pos.as_ref().map(|pos| pos.side) {
+    if let Some(side) = state.pos.as_ref().map(|pos| pos.holding.side) {
         let sell_side = side == TradeSide::Short;
         let last_close = candles[to as usize].close;
         let price = fill(last_close, sell_side, slippage_pct);
@@ -475,4 +508,45 @@ pub fn run_backtest(
         equity,
         metrics,
     })
+}
+
+/// A round trip at known bars; both sides fill at the close.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedTrade {
+    pub side: TradeSide,
+    pub entry_idx: i64,
+    pub exit_idx: i64,
+}
+
+/// The net return of trades that were placed, not signalled: one after the
+/// other, each filled at the closes of its bars. Uses the engine's own fills
+/// and accounting, so for trades that signals can express it equals
+/// `run_backtest(...).metrics.net_return`. Unlike the engine it can hold both
+/// sides with idle time in between.
+pub fn settle_planned_trades(
+    candles: &[Candle],
+    trades: &[PlannedTrade],
+    sizing_pct: f64,
+    cost: &CostModel,
+    start_equity: Option<f64>,
+) -> Result<f64, BacktestError> {
+    assert_normalized_fraction("exec.sizingPct", sizing_pct, true)?;
+    assert_normalized_fraction("cost.feePct", cost.fee_pct, true)?;
+    assert_normalized_fraction("cost.slippagePct", cost.slippage_pct, true)?;
+    let start = start_equity.unwrap_or(10_000.0);
+    let mut cash = start;
+    let close = |index: i64| candles[index as usize].close;
+    for trade in trades {
+        let long = trade.side == TradeSide::Long;
+        let entry = fill(close(trade.entry_idx), long, cost.slippage_pct);
+        let Some(holding) = Holding::enter(cash, trade.side, entry, sizing_pct, cost.fee_pct)
+        else {
+            continue;
+        };
+        cash -= holding.entry_notional + holding.entry_fee;
+        let exit = fill(close(trade.exit_idx), !long, cost.slippage_pct);
+        cash += holding.leave(exit, cost.fee_pct).1;
+    }
+    Ok(if start > 0.0 { cash / start - 1.0 } else { 0.0 })
 }

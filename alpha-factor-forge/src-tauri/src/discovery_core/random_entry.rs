@@ -21,7 +21,7 @@ use super::types::Candle;
 pub const RANDOM_ENTRY_CONTRACT_VERSION: &str = "random-entry-v1";
 pub const DEFAULT_RANDOM_ENTRY_RUNS: i64 = 200;
 pub const MAX_RANDOM_ENTRY_RUNS: i64 = 1000;
-const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+pub(super) const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

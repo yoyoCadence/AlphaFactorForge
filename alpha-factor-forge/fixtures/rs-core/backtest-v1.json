@@ -14,7 +14,7 @@
       "generator": "sha256:06ed77440337ac9656a1d113f22c7e3f313e93242b42340a105d5774175eda2a",
       "parityEncode": "sha256:52bd558a9f608c766c1683737c0c0de3254e83301d5173dccbcb6ecf089204a8",
       "nonFinite": "sha256:01b67e4ac992dc4eea5235fe9b787a254de69bbbb514f9bccfe97185be0dbc07",
-      "backtest": "sha256:68a026bcabae9254db8a695d7f090fe89db69309e2ed8c58a8fa03bc1f9b29c3",
+      "backtest": "sha256:5aac2f7d8eef61a998c6364a6ba6819a88eef94bd3aa3ce478c962e26b5d1e11",
       "metrics": "sha256:bc5a57f23c9859095c141ae31a8f2b9d7d6cfec58bc314574d91cf23755bad2e",
       "sampleData": "sha256:7f4d2bc3a8a1a3d542bb1d522e3da29edcf318eec863d0bb5def798e1c205100"
     }
