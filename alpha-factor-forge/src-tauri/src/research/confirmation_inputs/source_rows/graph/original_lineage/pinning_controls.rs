@@ -205,7 +205,7 @@ fn refusal(f: &mut Actual, stage: Stage, reason: &str) -> probe::Counts {
 fn pinning_frozen_contract_pins_and_limits() {
     assert_eq!(
         sha256_hex(PINNING.replace("\r\n", "\n").as_bytes()),
-        "4480010a4e400a21d66e710b09898a1da74564045d9ee37d3718d3e6500bd805"
+        "727a7ff2a4e02ab1ff67bca8d7bab946a0c1361aa27ec0d8f86ab395366a37d9"
     );
     let v = data(PINNING);
     assert_eq!(v["version"], "original-input-pinning-v1");
@@ -522,6 +522,17 @@ fn pinning_file_limit_exact_and_one_over() {
             .bytes()
             .len() as u64,
         FILE_BYTES
+    );
+    // the files stage reads each file into the buffer it keeps: no scratch
+    let rows = f.capture();
+    let plan = pinning::plan_files(&rows).unwrap();
+    let (files, peak, live) = pinning::scratch::measure(|| pinning::pin_files(&f.store, &plan));
+    let files = files.unwrap();
+    assert!(live as u64 >= files.byte_len());
+    assert!(
+        peak - live as u64 <= 65536,
+        "files scratch {}",
+        peak - live as u64
     );
 
     let mut f = Actual::from_case(&c);
@@ -851,4 +862,288 @@ fn pinning_candle_refusals_reach_their_stage() {
             "pin_occupied_support_mismatch",
         );
     }
+}
+
+// ------------------------------------------------------------ 4b-3c: the operation
+
+/// `Tpin` of §2.2 as amended, written again from the contract.
+fn tpin(n: u64) -> u64 {
+    let sort = 48 * (n - n / 2).max(n.min(8_000_000 / 48));
+    (48 * n + sort).max(88 * n).max(8 * ((1 << 19) + (1 << 20))) + 65536
+}
+
+/// `Wpin` of §2.2: every distinct file once and the dataset preimage once.
+fn wpin(rows: &SourceRowsObservation, file_bytes: u64) -> u64 {
+    let d = &rows.dataset;
+    let s = (d.exchange.len() + d.symbol.len() + d.interval.len()) as u64;
+    file_bytes + 19 + 109 + s + 48 * d.candle_count as u64
+}
+
+fn completed(c: &Value) -> Actual {
+    let f = Actual::from_case(c);
+    for i in 0..candidates(c) {
+        let kind = if i % 2 == 0 {
+            "candidate-result-v1"
+        } else {
+            "candidate-result-v2"
+        };
+        complete(&f, i, kind, &pattern(500 + i as usize * 71, i as u8));
+    }
+    f
+}
+
+#[test]
+fn pinning_operation_on_all_four_families_within_pin_wpin_and_tpin() {
+    assert_eq!(tpin(1_000_000), 88_065_536);
+    for c in oracle()["cases"].as_array().unwrap() {
+        let mut f = completed(c);
+        let rows = f.capture();
+        let (_, support) = market::observe_with_support(&rows).unwrap();
+        let before = f.artifacts();
+        reset();
+        let (result, peak, live) = pinning::scratch::measure(|| {
+            pinning::pin_inputs(f.conn(), &f.store, &rows, &support.get())
+        });
+        let pinned = result.unwrap();
+        assert_eq!(
+            (probe::stage(), probe::reason()),
+            (Some(Stage::Finish), None),
+            "{}",
+            c["id"]
+        );
+        let n = rows.dataset.candle_count as u64;
+        let counts = probe::counts();
+        let files = pinned.files().byte_len();
+        // Pin, as gated and as held
+        assert_eq!(pinned.pinned_bytes(), files + 48 * n);
+        assert_eq!(pinned.candles().len() as u64, n);
+        assert_eq!(pinned.files().len(), pinned.bindings().len());
+        // Wpin, counted where the hashing happens
+        assert_eq!(
+            (counts.hashed + counts.hashed_dataset) as u64,
+            wpin(&rows, files)
+        );
+        assert_eq!(counts.candles as u64, n);
+        assert_eq!(counts.opened, pinned.bindings().len());
+        // the streamed preimage hashes exactly what the original encoder does
+        assert_eq!(
+            crate::identity::dataset_content_hash(&dataset_of(&rows), pinned.candles()).unwrap(),
+            rows.dataset.dataset_hash
+        );
+        // measured: what is still held covers Pin, and the peak stays within Pin + Tpin
+        assert!(live as u64 >= pinned.pinned_bytes(), "{}", c["id"]);
+        assert!(
+            peak <= pinned.pinned_bytes() + tpin(n) + 65536,
+            "{} {peak}",
+            c["id"]
+        );
+        assert_eq!(f.artifacts(), before);
+        // every row naming a path is bound
+        let names: usize = pinned.bindings().iter().map(|b| b.names().len()).sum();
+        assert_eq!(names, rows.provenance.len() + rows.artifacts.len());
+        // the recheck accepts an unchanged graph
+        pinning::recheck_pinned(&pinned, &f.capture()).unwrap();
+    }
+}
+
+/// A dataset of `n` hourly candles imported by the original producer beside the
+/// family's own, with the captured rows pointed at it and its coverage document
+/// the one the original snapshot producer would write.
+fn large(n: i64) -> (Actual, SourceRowsObservation, market::VerifiedSupport) {
+    use alpha_factor_forge::discovery_core::market_foundation::{
+        audit_coverage, expected_bar_starts, CoverageRequest, ExpectedRangeRequest,
+    };
+    let c = case("captured-old-revision");
+    let mut f = Actual::from_case(&c);
+    let mut rows = f.capture();
+    let (_, support) = market::observe_with_support(&rows).unwrap();
+    let start = rows.dataset.start_time;
+    let candles: Vec<Candle> = (0..n)
+        .map(|i| Candle {
+            timestamp: start + i * 3_600_000,
+            open: 1.0 + i as f64,
+            high: 2.0 + i as f64,
+            low: 0.5,
+            close: 1.5,
+            volume: if i % 7 == 0 { -0.0 } else { 10.0 },
+        })
+        .collect();
+    let mut ds = dataset_of(&rows);
+    ds.id = None;
+    ds.symbol = "LARGEUSDT".into();
+    ds.end_time = start + (n - 1) * 3_600_000;
+    ds.candle_count = n;
+    ds.dataset_hash = crate::identity::dataset_content_hash(&ds, &candles).unwrap();
+    let id = repositories::import_dataset_with_candles(f.conn_mut(), &ds, &candles).unwrap();
+    drop(candles);
+    rows.dataset.id = id;
+    rows.dataset.symbol = ds.symbol;
+    rows.dataset.end_time = ds.end_time;
+    rows.dataset.candle_count = n;
+    rows.dataset.dataset_hash = ds.dataset_hash;
+    rows.snapshot.as_of = ds.end_time + 24 * 3_600_000;
+    let s = support.get();
+    let expected = expected_bar_starts(&ExpectedRangeRequest {
+        calendar: s.calendar,
+        interval: &rows.snapshot.interval,
+        from_ms: start,
+        to_ms_exclusive: rows.dataset.end_time + 1,
+        listed_from_ms: s.listed_from,
+        delisted_at_ms: s.delisted_at,
+        suspensions: s.suspensions,
+    });
+    let report = audit_coverage(&CoverageRequest {
+        interval: &rows.snapshot.interval,
+        expected: &expected.timestamps,
+        observed: &expected.timestamps,
+        as_of_ms: rows.snapshot.as_of,
+    });
+    rows.snapshot.coverage_json =
+        crate::research::confirmation_inputs::original_json::OriginalJson::parse(
+            &serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+    (f, rows, support)
+}
+
+#[test]
+fn pinning_candle_scratch_stays_within_tpin_at_large_n() {
+    // 131073 is one past a power of two: every growing vector has just doubled.
+    for n in [131_073i64, 300_000] {
+        let (f, rows, support) = large(n);
+        let plan = pinning::plan_files(&rows).unwrap();
+        reset();
+        let (result, peak, live) = pinning::scratch::measure(|| {
+            pinning::pin_candles(f.conn(), &rows, &plan, &support.get())
+        });
+        let pinned = result.unwrap();
+        let n = n as u64;
+        assert_eq!(pinned.candles().len() as u64, n);
+        assert!(live as u64 >= 48 * n);
+        let scratch = peak - live as u64;
+        assert!(
+            scratch <= tpin(n),
+            "n={n} scratch={scratch} tpin={}",
+            tpin(n)
+        );
+        assert_eq!(
+            crate::identity::dataset_content_hash(&dataset_of(&rows), pinned.candles()).unwrap(),
+            rows.dataset.dataset_hash,
+            "negative zero hashes as zero in both encoders"
+        );
+    }
+}
+
+#[test]
+fn pinning_refusals_stay_within_tpin_and_hold_nothing() {
+    let c = case("captured-old-revision");
+    // candles: a missing row; files: a changed byte. Both leave nothing pinned.
+    for at_files in [false, true] {
+        let mut f = completed(&c);
+        let rows = f.capture();
+        let (_, support) = market::observe_with_support(&rows).unwrap();
+        if at_files {
+            let a = &rows.artifacts[0];
+            let path = store_file(&f, &a.relative_path);
+            let mut bytes = fs::read(&path).unwrap();
+            bytes[0] ^= 1;
+            fs::write(&path, bytes).unwrap();
+        } else {
+            let mid = stored(&f, &rows)[1].timestamp;
+            f.conn_mut()
+                .execute(
+                    "DELETE FROM candles WHERE dataset_id=? AND timestamp=?",
+                    rusqlite::params![rows.dataset.id, mid],
+                )
+                .unwrap();
+        }
+        reset();
+        // the error's own diagnostic string is dropped inside the measurement
+        let (refused, peak, live) = pinning::scratch::measure(|| {
+            pinning::pin_inputs(f.conn(), &f.store, &rows, &support.get()).is_err()
+        });
+        assert!(refused);
+        let expected = if at_files {
+            (Some(Stage::Files), Some("pin_file_hash_mismatch"))
+        } else {
+            (Some(Stage::Candles), Some("pin_candle_count_mismatch"))
+        };
+        assert_eq!((probe::stage(), probe::reason()), expected);
+        assert!(live <= 0, "a refusal holds nothing: {live}");
+        let plan = pinning::plan_files(&rows).unwrap();
+        let n = rows.dataset.candle_count as u64;
+        assert!(peak <= plan.pinned_bytes() + tpin(n) + 65536);
+    }
+}
+
+#[test]
+fn pinning_recheck_refuses_stale_bindings() {
+    let c = case("captured-old-revision");
+    let mut f = completed(&c);
+    let rows = f.capture();
+    let (_, support) = market::observe_with_support(&rows).unwrap();
+    let pinned = pinning::pin_inputs(f.conn(), &f.store, &rows, &support.get()).unwrap();
+    let stale = |changed: &SourceRowsObservation| {
+        reset();
+        match pinning::recheck_pinned(&pinned, changed) {
+            Err(AppError::Other(code)) => assert_eq!(code, "original_input_pin_invalid"),
+            other => panic!("expected pin_stale, got {other:?}"),
+        }
+        assert_eq!(probe::reason(), Some("pin_stale"));
+        assert_eq!(probe::counts(), probe::Counts::default(), "nothing reread");
+    };
+    // a changed dataset row
+    for edit in 0..4 {
+        let mut changed = rows.clone();
+        match edit {
+            0 => changed.dataset.dataset_hash = format!("dataset-content-v2:{}", "0".repeat(64)),
+            1 => changed.dataset.candle_count += 1,
+            2 => changed.dataset.end_time += 1,
+            _ => changed.dataset.id += 1,
+        }
+        stale(&changed);
+    }
+    // a changed artifact row
+    let mut changed = rows.clone();
+    changed.artifacts[0].byte_len += 1;
+    stale(&changed);
+    // a changed snapshot source set
+    let mut changed = rows.clone();
+    changed.provenance.pop();
+    stale(&changed);
+    // one more result artifact row (taken from another real workspace)
+    let mut other = Actual::from_case(&c);
+    complete(&other, 0, "candidate-result-v1", &pattern(999, 7));
+    let extra = other.capture().artifacts.pop().unwrap();
+    let mut with_extra = rows.clone();
+    with_extra.artifacts.push(extra);
+    stale(&with_extra);
+    // the unchanged graph passes, recaptured from the workspace
+    pinning::recheck_pinned(&pinned, &f.capture()).unwrap();
+}
+
+#[test]
+fn pinning_recheck_binds_every_row_naming_a_path() {
+    // A result row naming a raw file's path, hash and length leaves the path's
+    // file binding the same and only adds a row that names it: still stale.
+    let (mut f, rows) = json_family();
+    let (_, support) = market::observe_with_support(&rows).unwrap();
+    let pinned = pinning::pin_inputs(f.conn(), &f.store, &rows, &support.get()).unwrap();
+    let raw = rows
+        .provenance
+        .iter()
+        .find(|p| p.raw_media_type == "application/json")
+        .unwrap();
+    let mut named = rows.clone();
+    named.artifacts.push(ArtifactRow {
+        id: 1_000_000,
+        sha256: raw.raw_sha256.clone(),
+        kind: "candidate-result-v1".into(),
+        byte_len: raw.raw_byte_len,
+        relative_path: raw.raw_artifact_path.clone(),
+    });
+    reset();
+    assert!(pinning::recheck_pinned(&pinned, &named).is_err());
+    assert_eq!(probe::reason(), Some("pin_stale"));
+    pinning::recheck_pinned(&pinned, &f.capture()).unwrap();
 }

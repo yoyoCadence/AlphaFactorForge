@@ -4,7 +4,7 @@ Date: 2026-12-19
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/p13c-4b3b-candle-pinning
 Board item: P13c-4b-3b
-Status: verified locally; delivery pending.
+Status: delivered by #269.
 
 ## Summary
 
@@ -65,4 +65,12 @@ The second implementation slice of the
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#269](https://github.com/yoyoCadence/AlphaFactorForge/pull/269), merged at
+Yoyo's word on 2026-12-20 ("兩個可以合併"). First head `a1859da` (workflow 50450298087,
+seven jobs successful, Codex no findings). `main` had moved (the other account's agent), and
+the ruleset requires the branch to be up to date, so `main` was merged into it: head
+`79ac8c6`, workflow 50559088173, seven exact-head jobs all successful; merge `808ed9b`.
+
+The extra normalized copy recorded above no longer exists: 4b-3c streams the
+`dataset-content-v2` preimage into the hasher and amends `Tpin`
+([handoff](2026-12-20-p13c4b3c-pinning-operation-v1.md)).

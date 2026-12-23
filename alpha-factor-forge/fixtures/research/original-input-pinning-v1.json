@@ -313,8 +313,8 @@
         "candleBytes": 48,
         "pinnedBytes": 67108912,
         "hashBytes": 67109056,
-        "reservedTransientBytes": 8000229,
-        "reservedPeakBytes": 75109141
+        "reservedTransientBytes": 12648448,
+        "reservedPeakBytes": 79757360
       },
       "expected": "pinned",
       "note": "one file of exactly F bytes"
@@ -335,8 +335,8 @@
         "candleBytes": 48,
         "pinnedBytes": 67108913,
         "hashBytes": 67109057,
-        "reservedTransientBytes": 8000229,
-        "reservedPeakBytes": 75109142,
+        "reservedTransientBytes": 12648448,
+        "reservedPeakBytes": 79757361,
         "refusal": "pin_budget_exceeded"
       },
       "expected": "pin_budget_exceeded",
@@ -370,8 +370,8 @@
         "candleBytes": 48,
         "pinnedBytes": 268435456,
         "hashBytes": 268435600,
-        "reservedTransientBytes": 8000229,
-        "reservedPeakBytes": 276435685
+        "reservedTransientBytes": 12648448,
+        "reservedPeakBytes": 281083904
       },
       "expected": "pinned",
       "note": "three F files and one of J-3F-48n bytes; every file within F"
@@ -404,8 +404,8 @@
         "candleBytes": 48,
         "pinnedBytes": 268435457,
         "hashBytes": 268435601,
-        "reservedTransientBytes": 8000229,
-        "reservedPeakBytes": 276435686,
+        "reservedTransientBytes": 12648448,
+        "reservedPeakBytes": 281083905,
         "refusal": "pin_budget_exceeded"
       },
       "expected": "pin_budget_exceeded",
@@ -439,8 +439,8 @@
         "candleBytes": 48000000,
         "pinnedBytes": 268435456,
         "hashBytes": 268435600,
-        "reservedTransientBytes": 112000125,
-        "reservedPeakBytes": 380435581
+        "reservedTransientBytes": 88065536,
+        "reservedPeakBytes": 356500992
       },
       "expected": "pinned",
       "note": "the most candles the market consumer admits, with files filling the rest"
@@ -473,8 +473,8 @@
         "candleBytes": 48000000,
         "pinnedBytes": 268435457,
         "hashBytes": 268435601,
-        "reservedTransientBytes": 112000125,
-        "reservedPeakBytes": 380435582,
+        "reservedTransientBytes": 88065536,
+        "reservedPeakBytes": 356500993,
         "refusal": "pin_budget_exceeded"
       },
       "expected": "pin_budget_exceeded",
@@ -504,8 +504,8 @@
         "candleBytes": 48,
         "pinnedBytes": 134217776,
         "hashBytes": 134217920,
-        "reservedTransientBytes": 8000229,
-        "reservedPeakBytes": 142218005
+        "reservedTransientBytes": 12648448,
+        "reservedPeakBytes": 146866224
       },
       "expected": "pinned",
       "note": "two rows naming the same path are one pinned file; charging both would be 3F"
@@ -541,8 +541,8 @@
         "candleBytes": 48000000,
         "pinnedBytes": 48000000,
         "hashBytes": 48000144,
-        "reservedTransientBytes": 112000125,
-        "reservedPeakBytes": 160000125
+        "reservedTransientBytes": 88065536,
+        "reservedPeakBytes": 136065536
       },
       "expected": "pinned",
       "note": "candles alone stay far under J"
@@ -553,7 +553,7 @@
     "fullFilesBesideMaxCandles": 3,
     "fullFilesAlone": 4,
     "roomBesideMaxCandles": 220435456,
-    "worstReservedTransient": 112012397
+    "worstReservedTransient": 88065536
   },
   "measuredResultArtifacts": {
     "observations": [

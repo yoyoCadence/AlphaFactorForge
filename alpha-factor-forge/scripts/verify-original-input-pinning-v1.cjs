@@ -27,6 +27,12 @@ const F = 64 * MiB;
 const J = 256 * MiB;
 const CANDLE = 6 * 8;
 const MAX_N = 1000000;
+// Tpin as amended 2026-12-20, written again from the contract's words: the largest of the
+// candles stage (decoded rows plus a stable sort's scratch of max(ceil(n/2), min(n, 8e6/48))
+// candles), the occupied-support audit (88 bytes a bar) and the expected bar starts alone at
+// their last doubling to 2^20, plus 64 KiB of small allocations.
+const tpin = (n) => Math.max(CANDLE * n + CANDLE * Math.max(Math.ceil(n / 2), Math.min(n, Math.floor(8e6 / CANDLE))),
+  88 * n, 8 * (2 ** 19 + 2 ** 20)) + 65536;
 same(fixture.limits, {
   fileBytes: F, jointPinnedBytes: J, rawFiles: 1024, resultArtifacts: 4096, candlesMin: 1, candlesMax: MAX_N,
   candleBytes: CANDLE, expectedTimestampsMax: MAX_N, metadataTextBytesEach: 4096,
@@ -135,7 +141,7 @@ function measure(files, n, s, model = {}) {
   const encoded = 109 + s + CANDLE * n;
   const out = {
     distinctFiles: seen.size, fileBytes, candleBytes: CANDLE * n, pinnedBytes: fileBytes + CANDLE * n,
-    hashBytes: fileBytes + 19 + encoded, reservedTransientBytes: CANDLE * n + encoded + 8 * MAX_N + 8 * n,
+    hashBytes: fileBytes + 19 + encoded, reservedTransientBytes: tpin(n),
   };
   out.reservedPeakBytes = out.pinnedBytes + out.reservedTransientBytes;
   const overFile = !model.noFileCap && [...seen.values()].some((l) => l > F);
@@ -178,7 +184,7 @@ same(fixture.capacity, {
   fullFilesBesideMaxCandles: Math.floor((J - CANDLE * MAX_N) / F),
   fullFilesAlone: J / F,
   roomBesideMaxCandles: J - CANDLE * MAX_N,
-  worstReservedTransient: CANDLE * MAX_N + (109 + 3 * 4096 + CANDLE * MAX_N) + 8 * MAX_N + 8 * MAX_N,
+  worstReservedTransient: tpin(MAX_N),
 }, 'capacity');
 const obs = fixture.measuredResultArtifacts.observations;
 const slope = (obs[2].byteLen - obs[1].byteLen) / (obs[2].trades - obs[1].trades);
