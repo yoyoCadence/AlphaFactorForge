@@ -285,6 +285,7 @@ export function ChartSection({
             <span style={{ fontFamily: t.font.mono, fontSize: 11, color: t.color.muted }}>
               {loadingCandles ? '載入中…' : `${selected?.symbol ?? ''} · ${candles.length} 根`}
             </span>
+            <span data-testid="chart-zoom-hint" style={{ fontSize: 11, color: t.color.muted }}>Ctrl＋滾輪縮放</span>
             {popoutWindows.isAvailable() && (
               <button data-testid="native-popout-chart" aria-label={openingNativeChart ? undefined : '在新視窗開啟圖表'} title="另開可移到其他螢幕的原生視窗" style={{ ...S.btnGhost, padding: '3px 10px', marginLeft: 'auto' }} onClick={openNativeChartWindow} disabled={openingNativeChart} aria-busy={openingNativeChart}>
                 {openingNativeChart ? '開啟中…' : '↗ 新視窗'}

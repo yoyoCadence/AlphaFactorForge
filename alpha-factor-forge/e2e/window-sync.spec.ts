@@ -70,9 +70,10 @@ test('only a new dataset sends candles, and a view keeps the zoom', async ({ pag
   const chart = await openBoth(page);
   const full = (await sentBy(page)).filter(({ event }) => event === 'aff:chart-snapshot');
   expect(full[0].bytes).toBeGreaterThan(20_000);
+  const fitted = await windowStart(chart);
   await chart.getByTestId('candle-canvas').first().hover();
-  await chart.mouse.wheel(0, -400);
-  await expect.poll(() => windowStart(chart)).not.toBe('0');
+  await chart.mouse.wheel(0, -400); // no Ctrl: this window has nothing to scroll
+  await expect.poll(() => windowStart(chart)).not.toBe(fitted);
   const start = await windowStart(chart);
 
   const picture = () => chart.getByTestId('candle-canvas').first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());

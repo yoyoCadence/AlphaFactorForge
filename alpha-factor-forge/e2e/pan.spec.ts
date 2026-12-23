@@ -12,7 +12,9 @@ async function zoomInAtCentre(page: Page, canvas: Locator): Promise<{ x: number;
   const box = await chartBounds(canvas);
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(point.x, point.y);
+  await page.keyboard.down('Control');
   await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
   return point;
 }
 
