@@ -133,7 +133,7 @@ familyId   = "trial-family-v1:" + sha256(familyKey)
 - `hypothesis`／`variant`／`diagnostic`／`legacy`：一律有效。v1 不提供「此 diagnostic 不影響選擇」的豁免，
   因為 v1 沒有能證明選擇時未讀取該結果的機制；要豁免需先有該機制並提升版本。
 - `benchmark`：只有 [`benchmark-suite-contract.md`](benchmark-suite-contract.md) 的四個確定性基準
-  （`buyHold`／`smaCross`／`rsiReversion`／`bollingerReversion`，參數等於契約凍結值）與 `random-entry-v1`
+  （`buyHold`／`smaCross`／`rsiReversion`／`bollingerReversion`，參數等於契約凍結值）與 `random-entry-v1`、`random-entry-v2`
   （依其契約的 seed 與配對規則）不計入；其他任何「基準」都拒絕登記為 `benchmark`，須改登記為 `variant`。
   判定所需的身分寫在事件本身（§4.3 `benchmarkId`、`benchmarkParamsHash`），因此匯入時可重新驗證白名單，
   不依賴登記端的說法。
@@ -675,9 +675,9 @@ P12b-1 再拆成兩半：**P12b-1a**（本節，registry 核心）與 **P12b-1b*
    `reproduction` 缺任一識別欄位即 `reproduction_mismatch`。`snapshotId` 恰在批次有 `instrumentId` 時出現。
    一批只能有一個 `requestId`（或全為 legacy），`workspaceId`／`requestId` 不得含 `:`。
 4. **benchmark 凍結身分與憑據**：`{benchmark, contract, params}`，`params` 只含策略參數；每次執行不同的成本不屬於身分。
-   `benchmark-suite-v1` 或 `random-entry-v1` 版本改變時，測試會失敗，強制重審白名單。非計數豁免另需由 Rust 後端
+   `benchmark-suite-v1`、`random-entry-v1` 或 `random-entry-v2` 版本改變時，測試會失敗，強制重審白名單。非計數豁免另需由 Rust 後端
    `run_and_attest_*_benchmark` 實際執行後建立的程序內憑據，且憑據須與整個事件輸入、workspace 與 instrument 相符；隨機進場事件的
-   `hypothesisHash` 承諾候選 closed trades，`seedsHash` 承諾明示 seed。未附憑據者保守計數。程序內憑據未寫入
+   `hypothesisHash` 承諾候選 closed trades（v2 另含部位大小），`seedsHash` 承諾明示 seed。未附憑據者保守計數。程序內憑據未寫入
    `trial-event-v1` payload；P12b-1b 匯入不得直接信任來源事件的 `effective = false`，必須補上可驗證的執行來源或
    拒絕／隔離。P12b-2 仍須把憑據與同一個 workspace snapshot、候選結果和執行指紋接起來。
 5. **不支援的磁碟**：UNC／映射的遠端磁碟（Windows `GetVolumePathNameW`／`GetDriveTypeW`），或位於

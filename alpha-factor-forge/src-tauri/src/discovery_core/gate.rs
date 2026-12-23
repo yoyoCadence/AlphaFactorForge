@@ -225,7 +225,7 @@ pub struct EncodedGateVerdict {
     pub config: GateConfig,
 }
 
-pub fn encode_gate_verdict(verdict: &GateVerdict) -> EncodedGateVerdict {
+pub fn encode_gate_verdict(verdict: &GateVerdict, version: &'static str) -> EncodedGateVerdict {
     let criteria = verdict
         .criteria
         .iter()
@@ -251,7 +251,7 @@ pub fn encode_gate_verdict(verdict: &GateVerdict) -> EncodedGateVerdict {
         .collect();
 
     EncodedGateVerdict {
-        version: GATE_CONTRACT_VERSION,
+        version,
         pass: verdict.pass,
         criteria,
         config: verdict.config,

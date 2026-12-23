@@ -21,7 +21,7 @@ import type {
   StrategyDef,
   ValidationRecordRow,
 } from '../tauri-client/commands';
-import { BENCHMARK_RECORD_VERSION, VALIDATION_RECORD_VERSION } from './validationRecord';
+import { JUDGE_V2, JUDGES } from './judgeVersions';
 import { barsPerYear, isKnownInterval } from './backtestRunner';
 import type { ExitReason } from '../core/metrics';
 import { annualizationYears, type AnnualizationSample } from './sampleSpan';
@@ -198,7 +198,7 @@ export function summaryAnnualizationSample(summary: BacktestSummary, dataset: Da
   } else if (summary.segment === 'validation' && summary.benchmark_result_json) {
     try {
       const benchmark: unknown = JSON.parse(summary.benchmark_result_json);
-      if (isObject(benchmark) && benchmark.version === BENCHMARK_RECORD_VERSION
+      if (isObject(benchmark) && JUDGES.some((judge) => judge.benchmarkRecord === benchmark.version)
         && typeof benchmark.interval === 'string' && isObject(benchmark.validationRange)) {
         const { from, to } = benchmark.validationRange;
         if (typeof from === 'number' && typeof to === 'number'
@@ -220,8 +220,9 @@ export function fmtStamp(text: string | null | undefined): string {
   return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(text) ? text.replace('T', ' ').slice(0, 16) : text;
 }
 
-/** The unit of each `gate-v1` criterion's observed value and threshold. */
-const GATE_V1_VALUE_KIND: Record<string, 'count' | 'fraction' | 'percentile'> = {
+/** The unit of each criterion's observed value and threshold, the same in
+ *  `gate-v1` and `gate-v2`. */
+const GATE_VALUE_KIND: Record<string, 'count' | 'fraction' | 'percentile'> = {
   minTrades: 'count',
   benchmarkWins: 'count',
   avgTradeReturn: 'fraction',
@@ -234,7 +235,7 @@ const GATE_V1_VALUE_KIND: Record<string, 'count' | 'fraction' | 'percentile'> = 
 
 /** A Gate criterion's observed value or threshold in its own unit: a count as
  *  an integer, a fraction as a percentage, the Random Entry percentile (already
- *  0..100) with one decimal. Only `gate-v1` is typed. Another contract, or a
+ *  0..100) with one decimal. Another Gate contract than v1 and v2, or a
  *  criterion this build does not know, keeps the raw four-decimal reading
  *  rather than a guessed unit. */
 export function fmtGateValue(
@@ -243,8 +244,8 @@ export function fmtGateValue(
   gateContract: string | null | undefined,
 ): string {
   if (typeof x !== 'number' || !Number.isFinite(x)) return DASH;
-  const kind = gateContract === 'gate-v1' && Object.prototype.hasOwnProperty.call(GATE_V1_VALUE_KIND, criterionId)
-    ? GATE_V1_VALUE_KIND[criterionId]
+  const kind = JUDGES.some(({ gate }) => gate === gateContract) && Object.prototype.hasOwnProperty.call(GATE_VALUE_KIND, criterionId)
+    ? GATE_VALUE_KIND[criterionId]
     : null;
   if (kind === 'count') return Number.isInteger(x) ? String(x) : x.toFixed(2);
   if (kind === 'fraction') return `${(x * 100).toFixed(2)}%`;
@@ -309,7 +310,7 @@ export interface ParsedBenchmark {
 
 export type ParsedRecord =
   | {
-    kind: 'v2';
+    kind: 'readable';
     contracts: Record<string, string | null>;
     strategyHash: string | null;
     datasetHash: string | null;
@@ -320,6 +321,7 @@ export type ParsedRecord =
     gate: { pass: boolean; criteria: ParsedGateCriterion[] } | null;
     score: { score: number; components: ParsedScoreEntry[]; penalties: ParsedScoreEntry[] } | null;
     benchmarks: ParsedBenchmark[];
+    /** Null when it is missing, or when the candidate closed no trades. */
     randomEntry: { runs: number; candidatePercentile: number } | null;
     testedCombinations: number | null;
     /** Sections the snapshot should have carried but did not. */
@@ -354,13 +356,14 @@ const scoreEntries = (value: unknown): ParsedScoreEntry[] =>
     : [];
 
 /**
- * Read the parts of a `validation-record-v2` snapshot the explorer shows.
+ * Read the parts of a `validation-record-v2` or v3 snapshot the explorer shows.
  * Anything absent or malformed is reported in `missing` / as null rather than
  * defaulted — the snapshot is the audit evidence, and a reader that invents
  * values would be worse than one that says "not recorded".
  */
 export function parseValidationRecordJson(row: Pick<ValidationRecordRow, 'record_version' | 'record_json'>): ParsedRecord {
-  if (row.record_version !== VALIDATION_RECORD_VERSION) {
+  const judge = JUDGES.find(({ validationRecord }) => validationRecord === row.record_version);
+  if (judge === undefined) {
     return { kind: 'legacy', version: row.record_version };
   }
   let json: unknown;
@@ -370,7 +373,7 @@ export function parseValidationRecordJson(row: Pick<ValidationRecordRow, 'record
     return { kind: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
   }
   if (!isObject(json)) return { kind: 'unreadable', reason: 'record_json 不是物件' };
-  if (json.version !== VALIDATION_RECORD_VERSION) {
+  if (json.version !== judge.validationRecord) {
     return { kind: 'unreadable', reason: `record_json.version 為 ${String(json.version)}，與列的 record_version 不符` };
   }
 
@@ -448,13 +451,16 @@ export function parseValidationRecordJson(row: Pick<ValidationRecordRow, 'record
     && finiteOrNull(randomEntryRaw.candidatePercentile) != null
     ? { runs: randomEntryRaw.runs as number, candidatePercentile: randomEntryRaw.candidatePercentile as number }
     : null;
+  // Since v3 the record says null when there were no trades to place.
+  const noTrades = judge === JUDGE_V2 && benchRaw?.randomEntry === null && validationMetrics?.tradeCount === 0;
+  if (randomEntry == null && !noTrades) missing.push('randomEntry');
 
   if (benchmarks.length === 0) missing.push('benchmark');
 
   const tested = isObject(json.testedCombinations) ? finiteOrNull(json.testedCombinations.n) : null;
 
   return {
-    kind: 'v2',
+    kind: 'readable',
     contracts,
     strategyHash: need('strategyHash', stringOrNull(json.strategyHash)),
     datasetHash: need('datasetHash', stringOrNull(json.datasetHash)),
@@ -464,7 +470,7 @@ export function parseValidationRecordJson(row: Pick<ValidationRecordRow, 'record
     gate: need('gate', gate),
     score,
     benchmarks,
-    randomEntry: need('randomEntry', randomEntry),
+    randomEntry,
     testedCombinations: need('testedCombinations', tested),
     missing,
   };

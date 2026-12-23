@@ -493,7 +493,7 @@ fn evaluate_gate_fixture(
         }),
         config,
     };
-    evaluate_gate(&args).map(|verdict| encode_gate_verdict(&verdict))
+    evaluate_gate(&args).map(|verdict| encode_gate_verdict(&verdict, GATE_CONTRACT_VERSION))
 }
 
 fn decode_monthly_returns(case_id: &str, metrics: &ScoreMetricsInput) -> BTreeMap<String, f64> {

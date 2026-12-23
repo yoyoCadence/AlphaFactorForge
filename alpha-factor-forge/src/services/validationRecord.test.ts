@@ -12,10 +12,9 @@ import { DEFAULT_GATE_CONFIG, type GateVerdict } from './gate';
 import { scoreCandidate } from './score';
 import type { BenchmarkRun } from './benchmarks';
 import type { RandomEntryBenchmark } from './randomEntry';
+import { JUDGE_V1, JUDGE_V2, type JudgeVersions } from './judgeVersions';
 import { assertJsonSafe, encodeMetrics } from './metricsCodec';
 import {
-  BENCHMARK_RECORD_VERSION,
-  VALIDATION_RECORD_VERSION,
   buildBenchmarkRecord,
   buildValidationBundle,
   buildValidationRecord,
@@ -67,7 +66,7 @@ const fakeResult = (
 ): BacktestResult => ({
   trades,
   equity: equityFrom(startTime, 10),
-  metrics: { ...zeroMetrics(), cagr: 0.4, sortino: 2, profitFactor: 2, ...metricsOver },
+  metrics: { ...zeroMetrics(), tradeCount: trades.length, cagr: 0.4, sortino: 2, profitFactor: 2, ...metricsOver },
 });
 
 const fakeBenchmarks = (): BenchmarkRun[] => {
@@ -90,8 +89,9 @@ const fakeRandomEntry = (): RandomEntryBenchmark => ({
 const STRATEGY_HASH = `strategy-v2:${'a'.repeat(64)}`;
 const DATASET_HASH = `dataset-content-v2:${'b'.repeat(64)}`;
 
-const benchmarkRecord = (): BenchmarkRecord =>
+const benchmarkRecord = (judge: JudgeVersions = JUDGE_V2): BenchmarkRecord =>
   buildBenchmarkRecord({
+    judge,
     interval: '1h',
     validationRange: { from: 56, to: 66 },
     costs: { feePct: 0.05, slipPct: 0.02 },
@@ -133,7 +133,7 @@ const passingOutcome = (run = validationRun()): AssessmentOutcome => ({
   }),
 });
 
-const recordArgs = (outcome: AssessmentOutcome, run = validationRun()) => ({
+const recordArgs = (outcome: AssessmentOutcome, run = validationRun(), judge: JudgeVersions = JUDGE_V2) => ({
   strategyId: 1,
   strategyHash: STRATEGY_HASH,
   datasetId: 2,
@@ -141,7 +141,7 @@ const recordArgs = (outcome: AssessmentOutcome, run = validationRun()) => ({
   embargo: deriveEmbargoBars(defaultStrategy(), 0),
   splitPlan: planValidationSplit(100, 22),
   validationRun: run,
-  benchmark: benchmarkRecord(),
+  benchmark: benchmarkRecord(judge),
   outcome,
   testedCombinations: 100,
 });
@@ -158,16 +158,18 @@ describe('metricsCodec.assertJsonSafe', () => {
 describe('buildBenchmarkRecord', () => {
   it('snapshots metrics only and requires all four deterministic benchmarks', () => {
     const rec = benchmarkRecord();
-    expect(rec.version).toBe(BENCHMARK_RECORD_VERSION);
+    expect(rec.version).toBe('bench-record-v2');
+    expect(benchmarkRecord(JUDGE_V1).version).toBe('bench-record-v1');
     expect(rec.benchmarks).toHaveLength(4);
     expect(rec.benchmarks[0]).toMatchObject({ id: 'buyHold', strat: null });
     for (const b of rec.benchmarks) {
       expect(b.metrics.values.netReturn).toBe(0.1);
       expect(b).not.toHaveProperty('result'); // no equity/trades ever
     }
-    expect(rec.randomEntry.netReturns).toHaveLength(50);
+    expect(rec.randomEntry!.netReturns).toHaveLength(50);
     expect(() =>
       buildBenchmarkRecord({
+        judge: JUDGE_V2,
         interval: '1h',
         validationRange: { from: 0, to: 9 },
         costs: { feePct: 0, slipPct: 0 },
@@ -175,6 +177,16 @@ describe('buildBenchmarkRecord', () => {
         randomEntry: fakeRandomEntry(),
       }),
     ).toThrow(/missing deterministic benchmark/);
+    expect(() =>
+      buildBenchmarkRecord({
+        judge: JUDGE_V1,
+        interval: '1h',
+        validationRange: { from: 0, to: 9 },
+        costs: { feePct: 0, slipPct: 0 },
+        benchmarks: fakeBenchmarks(),
+        randomEntry: null,
+      }),
+    ).toThrow(/needs Random Entry evidence/);
   });
 });
 
@@ -189,7 +201,8 @@ describe('encodeGateVerdict', () => {
       ],
       config: DEFAULT_GATE_CONFIG,
     };
-    const enc = encodeGateVerdict(verdict);
+    const enc = encodeGateVerdict(verdict, 'gate-v2');
+    expect(enc.version).toBe('gate-v2');
     expect(enc.criteria[0]).toMatchObject({ value: null, valueStatus: 'positive_infinity' });
     expect(enc.criteria[1]).toMatchObject({ value: 0.1, valueStatus: null });
     expect(enc.criteria[2]).toMatchObject({ value: null, valueStatus: null, detail: 'short' });
@@ -200,18 +213,38 @@ describe('encodeGateVerdict', () => {
 describe('buildValidationRecord', () => {
   it('builds a self-contained pass record that survives a JSON round-trip', () => {
     const record = buildValidationRecord(recordArgs(passingOutcome()));
-    expect(record.version).toBe(VALIDATION_RECORD_VERSION);
+    expect(record.version).toBe('validation-record-v3');
     expect(record.contracts).toEqual({
       execution: 'backtest-execution-v1',
       benchmark: 'benchmark-suite-v1',
       metrics: 'metrics-v2',
-      gate: 'gate-v1',
+      gate: 'gate-v2',
+      randomEntry: 'random-entry-v2',
       score: 'score-v1',
     });
+    expect(record.gate.version).toBe('gate-v2');
     expect(record.gatePassed).toBe(true);
     expect(record.score?.formulaVersion).toBe('score-v1');
     expect(record.trainMetrics).toEqual(encodeMetrics(validationRun().train.metrics));
     expect(JSON.parse(JSON.stringify(record))).toEqual(record);
+  });
+
+  it('keeps the versions of a candidate judged by gate-v1 together', () => {
+    const record = buildValidationRecord(recordArgs(passingOutcome(), validationRun(), JUDGE_V1));
+    expect(record.version).toBe('validation-record-v2');
+    expect(record.contracts.gate).toBe('gate-v1');
+    expect(record.contracts).not.toHaveProperty('randomEntry');
+    expect(record.gate.version).toBe('gate-v1');
+    expect(record.benchmark.version).toBe('bench-record-v1');
+  });
+
+  it('has no Random Entry evidence exactly when the candidate closed no trades', () => {
+    const idle = { train: fakeResult(0), validation: fakeResult(100, {}, []) };
+    const args = recordArgs({ passed: false, gate: failVerdict() }, idle);
+    expect(() => buildValidationRecord(args)).toThrow(/exactly when/);
+    args.benchmark.randomEntry = null;
+    expect(buildValidationRecord(args).benchmark.randomEntry).toBeNull();
+    expect(() => buildValidationRecord({ ...args, validationRun: validationRun() })).toThrow(/exactly when/);
   });
 
   it('a failing outcome cannot carry a score and records score contract null', () => {
@@ -257,7 +290,7 @@ describe('buildValidationBundle (D3 semantics)', () => {
     expect(JSON.parse(bundle.validationSummary.benchmark_result_json!)).toEqual(record.benchmark);
     expect(bundle.validationSummary.start_time).toBe(100);
 
-    expect(bundle.record.record_version).toBe(VALIDATION_RECORD_VERSION);
+    expect(bundle.record.record_version).toBe('validation-record-v3');
     expect(bundle.record.gate_passed).toBe(true);
     expect(bundle.record.score).toBe(record.score!.score);
     expect(JSON.parse(bundle.record.record_json)).toEqual(record);
@@ -297,7 +330,7 @@ describe('immutability + serialization boundaries (PR #65 review)', () => {
 
     // mutate every input that used to be aliased by the snapshot
     args.benchmark.benchmarks[1].strat!.entryRules.push({ l: 'rsi', op: '<', r: '30' });
-    (args.benchmark.randomEntry.netReturns as number[])[0] = 123;
+    (args.benchmark.randomEntry!.netReturns as number[])[0] = 123;
     (args.splitPlan as unknown as { totalBars: number }).totalBars = 999;
     args.embargo.embargoBars = 999;
     run.train.metrics.monthlyReturns['2099-01'] = 1;
@@ -309,7 +342,7 @@ describe('immutability + serialization boundaries (PR #65 review)', () => {
   it('a non-finite injected AFTER build fails closed at the stringify boundary', () => {
     const run = validationRun();
     const record = buildValidationRecord(recordArgs(passingOutcome(run), run));
-    (record.benchmark.randomEntry.netReturns as number[])[0] = Infinity;
+    (record.benchmark.randomEntry!.netReturns as number[])[0] = Infinity;
     // must throw, never persist a silently-nulled JSON (review reproduction)
     expect(() => buildValidationBundle({ record, validationRun: run })).toThrow(/non-finite/);
   });

@@ -33,6 +33,7 @@ import {
 } from './discoveryConfig';
 import { DEFAULT_GATE_CONFIG } from './gate';
 import { DEFAULT_SCORE_CONFIG } from './score';
+import { NEW_RUN_JUDGE_PINS } from './judgeVersions';
 import { DEFAULT_RANDOM_ENTRY_RUNS } from './randomEntry';
 import { MAX_U32 } from './discoverySeed';
 import { candidateValidity } from './strategyValidation';
@@ -144,6 +145,7 @@ export function buildDiscoveryConfig(input: BuildDiscoveryConfigInput): BuiltDis
     // NUMERIC-SWEEP-001 D2: v3 only when it changes the grid.
     contracts: {
       ...DISCOVERY_CONTRACT_VERSIONS,
+      ...NEW_RUN_JUDGE_PINS,
       enumeration: enumerationVersionForAxes(options.axes, DISCOVERY_CONTRACT_VERSIONS.enumeration),
     },
     dataset: { id: dataset.id, contentHash: dataset.hash },

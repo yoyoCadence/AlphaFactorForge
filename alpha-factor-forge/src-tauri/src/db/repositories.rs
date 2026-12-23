@@ -1139,7 +1139,7 @@ pub fn validate_validation_bundle(
     } else if env_score.map(|value| !value.is_null()).unwrap_or(true) {
         return fail("a failing gate requires a null record_json score");
     }
-    // PR #65 second review: the benchmark must be a REAL bench-record-v1
+    // PR #65 second review: the benchmark must be a REAL benchmark record
     // object — JSON null / non-objects / wrong versions must never
     // impersonate the required benchmark evidence.
     let benchmark: serde_json::Value = serde_json::from_str(
@@ -2149,6 +2149,94 @@ mod tests {
         envelope["datasetId"] = serde_json::json!(dataset_id);
         record.record_json = serde_json::to_string(&envelope).unwrap();
         (train, validation, record)
+    }
+
+    /// Gate v2 S3: the versions of a judge belong together, and Random Entry
+    /// evidence is missing exactly when there were no trades.
+    #[test]
+    fn a_record_of_either_judge_is_accepted_and_no_mixture() {
+        use crate::db::validation_record::parse_new_record;
+        type Edit = fn(&mut serde_json::Value);
+        let (_, _, record) = passing_bundle(1, 1);
+        let v2: serde_json::Value = serde_json::from_str(&record.record_json).unwrap();
+        let mut v3 = v2.clone();
+        v3["version"] = "validation-record-v3".into();
+        v3["contracts"]["gate"] = "gate-v2".into();
+        v3["contracts"]["randomEntry"] = "random-entry-v2".into();
+        v3["gate"]["version"] = "gate-v2".into();
+        v3["benchmark"]["version"] = "bench-record-v2".into();
+        let check = |base: &serde_json::Value, edit: Edit| {
+            let mut record = base.clone();
+            edit(&mut record);
+            let version = record["version"].as_str().unwrap().to_string();
+            parse_new_record(&version, &record.to_string()).map(|_| ())
+        };
+        assert_eq!(check(&v2, |_| {}), Ok(()));
+        assert_eq!(check(&v3, |_| {}), Ok(()));
+
+        let versions = "contract versions are inconsistent";
+        let evidence = "Random Entry evidence must exist exactly when there were trades";
+        let refused: [(&serde_json::Value, Edit, &str); 11] = [
+            (&v3, |r| r["contracts"]["gate"] = "gate-v1".into(), versions),
+            (
+                &v3,
+                |r| r["contracts"]["randomEntry"] = "random-entry-v1".into(),
+                versions,
+            ),
+            (
+                &v3,
+                |r| {
+                    r["contracts"]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("randomEntry");
+                },
+                versions,
+            ),
+            (
+                &v3,
+                |r| r["contracts"]["randomEntry"] = serde_json::Value::Null,
+                "invalid validation-record-v3 DTO",
+            ),
+            (
+                &v3,
+                |r| r["gate"]["version"] = "gate-v1".into(),
+                "Gate contract version mismatch",
+            ),
+            (
+                &v3,
+                |r| r["benchmark"]["version"] = "bench-record-v1".into(),
+                "benchmark record version",
+            ),
+            (
+                &v3,
+                |r| r["benchmark"]["randomEntry"] = serde_json::Value::Null,
+                evidence,
+            ),
+            (
+                &v3,
+                |r| r["validationMetrics"]["values"]["tradeCount"] = 0.0.into(),
+                evidence,
+            ),
+            (&v2, |r| r["contracts"]["gate"] = "gate-v2".into(), versions),
+            (
+                &v2,
+                |r| r["contracts"]["randomEntry"] = "random-entry-v1".into(),
+                versions,
+            ),
+            (
+                &v2,
+                |r| {
+                    r["benchmark"]["randomEntry"] = serde_json::Value::Null;
+                    r["validationMetrics"]["values"]["tradeCount"] = 0.0.into();
+                },
+                evidence,
+            ),
+        ];
+        for (index, (base, edit, reason)) in refused.into_iter().enumerate() {
+            let error = check(base, edit).expect_err(&format!("case {index}"));
+            assert!(error.contains(reason), "case {index}: {error}");
+        }
     }
 
     fn failing_bundle(

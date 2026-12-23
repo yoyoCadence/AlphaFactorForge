@@ -18,8 +18,8 @@ use super::dsl::{validate_strategy_dsl, STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSI
 use super::embargo::EMBARGO_CONTRACT_VERSION;
 use super::gate::{resolve_gate_config, GateConfig, GateConfigOverrides};
 use super::identity::{DATASET_HASH_VERSION, STRATEGY_HASH_VERSION};
+use super::judge::{JudgeVersions, JUDGES, JUDGE_V1, JUDGE_V2};
 use super::metrics::METRICS_CONTRACT_VERSION;
-use super::random_entry::RANDOM_ENTRY_CONTRACT_VERSION;
 use super::score::{ScoreCaps, ScoreConfig, ScoreWeights, SCORE_FORMULA_VERSION};
 use super::seed::DISCOVERY_SEED_VERSION;
 use super::split::SPLIT_CONTRACT_VERSION;
@@ -358,6 +358,16 @@ pub fn discovery_contract_versions() -> DiscoveryContractVersions {
     discovery_contract_versions_for(DISCOVERY_CONFIG_VERSION)
 }
 
+/// The pins of a new config. Entries with alternatives keep the oldest one in
+/// `discovery_contract_versions_for`; a new run is judged by the newest Gate.
+pub fn new_run_contract_versions(envelope_version: &str) -> DiscoveryContractVersions {
+    DiscoveryContractVersions {
+        random_entry: JUDGE_V2.random_entry.into(),
+        gate: JUDGE_V2.gate.into(),
+        ..discovery_contract_versions_for(envelope_version)
+    }
+}
+
 pub fn discovery_contract_versions_for(envelope_version: &str) -> DiscoveryContractVersions {
     let dsl = envelope_version != DISCOVERY_CONFIG_VERSION;
     let walk_forward = envelope_version == DISCOVERY_CONFIG_VERSION_V3;
@@ -369,8 +379,8 @@ pub fn discovery_contract_versions_for(envelope_version: &str) -> DiscoveryContr
         backtest: EXECUTION_CONTRACT_VERSION.into(),
         metrics: METRICS_CONTRACT_VERSION.into(),
         benchmarks: BENCHMARK_CONTRACT_VERSION.into(),
-        random_entry: RANDOM_ENTRY_CONTRACT_VERSION.into(),
-        gate: super::gate::GATE_CONTRACT_VERSION.into(),
+        random_entry: JUDGE_V1.random_entry.into(),
+        gate: JUDGE_V1.gate.into(),
         score: SCORE_FORMULA_VERSION.into(),
         seed: DISCOVERY_SEED_VERSION.into(),
         enumeration: if dsl {
@@ -505,6 +515,16 @@ pub struct ResolvedDiscoveryConfig {
     pub concurrency: ResolvedConcurrency,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub walk_forward: Option<WalkForwardInput>,
+}
+
+impl ResolvedDiscoveryConfig {
+    /// The versions this run judges its candidates with.
+    pub fn judge(&self) -> &'static JudgeVersions {
+        JUDGES
+            .iter()
+            .find(|judge| judge.gate == self.contracts.gate)
+            .expect("the parser accepts known Gate versions only")
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -1182,6 +1202,20 @@ pub fn parse_discovery_config(
             enumeration = recorded.to_owned();
             continue;
         }
+        // Gate v2: either version here, and the pair is checked after the loop.
+        if *key == "gate" || *key == "randomEntry" {
+            let allowed = JUDGES.each_ref().map(|judge| match *key {
+                "gate" => judge.gate,
+                _ => judge.random_entry,
+            });
+            if !allowed.contains(&recorded) {
+                return fail(format!(
+                    "{contracts_path}.{key} must be one of {} (recorded \"{recorded}\")",
+                    allowed.join(", ")
+                ));
+            }
+            continue;
+        }
         if recorded != *expected {
             return fail(format!(
                 "{contracts_path}.{key} must be \"{expected}\" (recorded \"{recorded}\")"
@@ -1192,6 +1226,20 @@ pub fn parse_discovery_config(
         contracts.strategy_dsl = dsl_pin.clone();
     }
     contracts.enumeration = enumeration;
+    let gate = require_string(contracts_object, &contracts_path, "gate")?;
+    let random_entry = require_string(contracts_object, &contracts_path, "randomEntry")?;
+    let judge = JUDGES
+        .iter()
+        .find(|judge| judge.gate == gate)
+        .expect("the loop above checked the Gate version");
+    if random_entry != judge.random_entry {
+        return fail(format!(
+            "{contracts_path}.gate \"{gate}\" needs contracts.randomEntry \"{}\" (recorded \"{random_entry}\")",
+            judge.random_entry
+        ));
+    }
+    contracts.gate = judge.gate.into();
+    contracts.random_entry = judge.random_entry.into();
 
     let dataset_path = format!("{path}.dataset");
     let dataset_object =
@@ -1411,6 +1459,9 @@ mod tests {
         assert_eq!(versions.split, "validation-split-v1");
         assert_eq!(versions.enumeration, DISCOVERY_ENUMERATION_VERSION);
         assert_eq!(contract_entries(&versions).len(), 12);
+        let new_run = new_run_contract_versions(DISCOVERY_CONFIG_VERSION);
+        assert_eq!(new_run.gate, "gate-v2");
+        assert_eq!(new_run.random_entry, "random-entry-v2");
     }
 
     /// NUMERIC-SWEEP-001. The expected decimal is written from integers, so

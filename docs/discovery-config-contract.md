@@ -37,8 +37,8 @@ validated is ever returned.
     "backtest": "backtest-execution-v1",
     "metrics": "metrics-v2",
     "benchmarks": "benchmark-suite-v1",
-    "randomEntry": "random-entry-v1",
-    "gate": "gate-v1",
+    "randomEntry": "random-entry-v2",
+    "gate": "gate-v2",
     "score": "score-v1",
     "seed": "seed-v1",
     "enumeration": "discovery-enumeration-v1"
@@ -63,6 +63,18 @@ validated is ever returned.
   "maxConcurrency": null
 }
 ```
+
+`randomEntry` and `gate` select what judges a candidate, in every envelope
+version. They are either `random-entry-v2` with `gate-v2`, which every new
+config uses, or `random-entry-v1` with `gate-v1`, which is only for resuming and
+reproducing runs recorded before 2026-12-23. Any other pair is refused. The
+versions of the records follow from the pair (`services/judgeVersions.ts`,
+`discovery_core/judge.rs`):
+
+| `gate` | `randomEntry` | benchmark record | validation record | candidate without Validation trades |
+| --- | --- | --- | --- | --- |
+| `gate-v1` | `random-entry-v1` | `bench-record-v1` | `validation-record-v2` | the run fails |
+| `gate-v2` | `random-entry-v2` | `bench-record-v2` | `validation-record-v3` | rejected, the run continues |
 
 ### 1.1 `discovery-config-v2` fixed DSL extension
 
@@ -96,11 +108,12 @@ Rules that hold at every level:
   encoder in `core/hashing`.
 - **Version pinning.** `envelopeVersion`, `presetVersion`, and every entry in
   `contracts` must equal the build's own constants. A recorded run from a
-  different contract generation is rejected, never reinterpreted. One entry has
-  an alternative: in any envelope version, `enumeration` may instead pin
-  `discovery-enumeration-v3` (§3.1). The Rust port
+  different contract generation is rejected, never reinterpreted. Entries with
+  an alternative, in any envelope version: `enumeration` may instead pin
+  `discovery-enumeration-v3` (§3.1), and the pair `gate` + `randomEntry` is
+  either of the two rows above. The Rust port
   reads its expected values from the owning modules
-  (`gate::GATE_CONTRACT_VERSION`, `split::SPLIT_CONTRACT_VERSION`, …) so a
+  (`judge::JUDGES`, `split::SPLIT_CONTRACT_VERSION`, …) so a
   bumped contract cannot be forgotten here.
 - **Finite numbers only.** Every numeric field must be a finite number; integer
   fields must additionally be JavaScript-safe integers.

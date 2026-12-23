@@ -19,6 +19,7 @@ pub mod etf_metrics;
 pub mod gate;
 pub mod identity;
 pub mod indicators;
+pub mod judge;
 pub mod market_data;
 pub mod market_foundation;
 pub mod metrics;
