@@ -4,7 +4,7 @@ Date: 2026-12-22
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `0a23a91`
-Status: open question; waits for the maintainer
+Status: answered 2026-12-23; see Resolution
 
 ## Summary
 
@@ -77,3 +77,9 @@ No decision needed: DB-CANDLE-INDEX-001 goes with the next database migration.
 
 - Item 1: Binance's monthly files for BTCUSDT 1h, January to December 2025, from their official storage host.
 - Items 2, 3, 8, 9 and 10: read in the code on 2026-12-22. Item 4: measured earlier, see the board.
+
+## Resolution
+
+2026-12-23: the maintainer read the list and accepted every recommendation, with the instruction to keep developing and
+merging. The order of work is in `tasks.md` under Next. Item 5 stays open, because it needs the maintainer's values.
+This page was delivered by [#320](https://github.com/yoyoCadence/AlphaFactorForge/pull/320) (merge `2efe760`).

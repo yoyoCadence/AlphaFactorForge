@@ -423,6 +423,17 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Next
 
+- **Maintainer decisions of 2026-12-23** — every recommendation in the [decision list](handoffs/2026-12-22-open-decisions-v1.md) is accepted. One PR per line, in this order:
+  1. [x] **EXECUTION-TIMING-DECISION-001** — new strategies fill at the next bar's open.
+  2. [ ] **UX-LAYOUT-001** — the wheel scrolls the page; Ctrl or Cmd with the wheel zooms the chart.
+  3. [ ] **INTERVAL-CONTRACT-001** and **METRIC-ANNUALIZATION-001** — refuse unknown intervals; keep counting bars.
+  4. [ ] **FONT-OFFLINE-001** — ship the fonts with the app.
+  5. [ ] **SEC-NPM-AUDIT-SCHEDULE-001** — a weekly audit that reports and blocks nothing.
+  6. [ ] **PARITY-003** — hide strategies; the migration also does **DB-CANDLE-INDEX-001**.
+  7. [ ] **DECISION-ZERO-TRADE-001**, **BENCH-RANDOM-CONTRACT-001** and **TRADE-REASON-001** — one design note, then new contract versions.
+  8. [ ] **P18** — design note first.
+  - Later: **DOC-TASKS-ARCHIVE-001** when no other open PR edits this file, **CI-RUSTFMT-001** after P13c-4b-3. Not now: **PARITY-001**. Waits for the maintainer's values: the rest of **AGENT-API-3b**.
+
 - [ ] **AGENT-API-1..7 - Agent-callable research API (extends P16)** (2026-12-08): queued per maintainer decision Q1 (no queue jump; clarified 2026-12-08: it waits only for P13c-4b-2c-5b-1, delivered by #247, and P13c children added later queue behind it). One PR per slice, each opened after the previous merges. Slices from [the plan](docs/plans/agent-api-plan-v1.md) §4:
   1. [x] **AGENT-API-1** (done 2026-12-08: [#248](https://github.com/yoyoCadence/AlphaFactorForge/pull/248), head `9b317d4`/merge `e37fa15`, workflow 48065261948 ran seven exact-head jobs including the new `headless-service`, all successful, and the automated Codex review had no findings; [handoff](handoffs/2026-12-08-agent-api-1-gui-free-build-v1.md)) - GUI-free build: `tauri` dependencies behind a default `desktop` feature, conditional `build.rs`, desktop bin `required-features`, a CI Linux job without webkit that builds the service binary with `--locked --no-default-features`. Desktop build, `cargo test` and native smoke unchanged.
   2. [x] **AGENT-API-2** (done 2026-12-09: [#249](https://github.com/yoyoCadence/AlphaFactorForge/pull/249), head `0c33e71`/merge `17218eb`, workflow 48068574249 ran seven exact-head jobs, all successful; both automated-review findings (JSON output on argument errors, catalog never touching a workspace) were fixed in the PR and resolved; [handoff](handoffs/2026-12-08-agent-api-2-agent-cli-v1.md)) - in-process `commands`/`call` subcommands, command catalog (`command-catalog-v1`) with JSON Schemas for the 10 existing commands plus `system.info`/`commands.list`, foreground waiting for long-running commands, generated `docs/agent-api.md` plus drift test, real-binary smoke.
@@ -584,7 +595,7 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
 
 ## Backlog
 
-- **Open decisions** (2026-12-22): 14 questions for the maintainer, each with a recommendation. [Handoff](handoffs/2026-12-22-open-decisions-v1.md).
+- **Open decisions** (2026-12-22): 14 questions, answered 2026-12-23: all as recommended (order of work under Next). [Handoff](handoffs/2026-12-22-open-decisions-v1.md).
 
 
 
@@ -663,7 +674,8 @@ Correctness and contracts:
 - [x] **DSL-WARMUP-NOT-001 (P2, decision)** — `NOT` / `!` turns a warm-up comparison (false because an operand is NaN) into true, so a signal fires before its indicator exists. Code mode and `strategy-dsl-v1`, TypeScript and Rust alike. Needs a versioned evaluation rule before P15. → moved to Next 2026-12-19; delivered 2026-12-20 by #273/#274/#275/#277/#278 (see Done).
 - [ ] **TRADE-REASON-001 (P3, decision)** — the engine computes the exit reason and drops it; `trades.reason` and the explorer's column stay empty. Adding it changes the trade shape and the parity fixtures.
 - [x] **DSL-NAME-FALSEPOS-001 (P3, decision)** — the suspicious-token scan covers the DSL `name`, so a name containing `window`, `process`, `import` or `document` is rejected. → fixed 2026-12-20 at the maintainer's request, delivered by [#280](https://github.com/yoyoCadence/AlphaFactorForge/pull/280) (head `936b52d`, merge `8f9cf3b`, workflow 50633684332, seven exact-head jobs all successful; Codex's P2 clone finding fixed in the PR) ([handoff](handoffs/2026-12-20-dsl-name-scan-v1.md)): `name` is scanned with code-shaped tokens only, each containing a general token, so admission only widens; a shared TS/Rust fixture pins parity. Parameter names keep the general scan, a possible follow-up. Note for the P13c owner: the warmup-consumer contract's DSL charge says "all 26 suspicious-token scans"; validation adds no Value clone (the scan reads root pieces) but adds a name scan with 28 tokens over the name only, still O(J).
-- [ ] **EXECUTION-TIMING-DECISION-001 (decision)** — the default fill is the signal bar's own close; decide and version the default (2026-08-07 review).
+- [x] **EXECUTION-TIMING-DECISION-001 (decision)** — the default fill is the signal bar's own close; decide and version the default (2026-08-07 review).
+  - 2026-12-23: new strategies fill at the next bar's open. Saved strategies, stored drafts, benchmarks and parity fixtures keep the close. [Handoff](handoffs/2026-12-23-execution-timing-default-v1.md). Delivery pending.
 - [ ] **METRIC-ANNUALIZATION-001** — annualization uses bar count and interval, not elapsed time; settle a missing-candle policy together with INTERVAL-CONTRACT-001 (2026-08-07 review).
 - [ ] **BENCH-RANDOM-CONTRACT-001 (decision)** — 2026-08-07 review item, re-verified 2026-12-22. The random benchmark shortens a trade that does not fit before the end and drops the later ones. That is documented, but it makes the comparison uneven for strategies that are nearly always in the market: at 95% exposure and 30 trades in 500 bars it drops 6.5% of the trades and holds 92% of the bars; at 50% it drops none. Changing it changes the Gate, so it needs a new version.
 - [x] **PERSIST-RESULT-HISTORY-001** — 2026-08-07 review item, re-verified 2026-12-22: solved by P05. `0007_research_history.sql` keeps every attempt and its result; `backtest_summary` is only the latest one.

@@ -46,7 +46,7 @@ import {
   type DiscoveryAxis,
   type DiscoveryAxisKey,
 } from '../services/discoveryConfig';
-import { defaultStrategy } from '../services/strategy';
+import { newStrategy } from '../services/strategy';
 import { buildDiscoveryConfig, countCandidates, randomRootSeed } from '../services/discoveryRunConfig';
 import type { RunContext } from '../services/runArtifact';
 import { HelpTip } from './HelpTip';
@@ -78,7 +78,7 @@ const AXIS_LABEL: Record<DiscoveryAxisKey, string> = {
 };
 
 /** Only for the preview, before a dataset is loaded. */
-const FALLBACK_STRATEGY = defaultStrategy();
+const FALLBACK_STRATEGY = newStrategy();
 
 type PendingAction = 'start' | 'pause' | 'resume' | 'cancel' | 'refresh' | 'host';
 

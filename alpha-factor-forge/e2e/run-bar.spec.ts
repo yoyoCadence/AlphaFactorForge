@@ -23,7 +23,7 @@ test('Run works from the top of the page, and the bar leads to the results', asy
   await scrollTo(page, 0);
   await page.getByTestId('run-backtest').focus();
   await page.keyboard.press('Enter');
-  await expect(bar.getByTestId('run-bar-result')).toHaveText('淨報酬 14.48%最大回撤 8.35%交易數 11');
+  await expect(bar.getByTestId('run-bar-result')).toHaveText('淨報酬 14.48%最大回撤 8.28%交易數 11');
   expect(await scrollTop(page), 'focus in the bar does not scroll').toBe(0);
   await expectAtTheBottom(page);
 

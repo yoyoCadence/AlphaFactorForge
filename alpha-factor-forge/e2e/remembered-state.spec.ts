@@ -49,12 +49,16 @@ test('a restart brings back the draft, its source, Holdout, overlays and open se
 test('the default strategy can be chosen again, and is then what a restart shows', async ({ page }) => {
   await openWith(page, null);
   const fast = page.getByTestId('strategy-section').getByLabel('快線 MA');
+  const fill = page.getByTestId('strategy-section').getByLabel('成交價');
+  await expect(fill).toHaveValue('nextOpen');
   await fast.fill('14');
+  await fill.selectOption('當根收盤');
   await page.getByTestId('strategy-name').fill('Draft');
   await expect.poll(async () => (await saved(page)).strategyName).toBe('Draft');
   await page.getByTestId('strategy-library-select').selectOption('預設策略');
   await page.getByTestId('load-strategy').click();
   await expect(fast).toHaveValue('9');
+  await expect(fill).toHaveValue('nextOpen');
   await expect(page.getByTestId('strategy-name')).toHaveValue('');
   await expect.poll(async () => (await saved(page)).strategyName).toBe('');
   expect((await saved(page)).strategy).toMatchObject({ fastMA: 9 });

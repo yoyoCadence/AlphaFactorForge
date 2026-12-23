@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db, isTauri, importDataset } from '../tauri-client/dataClient';
 import type { Dataset, StrategyDef } from '../tauri-client/commands';
 import type { ImportCandlesInput } from '../tauri-client/dbClient';
-import { defaultStrategy, type ParamsStrategy } from '../services/strategy';
+import { newStrategy, type ParamsStrategy } from '../services/strategy';
 import { runParamsBacktest } from '../services/backtestRunner';
 import { runBuyHold } from '../services/buyHoldCurve';
 import { SWEEP_MAX_COMBOS } from '../services/paramSweep';
@@ -57,7 +57,7 @@ import type { Candle as CoreCandle } from '../core/backtest';
 const HELP: Record<string, string> = {
   dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。有回測摘要、驗證紀錄或探索依賴的資料集不能刪除。回測與掃描都以此資料為輸入。',
   strategy: '定義進出場邏輯。參數＝挑現成訊號；積木＝用運算元組規則；程式碼＝手動撰寫安全運算式（AI 不會使用此模式）。',
-  exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價（當根收盤或次根開盤）。',
+  exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價。「次根開盤」在訊號出現後的下一根 K 線開盤成交，是新策略的預設；「當根收盤」用產生訊號的那個收盤價成交，實際上買不到，結果偏樂觀。',
   holdout: '把最後 N% 的 K 線留作樣本外（out-of-sample）。回測會同時列出全期／樣本內／樣本外，用來檢查是否過度擬合。',
   metrics: '策略在此資料集上的表現：淨報酬、CAGR、最大回撤、Sharpe／Sortino／Calmar、勝率、交易數、獲利因子等。',
   equity: '上圖是資金從回測起點算起的累積報酬，和同期、同手續費與滑價的「買進持有」比較。下圖是離前一個資金高點的跌幅。滑鼠移到圖上，或點選後按 ← →，可以讀每一根的數值。開啟 Holdout 時會畫出樣本外的起點；曲線是全期連續的一次回測，樣本外欄位則從分界點重新起算，所以兩者的報酬不會相同。',
@@ -507,7 +507,7 @@ export function BacktestPanel(): React.ReactElement {
 
   async function loadSavedStrategy() {
     if (savedStrategyId === DEFAULT_STRATEGY_ID) {
-      adoptStrategy(defaultStrategy(), '', null);
+      adoptStrategy(newStrategy(), '', null);
       setCompleted(null);
       setMsg('已載入預設策略；請重新執行回測。');
       return;

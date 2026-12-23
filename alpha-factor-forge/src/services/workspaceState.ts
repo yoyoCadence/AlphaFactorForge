@@ -6,7 +6,7 @@
 // the same one.
 
 import type { OverlayToggles } from '../charts/CandleChart';
-import { defaultStrategy, type ParamsStrategy } from './strategy';
+import { newStrategy, type ParamsStrategy } from './strategy';
 import { strategyFromDefinition } from './strategyLibrary';
 
 export interface WorkspaceState {
@@ -31,7 +31,7 @@ export interface WorkspaceState {
 export function defaultWorkspaceState(): WorkspaceState {
   return {
     datasetId: null,
-    strategy: defaultStrategy(),
+    strategy: newStrategy(),
     strategyName: '',
     sourceStrategyId: null,
     holdout: false,
