@@ -75,6 +75,11 @@ export interface StrategyDef {
   parent_strategy_id?: number | null;
 }
 
+/** A saved strategy. `hidden` keeps it out of the library list, nothing else. */
+export interface LibraryStrategy extends StrategyDef {
+  hidden: boolean;
+}
+
 /** A verified editor view. Original row text/hash remain in getStrategies. */
 export interface PreparedSavedStrategy {
   sourceStrategyId: number;
@@ -176,7 +181,11 @@ export const db = {
   getUiState: () => invoke<string | null>('get_ui_state'),
   saveUiState: (stateJson: string) => invoke<void>('save_ui_state', { stateJson }),
   saveStrategy: (strategy: StrategyDef) => invoke<number>('save_strategy', { strategy }),
-  getStrategies: () => invoke<StrategyDef[]>('get_strategies'),
+  /** Every strategy, the hidden ones included. */
+  getStrategies: () => invoke<LibraryStrategy[]>('get_strategies'),
+  /** Hide a strategy from the library list, or list it again. Its results stay. */
+  setStrategyHidden: (strategyId: number, hidden: boolean) =>
+    invoke<void>('set_strategy_hidden', { strategyId, hidden }),
   prepareSavedStrategy: (strategyId: number) =>
     invoke<PreparedSavedStrategy>('prepare_saved_strategy', { strategyId }),
   saveBacktestResult: (summary: BacktestSummary, trades: TradeRow[]) =>

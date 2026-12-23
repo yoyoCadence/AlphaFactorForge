@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `544b89a`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #327
 
 ## Why
 
@@ -41,4 +41,5 @@ and nothing had reported them. The maintainer chose a weekly report ([decision 1
 
 ## Resolution
 
-<pending>
+Delivered by [#327](https://github.com/yoyoCadence/AlphaFactorForge/pull/327): head `fccfc56a4394657e805b24725731096838d58b4c`, merge `8d853084da8de3c5ae89da91715a7f7b2f8b788b`, workflow 51366024490.
+All jobs passed on that head; the Codex review had no findings.

@@ -472,7 +472,31 @@ fn strategies_are_validated_by_the_engine_and_saved_as_agent_candidates_only() {
         .as_array()
         .unwrap()
         .iter()
-        .any(|s| s["strategyId"] == id && s["strategyHash"] == json!(hash)));
+        .any(|s| s["strategyId"] == id
+            && s["strategyHash"] == json!(hash)
+            && s["hidden"] == json!(false)));
+
+    // Hidden: marked in the list, still readable, and not listed again by a save.
+    let hide = |hidden: bool| json!({ "strategyId": id, "hidden": hidden });
+    assert_eq!(ok(&dir, "strategy.setHidden", hide(true)), hide(true));
+    ok(
+        &dir,
+        "strategy.save",
+        json!({ "name": "agent candidate", "strategy": strategy }),
+    );
+    ok(&dir, "strategy.get", json!({ "strategyId": id }));
+    let is_hidden = || {
+        ok(&dir, "strategy.list", json!({}))["strategies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["strategyId"] == id)
+            .unwrap()["hidden"]
+            .clone()
+    };
+    assert_eq!(is_hidden(), json!(true));
+    ok(&dir, "strategy.setHidden", hide(false));
+    assert_eq!(is_hidden(), json!(false));
 
     // B6 refusals write nothing.
     let count = listed["strategies"].as_array().unwrap().len();
@@ -544,6 +568,13 @@ fn an_agent_save_never_relabels_a_persons_identical_strategy() {
         (saved["created"].as_bool(), saved["strategyId"].as_i64()),
         (Some(false), Some(human_id))
     );
+    let (refused, _) = call(
+        &dir,
+        "strategy.setHidden",
+        json!({ "strategyId": human_id, "hidden": true }),
+        None,
+    );
+    assert_eq!(refused.document["error"]["code"], "Validation");
     let stored = ok(&dir, "strategy.get", json!({ "strategyId": human_id }));
     assert_eq!(
         (stored["name"].as_str(), stored["source"].as_str()),

@@ -7,7 +7,7 @@
 // strategy, holdout split, library rows, and every action live in BacktestPanel
 // and arrive as props. Behaviour is identical to the pre-extraction inline block.
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   OPERAND_IDS,
   withCodeLogic,
@@ -21,7 +21,7 @@ import {
 import { SUPPORTED_SIGNALS } from '../services/strategySignals';
 import { validateStrategyParams } from '../services/strategyValidation';
 import { compileExpression } from '../services/exprInterpreter';
-import type { StrategyDef } from '../tauri-client/commands';
+import type { LibraryStrategy } from '../tauri-client/commands';
 import { HelpTip } from './HelpTip';
 import { NumberInput } from './NumberInput';
 import { makeStyles } from './panelStyles';
@@ -164,11 +164,12 @@ export interface StrategySectionProps {
   onStratChange: React.Dispatch<React.SetStateAction<ParamsStrategy>>;
   stratName: string;
   onStratNameChange: (name: string) => void;
-  savedStrategies: StrategyDef[];
+  savedStrategies: LibraryStrategy[];
   savedStrategyId: number | null;
   loadingStrategies: boolean;
   onSelectSaved: (id: number | null) => void;
   onLoadStrategy: () => void;
+  onHideStrategy: (strategy: LibraryStrategy, hidden: boolean) => void;
   onRefreshStrategies: () => void;
   appliedKeys: NumKey[];
   onChangeParam: (key: NumKey, value: number) => void;
@@ -189,6 +190,7 @@ export function StrategySection({
   loadingStrategies,
   onSelectSaved,
   onLoadStrategy,
+  onHideStrategy,
   onRefreshStrategies,
   appliedKeys,
   onChangeParam,
@@ -209,6 +211,11 @@ export function StrategySection({
     isAppliedKey(key) ? { ...base, border: fieldBorder(t.color.accent), background: t.color.accentWash } : base;
   const appliedLabelStyle = (key: NumKey): React.CSSProperties =>
     isAppliedKey(key) ? { ...S.label, color: t.color.accent, fontWeight: 700 } : S.label;
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenCount = savedStrategies.filter((row) => row.hidden).length;
+  const selected = savedStrategies.find((row) => row.id === savedStrategyId);
+  // The selected one stays in the list, or the list would show another choice.
+  const listed = savedStrategies.filter((row) => row.id != null && (showHidden || !row.hidden || row === selected));
   const codeValidation = validateCodeExpressions(strat.entryCode, strat.exitCode);
   // STRATEGY-VALIDATION-001 — the same validator the run and save boundaries
   // enforce, so the button state can never disagree with what they would do.
@@ -264,17 +271,26 @@ export function StrategySection({
             style={S.input}
             disabled={loadingStrategies}
           >
-            <option value="">{loadingStrategies ? '讀取中…' : savedStrategies.length === 0 ? '尚無已存策略' : '選擇已存策略'}</option>
+            <option value="">{loadingStrategies ? '讀取中…' : listed.length === 0 ? '尚無已存策略' : '選擇已存策略'}</option>
             <option value={DEFAULT_STRATEGY_ID}>預設策略</option>
-            {savedStrategies.filter((row) => row.id != null).map((row) => (
+            {listed.map((row) => (
               <option key={row.id} value={row.id} disabled={!['params', 'blocks', 'code'].includes(row.type)}>
-                {row.name} · {row.type}
+                {row.name} · {row.type}{row.hidden ? '（已隱藏）' : ''}
               </option>
             ))}
           </select>
         </label>
         <button data-testid="load-strategy" style={S.btnGhost} onClick={onLoadStrategy} disabled={savedStrategyId == null || loadingStrategies}>
           載入
+        </button>
+        <button
+          data-testid="hide-strategy"
+          title="只影響這個清單；回測結果與研究紀錄都保留"
+          style={S.btnGhost}
+          onClick={() => { if (selected) onHideStrategy(selected, !selected.hidden); }}
+          disabled={selected == null || loadingStrategies}
+        >
+          {selected?.hidden ? '取消隱藏' : '隱藏'}
         </button>
         <button
           data-testid="refresh-strategies"
@@ -287,6 +303,12 @@ export function StrategySection({
         >
           重新整理
         </button>
+        {hiddenCount > 0 && (
+          <label style={{ ...S.label, display: 'flex', alignItems: 'center', gap: 4, flexBasis: '100%' }}>
+            <input data-testid="show-hidden-strategies" type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+            顯示已隱藏的策略（{hiddenCount}）
+          </label>
+        )}
       </div>
 
       {strat.mode === 'params' && (

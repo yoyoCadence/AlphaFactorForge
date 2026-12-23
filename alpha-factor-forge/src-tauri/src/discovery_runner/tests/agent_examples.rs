@@ -86,6 +86,7 @@ fn every_documented_example_runs() {
         ("strategy.save", ""),
         ("strategy.list", "strategies"),
         ("strategy.get", ""),
+        ("strategy.setHidden", ""),
         ("evaluation.run", "outcome"),
         ("validation.list", "records"),
         ("validation.get", ""),

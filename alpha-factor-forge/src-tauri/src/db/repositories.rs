@@ -51,6 +51,15 @@ pub struct StrategyDef {
     pub parent_strategy_id: Option<i64>,
 }
 
+/// A strategy with its place in the library. `hidden` only keeps it out of the
+/// list a person picks from; everything that refers to the row still works.
+#[derive(Debug, Serialize)]
+pub struct LibraryStrategy {
+    #[serde(flatten)]
+    pub strategy: StrategyDef,
+    pub hidden: bool,
+}
+
 /// One row of `backtest_summary`. Mirrors the SQLite column set (snake_case).
 /// The identity quad `(strategy_id, dataset_id, segment)` is the unique key.
 /// Phase A persists `net_return..consecutive_losses` (from core/metrics, which
@@ -483,8 +492,8 @@ pub fn get_or_insert_verified_runner_strategy(
 
 fn insert_strategy(conn: &Connection, s: &StrategyDef) -> AppResult<i64> {
     // A hash conflict represents the same strategy definition/execution model,
-    // so refresh only mutable presentation/provenance fields. `lifecycle` is
-    // deliberately preserved because validation owns that review state; a
+    // so refresh only mutable presentation/provenance fields, and list the
+    // strategy again if it was hidden. `lifecycle` is deliberately preserved because validation owns that review state; a
     // routine re-save must never demote a validated/rejected row to candidate.
     conn.execute(
         "INSERT INTO strategy_def
@@ -494,6 +503,7 @@ fn insert_strategy(conn: &Connection, s: &StrategyDef) -> AppResult<i64> {
          ON CONFLICT(strategy_hash) DO UPDATE SET
              name       = excluded.name,
              source     = excluded.source,
+             hidden     = 0,
              updated_at = datetime('now')",
         params![
             s.name,
@@ -570,15 +580,40 @@ pub fn prepare_saved_strategy(
 }
 
 pub fn list_strategies(conn: &Connection) -> AppResult<Vec<StrategyDef>> {
+    let rows = list_library(conn)?;
+    Ok(rows.into_iter().map(|row| row.strategy).collect())
+}
+
+/// Every strategy, the hidden ones included and marked.
+pub fn list_library(conn: &Connection) -> AppResult<Vec<LibraryStrategy>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, type, dsl_json, original_definition_json, param_schema_json,
-                source, ai_prompt_hash, strategy_hash, lifecycle, parent_strategy_id
+                source, ai_prompt_hash, strategy_hash, lifecycle, parent_strategy_id, hidden
          FROM strategy_def ORDER BY updated_at DESC",
     )?;
     let rows = stmt
-        .query_map([], strategy_from_row)?
+        .query_map([], |r| {
+            Ok(LibraryStrategy {
+                strategy: strategy_from_row(r)?,
+                hidden: r.get(11)?,
+            })
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
+}
+
+/// Hide a strategy from the library list, or list it again. Nothing else about
+/// it changes, its place in the list included. A later save by a person lists it
+/// again; a discovery run that finds it does not.
+pub fn set_strategy_hidden(conn: &Connection, strategy_id: i64, hidden: bool) -> AppResult<()> {
+    let changed = conn.execute(
+        "UPDATE strategy_def SET hidden = ?2 WHERE id = ?1",
+        params![strategy_id, hidden],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Other(format!("strategy {strategy_id} not found")));
+    }
+    Ok(())
 }
 
 // ---------- backtest_summary ----------
@@ -1410,6 +1445,72 @@ mod tests {
     }
 
     #[test]
+    fn hiding_a_strategy_changes_only_the_library_list() {
+        let conn = mem_db();
+        let (id, _) = saved_parent_rows(&conn);
+        let row = |conn: &Connection| -> Vec<rusqlite::types::Value> {
+            conn.query_row("SELECT * FROM strategy_def WHERE id = ?1", [id], |r| {
+                (0..13).map(|i| r.get(i)).collect()
+            })
+            .unwrap()
+        };
+        let before = row(&conn);
+        let listed = |conn: &Connection| list_library(conn).unwrap()[0].hidden;
+
+        set_strategy_hidden(&conn, id, true).unwrap();
+        set_strategy_hidden(&conn, id, true).unwrap();
+        assert!(listed(&conn));
+        assert_eq!(row(&conn), before, "nothing else changes, dates included");
+        assert_eq!(get_strategy_by_id(&conn, id).unwrap().id, Some(id));
+        // A resumed run looks its candidates up here.
+        assert_eq!(list_strategies(&conn).unwrap().len(), 1);
+        let missing = set_strategy_hidden(&conn, 999, true).unwrap_err();
+        assert!(missing.to_string().contains("999 not found"));
+
+        set_strategy_hidden(&conn, id, false).unwrap();
+        assert!(!listed(&conn));
+    }
+
+    #[test]
+    fn a_hidden_strategy_returns_when_a_person_saves_it_but_not_from_discovery() {
+        let conn = mem_db();
+        let strategy = verified_blocks_strategy();
+        let id = insert_verified_strategy(&conn, &strategy).unwrap();
+        set_strategy_hidden(&conn, id, true).unwrap();
+
+        let found = get_or_insert_verified_runner_strategy(&conn, None, &strategy).unwrap();
+        assert_eq!(found, id);
+        assert!(list_library(&conn).unwrap()[0].hidden);
+        assert_eq!(insert_verified_strategy(&conn, &strategy).unwrap(), id);
+        assert!(!list_library(&conn).unwrap()[0].hidden);
+    }
+
+    #[test]
+    fn candles_are_read_through_the_index_of_their_unique_key() {
+        let conn = mem_db();
+        let indexes: Vec<String> = conn
+            .prepare("SELECT name FROM pragma_index_list('candles')")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(indexes, ["sqlite_autoindex_candles_1"]);
+        let plan: String = conn
+            .query_row(
+                "EXPLAIN QUERY PLAN SELECT close FROM candles
+                 WHERE dataset_id = 1 AND timestamp >= 2 ORDER BY timestamp",
+                [],
+                |r| r.get(3),
+            )
+            .unwrap();
+        assert_eq!(
+            plan,
+            "SEARCH candles USING INDEX sqlite_autoindex_candles_1 (dataset_id=? AND timestamp>?)"
+        );
+    }
+
+    #[test]
     fn verified_strategy_rejects_forged_and_legacy_hashes() {
         let conn = mem_db();
         let valid = verified_blocks_strategy();
@@ -2109,7 +2210,9 @@ mod tests {
             .expect("0010 adds the frozen campaign declarations");
         conn.prepare("SELECT discovery_run_id, status, report_json FROM campaign_run_admissions")
             .expect("0010 adds the campaign admission decisions");
-        assert_eq!(count(&conn, "schema_migrations"), 10);
+        conn.prepare("SELECT hidden FROM strategy_def")
+            .expect("0011 lets a strategy be hidden");
+        assert_eq!(count(&conn, "schema_migrations"), 11);
     }
 
     #[test]
@@ -2131,14 +2234,22 @@ mod tests {
             [],
         )
         .unwrap();
-        let _ = saved_parent_rows(&conn);
+        // Written as SQL: today's writers know columns that 0001 does not have.
+        conn.execute_batch(
+            "INSERT INTO datasets (exchange, symbol, interval, start_time, end_time, candle_count, source, dataset_hash)
+             VALUES ('test', 'BTCUSDT', '1h', 1, 10, 10, 'test', 'old-dataset');
+             INSERT INTO strategy_def (name, type, original_definition_json, source, strategy_hash)
+             VALUES ('old', 'blocks', '{}', 'manual', 'old-strategy');",
+        )
+        .unwrap();
 
         crate::db::apply_migrations(&conn).expect("upgrade to 0002");
 
         assert_eq!(count(&conn, "strategy_def"), 1, "existing data survives");
         assert_eq!(count(&conn, "datasets"), 1);
         assert_eq!(count(&conn, "validation_records"), 0, "new table exists");
-        assert_eq!(count(&conn, "schema_migrations"), 10);
+        assert!(!list_library(&conn).unwrap()[0].hidden);
+        assert_eq!(count(&conn, "schema_migrations"), 11);
         assert_eq!(count(&conn, "hypotheses"), 0, "0007 research history exists");
         assert_eq!(count(&conn, "workspace_ownership"), 1, "0004 seeds the unowned row");
         assert_eq!(count(&conn, "runtime_state"), 1, "0006 seeds the state version");

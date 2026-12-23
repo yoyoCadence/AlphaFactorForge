@@ -182,6 +182,7 @@ fn main() {
             commands::market_commands::cancel_download,
             commands::db_commands::save_strategy,
             commands::db_commands::get_strategies,
+            commands::db_commands::set_strategy_hidden,
             commands::db_commands::prepare_saved_strategy,
             commands::db_commands::save_backtest_result,
             commands::db_commands::get_backtest_results,

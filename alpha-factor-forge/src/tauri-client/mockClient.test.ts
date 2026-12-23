@@ -153,10 +153,22 @@ describe('mockClient strategy UPSERT parity', () => {
       expect(await db.saveStrategy(resave)).toBe(id);
       expect(await db.saveStrategy(resave)).toBe(id);
       expect(await db.getStrategies()).toEqual([
-        { ...original, id, name: 'Renamed strategy', source: 'sweep' },
+        { ...original, id, name: 'Renamed strategy', source: 'sweep', hidden: false },
       ]);
     },
   );
+
+  it('hides a strategy without losing it, and lists it again on a save', async () => {
+    const { db } = makeMockClient();
+    const def = await buildStrategyDef(defaultStrategy(), 'Kept');
+    const id = await db.saveStrategy(def);
+    await db.setStrategyHidden(id, true);
+    expect(await db.getStrategies()).toEqual([{ ...def, id, hidden: true }]);
+    expect((await db.prepareSavedStrategy(id)).sourceStrategyId).toBe(id);
+    await db.saveStrategy(def);
+    expect(await db.getStrategies()).toEqual([{ ...def, id, hidden: false }]);
+    await expect(db.setStrategyHidden(999, true)).rejects.toThrow(/not found/);
+  });
 
   it('refuses missing, self and conflicting copy parents before changing rows', async () => {
     const { db } = makeMockClient();
@@ -185,7 +197,7 @@ describe('mockClient strategy UPSERT parity', () => {
       .rejects.toThrow(/identity/);
     await expect(db.saveStrategy({ ...original, name: 'Wrong mode', type: 'blocks' }))
       .rejects.toThrow(/identity/);
-    expect(await db.getStrategies()).toEqual([{ ...original, id }]);
+    expect(await db.getStrategies()).toEqual([{ ...original, id, hidden: false }]);
   });
 
   it('keeps distinct strategy hashes in separate rows while retaining the first id', async () => {

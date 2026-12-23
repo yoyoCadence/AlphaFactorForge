@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, isTauri, importDataset } from '../tauri-client/dataClient';
-import type { Dataset, StrategyDef } from '../tauri-client/commands';
+import type { Dataset, LibraryStrategy } from '../tauri-client/commands';
 import type { ImportCandlesInput } from '../tauri-client/dbClient';
 import { newStrategy, type ParamsStrategy } from '../services/strategy';
 import { isKnownInterval, runParamsBacktest } from '../services/backtestRunner';
@@ -106,7 +106,7 @@ export function BacktestPanel(): React.ReactElement {
   const [selId, setSelId] = useRemembered('datasetId');
   const [strat, setStrat] = useRemembered('strategy');
   const [stratName, setStratName] = useRemembered('strategyName');
-  const [savedStrategies, setSavedStrategies] = useState<StrategyDef[]>([]);
+  const [savedStrategies, setSavedStrategies] = useState<LibraryStrategy[]>([]);
   const [savedStrategyId, setSavedStrategyId] = useState<number | null>(null);
   const [loadingStrategies, setLoadingStrategies] = useState(false);
   const [sourceStrategyId, setSourceStrategyId] = useRemembered('sourceStrategyId');
@@ -537,6 +537,23 @@ export function BacktestPanel(): React.ReactElement {
     }
   }
 
+  /** Hide a saved strategy from the library list, or list it again. The draft
+   *  and its link to the saved strategy stay as they are. */
+  async function hideStrategy(strategy: LibraryStrategy, hidden: boolean) {
+    setErr(null);
+    setMsg(null);
+    try {
+      await db.setStrategyHidden(strategy.id!, hidden);
+      if (hidden) selectSavedStrategy(null);
+      await refreshStrategies();
+      setMsg(hidden
+        ? `已隱藏「${strategy.name}」；它的回測結果與研究紀錄都保留。勾選「顯示已隱藏的策略」可以找回。`
+        : `「${strategy.name}」已回到策略庫清單。`);
+    } catch (e) {
+      setErr(String(e));
+    }
+  }
+
   /** Replace the draft, and with it everything that described the old one. */
   function adoptStrategy(strategy: ParamsStrategy, name: string, sourceId: number | null) {
     changeStrategy(strategy);
@@ -626,6 +643,7 @@ export function BacktestPanel(): React.ReactElement {
             loadingStrategies={loadingStrategies || preparingStrategyGen != null}
             onSelectSaved={selectSavedStrategy}
             onLoadStrategy={loadSavedStrategy}
+            onHideStrategy={hideStrategy}
             onRefreshStrategies={() => refreshStrategies().catch((e) => setErr(String(e)))}
             appliedKeys={appliedKeys}
             onChangeParam={setNum}

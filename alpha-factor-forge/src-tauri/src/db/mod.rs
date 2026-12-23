@@ -77,6 +77,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0010_campaign_admission",
         include_str!("../../migrations/0010_campaign_admission.sql"),
     ),
+    (
+        "0011_strategy_hidden",
+        include_str!("../../migrations/0011_strategy_hidden.sql"),
+    ),
 ];
 
 /// Open (creating if needed) the workspace database at `db_path` and run
