@@ -120,7 +120,12 @@ export function withCodeLogic(strategy: ParamsStrategy): ParamsStrategy {
   return { ...strategy, codeLogic: CODE_LOGIC_KLEENE };
 }
 
-/** Defaults copied verbatim from the legacy defStrat() params subset. */
+/**
+ * Defaults copied verbatim from the legacy defStrat() params subset. They fill
+ * what old stored definitions left out and are the base of the parity fixtures,
+ * so they keep the legacy fill at the signal bar's close. What a person or the
+ * app starts from is newStrategy().
+ */
 export function defaultStrategy(): ParamsStrategy {
   return {
     mode: 'params',
@@ -149,4 +154,14 @@ export function defaultStrategy(): ParamsStrategy {
     fillMode: 'close',
     direction: 'long',
   };
+}
+
+/**
+ * The strategy a new draft starts from (EXECUTION-TIMING-DECISION-001): the
+ * defaults, filled at the next bar's open. A fill at the close of the bar that
+ * gave the signal uses a price that is known only once it can no longer be
+ * traded.
+ */
+export function newStrategy(): ParamsStrategy {
+  return { ...defaultStrategy(), fillMode: 'nextOpen' };
 }

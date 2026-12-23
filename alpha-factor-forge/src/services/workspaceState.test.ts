@@ -33,6 +33,11 @@ describe('readWorkspaceState', () => {
     for (const text of [null, '', '{', 'null', '3', '"text"', '[]', '{}']) expect(readWorkspaceState(text), String(text)).toEqual(defaultWorkspaceState());
   });
 
+  it('fills a new draft at the next open and leaves a stored draft as it was', () => {
+    expect(defaultWorkspaceState().strategy).toEqual({ ...defaultStrategy(), fillMode: 'nextOpen' });
+    expect(readWith({ strategy: defaultStrategy() }).strategy.fillMode).toBe('close');
+  });
+
   it('drops only the part that is damaged', () => {
     const defaults = defaultWorkspaceState();
     expect(readWith({ holdout: 'yes' })).toEqual({ ...changed, holdout: defaults.holdout });

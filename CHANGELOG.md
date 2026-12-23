@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New strategies now fill at the next bar's open instead of at the close of the bar that gave the signal (`EXECUTION-TIMING-DECISION-001`). A saved strategy or a stored draft keeps its own setting, so earlier results do not change. No contract, hash or schema change.
 - Added P12d-2a read-only campaign snapshot resolution: frozen declarations now have an exact-ID backend verifier for P06 snapshot provenance, current dataset content, listing/range, interval, minimum bar count, coverage and source/cost eligibility. Runtime admission, ledger freshness and run binding remain P12d-2; no schema, dependency or UI change.
 - Added P12d-1 `research-campaign-declaration-v1`: a pure, strict frozen declaration for instrument/listing ranges, snapshot and versioned dataset bindings, explicit sampling/history policies and protocol pins, with a reproducible content identity. This declaration grants no eligibility and has no runtime caller or persistence; authoritative verification and admission remain P12d-2. No schema, dependency or UI change.
 - Added P12c-2b walk-forward runtime binding: strict `discovery-config-v3` pins a Train-only fold declaration, checks every candidate's sample feasibility before run creation and on resume, executes its folds in the worker, and commits `walk-forward-evidence-v1` inside an immutable attempt-linked `candidate-result-v2` artifact. Existing v1/v2 runs keep their v1 artifact. Campaign admission and confirmation remain P12d/P12e; no schema, dependency or UI flow change.
