@@ -148,15 +148,15 @@ as the backtest fixture.
 - 4 deterministic-suite cases compare the fixed benchmark order, exact params
   strategy objects, trades, full equity curves, and every metric leaf. A
   designed 260-bar path positively exercises the SMA 50/200 crossover rather
-  than accepting an all-zero-trade implementation, and a prototype-key
-  interval locks the documented unknown-interval daily fallback.
+  than accepting an all-zero-trade implementation.
 - 2 planner cases lock exact Random Entry indexes, clipping, and dropped
   trades. 6 integration cases compare seeded net-return distributions and
   percentiles, including real candidate holding periods, the `bars: 0 -> 1`
   clamp, an inclusive subrange, default 200 runs, strict tie handling, and
   both accepted seed/run endpoints.
-- 8 fail-closed cases are held by the TypeScript reference before Rust checks
-  the same message fragments: one empty deterministic suite plus invalid run
+- 10 fail-closed cases are held by the TypeScript reference before Rust checks
+  the same message fragments: an unknown interval in both benchmarks (a
+  prototype key in the suite), one empty deterministic suite plus invalid run
   counts, negative/above-safe seeds, empty candles/segments, and an empty
   candidate holding pool.
 

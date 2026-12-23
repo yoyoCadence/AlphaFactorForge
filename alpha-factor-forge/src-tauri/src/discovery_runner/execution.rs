@@ -291,8 +291,8 @@ impl CandidateStrategy {
         start_equity: f64,
         from: i64,
         to: i64,
-    ) -> BacktestConfig {
-        BacktestConfig {
+    ) -> Result<BacktestConfig, CandidateExecutionError> {
+        Ok(BacktestConfig {
             exec: ExecutionModel {
                 direction: self.direction,
                 sizing_pct: self.size_pct / 100.0,
@@ -307,10 +307,11 @@ impl CandidateStrategy {
                 take_profit_pct: (self.tp_pct > 0.0).then_some(self.tp_pct / 100.0),
             }),
             start_equity: Some(start_equity),
-            bars_per_year: bars_per_year(interval),
+            bars_per_year: bars_per_year(interval)
+                .map_err(|error| CandidateExecutionError(error.to_string()))?,
             from: Some(from),
             to: Some(to),
-        }
+        })
     }
 
     fn score_projection(&self) -> ParamsStrategyProjection {
@@ -909,7 +910,7 @@ pub fn execute_candidate(
                 args.config.execution.start_equity,
                 from,
                 to,
-            ),
+            )?,
         )
         .map_err(|error| context(error, "run candidate backtest"))
     };
@@ -1140,7 +1141,7 @@ pub fn execute_candidate_walk_forward(
                 args.config.execution.start_equity,
                 window.train.from,
                 window.train.to,
-            ),
+            )?,
         )
         .map_err(|error| context(error, "run inner Train backtest"))?;
         let validation = run_backtest(
@@ -1151,7 +1152,7 @@ pub fn execute_candidate_walk_forward(
                 args.config.execution.start_equity,
                 window.validation.from,
                 window.validation.to,
-            ),
+            )?,
         )
         .map_err(|error| context(error, "run inner validation backtest"))?;
         evidence.folds.push(WalkForwardFoldEvidence {

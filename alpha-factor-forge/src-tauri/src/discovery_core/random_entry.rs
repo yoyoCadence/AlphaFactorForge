@@ -179,7 +179,7 @@ pub fn run_random_entry_benchmark(
         },
         risk: None,
         start_equity: args.start_equity,
-        bars_per_year: bars_per_year(args.interval),
+        bars_per_year: bars_per_year(args.interval)?,
         from: args.from,
         to: args.to,
     };

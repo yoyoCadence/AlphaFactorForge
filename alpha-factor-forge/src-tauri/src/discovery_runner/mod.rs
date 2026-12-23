@@ -29,6 +29,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
+use alpha_factor_forge::discovery_core::benchmarks::bars_per_year;
 use alpha_factor_forge::discovery_core::config::{parse_discovery_config, ResolvedDiscoveryConfig};
 use alpha_factor_forge::discovery_core::enumerate::{
     enumerate_candidates, CandidatePlan, EnumeratedCandidate, EnumerationCounts,
@@ -1668,6 +1669,10 @@ fn load_verified_dataset(
             config.dataset.id
         )));
     }
+    // INTERVAL-CONTRACT-001: before a run exists, instead of failing its first
+    // candidate. Only a dataset from before the import checks can get here.
+    bars_per_year(&dataset.interval)
+        .map_err(|error| other(format!("dataset {}: {error}", config.dataset.id)))?;
     let candles = repositories::get_candles(
         conn,
         config.dataset.id,

@@ -24,7 +24,7 @@ adapters、P12 試驗帳本、P19／P20 paper、P21 UX）必須遵守的資料�
 | `datasets`／`candles`（0001） | **不改**。欄位與語意不變；匯入、回測、discovery 全部照舊 |
 | `market-data-quality-v1`（`src/core/market-data/quality.ts`／`discovery_core/market_data.rs`） | **不改**。它是每根 K 線的合理性閘門；本契約在其**之上**，處理序列與 instrument／calendar／來源的關係。時間單位的區間邊界**直接沿用**它的 `MIN`／`MAX_EXCLUSIVE`，兩者不可能漂移 |
 | `dataset-content-v2` hash | **不改**。同一組 candles 的 hash 不變；snapshot 以自己的內容雜湊識別 |
-| `barsPerYear`（`backtestRunner.ts`／`benchmarks.rs`，含 `1d` = 365 與未知 interval 回退） | **不改**。本契約新增的是**節奏**（`market-interval-v1`，嚴格、無回退），與年化是不同問題；ETF 交易日年化已由 P08 `etf-metrics-v1` 另行提供 |
+| `barsPerYear`（`backtestRunner.ts`／`benchmarks.rs`，`1d` = 365） | P06 **不改**（未知 interval 的日線回退於 2026-12-23 由 `INTERVAL-CONTRACT-001` 移除，改為拒絕，並使用同一組 `market-interval-v1`）。本契約新增的是**節奏**（`market-interval-v1`，嚴格、無回退），與年化是不同問題；ETF 交易日年化已由 P08 `etf-metrics-v1` 另行提供 |
 | 沒有 snapshot 的 dataset | 一律 **legacy**：照常匯入、照常回測，但**不能自動取得新資格**（`market-contract.md` §0） |
 
 ---
@@ -38,7 +38,7 @@ adapters、P12 試驗帳本、P19／P20 paper、P21 UX）必須遵守的資料�
 
 `1m`／`3m`／`5m`／`15m`／`1h`／`4h`／`1d` → 毫秒。**嚴格**：未知 interval 回 `null`／`None`，
 不回退成日線。這解掉 `market-data-quality-contract.md` §7 所列 `INTERVAL-CONTRACT-001` 的**節奏**半邊；
-年化半邊未動。
+年化半邊於 2026-12-23 完成：`barsPerYear` 只接受這七個 interval，其他一律拒絕。
 
 ### 1.2 Instrument id
 

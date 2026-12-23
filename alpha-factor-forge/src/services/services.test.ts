@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import type { Candle } from '../core/backtest';
 import type { Metrics } from '../core/metrics';
 import { buildParamsSignals, buildBlocksSignals, buildCodeSignals, buildSignals } from './strategySignals';
-import { runParamsBacktest, barsPerYear, toExecCostFractions } from './backtestRunner';
+import { BARS_PER_YEAR, runParamsBacktest, barsPerYear, isKnownInterval, toExecCostFractions } from './backtestRunner';
 import { metricsToBacktestSummary } from './metricsMapper';
 import { defaultStrategy, type ParamsStrategy } from './strategy';
+import { INTERVAL_MS } from '../core/market-data/foundation';
 import { toCoreCandles } from './candleAdapter';
 import { makeSampleCandles } from './sampleData';
 import { buildStrategyDef } from './strategyRecord';
@@ -64,11 +65,26 @@ describe('buildParamsSignals', () => {
 });
 
 describe('barsPerYear', () => {
-  it('maps known intervals and falls back to daily', () => {
+  it('knows exactly the intervals of market-interval-v1, on a 365-day year', () => {
+    for (const [interval, ms] of Object.entries(INTERVAL_MS)) {
+      expect(barsPerYear(interval) * ms, interval).toBe(365 * 86_400_000);
+    }
+    expect(Object.keys(BARS_PER_YEAR)).toEqual(Object.keys(INTERVAL_MS));
+  });
+
+  it('maps known intervals and refuses every other', () => {
     expect(barsPerYear('1h')).toBe(8760);
     expect(barsPerYear('1d')).toBe(365);
-    expect(barsPerYear('nonsense')).toBe(365);
-    expect(barsPerYear('toString')).toBe(365);
+    for (const interval of ['2h', '1H', ' 1h', '', 'toString', '__proto__']) {
+      expect(isKnownInterval(interval), interval).toBe(false);
+      expect(() => barsPerYear(interval), interval).toThrow(/unsupported interval .*: annualized metrics need one of 1m, 3m, 5m, 15m, 1h, 4h, 1d$/);
+    }
+  });
+
+  it('fails a run on a dataset with an unknown interval', () => {
+    const args = { candles: mk([1, 2, 3, 4, 5]), strat: defaultStrategy() };
+    expect(() => runParamsBacktest({ ...args, interval: '2h' })).toThrow(/unsupported interval "2h"/);
+    expect(runParamsBacktest({ ...args, interval: '4h' }).trades).toEqual([]);
   });
 });
 

@@ -22,7 +22,7 @@ import type {
   ValidationRecordRow,
 } from '../tauri-client/commands';
 import { BENCHMARK_RECORD_VERSION, VALIDATION_RECORD_VERSION } from './validationRecord';
-import { barsPerYear } from './backtestRunner';
+import { barsPerYear, isKnownInterval } from './backtestRunner';
 import { annualizationYears, type AnnualizationSample } from './sampleSpan';
 
 // ---------- visibility ----------
@@ -170,12 +170,14 @@ export function fmtTime(ms: number | null | undefined): string {
 /** Only the summary's own evidence may identify its tested bar count. Full
  *  results can use an exact complete-dataset binding; validation summaries
  *  carry their own benchmark range. Train/legacy partial rows did not save
- *  the count, so their annualization basis remains unknown. In particular an
+ *  the count, so their annualization basis remains unknown; so does that of a
+ *  dataset with an interval that is no longer accepted. In particular an
  *  older immutable record's split must not describe an overwritten summary. */
 export function summaryAnnualizationSample(summary: BacktestSummary, dataset: Dataset | undefined): AnnualizationSample | null {
   let sample: AnnualizationSample | null = null;
   if (summary.segment === 'full' && dataset?.id === summary.dataset_id
-    && summary.start_time === dataset.start_time && summary.end_time === dataset.end_time) {
+    && summary.start_time === dataset.start_time && summary.end_time === dataset.end_time
+    && isKnownInterval(dataset.interval)) {
     sample = { totalBars: dataset.candle_count, barsPerYear: barsPerYear(dataset.interval) };
   } else if (summary.segment === 'validation' && summary.benchmark_result_json) {
     try {

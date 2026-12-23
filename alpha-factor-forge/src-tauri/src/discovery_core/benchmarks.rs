@@ -103,9 +103,14 @@ pub struct BenchmarkRun {
     pub result: BacktestResult,
 }
 
-/// Approx. bars per year per interval (annualisation), unknown -> daily.
-pub fn bars_per_year(interval: &str) -> f64 {
-    match interval {
+/// The intervals `bars_per_year` knows (`market_foundation::INTERVAL_MS`).
+pub const INTERVAL_CONTRACT_VERSION: &str = "market-interval-v1";
+
+/// Approx. bars per year per interval (annualisation). An unknown interval is
+/// refused (INTERVAL-CONTRACT-001): counting its bars as days gives a wrong
+/// CAGR and Sharpe that nothing marks as wrong.
+pub fn bars_per_year(interval: &str) -> Result<f64, BacktestError> {
+    Ok(match interval {
         "1m" => 525_600.0,
         "3m" => 175_200.0,
         "5m" => 105_120.0,
@@ -113,8 +118,12 @@ pub fn bars_per_year(interval: &str) -> f64 {
         "1h" => 8_760.0,
         "4h" => 2_190.0,
         "1d" => 365.0,
-        _ => 365.0,
-    }
+        _ => {
+            return Err(BacktestError(format!(
+                "unsupported interval {interval:?}: annualized metrics need one of 1m, 3m, 5m, 15m, 1h, 4h, 1d"
+            )))
+        }
+    })
 }
 
 /// Legacy percent-unit exec cost conversion + clamping (mirrors
@@ -125,9 +134,9 @@ fn exec_cost_fractions(costs: BenchmarkCosts) -> (f64, f64, f64) {
     (fee, slip, 1.0)
 }
 
-fn benchmark_config(args: &RunBenchmarksArgs<'_>) -> BacktestConfig {
+fn benchmark_config(args: &RunBenchmarksArgs<'_>) -> Result<BacktestConfig, BacktestError> {
     let (fee_pct, slippage_pct, sizing_pct) = exec_cost_fractions(args.costs);
-    BacktestConfig {
+    Ok(BacktestConfig {
         exec: ExecutionModel {
             direction: Direction::Long,
             sizing_pct,
@@ -139,10 +148,10 @@ fn benchmark_config(args: &RunBenchmarksArgs<'_>) -> BacktestConfig {
         },
         risk: None,
         start_equity: args.start_equity,
-        bars_per_year: bars_per_year(args.interval),
+        bars_per_year: bars_per_year(args.interval)?,
         from: args.from,
         to: args.to,
-    }
+    })
 }
 
 /// Full defaults shared with `defaultStrategy()` in TypeScript.
@@ -223,7 +232,7 @@ fn run_buy_hold(args: &RunBenchmarksArgs<'_>) -> Result<BacktestResult, Backtest
     run_backtest(
         args.candles,
         &Signals { entry, exit },
-        &benchmark_config(args),
+        &benchmark_config(args)?,
     )
 }
 
@@ -245,7 +254,7 @@ pub fn run_deterministic_benchmarks(
             let strategy = benchmark_strategy(id, args.costs);
             let signals = build_params_signals(args.candles, &strategy.signal_config())
                 .map_err(|error| BacktestError(error.to_string()))?;
-            let result = run_backtest(args.candles, &signals, &benchmark_config(args))?;
+            let result = run_backtest(args.candles, &signals, &benchmark_config(args)?)?;
             (Some(strategy), result)
         };
         runs.push(BenchmarkRun { id, strat, result });

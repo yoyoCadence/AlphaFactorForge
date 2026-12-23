@@ -29,6 +29,8 @@ export const BENCHMARK_CONTRACT_VERSION = 'benchmark-suite-v1';
 export const RANDOM_ENTRY_CONTRACT_VERSION = 'random-entry-v1';
 export const EXECUTION_CONTRACT_VERSION = 'backtest-execution-v1';
 export const METRICS_CONTRACT_VERSION = 'metrics-v2';
+/** The intervals metrics are annualized for; any other is refused. */
+export const INTERVAL_CONTRACT_VERSION = 'market-interval-v1';
 export const PARAMS_SIGNALS_CONTRACT_VERSION = 'params-signals-v1';
 
 export interface FixtureCandle {
@@ -192,13 +194,13 @@ function buildSuiteCases(): SuiteCaseDefinition[] {
       },
     },
     {
-      id: 'suite-subrange-prototype-key-interval',
+      id: 'suite-subrange',
       candles: path([
         100, 102, 104, 103, 105, 107, 106, 108, 110, 109,
         111, 113, 112, 114, 116, 115, 117, 119, 118, 120,
         122, 121, 123, 125, 124, 126, 128, 127, 129, 131,
       ]),
-      interval: 'toString',
+      interval: '1d',
       costs: { feePct: 0.05, slipPct: 0.02 },
       startEquity: 5_000,
       from: 5,
@@ -579,15 +581,16 @@ export function buildBenchmarkParityFixture(sourceHashes: FixtureSourceHashes) {
   });
 
   const errorCandles = rising(20);
+  const UNKNOWN_INTERVAL = 'annualized metrics need one of 1m, 3m, 5m, 15m, 1h, 4h, 1d';
   const errorCandidate: FixtureCandidate = { trades: [fakeTrade(2)], netReturn: 0.05 };
   const randomEntryError = (
     id: string,
     fragment: string,
-    over: Partial<{ candles: FixtureCandle[]; candidate: FixtureCandidate; seed: number; runs: number; from: number; to: number }>,
+    over: Partial<{ candles: FixtureCandle[]; interval: string; candidate: FixtureCandidate; seed: number; runs: number; from: number; to: number }>,
   ) => {
     const input = {
       candles: over.candles ?? errorCandles,
-      interval: '1h',
+      interval: over.interval ?? '1h',
       costs: { feePct: 0, slipPct: 0 } as BenchmarkCosts,
       candidate: over.candidate ?? errorCandidate,
       seed: over.seed ?? 1,
@@ -634,6 +637,26 @@ export function buildBenchmarkParityFixture(sourceHashes: FixtureSourceHashes) {
         to: null,
       },
     },
+    {
+      // A prototype key: an own-property check must refuse it like any other name.
+      ...heldError(
+        () =>
+          runDeterministicBenchmarks({
+            candles: toCore(errorCandles),
+            interval: 'toString',
+            costs: { feePct: 0, slipPct: 0 },
+          }),
+        { id: 'benchmarks-unknown-interval', expectedErrorIncludes: UNKNOWN_INTERVAL },
+      ),
+      input: {
+        candles: errorCandles,
+        interval: 'toString',
+        costs: { feePct: 0, slipPct: 0 } as BenchmarkCosts,
+        startEquity: null,
+        from: null,
+        to: null,
+      },
+    },
   ];
 
   const randomEntryErrorCases = [
@@ -657,6 +680,7 @@ export function buildBenchmarkParityFixture(sourceHashes: FixtureSourceHashes) {
     randomEntryError('random-entry-no-candidate-trades', 'at least one closed candidate trade', {
       candidate: { trades: [], netReturn: 0 },
     }),
+    randomEntryError('random-entry-unknown-interval', UNKNOWN_INTERVAL, { interval: '1H' }),
   ];
 
   return {
@@ -666,6 +690,7 @@ export function buildBenchmarkParityFixture(sourceHashes: FixtureSourceHashes) {
       candle: CANDLE_CONTRACT_VERSION,
       execution: EXECUTION_CONTRACT_VERSION,
       metrics: METRICS_CONTRACT_VERSION,
+      interval: INTERVAL_CONTRACT_VERSION,
       signals: PARAMS_SIGNALS_CONTRACT_VERSION,
       prng: PRNG_CONTRACT_VERSION,
       benchmarks: BENCHMARK_CONTRACT_VERSION,

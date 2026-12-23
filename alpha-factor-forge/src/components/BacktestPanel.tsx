@@ -11,7 +11,7 @@ import { db, isTauri, importDataset } from '../tauri-client/dataClient';
 import type { Dataset, StrategyDef } from '../tauri-client/commands';
 import type { ImportCandlesInput } from '../tauri-client/dbClient';
 import { newStrategy, type ParamsStrategy } from '../services/strategy';
-import { runParamsBacktest } from '../services/backtestRunner';
+import { isKnownInterval, runParamsBacktest } from '../services/backtestRunner';
 import { runBuyHold } from '../services/buyHoldCurve';
 import { SWEEP_MAX_COMBOS } from '../services/paramSweep';
 import type { CompletedSweep } from '../services/sweepArtifact';
@@ -338,6 +338,7 @@ export function BacktestPanel(): React.ReactElement {
   /** Why Run is off, for the bar: the cause can be far away on the page. */
   function runBlocked(): string | null {
     if (selected === null) return '還沒有資料：請先載入或選擇資料集';
+    if (!isKnownInterval(selected.interval)) return `不支援週期「${selected.interval}」，無法計算年化指標：請重新匯入這份資料`;
     if (loadingCandles || preparingStrategyGen != null) return '載入中…';
     if (liveContext === null) return '這份資料集沒有可用的 K 線';
     const valid = validateStrategyParams(strat).ok

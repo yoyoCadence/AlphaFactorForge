@@ -25,11 +25,22 @@ export const BARS_PER_YEAR: Record<string, number> = {
   '1d': 365,
 };
 
-/** Bars per year for an interval; unknown intervals fall back to daily. */
+/** Whether metrics can be annualised for an interval. */
+export function isKnownInterval(interval: string): boolean {
+  return Object.prototype.hasOwnProperty.call(BARS_PER_YEAR, interval);
+}
+
+/** Bars per year for an interval. An unknown one is refused
+ *  (INTERVAL-CONTRACT-001): counting its bars as days gives a wrong CAGR and
+ *  Sharpe that nothing marks as wrong. Bars are counted as they are, so missing
+ *  ones shorten the time; the dataset section warns about them. */
 export function barsPerYear(interval: string): number {
-  return Object.prototype.hasOwnProperty.call(BARS_PER_YEAR, interval)
-    ? BARS_PER_YEAR[interval]
-    : 365;
+  if (!isKnownInterval(interval)) {
+    throw new RangeError(
+      `unsupported interval ${JSON.stringify(interval)}: annualized metrics need one of ${Object.keys(BARS_PER_YEAR).join(', ')}`,
+    );
+  }
+  return BARS_PER_YEAR[interval];
 }
 
 export interface ExecCostFractions {

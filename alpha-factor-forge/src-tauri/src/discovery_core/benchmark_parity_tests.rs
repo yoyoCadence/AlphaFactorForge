@@ -2,9 +2,10 @@ use serde::Deserialize;
 
 use super::backtest::{BacktestError, EXECUTION_CONTRACT_VERSION};
 use super::benchmarks::{
-    run_deterministic_benchmarks, BenchmarkCosts, RunBenchmarksArgs, BENCHMARK_CONTRACT_VERSION,
-    DETERMINISTIC_BENCHMARK_IDS,
+    bars_per_year, run_deterministic_benchmarks, BenchmarkCosts, RunBenchmarksArgs,
+    BENCHMARK_CONTRACT_VERSION, DETERMINISTIC_BENCHMARK_IDS, INTERVAL_CONTRACT_VERSION,
 };
+use super::market_foundation::INTERVAL_MS;
 use super::metrics::METRICS_CONTRACT_VERSION;
 use super::parity_support::{
     assert_close, assert_equity, assert_metrics, assert_trades, ExpectedEquity, ExpectedMetrics,
@@ -41,6 +42,7 @@ struct Contracts {
     candle: String,
     execution: String,
     metrics: String,
+    interval: String,
     signals: String,
     prng: String,
     benchmarks: String,
@@ -184,6 +186,7 @@ fn parse_fixture() -> Fixture {
     assert_eq!(fixture.contracts.candle, CANDLE_CONTRACT_VERSION);
     assert_eq!(fixture.contracts.execution, EXECUTION_CONTRACT_VERSION);
     assert_eq!(fixture.contracts.metrics, METRICS_CONTRACT_VERSION);
+    assert_eq!(fixture.contracts.interval, INTERVAL_CONTRACT_VERSION);
     assert_eq!(fixture.contracts.signals, PARAMS_SIGNALS_CONTRACT_VERSION);
     assert_eq!(fixture.contracts.prng, PRNG_CONTRACT_VERSION);
     assert_eq!(fixture.contracts.benchmarks, BENCHMARK_CONTRACT_VERSION);
@@ -289,7 +292,7 @@ fn rust_deterministic_benchmarks_match_the_typescript_fixture() {
         "suite-small-no-cost",
         "suite-sample-daily-costs",
         "suite-sma-cross-trades",
-        "suite-subrange-prototype-key-interval",
+        "suite-subrange",
     ];
     let actual_ids: Vec<&str> = fixture
         .suite_cases
@@ -425,6 +428,17 @@ fn rust_random_entry_plans_and_distributions_match_the_typescript_fixture() {
 }
 
 #[test]
+fn every_market_interval_and_no_other_annualizes_on_a_365_day_year() {
+    for (interval, ms) in INTERVAL_MS {
+        let bars = bars_per_year(interval).expect(interval);
+        assert_eq!(bars * ms as f64, 365.0 * 86_400_000.0, "{interval}");
+    }
+    for interval in ["2h", "1H", " 1h", ""] {
+        assert!(bars_per_year(interval).is_err(), "{interval:?}");
+    }
+}
+
+#[test]
 fn rust_benchmarks_reject_the_typescript_held_error_cases() {
     let fixture = parse_fixture();
     let benchmark_ids: Vec<&str> = fixture
@@ -432,7 +446,10 @@ fn rust_benchmarks_reject_the_typescript_held_error_cases() {
         .iter()
         .map(|case| case.id.as_str())
         .collect();
-    assert_eq!(benchmark_ids, ["benchmarks-empty-candles"]);
+    assert_eq!(
+        benchmark_ids,
+        ["benchmarks-empty-candles", "benchmarks-unknown-interval"]
+    );
     for case in &fixture.benchmark_error_cases {
         let error = require_error(
             run_deterministic_benchmarks(&benchmark_args(&case.input)),
@@ -461,6 +478,7 @@ fn rust_benchmarks_reject_the_typescript_held_error_cases() {
             "random-entry-empty-candles",
             "random-entry-inverted-segment",
             "random-entry-no-candidate-trades",
+            "random-entry-unknown-interval",
         ]
     );
     for case in &fixture.random_entry_error_cases {

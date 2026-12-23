@@ -77,3 +77,19 @@ for (const width of [1000, 420]) test(`the bar never covers the focused control,
   expect(seen).toBeGreaterThan(30);
   expect(covered).toEqual([]);
 });
+
+test('a dataset stored with an unknown interval cannot run, and the bar says why', async ({ page }) => {
+  // Imports refuse such a label; only an old workspace can hold one. Here the
+  // sample's 1h is taken off the list instead.
+  await page.route((url) => url.pathname === '/src/services/backtestRunner.ts', async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    expect(code).toContain('"1h": 8760');
+    await route.fulfill({ response, body: code.replace('"1h": 8760', '"1x": 8760') });
+  });
+  await page.goto('/?mock=1');
+  await page.getByTestId('load-sample').click();
+  await expect(page.getByTestId('run-bar-setting')).toHaveText('不支援週期「1h」，無法計算年化指標：請重新匯入這份資料');
+  await expect(page.getByTestId('run-backtest')).toBeDisabled();
+  await expect(page.getByTestId('candle-canvas')).toBeVisible();
+});

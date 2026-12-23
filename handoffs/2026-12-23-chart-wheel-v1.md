@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `f1492da`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #322
 
 ## Why
 
@@ -35,4 +35,5 @@ and ignoring the separate window was caught after the repair of its test.
 
 ## Resolution
 
-<pending>
+Delivered by [#322](https://github.com/yoyoCadence/AlphaFactorForge/pull/322): head `c6ec3316f3e0409737d135899990a5db4d88871d`, merge `2e7245f570b11b870bb345dafdda4cf54723b5f2`, workflow 51253984346.
+All jobs passed on that head; the Codex review had no findings.
