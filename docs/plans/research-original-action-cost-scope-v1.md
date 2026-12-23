@@ -2,6 +2,9 @@
 
 Status: Mode A, docs only. Baseline `main` @ `6f8698d` (after #276 and #287). No code, no
 migration, no `RegisteredSource`, `numericCostsHash` or `sourceEvidenceHash`.
+Decision 2026-12-23 (maintainer: "選 A 先做 C"): option A, delivered as C first. What
+`cost-profile-v1` stood for was not answered, so existing snapshots stay refused and only
+snapshots written with a catalog label can qualify; no numbers are guessed for it.
 
 ## 1. Where P13c-4 stands
 

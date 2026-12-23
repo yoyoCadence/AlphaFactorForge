@@ -35,4 +35,6 @@ Wait for the choice. While waiting, only work that does not depend on it.
 
 ## Resolution (added when acted on)
 
-<pending>
+Yoyo chose on 2026-12-23 ("選 A 先做 C"): a code-frozen catalog, delivered first as the
+spot-crypto slice. The numbers behind `cost-profile-v1` were not given, so existing snapshots
+stay refused. Next: the action/cost contract for slice C (Mode A), then its implementation.
