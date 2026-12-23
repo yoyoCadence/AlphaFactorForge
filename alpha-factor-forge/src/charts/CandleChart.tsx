@@ -6,7 +6,8 @@
 // so warm-up is correct, then drawn over the visible window). An optional `upto`
 // cursor clips the window to bars [.., upto] for bar replay (a dashed playhead
 // marks it). Slice 10 adds cursor-anchored wheel zoom, reset, and drag-pan with
-// replay-safe bounds. Pure drawing — no IO.
+// replay-safe bounds. On a page that scrolls, the wheel zooms only with Ctrl or
+// Cmd (UX-LAYOUT-001). Pure drawing — no IO.
 //
 // PERF-CHART-COMPUTE-001: the full-series indicators and trade-marker indices
 // are memoized on data/periods/toggles (chartSeries.ts), so replay, zoom and pan
@@ -61,13 +62,16 @@ export interface CandleChartProps {
   onHoverBar?: (index: number | null) => void;
   height?: number;
   maxBars?: number;
+  /** The wheel zooms without Ctrl or Cmd too. Only for a window that the chart
+   *  fills: on a page that scrolls, the wheel has to scroll it. */
+  plainWheelZooms?: boolean;
 }
 
 /** Canvas axis type. Kept in one place so the price axis, the panel labels and
  *  the last-price tag cannot drift apart. Matches the design mock. */
 const AXIS_FONT = "9px 'IBM Plex Mono', monospace";
 
-export function CandleChart({ candles, strat, show, trades, splitIndex = null, upto, onHoverBar, height = 360, maxBars = 500 }: CandleChartProps): React.ReactElement {
+export function CandleChart({ candles, strat, show, trades, splitIndex = null, upto, onHoverBar, height = 360, maxBars = 500, plainWheelZooms = false }: CandleChartProps): React.ReactElement {
   const C = useTheme().chart;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -255,7 +259,9 @@ export function CandleChart({ candles, strat, show, trades, splitIndex = null, u
     // Bind directly with passive:false so chart zoom exclusively consumes it.
     const handleWheel = (e: WheelEvent) => {
       const lay = layoutRef.current;
-      if (!lay || lay.n <= 0) return;
+      // Without the key the event is left alone, and the page scrolls. A pinch on
+      // a touchpad arrives as a wheel with ctrlKey.
+      if (!lay || lay.n <= 0 || !(plainWheelZooms || e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       const x = e.clientX - canvas.getBoundingClientRect().left;
       const anchor = barAtX(x, lay.padL, lay.plotW, lay.start, lay.n);
@@ -267,7 +273,7 @@ export function CandleChart({ candles, strat, show, trades, splitIndex = null, u
     };
     canvas.addEventListener('wheel', handleWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', handleWheel);
-  }, [boundsEnd, replayMode, maxBars, fittedWindow.start, fittedWindow.end]);
+  }, [boundsEnd, replayMode, maxBars, plainWheelZooms, fittedWindow.start, fittedWindow.end]);
 
   const shown = hover && hover.index >= start && hover.index <= end ? hover : null;
   const readBar = shown?.index ?? end;

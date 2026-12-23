@@ -78,6 +78,7 @@ export function ChartPopoutWindow(): React.ReactElement {
             splitIndex={snapshot.splitIndex}
             upto={snapshot.upto}
             height={height}
+            plainWheelZooms
           />
         )}
       </main>

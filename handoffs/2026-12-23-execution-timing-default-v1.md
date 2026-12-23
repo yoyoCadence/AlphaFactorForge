@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `2efe760`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #321
 
 ## Why
 
@@ -41,4 +41,5 @@ commands, which always name the fill mode themselves.
 
 ## Resolution
 
-<pending>
+Delivered by [#321](https://github.com/yoyoCadence/AlphaFactorForge/pull/321): head `24cfa183362a97955c475411bac9afa414eb8093`, merge `f1492da09a41b0f43b03385696b7850be8fad539`, workflow 51225394800.
+All jobs passed on that head; the Codex review had no findings.

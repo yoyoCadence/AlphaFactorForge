@@ -40,7 +40,9 @@ test('the chart has a time axis that follows zoom', async ({ page }) => {
 
   const canvas = page.getByTestId('candle-canvas');
   await canvas.hover({ position: { x: 300, y: 100 } });
+  await page.keyboard.down('Control');
   for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
   await expect.poll(async () => (await chartText(page)).some((text) => /^\d{2}:\d{2}$/.test(text))).toBe(true);
 });
 
