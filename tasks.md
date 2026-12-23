@@ -430,7 +430,11 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   4. [x] **FONT-OFFLINE-001** — ship the fonts with the app.
   5. [x] **SEC-NPM-AUDIT-SCHEDULE-001** — a weekly audit that reports and blocks nothing.
   6. [x] **PARITY-003** — hide strategies; the migration also does **DB-CANDLE-INDEX-001**.
-  7. [ ] **DECISION-ZERO-TRADE-001**, **BENCH-RANDOM-CONTRACT-001** and **TRADE-REASON-001** — one design note, then new contract versions.
+  7. [ ] **DECISION-ZERO-TRADE-001**, **BENCH-RANDOM-CONTRACT-001** and **TRADE-REASON-001** — see the [design](docs/plans/gate-v2-v1.md):
+     - [x] Design. A simulation found a larger hole than the board item: a candidate that enters at random passes the random benchmark 95% of the time when it goes short in a falling market, and never when it is nearly always in the market. Version 2 compares with the candidate's own trades at other times ([handoff](handoffs/2026-12-23-gate-v2-design-v1.md)). Delivery pending.
+     - [ ] S1: keep the exit reason (TRADE-REASON-001).
+     - [ ] S2: `random-entry-v2` and `gate-v2` in TypeScript and Rust, with a calibration test; not selectable yet.
+     - [ ] S3: new runs use version 2 and store zero-trade candidates as rejected. P13c refuses such runs until it adds the new versions.
   8. [ ] **P18** — design note first.
   - Later: **DOC-TASKS-ARCHIVE-001** when no other open PR edits this file, **CI-RUSTFMT-001** after P13c-4b-3. Not now: **PARITY-001**. Waits for the maintainer's values: the rest of **AGENT-API-3b**.
 
@@ -680,7 +684,7 @@ Correctness and contracts:
   - 2026-12-23: new strategies fill at the next bar's open. Saved strategies, stored drafts, benchmarks and parity fixtures keep the close. [Handoff](handoffs/2026-12-23-execution-timing-default-v1.md). Delivered by [#321](https://github.com/yoyoCadence/AlphaFactorForge/pull/321) (head `24cfa18`/merge `f1492da`, workflow 51225394800, all exact-head jobs successful; the Codex review had no findings).
 - [x] **METRIC-ANNUALIZATION-001** — annualization uses bar count and interval, not elapsed time; settle a missing-candle policy together with INTERVAL-CONTRACT-001 (2026-08-07 review).
   - 2026-12-23: bars are still counted as they are, by the maintainer's decision. The dataset section and imports warn about missing ones. See INTERVAL-CONTRACT-001.
-- [ ] **BENCH-RANDOM-CONTRACT-001 (decision)** — 2026-08-07 review item, re-verified 2026-12-22. The random benchmark shortens a trade that does not fit before the end and drops the later ones. That is documented, but it makes the comparison uneven for strategies that are nearly always in the market: at 95% exposure and 30 trades in 500 bars it drops 6.5% of the trades and holds 92% of the bars; at 50% it drops none. Changing it changes the Gate, so it needs a new version.
+- [ ] **BENCH-RANDOM-CONTRACT-001 (decision)** — 2026-08-07 review item, re-verified 2026-12-22. The random benchmark shortens a trade that does not fit before the end and drops the later ones. That is documented, but it makes the comparison uneven for strategies that are nearly always in the market: at 95% exposure and 30 trades in 500 bars it drops 6.5% of the trades and holds 92% of the bars; at 50% it drops none. Changing it changes the Gate, so it needs a new version. **2026-12-23:** measured again; short, two-sided and small-size strategies are also compared unfairly, and version 2 fixes all of them ([design](docs/plans/gate-v2-v1.md) §1.1).
 - [x] **PERSIST-RESULT-HISTORY-001** — 2026-08-07 review item, re-verified 2026-12-22: solved by P05. `0007_research_history.sql` keeps every attempt and its result; `backtest_summary` is only the latest one.
 - [x] **RUNNER-FAILSAFE-001 (low)** — 2026-08-07 review item, re-verified 2026-12-22. Failed thread starts and panics in workers are handled.
   - 2026-12-22: the rest is done. A panic in the coordinator fails its run, where before the run stayed `running` until the app restarted. [Handoff](handoffs/2026-12-22-runner-failsafe-v1.md). Delivered by [#319](https://github.com/yoyoCadence/AlphaFactorForge/pull/319) (head `4f267d2`/merge `0a23a91`, workflow 51179441019, all exact-head jobs successful; the Codex review had no findings).
@@ -894,7 +898,7 @@ These were named inside the UI port entry and must not be buried by closing it. 
   - 2026-12-22: the dataset section downloads BTCUSDT and ETHUSDT from Binance through the P07 retrieval. Not tried against the real Binance yet. [Handoff](handoffs/2026-12-22-parity-002-download-v1.md). Delivered by [#314](https://github.com/yoyoCadence/AlphaFactorForge/pull/314) (head `b41e029`/merge `76ede35`, workflow 51122854136, all exact-head jobs successful; the Codex review's one finding, a cancel during the last file, was fixed in the PR).
   - 2026-12-22, follow-up: a download that began before the page loaded is shown and can be cancelled, and the keyboard focus no longer gets lost when a download ends. [Handoff](handoffs/2026-12-22-parity-002-form-v1.md). Delivered by [#318](https://github.com/yoyoCadence/AlphaFactorForge/pull/318) (head `4da7c7d`/merge `ab5a18f`, workflow 51175485547, all exact-head jobs successful; the Codex review had no findings).
 - [x] **PARITY-003** — strategy delete in the library (left optional/deferred by Slice 7-3).
-  - 2026-12-23: hidden instead of deleted, by the maintainer's decision. A saved strategy can leave the library list and come back; everything that refers to it stays. Agents have `strategy.setHidden`. [Handoff](handoffs/2026-12-23-hide-strategies-v1.md). Delivery pending.
+  - 2026-12-23: hidden instead of deleted, by the maintainer's decision. A saved strategy can leave the library list and come back; everything that refers to it stays. Agents have `strategy.setHidden`. [Handoff](handoffs/2026-12-23-hide-strategies-v1.md). Delivered by [#328](https://github.com/yoyoCadence/AlphaFactorForge/pull/328) (head `7c8f26e`/merge `7930973`, workflow 51369016413, all exact-head jobs successful; the Codex review had no findings).
 
 ### Phase B: Discovery And Validation
 
