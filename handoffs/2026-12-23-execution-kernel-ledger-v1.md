@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `274b293`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #334
 
 ## Why
 
@@ -49,4 +49,5 @@ S2: orders, time rules, stops, repeated events and checkpoints.
 
 ## Resolution
 
-<pending>
+Delivered by [#334](https://github.com/yoyoCadence/AlphaFactorForge/pull/334): head `4297aaa4955e5c8a4aa745b36424b267afad1be5`, merge `cb4acd88698857d6e81e54ccc0db82c9ded144e0`, workflow 51480910351.
+All jobs passed on that head; Codex did not review it: over its usage limit.

@@ -18,6 +18,28 @@ pub enum Refusal {
     /// More than the account holds. Nothing can be sold short.
     Holdings,
     OutOfRange,
+    /// The checkpoint does not fit together, or is of another version.
+    State,
+    /// Already applied, but not the last event.
+    OldEvent,
+    /// Not the next event: something in between is missing.
+    MissingEvent,
+    /// The number of the last event with other content.
+    ConflictingEvent,
+    /// Out of order, from the future, or an order for the past.
+    Time,
+    /// One order at a time.
+    OrderOpen,
+    UnknownOrder,
+    /// The account only sells.
+    ReduceOnly,
+    /// A stop or target rate that makes no sense, or one on a sale.
+    Level,
+    /// The price belongs to another time than the order's.
+    WrongOpen,
+    Bar,
+    /// The bar goes beyond the order's target time: fill or close it first.
+    OrderDue,
 }
 
 impl Refusal {
@@ -31,6 +53,18 @@ impl Refusal {
             Self::BelowMinimum => "below_minimum",
             Self::Holdings => "insufficient_holdings",
             Self::OutOfRange => "out_of_range",
+            Self::State => "invalid_state",
+            Self::OldEvent => "old_event",
+            Self::MissingEvent => "missing_event",
+            Self::ConflictingEvent => "conflicting_event",
+            Self::Time => "invalid_time",
+            Self::OrderOpen => "order_open",
+            Self::UnknownOrder => "unknown_order",
+            Self::ReduceOnly => "reduce_only",
+            Self::Level => "invalid_level",
+            Self::WrongOpen => "wrong_open",
+            Self::Bar => "invalid_bar",
+            Self::OrderDue => "order_due",
         }
     }
 }
