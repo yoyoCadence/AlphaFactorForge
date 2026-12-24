@@ -122,18 +122,7 @@ pub fn open_migrated(db_path: &Path) -> AppResult<Connection> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
     let applied = applied_versions(&conn)?;
-    let unknown: Vec<&str> = applied
-        .iter()
-        .map(String::as_str)
-        .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
-        .collect();
-    if !unknown.is_empty() {
-        return Err(crate::error::AppError::SchemaTooNew(format!(
-            "this build knows migrations up to {}, but the database already has {}",
-            MIGRATIONS.last().map(|(v, _)| *v).unwrap_or("none"),
-            unknown.join(", ")
-        )));
-    }
+    require_known(&applied)?;
     let pending: Vec<&str> = MIGRATIONS
         .iter()
         .map(|(version, _)| *version)
@@ -163,6 +152,23 @@ pub(crate) fn applied_versions(conn: &Connection) -> AppResult<Vec<String>> {
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     Ok(versions)
+}
+
+/// Refuse a database that a NEWER build has migrated.
+pub(crate) fn require_known(applied: &[String]) -> AppResult<()> {
+    let unknown: Vec<&str> = applied
+        .iter()
+        .map(String::as_str)
+        .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
+        .collect();
+    if !unknown.is_empty() {
+        return Err(crate::error::AppError::SchemaTooNew(format!(
+            "this build knows migrations up to {}, but the database already has {}",
+            MIGRATIONS.last().map(|(v, _)| *v).unwrap_or("none"),
+            unknown.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 /// Apply ONE migration and record its version in the SAME transaction.
@@ -204,18 +210,7 @@ pub fn apply_migrations(conn: &Connection) -> AppResult<()> {
     )?;
 
     let applied = applied_versions(conn)?;
-    let unknown: Vec<&str> = applied
-        .iter()
-        .map(String::as_str)
-        .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
-        .collect();
-    if !unknown.is_empty() {
-        return Err(crate::error::AppError::SchemaTooNew(format!(
-            "this build knows migrations up to {}, but the database already has {}",
-            MIGRATIONS.last().map(|(v, _)| *v).unwrap_or("none"),
-            unknown.join(", ")
-        )));
-    }
+    require_known(&applied)?;
 
     for (version, sql) in MIGRATIONS {
         if !applied.iter().any(|done| done == version) {
