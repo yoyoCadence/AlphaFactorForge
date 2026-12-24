@@ -14,6 +14,9 @@ mod etf_comparison_tests;
 mod event;
 #[cfg(test)]
 mod event_tests;
+mod history;
+#[cfg(test)]
+mod history_tests;
 mod ledger;
 mod refusal;
 mod state;
@@ -24,6 +27,9 @@ mod tests;
 use amount::Rounding;
 pub use amount::{Amount, AmountError};
 pub use event::{Action, CloseReason, CountedShares, Entry, Event, OrderEnd, TradeCause};
+pub use history::{
+    run_history, HistoryBar, HistoryError, HistoryRules, HistoryRun, HistorySignals,
+};
 pub use ledger::{affordable_quantity, buy, mark, sell, Account, Booking, Side, Valuation};
 pub use refusal::Refusal;
 pub use state::{Applied, ExitLevels, OpenOrder, Receivable, State};
