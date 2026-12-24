@@ -77,3 +77,27 @@ test('the interval comes from the timestamps, and a wrong label is refused', asy
   await expect(page.getByTestId('dataset-health')).toContainText('沒有缺漏');
   await expect(paste).toHaveValue('');
 });
+
+// RAW-SPLIT-GUARD-001: the steps of QUICKUSDT in July 2023, one token into 1,000.
+test('a split is named before the import, with the dataset and above the result', async ({ page }) => {
+  const DAY = 24 * HOUR;
+  const steps = Array.from({ length: 60 }, (_, i) => {
+    const prices = bar(i).slice(0, 4).map((value) => Number(value) / (i < 40 ? 1 : 1000));
+    return [T0 + i * DAY, ...prices, 10].join(',');
+  });
+  await page.goto('/?mock=1');
+  await open(page, 'QUICKUSDT-1d.csv', ['open_time,open,high,low,close,volume', ...steps].join('\n'));
+  const warning = /2024-02-10 00:00 UTC 價格從 [\d.]+ 跳到 0\.\d+。這像是分割或換幣/;
+  await expect(page.getByTestId('import-preview')).toContainText(warning);
+  await page.getByTestId('import-submit').click();
+  await expect(page.getByTestId('dataset-health')).toContainText(warning);
+  await expect(page.getByTestId('dataset-health')).not.toContainText('沒有缺漏');
+  await page.getByTestId('run-backtest').click();
+  await expect(page.getByTestId('result-data-warnings')).toContainText(warning);
+
+  // Ordinary bars: nothing to say.
+  await page.getByTestId('load-sample').click();
+  await page.getByTestId('run-backtest').click();
+  await expect(page.getByTestId('kpi-tiles')).toBeVisible();
+  await expect(page.getByTestId('result-data-warnings')).toHaveCount(0);
+});

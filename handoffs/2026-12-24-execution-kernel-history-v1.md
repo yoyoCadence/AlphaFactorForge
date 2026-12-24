@@ -4,7 +4,7 @@ Date: 2026-12-24
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `61e97a9`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #337
 
 ## Why
 
@@ -55,4 +55,5 @@ only after P13c accepts a new engine version. Until then RAW-SPLIT-GUARD-001 pro
 
 ## Resolution
 
-<pending>
+Delivered by [#337](https://github.com/yoyoCadence/AlphaFactorForge/pull/337): head `b47dd4f6432cc233f03382d2fdbec202bc4e0dea`, merge `d3f6dfcf4e8be7cdb332d4b152c7a663878c5fd8`, workflow 51526450634.
+All jobs passed on that head; Codex did not review it: over its usage limit.

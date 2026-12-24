@@ -23,6 +23,7 @@
 
 import { canonicalize } from '../core/hashing';
 import type { BacktestResult } from '../core/backtest';
+import type { PriceJump } from '../core/market-data/priceJump';
 import type { EquityPoint } from '../core/metrics';
 import { holdoutSplitIndex } from './holdout';
 import type { ParamsStrategy } from './strategy';
@@ -95,6 +96,9 @@ export interface CompletedRun {
   result: BacktestResult;
   holdoutResult: RunHoldoutResult | null;
   baseline: RunBaseline;
+  /** Splits and similar steps in the bars of the run. Display only, like the
+   *  baseline. */
+  priceJumps: readonly PriceJump[];
 }
 
 export interface DescribeRunContextInput {
@@ -111,6 +115,7 @@ export interface CreateRunArtifactInput {
   result: BacktestResult;
   holdoutResult: RunHoldoutResult | null;
   baseline: RunBaseline;
+  priceJumps: readonly PriceJump[];
 }
 
 /** Stable key for "the candles currently loaded belong to THIS dataset".
@@ -182,6 +187,7 @@ export function createRunArtifact(input: CreateRunArtifactInput): CompletedRun {
     result: cloneDeep(input.result),
     holdoutResult: input.holdoutResult == null ? null : cloneDeep(input.holdoutResult),
     baseline: cloneDeep(input.baseline),
+    priceJumps: cloneDeep(input.priceJumps),
   });
 }
 

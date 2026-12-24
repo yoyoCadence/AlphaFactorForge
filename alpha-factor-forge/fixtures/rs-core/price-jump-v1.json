@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "rs-core-parity-fixture-v1",
+  "fixtureVersion": "price-jump-parity-v1",
+  "constants": { "jumpFactor": 1.6, "longestPauseMs": 2592000000 },
+  "cases": [
+    {
+      "name": "QUICKUSDT 1d, Binance: one token became 1,000 in July 2023",
+      "bars": [[1689465600000, 74.2, 74.2], [1689897600000, 0.0742, 0.07], [1689984000000, 0.07, 0.069]],
+      "jumps": [1]
+    },
+    {
+      "name": "COCOSUSDT 1d, Binance: 1,000 tokens became one in January 2021",
+      "bars": [[1611014400000, 0.000695, 0.000695], [1611360000000, 0.695, 0.7]],
+      "jumps": [1]
+    },
+    {
+      "name": "LUNAUSDT 1d, Binance: a new coin under the old symbol after 18 days",
+      "bars": [[1652400000000, 0.00005, 0.00005], [1653955200000, 1.0, 1.1]],
+      "jumps": [1]
+    },
+    {
+      "name": "BCHDOWNUSDT 1d, Binance: a real move of 28% between two bars",
+      "bars": [[1618358400000, 7.9, 7.819], [1618444800000, 10.0, 9.8]],
+      "jumps": []
+    },
+    {
+      "name": "a crash inside one bar is a real price",
+      "bars": [[1700000000000, 100.0, 100.0], [1700086400000, 100.0, 10.0], [1700172800000, 10.0, 9.0]],
+      "jumps": []
+    },
+    {
+      "name": "a 2:1 split on a day that rises 25% is found, one that rises more is not",
+      "bars": [[1700000000000, 160.0, 160.0], [1700086400000, 100.0, 160.0], [1700172800000, 100.5, 100.5]],
+      "jumps": [1]
+    },
+    {
+      "name": "the same limit upwards",
+      "bars": [[1700000000000, 100.0, 100.0], [1700086400000, 160.0, 100.0], [1700172800000, 159.5, 159.5]],
+      "jumps": [1]
+    },
+    {
+      "name": "a pause of 30 days still counts, a longer hole is missing data",
+      "bars": [[1700000000000, 10.0, 10.0], [1702592000000, 20.0, 20.0], [1705184000001, 40.0, 40.0]],
+      "jumps": [1]
+    },
+    {
+      "name": "several jumps",
+      "bars": [[1700000000000, 10.0, 10.0], [1700086400000, 20.0, 20.0], [1700172800000, 10.0, 10.0], [1700259200000, 10.0, 10.0]],
+      "jumps": [1, 2]
+    },
+    { "name": "one bar", "bars": [[1700000000000, 10.0, 20.0]], "jumps": [] },
+    { "name": "no bars", "bars": [], "jumps": [] }
+  ]
+}

@@ -1,9 +1,9 @@
-// The warnings of services/candleSpacing.ts, one per line. Only the sign takes
-// the warning colour: as text it is too pale to read in some skins.
+// What is wrong with the bars, one warning per line. Only the sign takes the
+// warning colour: as text it is too pale to read in some skins.
 import React from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 
-export function SpacingWarnings({ warnings }: { warnings: readonly string[] }): React.ReactElement {
+export function DataWarnings({ warnings }: { warnings: readonly string[] }): React.ReactElement {
   const t = useTheme();
   return (
     <>

@@ -4,14 +4,16 @@
 import React, { useMemo, useRef } from 'react';
 import type { Dataset } from '../tauri-client/commands';
 import type { Candle as CoreCandle } from '../core/backtest';
+import { findPriceJumps } from '../core/market-data/priceJump';
 import { inspectSpacing, spacingWarnings } from '../services/candleSpacing';
+import { priceJumpWarnings } from '../services/priceJumpWarnings';
 import { datasetName } from '../services/datasetText';
 import { fmtTime } from '../services/resultsExplorer';
 import { HelpTip } from './HelpTip';
 import { DeleteDataset } from './DeleteDataset';
 import { DownloadPanel } from './DownloadPanel';
 import { ImportPanel, type ImportPanelProps } from './ImportPanel';
-import { SpacingWarnings } from './SpacingWarnings';
+import { DataWarnings } from './DataWarnings';
 import { makeStyles } from './panelStyles';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -96,12 +98,15 @@ export function DatasetSection({
   );
 }
 
-/** Where the selected data comes from, and whether its bars are complete and
- *  filed under the right interval. */
+/** Where the selected data comes from, and whether its bars are complete, filed
+ *  under the right interval and free of splits. */
 function DatasetHealth({ dataset, candles }: { dataset: Dataset; candles: readonly CoreCandle[] }): React.ReactElement {
   const t = useTheme();
   const warnings = useMemo(
-    () => spacingWarnings(inspectSpacing(candles.map((candle) => candle.t)), dataset.interval),
+    () => [
+      ...priceJumpWarnings(findPriceJumps(candles)),
+      ...spacingWarnings(inspectSpacing(candles.map((candle) => candle.t)), dataset.interval),
+    ],
     [candles, dataset.interval],
   );
   return (
@@ -109,7 +114,7 @@ function DatasetHealth({ dataset, candles }: { dataset: Dataset; candles: readon
       <div>{fmtTime(dataset.start_time)} → {fmtTime(dataset.end_time)} UTC · 來源 {dataset.source}</div>
       {warnings.length === 0
         ? <div style={{ color: t.color.ok }}>✓ K 線連續，沒有缺漏</div>
-        : <SpacingWarnings warnings={warnings} />}
+        : <DataWarnings warnings={warnings} />}
     </div>
   );
 }

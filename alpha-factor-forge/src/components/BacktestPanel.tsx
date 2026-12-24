@@ -26,6 +26,7 @@ import {
   type RunContext,
 } from '../services/runArtifact';
 import { toCoreCandles } from '../services/candleAdapter';
+import { findPriceJumps } from '../core/market-data/priceJump';
 import { firstMarketDataIssue } from '../core/market-data/quality';
 import { datasetName, describeDatasetUses } from '../services/datasetText';
 import { makeSampleCandles } from '../services/sampleData';
@@ -55,7 +56,7 @@ import type { Candle as CoreCandle } from '../core/backtest';
 // Slice 5c — short explanations shown by the "?" HelpTip markers. Kept as one
 // map so the copy is easy to review/edit without hunting through the JSX.
 const HELP: Record<string, string> = {
-  dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。有回測摘要、驗證紀錄或探索依賴的資料集不能刪除。回測與掃描都以此資料為輸入。',
+  dataset: '選擇或匯入 K 線資料集：載入內建樣本，貼上或開啟 JSON／CSV 匯入，或選既有資料集（SQLite）。沒有時區的日期視為 UTC，週期由 K 線間隔判斷。缺漏，以及像分割的價格跳動，會標示在資料下方；訓練或驗證期間有這種跳動的資料不能用來探索。有回測摘要、驗證紀錄或探索依賴的資料集不能刪除。回測與掃描都以此資料為輸入。',
   strategy: '定義進出場邏輯。參數＝挑現成訊號；積木＝用運算元組規則；程式碼＝手動撰寫安全運算式（AI 不會使用此模式）。',
   exec: '回測的成交假設：手續費、滑價、部位大小、停損／停利、方向（做多／做空／雙向），以及成交價。「次根開盤」在訊號出現後的下一根 K 線開盤成交，是新策略的預設；「當根收盤」用產生訊號的那個收盤價成交，實際上買不到，結果偏樂觀。',
   holdout: '把最後 N% 的 K 線留作樣本外（out-of-sample）。回測會同時列出全期／樣本內／樣本外，用來檢查是否過度擬合。',
@@ -455,6 +456,7 @@ export function BacktestPanel(): React.ReactElement {
       const done = createRunArtifact({
         context, strategyHash, sourceStrategy: source, result, holdoutResult,
         baseline: { startEquity: RUN_START_EQUITY, buyHold: buyHold.equity },
+        priceJumps: findPriceJumps(candles),
       });
       const finishedAt = Date.now();
       setCompleted(done);

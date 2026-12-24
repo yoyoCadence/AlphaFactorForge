@@ -27,6 +27,7 @@ pub mod metrics;
 pub mod noise_simulation;
 pub mod noise_simulation_v2;
 pub mod precision;
+pub mod price_jump;
 pub mod prng;
 pub mod random_entry;
 pub mod random_entry_v2;
