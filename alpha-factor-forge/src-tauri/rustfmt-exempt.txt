@@ -1,0 +1,14 @@
+# Rust files that stay as they are; scripts/format-rust.mjs reads this list.
+
+# Tests in src/market/*_projection_controls.rs compare the text of these files.
+src/discovery_core/market_foundation.rs
+src/market/provenance.rs
+src/market/registry.rs
+src/market/snapshot.rs
+src/market/sources/binance.rs
+src/research/artifacts.rs
+src/research/mod.rs
+
+# P13c is still changing these. Its owner formats them.
+src/research/confirmation_inputs/source_rows/graph/original_lineage/market_controls.rs
+src/research/confirmation_inputs/source_rows/graph/original_lineage/semantics.rs
