@@ -64,7 +64,9 @@ pub enum HostSnapshot {
 
 impl AppState {
     fn lock_host(&self) -> error::AppResult<std::sync::MutexGuard<'_, HostMode>> {
-        self.host.lock().map_err(|_| error::AppError::Other("host mode lock poisoned".into()))
+        self.host
+            .lock()
+            .map_err(|_| error::AppError::Other("host mode lock poisoned".into()))
     }
 
     /// The database for repository commands, in either steady mode.
@@ -89,7 +91,9 @@ impl AppState {
                 workspace_id: workspace.workspace_id.clone(),
             }),
             HostMode::Connected(connected) => Ok(HostSnapshot::Connected(connected.proxy())),
-            HostMode::Switching(reason) => Err(error::AppError::Other(format!("the workspace is not available: {reason}"))),
+            HostMode::Switching(reason) => Err(error::AppError::Other(format!(
+                "the workspace is not available: {reason}"
+            ))),
         }
     }
 }
@@ -111,7 +115,9 @@ fn main() {
             // APP-STARTUP-ERROR-001: a failure from here to the workspace
             // being open ends the process with a message the user can see
             // (`desktop::startup_error`), not a panic the release build hides.
-            let data_dir = match std::env::var_os(runtime::service::DATA_DIR_ENV).filter(|dir| !dir.is_empty()) {
+            let data_dir = match std::env::var_os(runtime::service::DATA_DIR_ENV)
+                .filter(|dir| !dir.is_empty())
+            {
                 Some(dir) => PathBuf::from(dir),
                 None => match app.path().app_data_dir() {
                     Ok(dir) => dir,
@@ -131,7 +137,9 @@ fn main() {
             // command.
             let mode = match runtime::host::open_or_connect(&data_dir) {
                 Ok(mode) => mode,
-                Err(error) => startup_error::fail(&startup_error::workspace_failure_message(&data_dir, &error)),
+                Err(error) => startup_error::fail(&startup_error::workspace_failure_message(
+                    &data_dir, &error,
+                )),
             };
             match &mode {
                 HostMode::Embedded(workspace) => {
@@ -145,15 +153,22 @@ fn main() {
                 HostMode::Connected(connected) => {
                     // Follow the service's ledger from its current end; the
                     // window takes its own snapshot first (contract §3).
-                    let sink = Arc::new(desktop::discovery_events::TauriDiscoveryEventSink::new(app.handle().clone()));
+                    let sink = Arc::new(desktop::discovery_events::TauriDiscoveryEventSink::new(
+                        app.handle().clone(),
+                    ));
                     let after = connected.ledger_end().unwrap_or(0);
                     if let Err(error) = connected.follow_events(sink, after) {
                         eprintln!("cannot follow the background service's events: {error}");
                     }
                     let manifest = connected.proxy().manifest;
-                    eprintln!("connected to the background service (epoch {}, port {})", manifest.epoch, manifest.port);
+                    eprintln!(
+                        "connected to the background service (epoch {}, port {})",
+                        manifest.epoch, manifest.port
+                    );
                 }
-                HostMode::Switching(_) => unreachable!("open_or_connect never yields a switching mode"),
+                HostMode::Switching(_) => {
+                    unreachable!("open_or_connect never yields a switching mode")
+                }
             }
             let service_exe = std::env::current_exe()
                 .map(|exe| runtime::host::service_executable_beside(&exe))

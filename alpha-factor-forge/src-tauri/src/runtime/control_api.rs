@@ -33,7 +33,9 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::commands::{CommandError, Dispatcher, ErrorCode, COMMAND_PROTOCOL_VERSION, EVENT_PROTOCOL_VERSION};
+use super::commands::{
+    CommandError, Dispatcher, ErrorCode, COMMAND_PROTOCOL_VERSION, EVENT_PROTOCOL_VERSION,
+};
 use crate::discovery_runner::{DiscoveryEvent, DiscoveryEventSink};
 
 /// The manifest's own version; a reader refuses any other.
@@ -86,7 +88,9 @@ impl ControlToken {
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.trim();
         let well_formed = text.len() == TOKEN_HEX_LEN
-            && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
         well_formed.then(|| Self(text.to_string()))
     }
 
@@ -110,7 +114,8 @@ impl fmt::Debug for ControlToken {
 /// control token, and the request ids a proxying desktop mints (P04b).
 pub fn random_hex(bytes: usize) -> io::Result<String> {
     let mut buffer = vec![0u8; bytes];
-    getrandom::fill(&mut buffer).map_err(|error| io::Error::other(format!("os randomness: {error}")))?;
+    getrandom::fill(&mut buffer)
+        .map_err(|error| io::Error::other(format!("os randomness: {error}")))?;
     Ok(hex::encode(buffer))
 }
 
@@ -158,7 +163,11 @@ pub fn token_path(data_dir: &Path) -> PathBuf {
 /// complete new one. On Unix both files are created `0600`; on Windows they
 /// inherit the data directory's ACL, which under the user's profile
 /// (`%APPDATA%`) is already private to that user.
-pub fn write_endpoint_files(data_dir: &Path, manifest: &EndpointManifest, token: &ControlToken) -> io::Result<()> {
+pub fn write_endpoint_files(
+    data_dir: &Path,
+    manifest: &EndpointManifest,
+    token: &ControlToken,
+) -> io::Result<()> {
     std::fs::create_dir_all(data_dir)?;
     let manifest_json = serde_json::to_vec_pretty(manifest).map_err(io::Error::other)?;
     write_private_atomically(&token_path(data_dir), token.as_str().as_bytes())?;
@@ -185,23 +194,36 @@ fn write_private_atomically(path: &Path, contents: &[u8]) -> io::Result<()> {
 /// Read a published endpoint. `None` when there is no manifest; an error
 /// when there is one that cannot be trusted (unreadable, another version,
 /// or a token file that is missing or malformed).
-pub fn read_endpoint_files(data_dir: &Path) -> io::Result<Option<(EndpointManifest, ControlToken)>> {
+pub fn read_endpoint_files(
+    data_dir: &Path,
+) -> io::Result<Option<(EndpointManifest, ControlToken)>> {
     let manifest_text = match std::fs::read_to_string(manifest_path(data_dir)) {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };
-    let manifest: EndpointManifest = serde_json::from_str(&manifest_text)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, format!("endpoint manifest: {error}")))?;
+    let manifest: EndpointManifest = serde_json::from_str(&manifest_text).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("endpoint manifest: {error}"),
+        )
+    })?;
     if manifest.manifest_version != MANIFEST_VERSION {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("endpoint manifest version {} is not {MANIFEST_VERSION}", manifest.manifest_version),
+            format!(
+                "endpoint manifest version {} is not {MANIFEST_VERSION}",
+                manifest.manifest_version
+            ),
         ));
     }
     let token_text = std::fs::read_to_string(token_path(data_dir))?;
-    let token = ControlToken::parse(&token_text)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "control token file is malformed"))?;
+    let token = ControlToken::parse(&token_text).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "control token file is malformed",
+        )
+    })?;
     Ok(Some((manifest, token)))
 }
 
@@ -243,8 +265,13 @@ impl EventNotifier {
     /// Block until the sequence moved past `seen` or `timeout` elapsed;
     /// returns the sequence observed on return.
     pub fn wait_past(&self, seen: u64, timeout: Duration) -> u64 {
-        let Ok(guard) = self.seq.lock() else { return seen };
-        match self.changed.wait_timeout_while(guard, timeout, |seq| *seq == seen) {
+        let Ok(guard) = self.seq.lock() else {
+            return seen;
+        };
+        match self
+            .changed
+            .wait_timeout_while(guard, timeout, |seq| *seq == seen)
+        {
             Ok((guard, _)) => *guard,
             Err(_) => seen,
         }
@@ -296,7 +323,10 @@ struct Shared {
 
 impl Shared {
     fn request_shutdown(&self) {
-        let _admission = self.mutations.lock().unwrap_or_else(|error| error.into_inner());
+        let _admission = self
+            .mutations
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         self.shutdown_requested.store(true, Ordering::SeqCst);
         if let Ok(mut flag) = self.shutdown_signal.0.lock() {
             *flag = true;
@@ -312,8 +342,13 @@ impl Shared {
     }
 
     fn admit_mutation(&self) -> Option<MutationGuard<'_>> {
-        let mut count = self.mutations.lock().unwrap_or_else(|error| error.into_inner());
-        if self.shutdown_requested() { return None; }
+        let mut count = self
+            .mutations
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if self.shutdown_requested() {
+            return None;
+        }
         *count += 1;
         Some(MutationGuard(self))
     }
@@ -323,7 +358,11 @@ struct MutationGuard<'a>(&'a Shared);
 
 impl Drop for MutationGuard<'_> {
     fn drop(&mut self) {
-        *self.0.mutations.lock().unwrap_or_else(|error| error.into_inner()) -= 1;
+        *self
+            .0
+            .mutations
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) -= 1;
     }
 }
 
@@ -364,7 +403,10 @@ impl ControlServer {
                 .name("control-api-accept".into())
                 .spawn(move || accept_loop(listener, shared))?
         };
-        Ok(Self { shared, accept_thread: Some(accept_thread) })
+        Ok(Self {
+            shared,
+            accept_thread: Some(accept_thread),
+        })
     }
 
     pub fn port(&self) -> u16 {
@@ -381,13 +423,19 @@ impl ControlServer {
     }
 
     pub(crate) fn active_mutations(&self) -> usize {
-        *self.shared.mutations.lock().unwrap_or_else(|error| error.into_inner())
+        *self
+            .shared
+            .mutations
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
     }
 
     /// Wait up to `timeout` for a `POST /v1/shutdown`; true once one arrived.
     pub fn wait_for_shutdown_request(&self, timeout: Duration) -> bool {
         let (flag, changed) = &self.shared.shutdown_signal;
-        let Ok(guard) = flag.lock() else { return self.shutdown_requested() };
+        let Ok(guard) = flag.lock() else {
+            return self.shutdown_requested();
+        };
         match changed.wait_timeout_while(guard, timeout, |requested| !*requested) {
             Ok((guard, _)) => *guard,
             Err(_) => self.shutdown_requested(),
@@ -439,14 +487,19 @@ fn accept_loop(listener: TcpListener, shared: Arc<Shared>) {
             shared.connections.fetch_sub(1, Ordering::SeqCst);
             let mut stream = stream;
             let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
-            let _ = write_response(&mut stream, &error_response(503, ErrorCode::Busy, "too many connections", true));
+            let _ = write_response(
+                &mut stream,
+                &error_response(503, ErrorCode::Busy, "too many connections", true),
+            );
             continue;
         }
         let for_thread = shared.clone();
-        let spawned = thread::Builder::new().name("control-api-conn".into()).spawn(move || {
-            handle_connection(stream, &for_thread);
-            for_thread.connections.fetch_sub(1, Ordering::SeqCst);
-        });
+        let spawned = thread::Builder::new()
+            .name("control-api-conn".into())
+            .spawn(move || {
+                handle_connection(stream, &for_thread);
+                for_thread.connections.fetch_sub(1, Ordering::SeqCst);
+            });
         if let Err(error) = spawned {
             eprintln!("control api: cannot spawn a connection thread: {error}");
             shared.connections.fetch_sub(1, Ordering::SeqCst);
@@ -479,8 +532,16 @@ fn json_response(status: u16, body: &Value) -> Response {
     }
 }
 
-fn error_response(status: u16, code: ErrorCode, message: impl Into<String>, retryable: bool) -> Response {
-    json_response(status, &json!({ "error": CommandError::new(code, message, retryable) }))
+fn error_response(
+    status: u16,
+    code: ErrorCode,
+    message: impl Into<String>,
+    retryable: bool,
+) -> Response {
+    json_response(
+        status,
+        &json!({ "error": CommandError::new(code, message, retryable) }),
+    )
 }
 
 /// The HTTP status a command error travels under. The body carries the
@@ -488,7 +549,9 @@ fn error_response(status: u16, code: ErrorCode, message: impl Into<String>, retr
 /// further than the status line.
 fn status_for(code: &ErrorCode) -> u16 {
     match code {
-        ErrorCode::UnsupportedProtocol | ErrorCode::WorkspaceMismatch | ErrorCode::Validation => 400,
+        ErrorCode::UnsupportedProtocol | ErrorCode::WorkspaceMismatch | ErrorCode::Validation => {
+            400
+        }
         ErrorCode::Unauthorized => 401,
         ErrorCode::NotFound => 404,
         ErrorCode::DuplicateRequest | ErrorCode::NotOwner | ErrorCode::StaleOwner => 409,
@@ -540,7 +603,11 @@ fn handle_connection(mut stream: TcpStream, shared: &Shared) {
 }
 
 fn write_response(stream: &mut TcpStream, response: &Response) -> io::Result<()> {
-    let mut head = format!("HTTP/1.1 {} {}\r\n", response.status, reason(response.status));
+    let mut head = format!(
+        "HTTP/1.1 {} {}\r\n",
+        response.status,
+        reason(response.status)
+    );
     head.push_str("Content-Type: application/json\r\n");
     head.push_str(&format!("Content-Length: {}\r\n", response.body.len()));
     head.push_str("Cache-Control: no-store\r\n");
@@ -561,18 +628,38 @@ fn read_request(stream: &mut impl Read) -> Result<Request, Response> {
     let head_end = loop {
         if let Some(end) = find_head_end(&buffer) {
             if end + 4 > MAX_HEAD_BYTES {
-                return Err(error_response(431, ErrorCode::Validation, "request head exceeds 16 KiB", false));
+                return Err(error_response(
+                    431,
+                    ErrorCode::Validation,
+                    "request head exceeds 16 KiB",
+                    false,
+                ));
             }
             break end;
         }
         if buffer.len() >= MAX_HEAD_BYTES {
-            return Err(error_response(431, ErrorCode::Validation, "request head exceeds 16 KiB", false));
+            return Err(error_response(
+                431,
+                ErrorCode::Validation,
+                "request head exceeds 16 KiB",
+                false,
+            ));
         }
-        let read = stream
-            .read(&mut chunk)
-            .map_err(|error| error_response(400, ErrorCode::Validation, format!("cannot read request: {error}"), false))?;
+        let read = stream.read(&mut chunk).map_err(|error| {
+            error_response(
+                400,
+                ErrorCode::Validation,
+                format!("cannot read request: {error}"),
+                false,
+            )
+        })?;
         if read == 0 {
-            return Err(error_response(400, ErrorCode::Validation, "connection closed before the request head ended", false));
+            return Err(error_response(
+                400,
+                ErrorCode::Validation,
+                "connection closed before the request head ended",
+                false,
+            ));
         }
         buffer.extend_from_slice(&chunk[..read]);
     };
@@ -581,35 +668,74 @@ fn read_request(stream: &mut impl Read) -> Result<Request, Response> {
     let mut body = buffer[head_end + 4..].to_vec();
 
     if request.headers.contains_key("transfer-encoding") {
-        return Err(error_response(411, ErrorCode::Validation, "chunked bodies are not accepted; send Content-Length", false));
+        return Err(error_response(
+            411,
+            ErrorCode::Validation,
+            "chunked bodies are not accepted; send Content-Length",
+            false,
+        ));
     }
     let content_length = match request.headers.get("content-length") {
-        Some(text) => text
-            .trim()
-            .parse::<usize>()
-            .map_err(|_| error_response(400, ErrorCode::Validation, "Content-Length is not a number", false))?,
+        Some(text) => text.trim().parse::<usize>().map_err(|_| {
+            error_response(
+                400,
+                ErrorCode::Validation,
+                "Content-Length is not a number",
+                false,
+            )
+        })?,
         None if request.method == "POST" => {
-            return Err(error_response(411, ErrorCode::Validation, "POST requires Content-Length", false))
+            return Err(error_response(
+                411,
+                ErrorCode::Validation,
+                "POST requires Content-Length",
+                false,
+            ))
         }
         None => 0,
     };
     if content_length > MAX_BODY_BYTES {
-        return Err(error_response(413, ErrorCode::Validation, "request body exceeds 1 MiB", false));
+        return Err(error_response(
+            413,
+            ErrorCode::Validation,
+            "request body exceeds 1 MiB",
+            false,
+        ));
     }
     if body.len() > content_length {
-        return Err(error_response(400, ErrorCode::Validation, "more body bytes than Content-Length", false));
+        return Err(error_response(
+            400,
+            ErrorCode::Validation,
+            "more body bytes than Content-Length",
+            false,
+        ));
     }
     while body.len() < content_length {
-        let read = stream
-            .read(&mut chunk)
-            .map_err(|error| error_response(400, ErrorCode::Validation, format!("cannot read request body: {error}"), false))?;
+        let read = stream.read(&mut chunk).map_err(|error| {
+            error_response(
+                400,
+                ErrorCode::Validation,
+                format!("cannot read request body: {error}"),
+                false,
+            )
+        })?;
         if read == 0 {
-            return Err(error_response(400, ErrorCode::Validation, "connection closed before the body ended", false));
+            return Err(error_response(
+                400,
+                ErrorCode::Validation,
+                "connection closed before the body ended",
+                false,
+            ));
         }
         let wanted = (content_length - body.len()).min(read);
         body.extend_from_slice(&chunk[..wanted]);
         if wanted < read {
-            return Err(error_response(400, ErrorCode::Validation, "more body bytes than Content-Length", false));
+            return Err(error_response(
+                400,
+                ErrorCode::Validation,
+                "more body bytes than Content-Length",
+                false,
+            ));
         }
     }
     request.body = body;
@@ -626,14 +752,31 @@ fn parse_head(head: &str) -> Result<Request, Response> {
     let mut lines = head.split("\r\n");
     let request_line = lines.next().unwrap_or_default();
     let mut parts = request_line.split(' ');
-    let (Some(method), Some(target), Some(version), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
-        return Err(error_response(400, ErrorCode::Validation, "malformed request line", false));
+    let (Some(method), Some(target), Some(version), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err(error_response(
+            400,
+            ErrorCode::Validation,
+            "malformed request line",
+            false,
+        ));
     };
     if !version.starts_with("HTTP/1.") {
-        return Err(error_response(505, ErrorCode::Validation, "HTTP/1.x only", false));
+        return Err(error_response(
+            505,
+            ErrorCode::Validation,
+            "HTTP/1.x only",
+            false,
+        ));
     }
     if !target.starts_with('/') {
-        return Err(error_response(400, ErrorCode::Validation, "request target must be origin-form", false));
+        return Err(error_response(
+            400,
+            ErrorCode::Validation,
+            "request target must be origin-form",
+            false,
+        ));
     }
     let (path, query_text) = match target.split_once('?') {
         Some((path, query)) => (path, Some(query)),
@@ -652,13 +795,25 @@ fn parse_head(head: &str) -> Result<Request, Response> {
             continue;
         }
         let Some((name, value)) = line.split_once(':') else {
-            return Err(error_response(400, ErrorCode::Validation, "malformed header line", false));
+            return Err(error_response(
+                400,
+                ErrorCode::Validation,
+                "malformed header line",
+                false,
+            ));
         };
         let name = name.trim().to_ascii_lowercase();
         if (name == "host" || name == "content-length") && headers.contains_key(&name) {
-            return Err(error_response(400, ErrorCode::Validation, format!("duplicate {name} header"), false));
+            return Err(error_response(
+                400,
+                ErrorCode::Validation,
+                format!("duplicate {name} header"),
+                false,
+            ));
         }
-        headers.entry(name).or_insert_with(|| value.trim().to_string());
+        headers
+            .entry(name)
+            .or_insert_with(|| value.trim().to_string());
     }
     Ok(Request {
         method: method.to_string(),
@@ -690,12 +845,26 @@ fn route(request: &Request, shared: &Shared) -> Response {
     // Origin/Host before authentication: a browser page must learn nothing,
     // not even that a token is required.
     if request.headers.contains_key("origin") {
-        return error_response(403, ErrorCode::Unauthorized, "browser origins may not use the control interface", false);
+        return error_response(
+            403,
+            ErrorCode::Unauthorized,
+            "browser origins may not use the control interface",
+            false,
+        );
     }
     match request.headers.get("host") {
         Some(host) if host_is_this_loopback(host, shared.port) => {}
-        Some(_) => return error_response(403, ErrorCode::Unauthorized, "Host must be this loopback endpoint", false),
-        None => return error_response(400, ErrorCode::Validation, "Host header is required", false),
+        Some(_) => {
+            return error_response(
+                403,
+                ErrorCode::Unauthorized,
+                "Host must be this loopback endpoint",
+                false,
+            )
+        }
+        None => {
+            return error_response(400, ErrorCode::Validation, "Host header is required", false)
+        }
     }
     let presented = request
         .headers
@@ -704,8 +873,15 @@ fn route(request: &Request, shared: &Shared) -> Response {
         .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
         .map(|(_, token)| token.trim());
     if !presented.is_some_and(|token| shared.token.matches(token)) {
-        let mut response = error_response(401, ErrorCode::Unauthorized, "a valid control token is required", false);
-        response.headers.push(("WWW-Authenticate", "Bearer".to_string()));
+        let mut response = error_response(
+            401,
+            ErrorCode::Unauthorized,
+            "a valid control token is required",
+            false,
+        );
+        response
+            .headers
+            .push(("WWW-Authenticate", "Bearer".to_string()));
         return response;
     }
 
@@ -719,12 +895,22 @@ fn route(request: &Request, shared: &Shared) -> Response {
         }
         (_, "/v1/info" | "/v1/events") => method_not_allowed("GET"),
         (_, "/v1/commands" | "/v1/shutdown") => method_not_allowed("POST"),
-        _ => error_response(404, ErrorCode::NotFound, format!("no route {} {}", request.method, request.path), false),
+        _ => error_response(
+            404,
+            ErrorCode::NotFound,
+            format!("no route {} {}", request.method, request.path),
+            false,
+        ),
     }
 }
 
 fn method_not_allowed(allow: &'static str) -> Response {
-    let mut response = error_response(405, ErrorCode::Validation, format!("method not allowed; use {allow}"), false);
+    let mut response = error_response(
+        405,
+        ErrorCode::Validation,
+        format!("method not allowed; use {allow}"),
+        false,
+    );
     response.headers.push(("Allow", allow.to_string()));
     response
 }
@@ -745,12 +931,24 @@ fn info(shared: &Shared) -> Value {
 }
 
 /// Commands that change nothing and stay available while draining.
-const READ_COMMANDS: &[&str] = &["discovery.progress", "discovery.active", "events.read", "ownership.read"];
+const READ_COMMANDS: &[&str] = &[
+    "discovery.progress",
+    "discovery.active",
+    "events.read",
+    "ownership.read",
+];
 
 fn commands(request: &Request, shared: &Shared) -> Response {
     let envelope: Value = match serde_json::from_slice(&request.body) {
         Ok(value) => value,
-        Err(error) => return error_response(400, ErrorCode::Validation, format!("body is not JSON: {error}"), false),
+        Err(error) => {
+            return error_response(
+                400,
+                ErrorCode::Validation,
+                format!("body is not JSON: {error}"),
+                false,
+            )
+        }
     };
     let is_read = envelope
         .get("command")
@@ -762,13 +960,22 @@ fn commands(request: &Request, shared: &Shared) -> Response {
         match shared.admit_mutation() {
             Some(guard) => Some(guard),
             // Never reserved, so the same requestId can go to the next owner.
-            None => return error_response(503, ErrorCode::Busy, "the service is shutting down; retry against the next owner", true),
+            None => {
+                return error_response(
+                    503,
+                    ErrorCode::Busy,
+                    "the service is shutting down; retry against the next owner",
+                    true,
+                )
+            }
         }
     };
     #[cfg(test)]
     if !is_read {
         let hook = shared.after_admission.lock().unwrap().take();
-        if let Some(hook) = hook { hook(); }
+        if let Some(hook) = hook {
+            hook();
+        }
     }
     match shared.dispatcher.dispatch(envelope) {
         Ok(result) => json_response(200, &json!({ "result": result })),
@@ -780,10 +987,14 @@ fn events(request: &Request, shared: &Shared) -> Response {
     let number = |key: &str| -> Result<Option<i64>, Response> {
         match request.query.get(key) {
             None => Ok(None),
-            Some(text) => text
-                .parse::<i64>()
-                .map(Some)
-                .map_err(|_| error_response(400, ErrorCode::Validation, format!("{key} must be an integer"), false)),
+            Some(text) => text.parse::<i64>().map(Some).map_err(|_| {
+                error_response(
+                    400,
+                    ErrorCode::Validation,
+                    format!("{key} must be an integer"),
+                    false,
+                )
+            }),
         }
     };
     let after = match number("afterEventId") {
@@ -809,13 +1020,20 @@ fn events(request: &Request, shared: &Shared) -> Response {
 /// a shutdown under way — and otherwise wait for the ledger to grow, at most
 /// `wait`. The notifier sequence is sampled BEFORE each page read so an
 /// append between the read and the wait is not missed.
-fn events_long_poll(shared: &Shared, after: i64, limit: Option<usize>, wait: Duration) -> Result<Value, CommandError> {
+fn events_long_poll(
+    shared: &Shared,
+    after: i64,
+    limit: Option<usize>,
+    wait: Duration,
+) -> Result<Value, CommandError> {
     let deadline = Instant::now() + wait;
     let mut seen = shared.notifier.current();
     let mut page = shared.dispatcher.events_page(after, limit)?;
     let first_version = page["stateVersion"].clone();
     loop {
-        let has_events = page["events"].as_array().is_some_and(|events| !events.is_empty());
+        let has_events = page["events"]
+            .as_array()
+            .is_some_and(|events| !events.is_empty());
         if has_events || page["stateVersion"] != first_version || shared.shutdown_requested() {
             return Ok(page);
         }
@@ -846,9 +1064,19 @@ mod tests {
     fn a_generated_token_is_64_lowercase_hex_and_round_trips_through_parse() {
         let token = ControlToken::generate().unwrap();
         assert_eq!(token.as_str().len(), TOKEN_HEX_LEN);
-        assert!(token.as_str().bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
-        assert_eq!(ControlToken::parse(&format!("  {}\n", token.as_str())).unwrap(), token);
-        assert_ne!(ControlToken::generate().unwrap(), token, "two tokens differ");
+        assert!(token
+            .as_str()
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        assert_eq!(
+            ControlToken::parse(&format!("  {}\n", token.as_str())).unwrap(),
+            token
+        );
+        assert_ne!(
+            ControlToken::generate().unwrap(),
+            token,
+            "two tokens differ"
+        );
         assert_eq!(format!("{token:?}"), "ControlToken(<redacted>)");
     }
 
@@ -856,7 +1084,10 @@ mod tests {
     fn parse_refuses_anything_but_the_generated_shape() {
         assert!(ControlToken::parse("").is_none());
         assert!(ControlToken::parse(&"a".repeat(63)).is_none());
-        assert!(ControlToken::parse(&"A".repeat(64)).is_none(), "upper-case hex is not what we write");
+        assert!(
+            ControlToken::parse(&"A".repeat(64)).is_none(),
+            "upper-case hex is not what we write"
+        );
         assert!(ControlToken::parse(&"g".repeat(64)).is_none());
         assert!(ControlToken::parse(&"a".repeat(64)).is_some());
     }
@@ -882,8 +1113,9 @@ mod tests {
     impl Drop for TempDir {
         fn drop(&mut self) {
             if self.0.exists() {
-                std::fs::remove_dir_all(&self.0)
-                    .unwrap_or_else(|error| panic!("temp dir {} not removed: {error}", self.0.display()));
+                std::fs::remove_dir_all(&self.0).unwrap_or_else(|error| {
+                    panic!("temp dir {} not removed: {error}", self.0.display())
+                });
             }
         }
     }
@@ -906,7 +1138,11 @@ mod tests {
     fn endpoint_files_round_trip_and_the_token_stays_out_of_the_manifest() {
         let dir = fresh_dir();
         let _guard = TempDir(dir.clone());
-        assert_eq!(read_endpoint_files(&dir).unwrap(), None, "nothing published yet");
+        assert_eq!(
+            read_endpoint_files(&dir).unwrap(),
+            None,
+            "nothing published yet"
+        );
 
         let token = ControlToken::generate().unwrap();
         write_endpoint_files(&dir, &manifest(4242), &token).unwrap();
@@ -914,11 +1150,17 @@ mod tests {
         assert_eq!(read_manifest, manifest(4242));
         assert_eq!(read_token, token);
         let manifest_text = std::fs::read_to_string(manifest_path(&dir)).unwrap();
-        assert!(!manifest_text.contains(token.as_str()), "the manifest never carries the token");
-        assert!(std::fs::read_dir(&dir).unwrap().all(|entry| {
-            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-            !name.contains("tmp-")
-        }), "no staging file left behind");
+        assert!(
+            !manifest_text.contains(token.as_str()),
+            "the manifest never carries the token"
+        );
+        assert!(
+            std::fs::read_dir(&dir).unwrap().all(|entry| {
+                let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+                !name.contains("tmp-")
+            }),
+            "no staging file left behind"
+        );
 
         // Re-publishing replaces atomically; withdrawing removes both files.
         let second = ControlToken::generate().unwrap();
@@ -954,9 +1196,15 @@ mod tests {
 
         write_endpoint_files(&dir, &manifest(1), &ControlToken::generate().unwrap()).unwrap();
         std::fs::write(token_path(&dir), "not a token").unwrap();
-        assert!(read_endpoint_files(&dir).unwrap_err().to_string().contains("malformed"));
+        assert!(read_endpoint_files(&dir)
+            .unwrap_err()
+            .to_string()
+            .contains("malformed"));
         std::fs::remove_file(token_path(&dir)).unwrap();
-        assert_eq!(read_endpoint_files(&dir).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert_eq!(
+            read_endpoint_files(&dir).unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
     }
 
     // ---------- request rules ----------
@@ -970,16 +1218,37 @@ mod tests {
         let request = parse("GET /v1/events?afterEventId=7&waitMs=10&flag HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization:  Bearer x \r\n").unwrap();
         assert_eq!(request.method, "GET");
         assert_eq!(request.path, "/v1/events");
-        assert_eq!(request.query.get("afterEventId").map(String::as_str), Some("7"));
+        assert_eq!(
+            request.query.get("afterEventId").map(String::as_str),
+            Some("7")
+        );
         assert_eq!(request.query.get("flag").map(String::as_str), Some(""));
-        assert_eq!(request.headers.get("authorization").map(String::as_str), Some("Bearer x"));
+        assert_eq!(
+            request.headers.get("authorization").map(String::as_str),
+            Some("Bearer x")
+        );
 
         assert_eq!(parse("GET /v1/info\r\n").unwrap_err(), 400, "no version");
         assert_eq!(parse("GET /v1/info HTTP/2.0\r\n").unwrap_err(), 505);
-        assert_eq!(parse("GET http://127.0.0.1/v1/info HTTP/1.1\r\n").unwrap_err(), 400, "absolute-form");
-        assert_eq!(parse("GET /v1/info HTTP/1.1\r\nHost: a\r\nHost: b\r\n").unwrap_err(), 400, "two hosts");
-        assert_eq!(parse("GET /v1/info HTTP/1.1\r\nContent-Length: 1\r\ncontent-length: 2\r\n").unwrap_err(), 400);
-        assert_eq!(parse("GET /v1/info HTTP/1.1\r\nno colon\r\n").unwrap_err(), 400);
+        assert_eq!(
+            parse("GET http://127.0.0.1/v1/info HTTP/1.1\r\n").unwrap_err(),
+            400,
+            "absolute-form"
+        );
+        assert_eq!(
+            parse("GET /v1/info HTTP/1.1\r\nHost: a\r\nHost: b\r\n").unwrap_err(),
+            400,
+            "two hosts"
+        );
+        assert_eq!(
+            parse("GET /v1/info HTTP/1.1\r\nContent-Length: 1\r\ncontent-length: 2\r\n")
+                .unwrap_err(),
+            400
+        );
+        assert_eq!(
+            parse("GET /v1/info HTTP/1.1\r\nno colon\r\n").unwrap_err(),
+            400
+        );
     }
 
     #[test]
@@ -988,9 +1257,15 @@ mod tests {
         assert!(host_is_this_loopback("127.0.0.1:5000", 5000));
         assert!(host_is_this_loopback("LocalHost:5000", 5000));
         assert!(host_is_this_loopback("localhost", 5000));
-        assert!(!host_is_this_loopback("127.0.0.1:5001", 5000), "another port");
+        assert!(
+            !host_is_this_loopback("127.0.0.1:5001", 5000),
+            "another port"
+        );
         assert!(!host_is_this_loopback("127.0.0.2", 5000));
-        assert!(!host_is_this_loopback("[::1]:5000", 5000), "we never bind v6");
+        assert!(
+            !host_is_this_loopback("[::1]:5000", 5000),
+            "we never bind v6"
+        );
         assert!(!host_is_this_loopback("example.com:5000", 5000));
         assert!(!host_is_this_loopback("", 5000));
     }
@@ -1013,7 +1288,11 @@ mod tests {
         let (epoch, instance_id, workspace_id) = {
             let mut conn = db.lock().unwrap();
             let acquired = acquire(&mut conn, HolderKind::Service, std::process::id()).unwrap();
-            (acquired.epoch, acquired.instance_id, runtime_ledger::workspace_id(&conn).unwrap())
+            (
+                acquired.epoch,
+                acquired.instance_id,
+                runtime_ledger::workspace_id(&conn).unwrap(),
+            )
         };
         let notifier = Arc::new(EventNotifier::default());
         let dispatcher = Arc::new(Dispatcher::new(
@@ -1032,8 +1311,15 @@ mod tests {
             instance_id,
             pid: std::process::id(),
         };
-        let server = ControlServer::bind(dispatcher, token.clone(), identity, notifier.clone()).unwrap();
-        TestServer { server, token, workspace_id, notifier, _db: db }
+        let server =
+            ControlServer::bind(dispatcher, token.clone(), identity, notifier.clone()).unwrap();
+        TestServer {
+            server,
+            token,
+            workspace_id,
+            notifier,
+            _db: db,
+        }
     }
 
     impl TestServer {
@@ -1042,7 +1328,12 @@ mod tests {
         }
 
         fn raw(&self, request: String) -> (u16, Value) {
-            let response = send_raw(self.server.port(), request.as_bytes(), Duration::from_secs(5)).unwrap();
+            let response = send_raw(
+                self.server.port(),
+                request.as_bytes(),
+                Duration::from_secs(5),
+            )
+            .unwrap();
             let body: Value = serde_json::from_slice(&response.body).unwrap_or(Value::Null);
             (response.status, body)
         }
@@ -1073,11 +1364,22 @@ mod tests {
         assert_eq!(info["manifestVersion"], MANIFEST_VERSION);
         assert_eq!(info["commandProtocolVersion"], COMMAND_PROTOCOL_VERSION);
         assert_eq!(info["shuttingDown"], false);
-        assert!(!serde_json::to_string(&info).unwrap().contains(server.token.as_str()), "no token in info");
+        assert!(
+            !serde_json::to_string(&info)
+                .unwrap()
+                .contains(server.token.as_str()),
+            "no token in info"
+        );
 
-        let result = client.dispatch(&server.envelope("r1", "ownership.read", json!({}))).unwrap().unwrap();
+        let result = client
+            .dispatch(&server.envelope("r1", "ownership.read", json!({})))
+            .unwrap()
+            .unwrap();
         assert_eq!(result["workspaceId"], server.workspace_id);
-        let active = client.dispatch(&server.envelope("r2", "discovery.active", json!({}))).unwrap().unwrap();
+        let active = client
+            .dispatch(&server.envelope("r2", "discovery.active", json!({})))
+            .unwrap()
+            .unwrap();
         assert_eq!(active["run"], Value::Null);
     }
 
@@ -1085,15 +1387,26 @@ mod tests {
     fn a_request_without_a_valid_token_is_refused_before_any_route() {
         let server = test_server();
         let port = server.server.port();
-        let (status, body) = server.raw(format!("GET /v1/info HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"));
+        let (status, body) = server.raw(format!(
+            "GET /v1/info HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
+        ));
         assert_eq!((status, error_code(&body)), (401, "Unauthorized"));
         let wrong = "0".repeat(TOKEN_HEX_LEN);
-        let (status, _) = server.raw(format!("GET /v1/info HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {wrong}\r\n\r\n"));
+        let (status, _) = server.raw(format!(
+            "GET /v1/info HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {wrong}\r\n\r\n"
+        ));
         assert_eq!(status, 401, "a well-formed but wrong token");
-        let (status, _) = server.raw(format!("GET /v1/info HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Basic {}\r\n\r\n", server.token.as_str()));
+        let (status, _) = server.raw(format!(
+            "GET /v1/info HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Basic {}\r\n\r\n",
+            server.token.as_str()
+        ));
         assert_eq!(status, 401, "another scheme");
-        let (status, _) = server.raw("GET /nowhere HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".to_string());
-        assert_eq!(status, 401, "an unknown route is not even revealed without the token");
+        let (status, _) =
+            server.raw("GET /nowhere HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".to_string());
+        assert_eq!(
+            status, 401,
+            "an unknown route is not even revealed without the token"
+        );
     }
 
     #[test]
@@ -1114,7 +1427,9 @@ mod tests {
             port.wrapping_add(1)
         ));
         assert_eq!(status, 403, "our address, another port");
-        let (status, _) = server.raw(format!("GET /v1/info HTTP/1.1\r\nAuthorization: Bearer {token}\r\n\r\n"));
+        let (status, _) = server.raw(format!(
+            "GET /v1/info HTTP/1.1\r\nAuthorization: Bearer {token}\r\n\r\n"
+        ));
         assert_eq!(status, 400, "no Host at all");
     }
 
@@ -1125,32 +1440,57 @@ mod tests {
         let auth = format!("Host: 127.0.0.1\r\nAuthorization: Bearer {token}\r\n");
         let (status, body) = server.raw(format!("GET /v1/nope HTTP/1.1\r\n{auth}\r\n"));
         assert_eq!((status, error_code(&body)), (404, "NotFound"));
-        let (status, _) = server.raw(format!("POST /v1/info HTTP/1.1\r\n{auth}Content-Length: 0\r\n\r\n"));
+        let (status, _) = server.raw(format!(
+            "POST /v1/info HTTP/1.1\r\n{auth}Content-Length: 0\r\n\r\n"
+        ));
         assert_eq!(status, 405);
         let (status, _) = server.raw(format!("GET /v1/commands HTTP/1.1\r\n{auth}\r\n"));
         assert_eq!(status, 405);
         let (status, _) = server.raw(format!("POST /v1/commands HTTP/1.1\r\n{auth}\r\n"));
         assert_eq!(status, 411, "POST without Content-Length");
-        let (status, _) = server.raw(format!("POST /v1/commands HTTP/1.1\r\n{auth}Transfer-Encoding: chunked\r\n\r\n"));
+        let (status, _) = server.raw(format!(
+            "POST /v1/commands HTTP/1.1\r\n{auth}Transfer-Encoding: chunked\r\n\r\n"
+        ));
         assert_eq!(status, 411, "chunked is not accepted");
-        let (status, _) = server.raw(format!("POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: {}\r\n\r\n", MAX_BODY_BYTES + 1));
+        let (status, _) = server.raw(format!(
+            "POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: {}\r\n\r\n",
+            MAX_BODY_BYTES + 1
+        ));
         assert_eq!(status, 413);
-        let (status, _) = server.raw(format!("POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: 2\r\n\r\n{{}}extra"));
+        let (status, _) = server.raw(format!(
+            "POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: 2\r\n\r\n{{}}extra"
+        ));
         assert_eq!(status, 400, "more bytes than announced");
-        let (status, body) = server.raw(format!("POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: 3\r\n\r\nnot"));
+        let (status, body) = server.raw(format!(
+            "POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: 3\r\n\r\nnot"
+        ));
         assert_eq!((status, error_code(&body)), (400, "Validation"));
-        let (status, body) = server.raw(format!("POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: 2\r\n\r\n{{}}"));
-        assert_eq!((status, error_code(&body)), (400, "Validation"), "not an envelope");
-        let (status, _) = server.raw(format!("GET /v1/events?afterEventId=x HTTP/1.1\r\n{auth}\r\n"));
+        let (status, body) = server.raw(format!(
+            "POST /v1/commands HTTP/1.1\r\n{auth}Content-Length: 2\r\n\r\n{{}}"
+        ));
+        assert_eq!(
+            (status, error_code(&body)),
+            (400, "Validation"),
+            "not an envelope"
+        );
+        let (status, _) = server.raw(format!(
+            "GET /v1/events?afterEventId=x HTTP/1.1\r\n{auth}\r\n"
+        ));
         assert_eq!(status, 400);
-        let head = format!("GET /v1/info HTTP/1.1\r\n{auth}X-Pad: {}\r\n\r\n", "p".repeat(MAX_HEAD_BYTES));
+        let head = format!(
+            "GET /v1/info HTTP/1.1\r\n{auth}X-Pad: {}\r\n\r\n",
+            "p".repeat(MAX_HEAD_BYTES)
+        );
         let (status, _) = server.raw(head);
         assert_eq!(status, 431);
     }
 
     #[test]
     fn review_head_limit_holds_when_the_terminator_arrives_in_the_last_read() {
-        struct Fragmented<'a> { bytes: &'a [u8], chunk: usize }
+        struct Fragmented<'a> {
+            bytes: &'a [u8],
+            chunk: usize,
+        }
         impl Read for Fragmented<'_> {
             fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 let len = buf.len().min(self.chunk);
@@ -1158,10 +1498,20 @@ mod tests {
             }
         }
         let prefix = "GET /v1/info HTTP/1.1\r\nHost: localhost\r\nX-Pad: ";
-        let head = format!("{prefix}{}\r\n\r\n", "a".repeat(MAX_HEAD_BYTES + 10 - prefix.len() - 4));
+        let head = format!(
+            "{prefix}{}\r\n\r\n",
+            "a".repeat(MAX_HEAD_BYTES + 10 - prefix.len() - 4)
+        );
         for chunk in [1, 2047, 2048] {
-            let mut reader = Fragmented { bytes: head.as_bytes(), chunk };
-            assert_eq!(read_request(&mut reader).err().map(|r| r.status), Some(431), "chunk size {chunk}");
+            let mut reader = Fragmented {
+                bytes: head.as_bytes(),
+                chunk,
+            };
+            assert_eq!(
+                read_request(&mut reader).err().map(|r| r.status),
+                Some(431),
+                "chunk size {chunk}"
+            );
         }
     }
 
@@ -1177,7 +1527,12 @@ mod tests {
         let error = client.dispatch(&missing).unwrap().unwrap_err();
         assert_eq!(error.code, ErrorCode::NotFound);
         let response = client
-            .request("POST", "/v1/commands", Some(serde_json::to_vec(&missing).unwrap().as_slice()), &[])
+            .request(
+                "POST",
+                "/v1/commands",
+                Some(serde_json::to_vec(&missing).unwrap().as_slice()),
+                &[],
+            )
             .unwrap();
         assert_eq!(response.status, 404, "the status line agrees with the code");
     }
@@ -1192,7 +1547,10 @@ mod tests {
         assert!(page["events"].as_array().unwrap().is_empty());
         assert_eq!(page["lastEventId"], 0);
         let waited = started.elapsed();
-        assert!(waited >= Duration::from_millis(300) && waited < Duration::from_secs(5), "{waited:?}");
+        assert!(
+            waited >= Duration::from_millis(300) && waited < Duration::from_secs(5),
+            "{waited:?}"
+        );
         // `waitMs=0` returns immediately.
         let started = Instant::now();
         client.events(0, None, Duration::ZERO).unwrap();
@@ -1219,24 +1577,36 @@ mod tests {
         server.server.request_shutdown();
         let (page, elapsed) = poller.join().unwrap();
         assert!(page["events"].as_array().unwrap().is_empty());
-        assert!(elapsed < Duration::from_secs(5), "woken, not timed out: {elapsed:?}");
+        assert!(
+            elapsed < Duration::from_secs(5),
+            "woken, not timed out: {elapsed:?}"
+        );
     }
 
     #[test]
     fn shutdown_refuses_new_work_keeps_reads_and_wakes_the_host() {
         let server = test_server();
         let client = server.client();
-        assert!(!server.server.wait_for_shutdown_request(Duration::from_millis(50)));
+        assert!(!server
+            .server
+            .wait_for_shutdown_request(Duration::from_millis(50)));
         client.shutdown().unwrap();
-        assert!(server.server.wait_for_shutdown_request(Duration::from_secs(5)));
+        assert!(server
+            .server
+            .wait_for_shutdown_request(Duration::from_secs(5)));
         assert!(server.server.shutdown_requested());
         assert_eq!(client.info().unwrap()["shuttingDown"], true);
 
         let start = server.envelope("s1", "discovery.start", json!({}));
         let error = client.dispatch(&start).unwrap().unwrap_err();
         assert_eq!(error.code, ErrorCode::Busy);
-        assert!(error.retryable, "never reserved: the same id may go to the next owner");
-        let read = client.dispatch(&server.envelope("s2", "ownership.read", json!({}))).unwrap();
+        assert!(
+            error.retryable,
+            "never reserved: the same id may go to the next owner"
+        );
+        let read = client
+            .dispatch(&server.envelope("s2", "ownership.read", json!({})))
+            .unwrap();
         assert!(read.is_ok(), "reads continue while draining: {read:?}");
         // A second shutdown is idempotent.
         client.shutdown().unwrap();
@@ -1248,7 +1618,8 @@ mod tests {
         let port = server.server.port();
         let TestServer { server, .. } = server;
         server.stop();
-        let refused = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(2));
+        let refused =
+            TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(2));
         assert!(refused.is_err(), "nothing listens after stop");
     }
 }

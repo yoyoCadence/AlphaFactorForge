@@ -9,6 +9,7 @@
 
 use std::fmt;
 
+use alpha_factor_forge::discovery_core::config::WalkForwardInput;
 use alpha_factor_forge::discovery_core::{
     backtest::{
         run_backtest, BacktestConfig, BacktestResult, CostModel, Direction, ExecutionModel,
@@ -47,7 +48,6 @@ use alpha_factor_forge::discovery_core::{
         WalkForwardStatus, WALK_FORWARD_EVIDENCE_VERSION,
     },
 };
-use alpha_factor_forge::discovery_core::config::WalkForwardInput;
 use chrono::{TimeZone, Utc};
 use serde::Serialize;
 use serde_json::{Map, Number, Value};
@@ -1151,13 +1151,17 @@ pub fn execute_candidate_walk_forward(
         return Ok(evidence);
     }
 
-    let outer_train = evidence.plan.outer_train.expect("eligible plan has outer Train");
+    let outer_train = evidence
+        .plan
+        .outer_train
+        .expect("eligible plan has outer Train");
     let outer_train_end = usize::try_from(outer_train.to)
         .ok()
         .and_then(|index| index.checked_add(1))
         .ok_or_else(|| CandidateExecutionError("outer Train cannot be sliced".into()))?;
-    let train_only_candles = args.candles.get(..outer_train_end)
-        .ok_or_else(|| CandidateExecutionError("outer Train exceeds the supplied candles".into()))?;
+    let train_only_candles = args.candles.get(..outer_train_end).ok_or_else(|| {
+        CandidateExecutionError("outer Train exceeds the supplied candles".into())
+    })?;
     validate_timestamps(train_only_candles)?;
 
     for window in &evidence.plan.folds {
@@ -1169,10 +1173,12 @@ pub fn execute_candidate_walk_forward(
             .ok()
             .and_then(|index| index.checked_add(1))
             .ok_or_else(|| CandidateExecutionError("inner validation cannot be sliced".into()))?;
-        let training_candles = train_only_candles.get(..train_end)
+        let training_candles = train_only_candles
+            .get(..train_end)
             .ok_or_else(|| CandidateExecutionError("inner Train exceeds outer Train".into()))?;
-        let validation_candles = train_only_candles.get(..validation_end)
-            .ok_or_else(|| CandidateExecutionError("inner validation exceeds outer Train".into()))?;
+        let validation_candles = train_only_candles.get(..validation_end).ok_or_else(|| {
+            CandidateExecutionError("inner validation exceeds outer Train".into())
+        })?;
         let training_signals = strategy.build_signals(training_candles)?;
         let validation_signals = strategy.build_signals(validation_candles)?;
         let train = run_backtest(

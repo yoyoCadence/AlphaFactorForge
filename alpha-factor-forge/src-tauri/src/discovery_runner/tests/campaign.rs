@@ -230,11 +230,7 @@ fn an_eligible_campaign_run_stores_its_decision_with_the_enqueue() {
     let stored = crate::db::campaign::get_campaign_admission(&conn, run_id)
         .unwrap()
         .expect("a campaign run has a decision");
-    assert_eq!(
-        stored.campaign_id,
-        campaign_id,
-        "re-frozen from storage"
-    );
+    assert_eq!(stored.campaign_id, campaign_id, "re-frozen from storage");
     assert_eq!(stored.status, "ELIGIBLE", "{}", stored.report["reasons"]);
     assert_eq!(stored.instrument_id, BTC);
     assert_eq!(
@@ -321,7 +317,13 @@ fn an_earlier_single_test_family_rises_to_two_tests_on_the_next_run() {
         })
         .unwrap();
     let config = walk_forward_runner_config(workspace.dataset_id, &workspace.dataset_hash);
-    let run_id = start(&workspace, config, declaration(&workspace, 100_000, 200_000), BTC).unwrap();
+    let run_id = start(
+        &workspace,
+        config,
+        declaration(&workspace, 100_000, 200_000),
+        BTC,
+    )
+    .unwrap();
     complete(&workspace, run_id);
     let stored = crate::db::campaign::get_campaign_admission(&workspace.db.lock().unwrap(), run_id)
         .unwrap()
@@ -332,7 +334,10 @@ fn an_earlier_single_test_family_rises_to_two_tests_on_the_next_run() {
     );
     assert_eq!(stored.report["ledger"]["testsPerTrial"], 2);
     assert_eq!(stored.report["ledger"]["familyEffectiveTrials"], 2);
-    assert_eq!(stored.report["precision"]["familyTests"], 4, "m = 2 trials x 2 tests");
+    assert_eq!(
+        stored.report["precision"]["familyTests"], 4,
+        "m = 2 trials x 2 tests"
+    );
 }
 
 #[test]
@@ -575,34 +580,66 @@ fn freezing_saves_once_and_runs_start_from_the_saved_list() {
     let workspace = workspace();
     let dispatcher = dispatcher(&workspace);
     let declared = declaration(&workspace, 100_000, 200_000);
-    let expected = freeze_campaign(&declared).unwrap().campaign_id().to_string();
+    let expected = freeze_campaign(&declared)
+        .unwrap()
+        .campaign_id()
+        .to_string();
     let freeze = |request: &str, payload: Value| {
         dispatcher.dispatch(envelope(&workspace, request, "campaign.freeze", payload))
     };
 
     let frozen = freeze("freeze-1", json!({ "declaration": declared })).unwrap();
-    assert_eq!(frozen, json!({ "campaignId": expected }), "the backend derives the ID");
-    assert_eq!(freeze("freeze-1", json!({ "declaration": declared })).unwrap(), frozen);
-    assert_eq!(freeze("freeze-2", json!({ "declaration": declared })).unwrap(), frozen);
-    assert_eq!(count(&workspace.db, "SELECT COUNT(*) FROM research_campaigns"), 1);
-    let unknown_key = freeze("freeze-3", json!({ "declaration": declared, "campaignId": expected }));
+    assert_eq!(
+        frozen,
+        json!({ "campaignId": expected }),
+        "the backend derives the ID"
+    );
+    assert_eq!(
+        freeze("freeze-1", json!({ "declaration": declared })).unwrap(),
+        frozen
+    );
+    assert_eq!(
+        freeze("freeze-2", json!({ "declaration": declared })).unwrap(),
+        frozen
+    );
+    assert_eq!(
+        count(&workspace.db, "SELECT COUNT(*) FROM research_campaigns"),
+        1
+    );
+    let unknown_key = freeze(
+        "freeze-3",
+        json!({ "declaration": declared, "campaignId": expected }),
+    );
     assert_eq!(unknown_key.unwrap_err().code, ErrorCode::Validation);
     let mut invalid = declared.clone();
     invalid["sampling"]["priorTrials"] = json!(0);
     assert_eq!(
-        freeze("freeze-4", json!({ "declaration": invalid })).unwrap_err().code,
+        freeze("freeze-4", json!({ "declaration": invalid }))
+            .unwrap_err()
+            .code,
         ErrorCode::Validation
     );
-    assert_eq!(count(&workspace.db, "SELECT COUNT(*) FROM research_campaigns"), 1);
+    assert_eq!(
+        count(&workspace.db, "SELECT COUNT(*) FROM research_campaigns"),
+        1
+    );
     {
         let conn = workspace.db.lock().unwrap();
         let listed = crate::db::campaign::list_campaigns(&conn).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].campaign_id, expected);
-        assert_eq!(listed[0].status, crate::db::campaign::CampaignRowStatus::Valid);
-        assert_eq!(listed[0].document.as_ref(), Some(freeze_campaign(&declared).unwrap().document()));
+        assert_eq!(
+            listed[0].status,
+            crate::db::campaign::CampaignRowStatus::Valid
+        );
+        assert_eq!(
+            listed[0].document.as_ref(),
+            Some(freeze_campaign(&declared).unwrap().document())
+        );
         assert!(listed[0].runs.is_empty());
-        assert!(crate::db::campaign::get_campaign(&conn, &"0".repeat(64)).unwrap().is_none());
+        assert!(crate::db::campaign::get_campaign(&conn, &"0".repeat(64))
+            .unwrap()
+            .is_none());
     }
 
     let config = walk_forward_runner_config(workspace.dataset_id, &workspace.dataset_hash);
@@ -617,8 +654,15 @@ fn freezing_saves_once_and_runs_start_from_the_saved_list() {
     let started = start("start-1", &expected).unwrap();
     let run_id = started["runId"].as_i64().unwrap();
     complete(&workspace, run_id);
-    assert_eq!(start("start-1", &expected).unwrap(), started, "one run per request id");
-    assert_eq!(count(&workspace.db, "SELECT COUNT(*) FROM discovery_runs"), 1);
+    assert_eq!(
+        start("start-1", &expected).unwrap(),
+        started,
+        "one run per request id"
+    );
+    assert_eq!(
+        count(&workspace.db, "SELECT COUNT(*) FROM discovery_runs"),
+        1
+    );
     let (command, stage): (String, String) = workspace
         .db
         .lock()
@@ -629,13 +673,20 @@ fn freezing_saves_once_and_runs_start_from_the_saved_list() {
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .unwrap();
-    assert_eq!((command.as_str(), stage.as_str()), ("campaign.start", "accepted"));
+    assert_eq!(
+        (command.as_str(), stage.as_str()),
+        ("campaign.start", "accepted")
+    );
     {
         let conn = workspace.db.lock().unwrap();
         let listed = crate::db::campaign::list_campaigns(&conn).unwrap();
         assert_eq!(listed[0].runs.len(), 1);
         assert_eq!(
-            (listed[0].runs[0].run_id, listed[0].runs[0].instrument_id.as_str(), listed[0].runs[0].status.as_str()),
+            (
+                listed[0].runs[0].run_id,
+                listed[0].runs[0].instrument_id.as_str(),
+                listed[0].runs[0].status.as_str()
+            ),
             (run_id, BTC, "ELIGIBLE")
         );
     }
@@ -649,7 +700,10 @@ fn freezing_saves_once_and_runs_start_from_the_saved_list() {
         json!({ "config": config, "campaignId": expected }),
     ));
     assert_eq!(wrong_shape.unwrap_err().code, ErrorCode::Validation);
-    assert_eq!(count(&workspace.db, "SELECT COUNT(*) FROM discovery_runs"), 1);
+    assert_eq!(
+        count(&workspace.db, "SELECT COUNT(*) FROM discovery_runs"),
+        1
+    );
 }
 
 /// AGENT-API-8: the documented declaration and config, with only the values of
@@ -675,16 +729,26 @@ fn the_documented_campaign_examples_run_on_a_real_snapshot() {
     binding["interval"] = json!("1d");
     binding["fromMs"] = json!(START);
     binding["toMs"] = json!(START + (BARS as i64 - 1) * 86_400_000);
-    for (key, bars) in [("minimumTotalBars", BARS), ("minimumTrainBars", 20), ("foldValidationBars", 8)] {
+    for (key, bars) in [
+        ("minimumTotalBars", BARS),
+        ("minimumTrainBars", 20),
+        ("foldValidationBars", 8),
+    ] {
         binding["samplePolicy"][key] = json!(bars);
     }
     let frozen = dispatcher
         .dispatch(envelope(&workspace, "freeze", "campaign.freeze", freeze))
         .unwrap();
-    marks.push((CAMPAIGN_ID, frozen["campaignId"].as_str().unwrap().to_owned()));
+    marks.push((
+        CAMPAIGN_ID,
+        frozen["campaignId"].as_str().unwrap().to_owned(),
+    ));
 
     let mut start = payload("campaign.start", &marks);
-    assert_eq!(start["config"], super::agent_examples::fill(&agent_examples::campaign_config(), &marks));
+    assert_eq!(
+        start["config"],
+        super::agent_examples::fill(&agent_examples::campaign_config(), &marks)
+    );
     start["config"]["dataset"]["id"] = json!(workspace.dataset_id);
     let own = walk_forward_runner_config(workspace.dataset_id, &workspace.dataset_hash);
     start["config"]["bases"][0]["strategy"] = own["bases"][0]["strategy"].clone();

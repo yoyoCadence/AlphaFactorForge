@@ -806,7 +806,10 @@ pub fn validate_result_bundle(summary: &BacktestSummary, trades: &[TradeRow]) ->
     }
 
     // Ratios that are counts over counts.
-    for (name, value) in [("win_rate", summary.win_rate), ("exposure", summary.exposure)] {
+    for (name, value) in [
+        ("win_rate", summary.win_rate),
+        ("exposure", summary.exposure),
+    ] {
         if let Some(value) = value {
             if !(0.0..=1.0).contains(&value) {
                 return fail(format!("{name} must be within [0, 1], got {value}"));
@@ -1886,7 +1889,8 @@ mod tests {
         runner_candidate.name = "generated candidate name".into();
         runner_candidate.source = "traditional".into();
         runner_candidate.lifecycle = "candidate".into();
-        let returned_id = get_or_insert_verified_runner_strategy(&conn, None, &runner_candidate).unwrap();
+        let returned_id =
+            get_or_insert_verified_runner_strategy(&conn, None, &runner_candidate).unwrap();
 
         assert_eq!(returned_id, existing_id);
         let count: i64 = conn
@@ -2338,10 +2342,26 @@ mod tests {
         assert_eq!(count(&conn, "validation_records"), 0, "new table exists");
         assert!(!list_library(&conn).unwrap()[0].hidden);
         assert_eq!(count(&conn, "schema_migrations"), 11);
-        assert_eq!(count(&conn, "hypotheses"), 0, "0007 research history exists");
-        assert_eq!(count(&conn, "workspace_ownership"), 1, "0004 seeds the unowned row");
-        assert_eq!(count(&conn, "runtime_state"), 1, "0006 seeds the state version");
-        assert_eq!(count(&conn, "command_requests"), 0, "0005 request ledger exists");
+        assert_eq!(
+            count(&conn, "hypotheses"),
+            0,
+            "0007 research history exists"
+        );
+        assert_eq!(
+            count(&conn, "workspace_ownership"),
+            1,
+            "0004 seeds the unowned row"
+        );
+        assert_eq!(
+            count(&conn, "runtime_state"),
+            1,
+            "0006 seeds the state version"
+        );
+        assert_eq!(
+            count(&conn, "command_requests"),
+            0,
+            "0005 request ledger exists"
+        );
         // The 0001 -> 0003 path must also land 0003's structure, not just 0002.
         conn.prepare("SELECT discovery_run_id FROM validation_records")
             .expect("0003 run linkage column");
@@ -2550,7 +2570,10 @@ mod tests {
         );
         assert!(read.gate_passed);
         assert_eq!(read.score, expected_score);
-        assert_eq!(read.discovery_run_id, None, "a manual save is linked to no run");
+        assert_eq!(
+            read.discovery_run_id, None,
+            "a manual save is linked to no run"
+        );
 
         // Append-only: a re-run appends a SECOND record while the summaries
         // upsert (latest view) and the trades replace.
@@ -2647,20 +2670,32 @@ mod tests {
             ("unknown segment", "segment must be one of", |s, _| {
                 s.segment = "bogus".into();
             }),
-            ("inverted summary range", "summary range is inverted", |s, t| {
-                s.start_time = 100;
-                s.end_time = 1;
-                t.clear();
-                s.trade_count = Some(0);
-            }),
-            ("non-finite metric", "must be finite when present", |s, _| {
-                s.sharpe = Some(f64::NAN);
-            }),
-            ("infinite profit factor", "must be finite when present", |s, _| {
-                // The mapper narrows a legitimately infinite factor to NULL, so a
-                // value here means that narrowing was bypassed.
-                s.profit_factor = Some(f64::INFINITY);
-            }),
+            (
+                "inverted summary range",
+                "summary range is inverted",
+                |s, t| {
+                    s.start_time = 100;
+                    s.end_time = 1;
+                    t.clear();
+                    s.trade_count = Some(0);
+                },
+            ),
+            (
+                "non-finite metric",
+                "must be finite when present",
+                |s, _| {
+                    s.sharpe = Some(f64::NAN);
+                },
+            ),
+            (
+                "infinite profit factor",
+                "must be finite when present",
+                |s, _| {
+                    // The mapper narrows a legitimately infinite factor to NULL, so a
+                    // value here means that narrowing was bypassed.
+                    s.profit_factor = Some(f64::INFINITY);
+                },
+            ),
             ("win rate above one", "must be within [0, 1]", |s, _| {
                 s.win_rate = Some(1.5);
             }),
@@ -2690,12 +2725,20 @@ mod tests {
                 t[0].entry_time = 5;
                 t[0].exit_time = 4;
             }),
-            ("trade before the summary", "falls outside the summary range", |_, t| {
-                t[0].entry_time = 0;
-            }),
-            ("trade after the summary", "falls outside the summary range", |_, t| {
-                t[0].exit_time = 11;
-            }),
+            (
+                "trade before the summary",
+                "falls outside the summary range",
+                |_, t| {
+                    t[0].entry_time = 0;
+                },
+            ),
+            (
+                "trade after the summary",
+                "falls outside the summary range",
+                |_, t| {
+                    t[0].exit_time = 11;
+                },
+            ),
             ("zero entry price", "must be finite and > 0", |_, t| {
                 t[0].entry_price = 0.0;
             }),
@@ -2708,9 +2751,13 @@ mod tests {
             ("non-finite pnl", "pnl must be finite", |_, t| {
                 t[0].pnl = f64::NAN;
             }),
-            ("non-finite pnl percent", "pnl_pct must be finite", |_, t| {
-                t[0].pnl_pct = f64::INFINITY;
-            }),
+            (
+                "non-finite pnl percent",
+                "pnl_pct must be finite",
+                |_, t| {
+                    t[0].pnl_pct = f64::INFINITY;
+                },
+            ),
         ];
 
         for (label, fragment, mutate) in cases {
@@ -2766,7 +2813,10 @@ mod tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .unwrap();
-        assert_eq!(after, before, "the stored result is byte-for-byte unchanged");
+        assert_eq!(
+            after, before,
+            "the stored result is byte-for-byte unchanged"
+        );
         assert_eq!(count(&conn, "backtest_summary"), 1, "no extra summary row");
         assert_eq!(count(&conn, "trades"), 1, "no orphaned trade rows");
     }

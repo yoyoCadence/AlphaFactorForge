@@ -32,16 +32,16 @@ use serde_json::{json, Value};
 
 use super::commands::{Dispatcher, InFlightRequests};
 use super::control_api::{
-    self, ControlServer, ControlToken, EndpointManifest, EventNotifier, NotifyingSink, ServiceIdentity,
-    MANIFEST_VERSION, SERVICE_VERSION,
+    self, ControlServer, ControlToken, EndpointManifest, EventNotifier, NotifyingSink,
+    ServiceIdentity, MANIFEST_VERSION, SERVICE_VERSION,
 };
 use super::control_client::{ClientError, ControlClient};
 use super::open_workspace_with;
-use crate::market::fetch::FetchOptions;
-use crate::discovery_runner::DiscoveryRunner;
 use crate::db::ownership::{HolderKind, HEARTBEAT_PERIOD};
 use crate::db::{self, discovery::RecoveryReport};
+use crate::discovery_runner::DiscoveryRunner;
 use crate::error::AppError;
+use crate::market::fetch::FetchOptions;
 
 /// The desktop's bundle identifier (`tauri.conf.json`). The workspace lives
 /// under `<data dir>/<identifier>`, and the service must find the SAME
@@ -142,17 +142,31 @@ pub enum Cli {
     RegisterCryptoListing(crate::market::crypto_listing::Options),
     FetchTiingo(crate::market::tiingo_ingest::Options),
     FetchTwEtf(crate::market::tw_etf_ingest::Options),
-    Run { data_dir: Option<PathBuf> },
-    Stop { data_dir: Option<PathBuf> },
-    Status { data_dir: Option<PathBuf> },
+    Run {
+        data_dir: Option<PathBuf>,
+    },
+    Stop {
+        data_dir: Option<PathBuf>,
+    },
+    Status {
+        data_dir: Option<PathBuf>,
+    },
     /// P07: one bounded retrieval, then release the workspace.
-    Fetch { data_dir: Option<PathBuf>, options: FetchOptions, json: bool },
+    Fetch {
+        data_dir: Option<PathBuf>,
+        options: FetchOptions,
+        json: bool,
+    },
     /// AGENT-API-2: print the agent command catalog.
-    Commands { json: bool },
+    Commands {
+        json: bool,
+    },
     /// AGENT-API-2: run one catalog command in this process.
     Call(CallArgs),
     /// AGENT-API-7: serve the catalog as MCP tools over stdio.
-    Mcp { data_dir: Option<PathBuf> },
+    Mcp {
+        data_dir: Option<PathBuf>,
+    },
     Help,
 }
 
@@ -195,7 +209,9 @@ fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }
-            let value = args.get(index).ok_or_else(|| format!("{name} needs a value"))?;
+            let value = args
+                .get(index)
+                .ok_or_else(|| format!("{name} needs a value"))?;
             index += 1;
             Ok(value.as_ref().to_string())
         };
@@ -208,16 +224,27 @@ fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
                 return Err("give either --payload or --payload-file, once".into())
             }
             "--payload" => payload = CallPayload::Inline(value("--payload")?),
-            "--payload-file" => payload = CallPayload::File(PathBuf::from(value("--payload-file")?)),
+            "--payload-file" => {
+                payload = CallPayload::File(PathBuf::from(value("--payload-file")?))
+            }
             _ if command.is_none() && !arg.starts_with('-') => command = Some(arg.to_string()),
             _ => return Err(format!("unexpected argument: {arg}")),
         }
     }
     let command = command.ok_or("call needs a command name (see `commands`)")?;
     if record_out.is_some() && command != super::agent_cli::EVALUATION_RUN {
-        return Err(format!("--record-out is only for {}", super::agent_cli::EVALUATION_RUN));
+        return Err(format!(
+            "--record-out is only for {}",
+            super::agent_cli::EVALUATION_RUN
+        ));
     }
-    Ok(Cli::Call(CallArgs { command, data_dir, payload, request_id, record_out }))
+    Ok(Cli::Call(CallArgs {
+        command,
+        data_dir,
+        payload,
+        request_id,
+        record_out,
+    }))
 }
 
 /// `[subcommand] [--data-dir <dir> | --data-dir=<dir>] | --help`, plus the
@@ -225,8 +252,12 @@ fn parse_call_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
 /// `--flag=value`, and an option that belongs to another subcommand is an
 /// error rather than something silently ignored.
 pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
-    if args.first().is_some_and(|a| a.as_ref() == "register-crypto-listing") {
-        return crate::market::crypto_listing::parse_args(&args[1..]).map(Cli::RegisterCryptoListing);
+    if args
+        .first()
+        .is_some_and(|a| a.as_ref() == "register-crypto-listing")
+    {
+        return crate::market::crypto_listing::parse_args(&args[1..])
+            .map(Cli::RegisterCryptoListing);
     }
     if args.first().is_some_and(|a| a.as_ref() == "fetch-tiingo") {
         return crate::market::tiingo_ingest::parse_args(&args[1..]).map(Cli::FetchTiingo);
@@ -234,7 +265,9 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
     if args.first().is_some_and(|a| a.as_ref() == "fetch-tw-etf") {
         return crate::market::tw_etf_ingest::parse_args(&args[1..]).map(Cli::FetchTwEtf);
     }
-    if args.len() == 1 && args[0].as_ref() == "tiingo-status" { return Ok(Cli::TiingoStatus); }
+    if args.len() == 1 && args[0].as_ref() == "tiingo-status" {
+        return Ok(Cli::TiingoStatus);
+    }
     if args.first().is_some_and(|a| a.as_ref() == "call") {
         return parse_call_args(&args[1..]);
     }
@@ -245,7 +278,9 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
             match arg.split_once('=') {
                 Some(("--data-dir", value)) => data_dir = Some(PathBuf::from(value)),
                 _ if arg == "--data-dir" => {
-                    data_dir = Some(PathBuf::from(rest.next().ok_or("--data-dir needs a value")?))
+                    data_dir = Some(PathBuf::from(
+                        rest.next().ok_or("--data-dir needs a value")?,
+                    ))
                 }
                 _ => return Err(format!("unexpected argument: {arg}")),
             }
@@ -283,7 +318,9 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
             if let Some(value) = inline.clone() {
                 return Ok(value);
             }
-            let value = args.get(index).ok_or_else(|| format!("{name} needs {noun}"))?;
+            let value = args
+                .get(index)
+                .ok_or_else(|| format!("{name} needs {noun}"))?;
             index += 1;
             Ok((*value).to_string())
         };
@@ -310,7 +347,10 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
         || !allow_rest
         || json;
     if subcommand != Some("fetch") && fetch_only {
-        return Err("--instrument/--interval/--from/--to/--no-rest/--cost-profile/--json belong to `fetch`".into());
+        return Err(
+            "--instrument/--interval/--from/--to/--no-rest/--cost-profile/--json belong to `fetch`"
+                .into(),
+        );
     }
     if subcommand == Some("fetch") {
         let options = FetchOptions {
@@ -321,7 +361,11 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
             allow_rest,
             cost_profile_version: cost_profile,
         };
-        return Ok(Cli::Fetch { data_dir, options, json });
+        return Ok(Cli::Fetch {
+            data_dir,
+            options,
+            json,
+        });
     }
     Ok(match subcommand.unwrap_or("run") {
         "stop" => Cli::Stop { data_dir },
@@ -349,7 +393,11 @@ pub fn default_data_dir() -> Option<PathBuf> {
 pub fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, ServiceError> {
     match explicit {
         Some(dir) => Ok(dir),
-        None => default_data_dir().ok_or_else(|| ServiceError::Other("cannot resolve the platform data directory; pass --data-dir".into())),
+        None => default_data_dir().ok_or_else(|| {
+            ServiceError::Other(
+                "cannot resolve the platform data directory; pass --data-dir".into(),
+            )
+        }),
     }
 }
 
@@ -373,7 +421,9 @@ impl ServiceError {
 impl fmt::Display for ServiceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ServiceError::NotOwner(message) => write!(f, "another host owns this workspace: {message}"),
+            ServiceError::NotOwner(message) => {
+                write!(f, "another host owns this workspace: {message}")
+            }
             ServiceError::SchemaTooNew(message) => write!(f, "{message}"),
             ServiceError::Other(message) => f.write_str(message),
         }
@@ -409,12 +459,18 @@ pub struct RunOptions {
 
 impl Default for RunOptions {
     fn default() -> Self {
-        Self { heartbeat_period: HEARTBEAT_PERIOD, drain_timeout: DRAIN_TIMEOUT }
+        Self {
+            heartbeat_period: HEARTBEAT_PERIOD,
+            drain_timeout: DRAIN_TIMEOUT,
+        }
     }
 }
 
 fn log(message: impl fmt::Display) {
-    println!("{} service: {message}", chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+    println!(
+        "{} service: {message}",
+        chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    );
 }
 
 /// Own the workspace at `data_dir`, publish the endpoint, serve until a
@@ -468,7 +524,10 @@ pub fn run(data_dir: &Path, options: RunOptions) -> Result<(), ServiceError> {
     if let Err(error) = control_api::write_endpoint_files(data_dir, &manifest, &token) {
         server.stop();
         drop(workspace);
-        return Err(ServiceError::Other(format!("cannot publish the endpoint in {}: {error}", data_dir.display())));
+        return Err(ServiceError::Other(format!(
+            "cannot publish the endpoint in {}: {error}",
+            data_dir.display()
+        )));
     }
     log(format!(
         "listening on 127.0.0.1:{} (manifest {})",
@@ -516,10 +575,14 @@ pub(crate) fn drain(runner: &DiscoveryRunner, server: &ControlServer, timeout: D
         let mutations = server.active_mutations();
         match runner.active_coordinator_run_ids() {
             Ok(remaining) => {
-                if mutations == 0 && remaining.is_empty() { return true; }
+                if mutations == 0 && remaining.is_empty() {
+                    return true;
+                }
                 for run_id in remaining {
                     if let Err(error) = runner.request_pause_for_shutdown(run_id) {
-                        log(format!("run {run_id} not paused ({error}); retaining ownership"));
+                        log(format!(
+                            "run {run_id} not paused ({error}); retaining ownership"
+                        ));
                     }
                 }
             }
@@ -528,7 +591,9 @@ pub(crate) fn drain(runner: &DiscoveryRunner, server: &ControlServer, timeout: D
         if Instant::now() >= deadline {
             return false;
         }
-        thread::sleep(Duration::from_millis(50).min(deadline.saturating_duration_since(Instant::now())));
+        thread::sleep(
+            Duration::from_millis(50).min(deadline.saturating_duration_since(Instant::now())),
+        );
     }
 }
 
@@ -552,7 +617,10 @@ pub fn stop(data_dir: &Path, wait: Duration) -> Result<StopOutcome, ServiceError
     let info = match client.info() {
         Ok(info) => info,
         Err(ClientError::Io(error)) => {
-            return Ok(StopOutcome::Stale(format!("nothing answers on port {}: {error}", manifest.port)))
+            return Ok(StopOutcome::Stale(format!(
+                "nothing answers on port {}: {error}",
+                manifest.port
+            )))
         }
         Err(error) => return Err(error.into()),
     };
@@ -565,11 +633,15 @@ pub fn stop(data_dir: &Path, wait: Duration) -> Result<StopOutcome, ServiceError
     client.shutdown()?;
     let deadline = Instant::now() + wait;
     loop {
-        if matches!(client.info(), Err(ClientError::Io(_))) && !control_api::manifest_path(data_dir).exists() {
+        if matches!(client.info(), Err(ClientError::Io(_)))
+            && !control_api::manifest_path(data_dir).exists()
+        {
             return Ok(StopOutcome::Stopped);
         }
         if Instant::now() >= deadline {
-            return Err(ServiceError::Other(format!("the service accepted the shutdown but is still running after {wait:?}")));
+            return Err(ServiceError::Other(format!(
+                "the service accepted the shutdown but is still running after {wait:?}"
+            )));
         }
         thread::sleep(Duration::from_millis(100));
     }
@@ -584,7 +656,10 @@ pub fn status(data_dir: &Path) -> Result<Option<Value>, ServiceError> {
     let live = ControlClient::new(manifest.port, token).info();
     let mut status = json!({ "manifest": manifest, "live": Value::Null });
     match live {
-        Ok(info) if info["instanceId"] == manifest.instance_id && info["workspaceId"] == manifest.workspace_id => {
+        Ok(info)
+            if info["instanceId"] == manifest.instance_id
+                && info["workspaceId"] == manifest.workspace_id =>
+        {
             status["live"] = info;
         }
         Ok(_) => status["reason"] = json!("the endpoint answers for another instance or workspace"),
@@ -610,7 +685,10 @@ fn print_fetch_report(report: &crate::market::ingest::IngestReport) {
         println!("  {:<22} {}", unit.unit, describe_unit(&unit.status));
     }
     if report.unclosed_dropped > 0 {
-        println!("  {} bar(s) had not closed at the cut and were not imported", report.unclosed_dropped);
+        println!(
+            "  {} bar(s) had not closed at the cut and were not imported",
+            report.unclosed_dropped
+        );
     }
     let coverage = &report.range_coverage;
     if !coverage.is_null() {
@@ -634,9 +712,18 @@ fn print_fetch_report(report: &crate::market::ingest::IngestReport) {
 fn describe_unit(status: &crate::market::ingest::UnitStatus) -> String {
     use crate::market::ingest::UnitStatus;
     match status {
-        UnitStatus::Fetched { bars, source_time_unit, converted_to_milliseconds, .. } => format!(
+        UnitStatus::Fetched {
+            bars,
+            source_time_unit,
+            converted_to_milliseconds,
+            ..
+        } => format!(
             "fetched {bars} bar(s) in {source_time_unit}{}",
-            if *converted_to_milliseconds { ", converted to milliseconds" } else { "" }
+            if *converted_to_milliseconds {
+                ", converted to milliseconds"
+            } else {
+                ""
+            }
         ),
         UnitStatus::Cached { bars, .. } => format!("reused {bars} stored bar(s)"),
         UnitStatus::NotPublished => "not published".to_string(),
@@ -651,34 +738,66 @@ pub fn main(args: Vec<String>) -> i32 {
             // `call` promises one JSON document on stdout for every exit,
             // argument errors included (docs/agent-api.md).
             if args.first().is_some_and(|arg| arg == "call") {
-                println!("{}", serde_json::json!({ "error": { "code": "Validation", "message": message, "retryable": false } }));
+                println!(
+                    "{}",
+                    serde_json::json!({ "error": { "code": "Validation", "message": message, "retryable": false } })
+                );
             }
             eprintln!("{message}\n\n{USAGE}");
             return EXIT_USAGE;
         }
     };
     let outcome: Result<i32, ServiceError> = match cli {
-        Cli::RegisterCryptoListing(options) => resolve_data_dir(options.data_dir.clone()).and_then(|dir| {
-            let receipt = crate::market::crypto_listing::run(&dir, &options).map_err(ServiceError::from)?;
-            println!("{}", serde_json::to_string_pretty(&receipt)
-                .map_err(|_| ServiceError::Other("registration receipt encoding failed".into()))?);
-            Ok(EXIT_OK)
-        }),
-        Cli::TiingoStatus => {
-            match crate::market::tiingo_credentials::read() {
-                Ok(_) => { println!("{{\"configured\":true}}"); Ok(EXIT_OK) },
-                Err(code) => { println!("{}",json!({"configured":false,"reason":code})); Ok(EXIT_RANGE_UNUSABLE) },
-            }
+        Cli::RegisterCryptoListing(options) => {
+            resolve_data_dir(options.data_dir.clone()).and_then(|dir| {
+                let receipt = crate::market::crypto_listing::run(&dir, &options)
+                    .map_err(ServiceError::from)?;
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&receipt).map_err(|_| ServiceError::Other(
+                        "registration receipt encoding failed".into()
+                    ))?
+                );
+                Ok(EXIT_OK)
+            })
         }
+        Cli::TiingoStatus => match crate::market::tiingo_credentials::read() {
+            Ok(_) => {
+                println!("{{\"configured\":true}}");
+                Ok(EXIT_OK)
+            }
+            Err(code) => {
+                println!("{}", json!({"configured":false,"reason":code}));
+                Ok(EXIT_RANGE_UNUSABLE)
+            }
+        },
         Cli::FetchTiingo(options) => resolve_data_dir(options.data_dir.clone()).and_then(|dir| {
-            let reports = crate::market::tiingo_ingest::run(&dir,&options).map_err(ServiceError::from)?;
-            println!("{}",serde_json::to_string_pretty(&reports).map_err(|_| ServiceError::Other("report encoding failed".into()))?);
-            Ok(if reports.iter().all(|r| r.qualification_eligible) { EXIT_OK } else { EXIT_RANGE_UNUSABLE })
+            let reports =
+                crate::market::tiingo_ingest::run(&dir, &options).map_err(ServiceError::from)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&reports)
+                    .map_err(|_| ServiceError::Other("report encoding failed".into()))?
+            );
+            Ok(if reports.iter().all(|r| r.qualification_eligible) {
+                EXIT_OK
+            } else {
+                EXIT_RANGE_UNUSABLE
+            })
         }),
         Cli::FetchTwEtf(options) => resolve_data_dir(options.data_dir.clone()).and_then(|dir| {
-            let reports = crate::market::tw_etf_ingest::run(&dir,&options).map_err(ServiceError::from)?;
-            println!("{}",serde_json::to_string_pretty(&reports).map_err(|_| ServiceError::Other("report encoding failed".into()))?);
-            Ok(if reports.iter().all(|r| r.qualification_eligible) { EXIT_OK } else { EXIT_RANGE_UNUSABLE })
+            let reports =
+                crate::market::tw_etf_ingest::run(&dir, &options).map_err(ServiceError::from)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&reports)
+                    .map_err(|_| ServiceError::Other("report encoding failed".into()))?
+            );
+            Ok(if reports.iter().all(|r| r.qualification_eligible) {
+                EXIT_OK
+            } else {
+                EXIT_RANGE_UNUSABLE
+            })
         }),
         Cli::Help => {
             println!("{USAGE}");
@@ -686,36 +805,57 @@ pub fn main(args: Vec<String>) -> i32 {
         }
         Cli::Commands { json } => {
             if json {
-                println!("{}", serde_json::to_string_pretty(&super::agent_cli::catalog_json()).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&super::agent_cli::catalog_json())
+                        .unwrap_or_default()
+                );
             } else {
                 for entry in super::agent_cli::catalog() {
-                    println!("{:<20} {:<13} {}", entry.name, entry.kind.as_str(), entry.summary);
+                    println!(
+                        "{:<20} {:<13} {}",
+                        entry.name,
+                        entry.kind.as_str(),
+                        entry.summary
+                    );
                 }
             }
             Ok(EXIT_OK)
         }
         Cli::Call(call) => run_call(call),
-        Cli::Mcp { data_dir } => super::mcp::serve_stdio(data_dir).map(|()| EXIT_OK).map_err(ServiceError::from),
-        Cli::Run { data_dir } => resolve_data_dir(data_dir).and_then(|dir| run(&dir, RunOptions::default()).map(|()| EXIT_OK)),
-        Cli::Stop { data_dir } => resolve_data_dir(data_dir).and_then(|dir| match stop(&dir, STOP_TIMEOUT)? {
-            StopOutcome::Stopped => {
-                println!("service stopped");
-                Ok(EXIT_OK)
-            }
-            StopOutcome::NotPublished => {
-                println!("no service is published for {}", dir.display());
-                Ok(EXIT_NO_SERVICE)
-            }
-            StopOutcome::Stale(reason) => {
-                println!("stale endpoint in {}: {reason}", dir.display());
-                Ok(EXIT_NO_SERVICE)
-            }
-        }),
-        Cli::Fetch { data_dir, options, json } => {
-            resolve_data_dir(data_dir).and_then(|dir| match crate::market::fetch::fetch(&dir, &options) {
+        Cli::Mcp { data_dir } => super::mcp::serve_stdio(data_dir)
+            .map(|()| EXIT_OK)
+            .map_err(ServiceError::from),
+        Cli::Run { data_dir } => resolve_data_dir(data_dir)
+            .and_then(|dir| run(&dir, RunOptions::default()).map(|()| EXIT_OK)),
+        Cli::Stop { data_dir } => {
+            resolve_data_dir(data_dir).and_then(|dir| match stop(&dir, STOP_TIMEOUT)? {
+                StopOutcome::Stopped => {
+                    println!("service stopped");
+                    Ok(EXIT_OK)
+                }
+                StopOutcome::NotPublished => {
+                    println!("no service is published for {}", dir.display());
+                    Ok(EXIT_NO_SERVICE)
+                }
+                StopOutcome::Stale(reason) => {
+                    println!("stale endpoint in {}: {reason}", dir.display());
+                    Ok(EXIT_NO_SERVICE)
+                }
+            })
+        }
+        Cli::Fetch {
+            data_dir,
+            options,
+            json,
+        } => resolve_data_dir(data_dir).and_then(|dir| {
+            match crate::market::fetch::fetch(&dir, &options) {
                 Ok(report) => {
                     if json {
-                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&report).unwrap_or_default()
+                        );
                     } else {
                         print_fetch_report(&report);
                     }
@@ -725,18 +865,27 @@ pub fn main(args: Vec<String>) -> i32 {
                     })
                 }
                 Err(error) => Err(ServiceError::from(error)),
-            })
-        }
-        Cli::Status { data_dir } => resolve_data_dir(data_dir).and_then(|dir| match status(&dir)? {
-            Some(status) => {
-                println!("{}", serde_json::to_string_pretty(&status).unwrap_or_default());
-                Ok(if status["live"].is_null() { EXIT_NO_SERVICE } else { EXIT_OK })
-            }
-            None => {
-                println!("no service is published for {}", dir.display());
-                Ok(EXIT_NO_SERVICE)
             }
         }),
+        Cli::Status { data_dir } => {
+            resolve_data_dir(data_dir).and_then(|dir| match status(&dir)? {
+                Some(status) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&status).unwrap_or_default()
+                    );
+                    Ok(if status["live"].is_null() {
+                        EXIT_NO_SERVICE
+                    } else {
+                        EXIT_OK
+                    })
+                }
+                None => {
+                    println!("no service is published for {}", dir.display());
+                    Ok(EXIT_NO_SERVICE)
+                }
+            })
+        }
     };
     match outcome {
         Ok(code) => code,
@@ -751,7 +900,10 @@ pub fn main(args: Vec<String>) -> i32 {
 /// exactly one JSON document. Usage problems exit 64 with a JSON error too.
 fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
     let usage = |message: String| {
-        println!("{}", serde_json::json!({ "error": { "code": "Validation", "message": message, "retryable": false } }));
+        println!(
+            "{}",
+            serde_json::json!({ "error": { "code": "Validation", "message": message, "retryable": false } })
+        );
         Ok(EXIT_USAGE)
     };
     let text = match &call.payload {
@@ -759,7 +911,12 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
         CallPayload::Inline(text) => text.clone(),
         CallPayload::File(path) => match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(error) => return usage(format!("cannot read --payload-file {}: {error}", path.display())),
+            Err(error) => {
+                return usage(format!(
+                    "cannot read --payload-file {}: {error}",
+                    path.display()
+                ))
+            }
         },
     };
     // Validated here for the usage exit; `call` keeps the exact text.
@@ -770,9 +927,18 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
     let catalog_only = super::agent_cli::find(&call.command)
         .is_some_and(|entry| entry.scope == super::agent_cli::Scope::Catalog);
     if catalog_only {
-        let output = super::agent_cli::call(Path::new(""), &call.command, &text, None, &mut std::io::stderr())
-            .map_err(ServiceError::from)?;
-        println!("{}", serde_json::to_string_pretty(&output.document).unwrap_or_default());
+        let output = super::agent_cli::call(
+            Path::new(""),
+            &call.command,
+            &text,
+            None,
+            &mut std::io::stderr(),
+        )
+        .map_err(ServiceError::from)?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&output.document).unwrap_or_default()
+        );
         return Ok(output.exit_code);
     }
     let dir = match super::agent_cli::resolve(call.data_dir) {
@@ -782,7 +948,13 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
     if let Err(error) = std::fs::create_dir_all(&dir) {
         return usage(format!("cannot create {}: {error}", dir.display()));
     }
-    let output = match super::agent_cli::call(&dir, &call.command, &text, call.request_id.clone(), &mut std::io::stderr()) {
+    let output = match super::agent_cli::call(
+        &dir,
+        &call.command,
+        &text,
+        call.request_id.clone(),
+        &mut std::io::stderr(),
+    ) {
         Ok(output) => output,
         // The workspace could not be owned: still one JSON document.
         Err(error) => {
@@ -792,34 +964,54 @@ fn run_call(call: CallArgs) -> Result<i32, ServiceError> {
                 ServiceError::SchemaTooNew(message) => ("Validation", message.clone(), false),
                 ServiceError::Other(message) => ("Validation", message.clone(), false),
             };
-            println!("{}", serde_json::json!({ "error": { "code": code, "message": message, "retryable": retryable } }));
+            println!(
+                "{}",
+                serde_json::json!({ "error": { "code": code, "message": message, "retryable": retryable } })
+            );
             return Ok(error.exit_code());
         }
     };
-    if let Some(path) = call.record_out.as_ref().filter(|_| output.exit_code == super::agent_cli::EXIT_OK) {
+    if let Some(path) = call
+        .record_out
+        .as_ref()
+        .filter(|_| output.exit_code == super::agent_cli::EXIT_OK)
+    {
         let record = &output.document["result"]["record"];
         if record.is_null() {
-            eprintln!("no record (the run is {}); --record-out {} not written", output.document["result"]["status"], path.display());
+            eprintln!(
+                "no record (the run is {}); --record-out {} not written",
+                output.document["result"]["status"],
+                path.display()
+            );
         } else if let Err(error) = write_record(path, record) {
             let request_id = output.document["requestId"].clone();
-            println!("{}", serde_json::json!({
-                "error": {
-                    "code": "Validation",
-                    "message": format!("cannot write --record-out {}: {error}; the evaluation itself finished: repeat with --request-id {request_id} to replay it", path.display()),
-                    "retryable": false,
-                },
-                "requestId": request_id,
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "error": {
+                        "code": "Validation",
+                        "message": format!("cannot write --record-out {}: {error}; the evaluation itself finished: repeat with --request-id {request_id} to replay it", path.display()),
+                        "retryable": false,
+                    },
+                    "requestId": request_id,
+                })
+            );
             return Ok(super::agent_cli::EXIT_REFUSED);
         }
     }
-    println!("{}", serde_json::to_string_pretty(&output.document).unwrap_or_default());
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&output.document).unwrap_or_default()
+    );
     Ok(output.exit_code)
 }
 
 /// `--record-out`: exactly `agent_cli::record_file_text`, parents created.
 fn write_record(path: &Path, record: &serde_json::Value) -> std::io::Result<()> {
-    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
         std::fs::create_dir_all(parent)?;
     }
     std::fs::write(path, super::agent_cli::record_file_text(record))
@@ -830,8 +1022,8 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::*;
-    use crate::test_dir::TestDir;
     use crate::runtime::lease;
+    use crate::test_dir::TestDir;
 
     // ---------- arguments and paths ----------
 
@@ -843,30 +1035,63 @@ mod tests {
     fn arguments_select_the_subcommand_and_the_data_dir() {
         assert_eq!(parse(&[]).unwrap(), Cli::Run { data_dir: None });
         assert_eq!(parse(&["run"]).unwrap(), Cli::Run { data_dir: None });
-        assert_eq!(parse(&["run", "--data-dir", "x"]).unwrap(), Cli::Run { data_dir: Some("x".into()) });
-        assert_eq!(parse(&["--data-dir=x", "stop"]).unwrap(), Cli::Stop { data_dir: Some("x".into()) });
+        assert_eq!(
+            parse(&["run", "--data-dir", "x"]).unwrap(),
+            Cli::Run {
+                data_dir: Some("x".into())
+            }
+        );
+        assert_eq!(
+            parse(&["--data-dir=x", "stop"]).unwrap(),
+            Cli::Stop {
+                data_dir: Some("x".into())
+            }
+        );
         assert_eq!(parse(&["status"]).unwrap(), Cli::Status { data_dir: None });
         assert_eq!(parse(&["--help"]).unwrap(), Cli::Help);
         assert_eq!(parse(&["run", "-h"]).unwrap(), Cli::Help);
-        assert!(parse(&["--data-dir"]).unwrap_err().contains("needs a directory"));
+        assert!(parse(&["--data-dir"])
+            .unwrap_err()
+            .contains("needs a directory"));
         assert!(parse(&["serve"]).unwrap_err().contains("unexpected"));
-        assert!(parse(&["run", "stop"]).unwrap_err().contains("unexpected"), "one subcommand");
+        assert!(
+            parse(&["run", "stop"]).unwrap_err().contains("unexpected"),
+            "one subcommand"
+        );
     }
 
     #[test]
     fn crypto_listing_registration_has_a_strict_public_cli() {
-        assert_eq!(parse(&["register-crypto-listing", "--settings=capture.json", "--data-dir", "w"]).unwrap(),
+        assert_eq!(
+            parse(&[
+                "register-crypto-listing",
+                "--settings=capture.json",
+                "--data-dir",
+                "w"
+            ])
+            .unwrap(),
             Cli::RegisterCryptoListing(crate::market::crypto_listing::Options {
-                settings: "capture.json".into(), data_dir: Some("w".into()),
-            }));
+                settings: "capture.json".into(),
+                data_dir: Some("w".into()),
+            })
+        );
         for args in [
             vec!["register-crypto-listing"],
             vec!["register-crypto-listing", "--settings"],
             vec!["register-crypto-listing", "--settings", "--data-dir=w"],
             vec!["register-crypto-listing", "--settings="],
             vec!["register-crypto-listing", "--settings=x", "--settings=y"],
-            vec!["register-crypto-listing", "--settings=x", "--data-dir=w", "--data-dir=z"],
-            vec!["register-crypto-listing", "--settings=x", "--from=2025-01-01"],
+            vec![
+                "register-crypto-listing",
+                "--settings=x",
+                "--data-dir=w",
+                "--data-dir=z",
+            ],
+            vec![
+                "register-crypto-listing",
+                "--settings=x",
+                "--from=2025-01-01",
+            ],
             vec!["register-crypto-listing", "--settings=x", "--json"],
             vec!["run", "--settings=x"],
         ] {
@@ -885,14 +1110,19 @@ mod tests {
             "--data-dir",
             "w",
         ])
-        .unwrap()
-        else {
+        .unwrap() else {
             panic!("fetch-tw-etf")
         };
         assert_eq!(options.settings, PathBuf::from("tw.json"));
         assert_eq!(options.data_dir, Some(PathBuf::from("w")));
-        assert_eq!(options.from, chrono::NaiveDate::from_ymd_opt(2025, 6, 9).unwrap());
-        assert_eq!(options.to, chrono::NaiveDate::from_ymd_opt(2025, 6, 21).unwrap());
+        assert_eq!(
+            options.from,
+            chrono::NaiveDate::from_ymd_opt(2025, 6, 9).unwrap()
+        );
+        assert_eq!(
+            options.to,
+            chrono::NaiveDate::from_ymd_opt(2025, 6, 21).unwrap()
+        );
     }
 
     /// P07: `fetch` states what it retrieves, and an option that belongs to
@@ -946,12 +1176,50 @@ mod tests {
         assert!(!options.allow_rest && json && options.cost_profile_version.is_none());
 
         for (args, expected) in [
-            (vec!["fetch", "--interval=1h", "--from=2024-07-15", "--to=2024-07-16"], "needs --instrument"),
-            (vec!["fetch", "--instrument=x", "--from=2024-07-15", "--to=2024-07-16"], "needs --interval"),
-            (vec!["fetch", "--instrument=x", "--interval=1h", "--to=2024-07-16"], "needs --from"),
-            (vec!["fetch", "--instrument=x", "--interval=1h", "--from=2024-07-15"], "needs --to"),
             (
-                vec!["fetch", "--instrument=x", "--interval=1h", "--from=15/07/2024", "--to=2024-07-16"],
+                vec![
+                    "fetch",
+                    "--interval=1h",
+                    "--from=2024-07-15",
+                    "--to=2024-07-16",
+                ],
+                "needs --instrument",
+            ),
+            (
+                vec![
+                    "fetch",
+                    "--instrument=x",
+                    "--from=2024-07-15",
+                    "--to=2024-07-16",
+                ],
+                "needs --interval",
+            ),
+            (
+                vec![
+                    "fetch",
+                    "--instrument=x",
+                    "--interval=1h",
+                    "--to=2024-07-16",
+                ],
+                "needs --from",
+            ),
+            (
+                vec![
+                    "fetch",
+                    "--instrument=x",
+                    "--interval=1h",
+                    "--from=2024-07-15",
+                ],
+                "needs --to",
+            ),
+            (
+                vec![
+                    "fetch",
+                    "--instrument=x",
+                    "--interval=1h",
+                    "--from=15/07/2024",
+                    "--to=2024-07-16",
+                ],
                 "not a YYYY-MM-DD date",
             ),
             (vec!["fetch", "--instrument"], "needs an instrument id"),
@@ -994,13 +1262,20 @@ mod tests {
             if let Ok(Some(published)) = control_api::read_endpoint_files(dir) {
                 return published;
             }
-            assert!(Instant::now() < deadline, "no endpoint published in {}", dir.display());
+            assert!(
+                Instant::now() < deadline,
+                "no endpoint published in {}",
+                dir.display()
+            );
             thread::sleep(Duration::from_millis(20));
         }
     }
 
     fn fast_options() -> RunOptions {
-        RunOptions { heartbeat_period: Duration::from_millis(50), drain_timeout: Duration::from_secs(5) }
+        RunOptions {
+            heartbeat_period: Duration::from_millis(50),
+            drain_timeout: Duration::from_secs(5),
+        }
     }
 
     #[test]
@@ -1016,7 +1291,10 @@ mod tests {
         assert_eq!(manifest.epoch, 1);
         assert_eq!(manifest.pid, std::process::id());
         assert_eq!(manifest.service_version, SERVICE_VERSION);
-        assert!(dir.join(db::DB_FILE_NAME).is_file(), "the workspace was created and migrated");
+        assert!(
+            dir.join(db::DB_FILE_NAME).is_file(),
+            "the workspace was created and migrated"
+        );
 
         let client = ControlClient::new(manifest.port, token);
         let info = client.info().unwrap();
@@ -1028,11 +1306,22 @@ mod tests {
         let refused = run(&dir, fast_options()).unwrap_err();
         assert!(matches!(refused, ServiceError::NotOwner(_)), "{refused}");
         assert_eq!(refused.exit_code(), EXIT_NOT_OWNER);
-        assert_eq!(status(&dir).unwrap().unwrap()["live"]["pid"], std::process::id(), "status sees the live one");
+        assert_eq!(
+            status(&dir).unwrap().unwrap()["live"]["pid"],
+            std::process::id(),
+            "status sees the live one"
+        );
 
         assert_eq!(stop(&dir, TEST_TIMEOUT).unwrap(), StopOutcome::Stopped);
-        service.join().unwrap().expect("run returns Ok after a stop");
-        assert_eq!(control_api::read_endpoint_files(&dir).unwrap(), None, "endpoint withdrawn");
+        service
+            .join()
+            .unwrap()
+            .expect("run returns Ok after a stop");
+        assert_eq!(
+            control_api::read_endpoint_files(&dir).unwrap(),
+            None,
+            "endpoint withdrawn"
+        );
         let lock = lease::try_lock_workspace(&dir).expect("lock released");
         drop(lock);
         assert_eq!(stop(&dir, TEST_TIMEOUT).unwrap(), StopOutcome::NotPublished);
@@ -1057,13 +1346,20 @@ mod tests {
             service_version: SERVICE_VERSION.into(),
             started_at: "2026-09-17T00:00:00Z".into(),
         };
-        control_api::write_endpoint_files(&dir, &manifest, &ControlToken::generate().unwrap()).unwrap();
+        control_api::write_endpoint_files(&dir, &manifest, &ControlToken::generate().unwrap())
+            .unwrap();
         let outcome = stop(&dir, Duration::from_secs(1)).unwrap();
-        assert!(matches!(outcome, StopOutcome::Stale(ref reason) if reason.contains("nothing answers")), "{outcome:?}");
+        assert!(
+            matches!(outcome, StopOutcome::Stale(ref reason) if reason.contains("nothing answers")),
+            "{outcome:?}"
+        );
         let status = status(&dir).unwrap().unwrap();
         assert!(status["live"].is_null());
         assert!(status["reason"].as_str().unwrap().contains("connection"));
-        assert!(control_api::read_endpoint_files(&dir).unwrap().is_some(), "stop does not delete what it did not verify");
+        assert!(
+            control_api::read_endpoint_files(&dir).unwrap().is_some(),
+            "stop does not delete what it did not verify"
+        );
     }
 
     #[test]
@@ -1076,8 +1372,11 @@ mod tests {
         let mut rejected = Vec::new();
         for field in ["instance", "workspace"] {
             let mut stale = manifest.clone();
-            if field == "instance" { stale.instance_id = "stale-instance".into(); }
-            else { stale.workspace_id = "stale-workspace".into(); }
+            if field == "instance" {
+                stale.instance_id = "stale-instance".into();
+            } else {
+                stale.workspace_id = "stale-workspace".into();
+            }
             control_api::write_endpoint_files(&dir, &stale, &token).unwrap();
             let observed = status(&dir).unwrap().unwrap();
             rejected.push(observed["live"].is_null() && observed["reason"].as_str().is_some());
@@ -1085,7 +1384,11 @@ mod tests {
         control_api::write_endpoint_files(&dir, &manifest, &token).unwrap();
         assert_eq!(stop(&dir, TEST_TIMEOUT).unwrap(), StopOutcome::Stopped);
         service.join().unwrap().unwrap();
-        assert_eq!(rejected, vec![true, true], "a responsive endpoint is not proof of the published identity");
+        assert_eq!(
+            rejected,
+            vec![true, true],
+            "a responsive endpoint is not proof of the published identity"
+        );
     }
 
     #[test]
@@ -1094,7 +1397,11 @@ mod tests {
         let _guard = TestDir::at(dir.clone());
         {
             let conn = db::open_at(&dir.join(db::DB_FILE_NAME)).unwrap();
-            conn.execute("INSERT INTO schema_migrations (version) VALUES ('0099_from_the_future')", []).unwrap();
+            conn.execute(
+                "INSERT INTO schema_migrations (version) VALUES ('0099_from_the_future')",
+                [],
+            )
+            .unwrap();
         }
         let error = run(&dir, fast_options()).unwrap_err();
         assert!(matches!(error, ServiceError::SchemaTooNew(_)), "{error}");

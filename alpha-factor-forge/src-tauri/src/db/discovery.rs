@@ -410,12 +410,14 @@ fn claim_candidate_jobs_inner(
             .map_err(|error| AppError::Other(error.to_string()))?
             .is_some()
     {
-        let event: Option<Option<String>> = tx.query_row(
-            "SELECT trial_event_id FROM research_attempts
+        let event: Option<Option<String>> = tx
+            .query_row(
+                "SELECT trial_event_id FROM research_attempts
              WHERE discovery_run_id = ?1 AND candidate_index = ?2 AND status = 'submitted'",
-            params![run_id, candidate_index],
-            |row| row.get(0),
-        ).optional()?;
+                params![run_id, candidate_index],
+                |row| row.get(0),
+            )
+            .optional()?;
         if event.flatten().is_none() {
             return Err(AppError::Other("trial_not_registered".into()));
         }
@@ -435,7 +437,8 @@ fn claim_candidate_jobs_inner(
     }
     // P05: the attempt follows its jobs. Only the test-only legacy wrapper
     // permits no history; every production claim must move exactly one row.
-    let attempts_updated = crate::research::history::mark_candidate_running(&tx, run_id, candidate_index)?;
+    let attempts_updated =
+        crate::research::history::mark_candidate_running(&tx, run_id, candidate_index)?;
     if require_attempt && attempts_updated != 1 {
         return Err(AppError::Other(format!(
             "candidate {candidate_index} in run {run_id} has no submitted research attempt"
@@ -503,7 +506,12 @@ pub struct RequestOutcome<'a> {
 
 impl<'a> RequestOutcome<'a> {
     pub fn begun(request_id: &'a str, command: &'a str) -> Self {
-        Self { request_id, command, stage: OutcomeStage::Begun, outcome: None }
+        Self {
+            request_id,
+            command,
+            stage: OutcomeStage::Begun,
+            outcome: None,
+        }
     }
 
     pub fn accepted(request_id: &'a str, command: &'a str, run_id: i64) -> Self {
@@ -591,26 +599,51 @@ pub fn record_request_rejection(
     message: &str,
 ) -> AppResult<()> {
     let tx = super::ownership::write_transaction_quiet(conn, epoch)?;
-    record_request_outcomes(&tx, epoch, &[RequestOutcome::rejected(request_id, command, message)], run_id)?;
+    record_request_outcomes(
+        &tx,
+        epoch,
+        &[RequestOutcome::rejected(request_id, command, message)],
+        run_id,
+    )?;
     tx.commit()?;
     Ok(())
 }
 
-pub fn read_request_outcome(conn: &Connection, request_id: &str) -> AppResult<Option<RequestOutcomeRow>> {
+pub fn read_request_outcome(
+    conn: &Connection,
+    request_id: &str,
+) -> AppResult<Option<RequestOutcomeRow>> {
     let row: Option<(String, i64, String, String, Option<String>, i64)> = conn
         .query_row(
             "SELECT request_id, run_id, command, stage, outcome_json, epoch
              FROM request_outcomes WHERE request_id = ?1",
             params![request_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
         )
         .optional()?;
     match row {
         None => Ok(None),
         Some((request_id, run_id, command, stage, outcome_json, epoch)) => {
-            let stage = OutcomeStage::parse(&stage)
-                .ok_or_else(|| AppError::Other(format!("unknown request outcome stage {stage:?}")))?;
-            Ok(Some(RequestOutcomeRow { request_id, run_id, command, stage, outcome_json, epoch }))
+            let stage = OutcomeStage::parse(&stage).ok_or_else(|| {
+                AppError::Other(format!("unknown request outcome stage {stage:?}"))
+            })?;
+            Ok(Some(RequestOutcomeRow {
+                request_id,
+                run_id,
+                command,
+                stage,
+                outcome_json,
+                epoch,
+            }))
         }
     }
 }
@@ -775,12 +808,15 @@ fn start_discovery_run_inner(
     let from = current_status(&tx, run_id)?;
     if crate::research::trial_ledger::read_workspace_binding(&tx)
         .map_err(|error| AppError::Other(error.to_string()))?
-        .is_some() && binding.is_none()
+        .is_some()
+        && binding.is_none()
     {
         return Err(AppError::Other("trial_not_registered".into()));
     }
     if binding.is_some() && lineage.is_none() {
-        return Err(AppError::Other("trial_not_registered: lineage missing".into()));
+        return Err(AppError::Other(
+            "trial_not_registered: lineage missing".into(),
+        ));
     }
     // `idle -> running` lives here, not in the generic table: starting a run
     // is enqueueing its candidates, and the two must not be separable.
@@ -817,14 +853,15 @@ fn start_discovery_run_inner(
             )));
         }
         crate::research::history::register_run_lineage_with_events(
-            &tx, lineage, binding.map(|(ids, _)| ids)
+            &tx,
+            lineage,
+            binding.map(|(ids, _)| ids),
         )?;
     }
 
     if let Some(record) = campaign {
-        let lineage = lineage.ok_or_else(|| {
-            AppError::Other("campaign admission needs the run lineage".into())
-        })?;
+        let lineage = lineage
+            .ok_or_else(|| AppError::Other("campaign admission needs the run lineage".into()))?;
         super::campaign::record_campaign_admission(&tx, epoch, run_id, lineage, record)?;
     }
 
@@ -857,7 +894,14 @@ pub fn update_discovery_progress(
     expected_status: RunStatus,
     progress_json: &str,
 ) -> AppResult<()> {
-    update_discovery_progress_with_outcomes(conn, epoch, run_id, expected_status, progress_json, &[])
+    update_discovery_progress_with_outcomes(
+        conn,
+        epoch,
+        run_id,
+        expected_status,
+        progress_json,
+        &[],
+    )
 }
 
 /// `update_discovery_progress` that also records request outcomes in the
@@ -972,13 +1016,17 @@ pub fn resume_discovery_run_bound(
     run_id: i64,
     outcomes: &[RequestOutcome<'_>],
     lineage: &crate::research::history::RunLineage,
-    binding: Option<(&std::collections::BTreeMap<String, String>, &crate::research::trial_ledger::LedgerBinding)>,
+    binding: Option<(
+        &std::collections::BTreeMap<String, String>,
+        &crate::research::trial_ledger::LedgerBinding,
+    )>,
 ) -> AppResult<usize> {
     let tx = super::ownership::write_transaction(conn, epoch)?;
     let from = current_status(&tx, run_id)?;
     if crate::research::trial_ledger::read_workspace_binding(&tx)
         .map_err(|error| AppError::Other(error.to_string()))?
-        .is_some() && binding.is_none()
+        .is_some()
+        && binding.is_none()
     {
         return Err(AppError::Other("trial_not_registered".into()));
     }
@@ -989,7 +1037,9 @@ pub fn resume_discovery_run_bound(
         )));
     }
     let inserted = crate::research::history::ensure_resumable_lineage_with_events(
-        &tx, lineage, binding.map(|(events, _)| events),
+        &tx,
+        lineage,
+        binding.map(|(events, _)| events),
     )?;
     if let Some((_, head)) = binding {
         crate::research::trial_ledger::write_workspace_binding(&tx, head)
@@ -1116,7 +1166,10 @@ pub fn complete_discovery_run_with_outcomes(
 /// in-flight jobs return to `queued`. CPU work is never resumed automatically
 /// — the user must explicitly resume — and `done` rows are left untouched
 /// because they mean a complete atomic assessment already exists.
-pub fn recover_orphaned_runs(conn: &mut Connection, epoch: Option<i64>) -> AppResult<RecoveryReport> {
+pub fn recover_orphaned_runs(
+    conn: &mut Connection,
+    epoch: Option<i64>,
+) -> AppResult<RecoveryReport> {
     let tx = super::ownership::write_transaction(conn, epoch)?;
     // P05: interrupted attempts are requeued with their jobs, before the
     // runs they belong to stop being `running`.
@@ -1343,7 +1396,11 @@ fn commit_candidate_assessment_inner(
 /// exposing it separately is what allowed a status write and a job write to
 /// land as two commits. Use `cancel_discovery_run`.
 fn skip_unfinished_jobs(conn: &Connection, run_id: i64) -> AppResult<usize> {
-    crate::research::history::skip_unfinished(conn, run_id, "run cancelled before this candidate ran")?;
+    crate::research::history::skip_unfinished(
+        conn,
+        run_id,
+        "run cancelled before this candidate ran",
+    )?;
     Ok(conn.execute(
         "UPDATE discovery_jobs
          SET status = 'skipped', updated_at = datetime('now')

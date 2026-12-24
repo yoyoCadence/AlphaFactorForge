@@ -78,8 +78,9 @@ mod tests {
     impl Drop for TempDir {
         fn drop(&mut self) {
             if self.0.exists() {
-                std::fs::remove_dir_all(&self.0)
-                    .unwrap_or_else(|error| panic!("temp dir {} not removed: {error}", self.0.display()));
+                std::fs::remove_dir_all(&self.0).unwrap_or_else(|error| {
+                    panic!("temp dir {} not removed: {error}", self.0.display())
+                });
             }
         }
     }
@@ -95,7 +96,10 @@ mod tests {
         // 雙啟: the same process asking again models a second host exactly —
         // the lock is per open file description, not per process.
         let second = try_lock_workspace(&dir);
-        assert!(matches!(second, Err(AppError::NotOwner(_))), "got {second:?}");
+        assert!(
+            matches!(second, Err(AppError::NotOwner(_))),
+            "got {second:?}"
+        );
 
         // owner crash / exit: dropping the handle is what the OS does for a
         // dead process, and only then can another host take over.

@@ -10,19 +10,19 @@
 //! Tauri implementation lives in `crate::desktop::discovery_events`, and
 //! `runtime::boundary_tests` asserts no `tauri` symbol re-enters here.
 
-pub(crate) mod execution;
-pub(crate) mod numeric_admission;
+/// P13c-4b-2c-5b design-2a: the coupled corpus through the original producers.
+#[cfg(test)]
+mod coupled_corpus_controls;
 /// RUNNER-UI-001a: asserts the emitted `discovery-event-v1` JSON against the
 /// authored fixture the TypeScript client parses. Test-only; no runtime effect.
 #[cfg(test)]
 mod event_contract_tests;
-#[cfg(test)]
-mod trial_projection_controls;
-/// P13c-4b-2c-5b design-2a: the coupled corpus through the original producers.
-#[cfg(test)]
-mod coupled_corpus_controls;
+pub(crate) mod execution;
+pub(crate) mod numeric_admission;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trial_projection_controls;
 
 use std::collections::{BTreeMap, HashMap};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -41,10 +41,11 @@ use alpha_factor_forge::discovery_core::types::Candle as CoreCandle;
 use alpha_factor_forge::discovery_core::walk_forward::{
     WalkForwardStatus, WALK_FORWARD_EVIDENCE_VERSION, WALK_FORWARD_VERSION,
 };
+use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::{json, Value};
-use rusqlite::OptionalExtension;
 
+use crate::db::campaign::CampaignAdmissionRecord;
 use crate::db::discovery::{
     self, CandidateAssessment, CandidateJobSpec, ClaimedCandidateJobs, DiscoveryJobRow,
     DiscoveryRunRow, JobStatus, RecoveryReport, RequestOutcome, RunStatus, Segment,
@@ -53,24 +54,25 @@ use crate::db::discovery::{
 use crate::db::repositories::{self, StrategyDef};
 use crate::error::{AppError, AppResult};
 use crate::research::artifacts::{ArtifactRef, ArtifactStore};
-use crate::research::history::{self as history, AttemptDraft, HypothesisDraft};
-use crate::research::trial_ledger::{
-    split_hash_for, TrialBatchInput, TrialEventInput, TrialKind, TrialLedger, TrialOrigin,
-};
-use crate::research::trial_ledger_workspace::{self, unique_snapshot};
-use crate::db::campaign::CampaignAdmissionRecord;
 use crate::research::campaign_admission::{
     evaluate_campaign_admission, validate_campaign_binding, CampaignAdmissionInput,
     CampaignAdmissionReport, CandidateFeasibility, LedgerInput,
 };
 use crate::research::campaign_snapshot::{resolve_campaign_instrument, ResolvedInstrument};
+use crate::research::history::{self as history, AttemptDraft, HypothesisDraft};
+use crate::research::trial_ledger::{
+    split_hash_for, TrialBatchInput, TrialEventInput, TrialKind, TrialLedger, TrialOrigin,
+};
+use crate::research::trial_ledger_workspace::{self, unique_snapshot};
+use crate::research::{
+    canonical_json, sha256_hex, CANDIDATE_RESULT_VERSION, CANDIDATE_RESULT_VERSION_V2,
+};
 use alpha_factor_forge::discovery_core::campaign::{freeze_campaign, FrozenCampaignDeclaration};
-use crate::research::{canonical_json, sha256_hex, CANDIDATE_RESULT_VERSION, CANDIDATE_RESULT_VERSION_V2};
 
 use self::execution::{
-    candidate_walk_forward_report,
-    declared_walk_forward_plan, execute_candidate, execute_candidate_walk_forward,
-    CandidateExecutionOutput, ExecuteCandidateArgs, ExecutionDataset,
+    candidate_walk_forward_report, declared_walk_forward_plan, execute_candidate,
+    execute_candidate_walk_forward, CandidateExecutionOutput, ExecuteCandidateArgs,
+    ExecutionDataset,
 };
 
 pub const DISCOVERY_EVENT_VERSION: &str = "discovery-event-v1";
@@ -135,8 +137,10 @@ fn refuse_price_jumps(dataset_id: i64, candles: &[CoreCandle]) -> AppResult<()> 
     let Some(jump) = price_jumps(&candles[..plan.test.from as usize]).next() else {
         return Ok(());
     };
-    let day = chrono::DateTime::from_timestamp_millis(jump.time)
-        .map_or_else(|| jump.time.to_string(), |time| time.format("%Y-%m-%d %H:%M UTC").to_string());
+    let day = chrono::DateTime::from_timestamp_millis(jump.time).map_or_else(
+        || jump.time.to_string(),
+        |time| time.format("%Y-%m-%d %H:%M UTC").to_string(),
+    );
     Err(other(format!(
         "dataset {dataset_id}: the price jumps from {} to {} between two bars, at {day}. That looks like a \
          split, a redenominated token or another coin under the same symbol, and a backtest would count it \
@@ -393,10 +397,11 @@ impl DiscoveryRunner {
         if self.trial_ledger.is_none() {
             return Err(other("a campaign run needs the workspace's trial ledger"));
         }
-        let frozen = freeze_campaign(&start.declaration).map_err(|error| other(error.to_string()))?;
-        let walk_forward = config
-            .walk_forward
-            .ok_or_else(|| other("a campaign run needs a discovery-config-v3 walk-forward declaration"))?;
+        let frozen =
+            freeze_campaign(&start.declaration).map_err(|error| other(error.to_string()))?;
+        let walk_forward = config.walk_forward.ok_or_else(|| {
+            other("a campaign run needs a discovery-config-v3 walk-forward declaration")
+        })?;
         let resolved = resolve_campaign_instrument(conn, &frozen, &start.instrument_id)?;
         if resolved.dataset_id != dataset.id
             || resolved.dataset_hash != dataset.content_hash
@@ -410,11 +415,15 @@ impl DiscoveryRunner {
         let feasibility: Vec<CandidateFeasibility> = candidates
             .iter()
             .map(|candidate| {
-                let (report, error) =
-                    match candidate_walk_forward_report(config, candidate, candle_count, walk_forward) {
-                        Ok(report) => (Some(report), None),
-                        Err(error) => (None, Some(error.to_string())),
-                    };
+                let (report, error) = match candidate_walk_forward_report(
+                    config,
+                    candidate,
+                    candle_count,
+                    walk_forward,
+                ) {
+                    Ok(report) => (Some(report), None),
+                    Err(error) => (None, Some(error.to_string())),
+                };
                 CandidateFeasibility {
                     candidate_index: candidate.index,
                     strategy_hash: candidate.strategy_hash.clone(),
@@ -482,10 +491,16 @@ impl CandidateExecutor for ProductionExecutor {
         };
         let mut output = execute_candidate(&args).map_err(|error| error.to_string())?;
         if let Some(input) = work.config.walk_forward {
-            let plan = declared_walk_forward_plan(&work.config, &work.candidate, work.candles.len(), input)
-                .map_err(|error| error.to_string())?;
-            output.walk_forward = Some(execute_candidate_walk_forward(&args, &plan)
-                .map_err(|error| error.to_string())?);
+            let plan = declared_walk_forward_plan(
+                &work.config,
+                &work.candidate,
+                work.candles.len(),
+                input,
+            )
+            .map_err(|error| error.to_string())?;
+            output.walk_forward = Some(
+                execute_candidate_walk_forward(&args, &plan).map_err(|error| error.to_string())?,
+            );
         }
         Ok(output)
     }
@@ -500,9 +515,12 @@ fn preflight_walk_forward(
         return Ok(());
     };
     for candidate in candidates {
-        declared_walk_forward_plan(config, candidate, candle_count, input).map_err(|error| other(format!(
-            "candidate {} walk-forward preflight: {error}", candidate.index
-        )))?;
+        declared_walk_forward_plan(config, candidate, candle_count, input).map_err(|error| {
+            other(format!(
+                "candidate {} walk-forward preflight: {error}",
+                candidate.index
+            ))
+        })?;
     }
     Ok(())
 }
@@ -576,16 +594,30 @@ impl DiscoveryRunner {
         self
     }
 
-    fn check_candidate_registration(&self, conn: &rusqlite::Connection, run_id: i64, candidate_index: i64) -> AppResult<()> {
-        let Some(ledger) = &self.trial_ledger else { return Ok(()); };
+    fn check_candidate_registration(
+        &self,
+        conn: &rusqlite::Connection,
+        run_id: i64,
+        candidate_index: i64,
+    ) -> AppResult<()> {
+        let Some(ledger) = &self.trial_ledger else {
+            return Ok(());
+        };
         trial_ledger_workspace::require_current(ledger, conn)?;
-        let event: Option<String> = conn.query_row(
-            "SELECT trial_event_id FROM research_attempts
+        let event: Option<String> = conn
+            .query_row(
+                "SELECT trial_event_id FROM research_attempts
              WHERE discovery_run_id = ?1 AND candidate_index = ?2 AND status = 'submitted'",
-            rusqlite::params![run_id, candidate_index], |row| row.get(0),
-        ).optional()?.flatten();
+                rusqlite::params![run_id, candidate_index],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
         let event = event.ok_or_else(|| other("trial_not_registered"))?;
-        if !ledger.contains_event(&event).map_err(|error| other(error.to_string()))? {
+        if !ledger
+            .contains_event(&event)
+            .map_err(|error| other(error.to_string()))?
+        {
             return Err(other("trial_not_registered: event missing from registry"));
         }
         Ok(())
@@ -655,7 +687,9 @@ impl DiscoveryRunner {
         let campaign = {
             let conn = lock(&db, "db")?;
             crate::db::campaign::get_campaign(&conn, campaign_id)?.ok_or_else(|| {
-                other(format!("campaign {campaign_id} not found; freeze it before starting runs"))
+                other(format!(
+                    "campaign {campaign_id} not found; freeze it before starting runs"
+                ))
             })?
         };
         let start = CampaignStart {
@@ -674,7 +708,11 @@ impl DiscoveryRunner {
         campaign: Option<&CampaignStart>,
     ) -> AppResult<i64> {
         // The command whose first answer this start records (request_outcomes).
-        let start_command = if campaign.is_some() { CAMPAIGN_START_COMMAND } else { START_COMMAND };
+        let start_command = if campaign.is_some() {
+            CAMPAIGN_START_COMMAND
+        } else {
+            START_COMMAND
+        };
         let begun: Vec<RequestOutcome<'_>> = request_id
             .map(|request_id| vec![RequestOutcome::begun(request_id, start_command)])
             .unwrap_or_default();
@@ -706,15 +744,23 @@ impl DiscoveryRunner {
             // no trials.
             let campaign = campaign
                 .map(|start| {
-                    self.bind_campaign(&conn, start, &config, &plan.candidates, &dataset, candles.len())
+                    self.bind_campaign(
+                        &conn,
+                        start,
+                        &config,
+                        &plan.candidates,
+                        &dataset,
+                        candles.len(),
+                    )
                 })
                 .transpose()?;
             let mut scheduled = Vec::with_capacity(plan.candidates.len());
             let mut specs = Vec::with_capacity(plan.candidates.len());
             for candidate in &plan.candidates {
                 let strategy = candidate_strategy_def(candidate)?;
-                let strategy_id =
-                    repositories::get_or_insert_verified_runner_strategy(&conn, self.epoch, &strategy)?;
+                let strategy_id = repositories::get_or_insert_verified_runner_strategy(
+                    &conn, self.epoch, &strategy,
+                )?;
                 scheduled.push(ScheduledCandidate {
                     candidate: candidate.clone(),
                     strategy_id,
@@ -736,43 +782,85 @@ impl DiscoveryRunner {
             )?;
             // P05: what each candidate is an attempt at, frozen with the
             // enqueue (ABC-05). Same transaction as the job rows.
-            let lineage = run_lineage(&config, &raw_config, run_id, &dataset, &scheduled, self.epoch)?;
-            let trial_request = request_id.map(str::to_string).unwrap_or_else(|| format!("run-{run_id}"));
+            let lineage = run_lineage(
+                &config,
+                &raw_config,
+                run_id,
+                &dataset,
+                &scheduled,
+                self.epoch,
+            )?;
+            let trial_request = request_id
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("run-{run_id}"));
             let mut admission = None;
             let registration = if let Some(ledger) = &self.trial_ledger {
-                let workspace_id = self.workspace_id.as_deref().ok_or_else(|| other("workspace identity missing"))?;
+                let workspace_id = self
+                    .workspace_id
+                    .as_deref()
+                    .ok_or_else(|| other("workspace identity missing"))?;
                 Some(match &campaign {
                     Some(bound) => {
                         let registered = register_lineage_with(
-                            ledger, &conn, workspace_id, &trial_request, &config, &dataset, &lineage,
-                            Some((bound.instrument_id.clone(), bound.resolved.snapshot_id.clone())),
+                            ledger,
+                            &conn,
+                            workspace_id,
+                            &trial_request,
+                            &config,
+                            &dataset,
+                            &lineage,
+                            Some((
+                                bound.instrument_id.clone(),
+                                bound.resolved.snapshot_id.clone(),
+                            )),
                         )?;
                         admission = Some(bound.evaluate(&conn, &registered)?);
                         (registered.event_ids, registered.head)
                     }
                     None => register_lineage(
-                        ledger, &conn, workspace_id, &trial_request, &config, &dataset, &lineage,
+                        ledger,
+                        &conn,
+                        workspace_id,
+                        &trial_request,
+                        &config,
+                        &dataset,
+                        &lineage,
                     )?,
                 })
-            } else { None };
-            let binding = registration.as_ref().map(|(ids, binding)| (ids.as_slice(), binding));
+            } else {
+                None
+            };
+            let binding = registration
+                .as_ref()
+                .map(|(ids, binding)| (ids.as_slice(), binding));
             let enqueued = match (&campaign, &admission, binding) {
-                (Some(bound), Some(report), Some(binding)) => discovery::start_discovery_run_for_campaign(
-                    &mut conn, self.epoch, run_id, &specs, &lineage, binding,
-                    &CampaignAdmissionRecord {
-                        campaign: &bound.frozen,
-                        report,
-                        fee_pct: config.benchmark_costs.fee_pct,
-                        slip_pct: config.benchmark_costs.slip_pct,
-                    },
-                ),
+                (Some(bound), Some(report), Some(binding)) => {
+                    discovery::start_discovery_run_for_campaign(
+                        &mut conn,
+                        self.epoch,
+                        run_id,
+                        &specs,
+                        &lineage,
+                        binding,
+                        &CampaignAdmissionRecord {
+                            campaign: &bound.frozen,
+                            report,
+                            fee_pct: config.benchmark_costs.fee_pct,
+                            slip_pct: config.benchmark_costs.slip_pct,
+                        },
+                    )
+                }
                 (Some(_), _, _) => Err(other("campaign admission was not evaluated")),
                 (None, _, binding) => discovery::start_discovery_run_bound(
-                    &mut conn, self.epoch, run_id, &specs, Some(&lineage), binding,
+                    &mut conn,
+                    self.epoch,
+                    run_id,
+                    &specs,
+                    Some(&lineage),
+                    binding,
                 ),
             };
-            if let Err(error) = enqueued
-            {
+            if let Err(error) = enqueued {
                 if matches!(error, AppError::StaleOwner(_)) {
                     return Err(error);
                 }
@@ -782,7 +870,12 @@ impl DiscoveryRunner {
                 let message = error.to_string();
                 if let Some(request_id) = request_id {
                     let _ = discovery::record_request_rejection(
-                        &conn, self.epoch, request_id, start_command, run_id, &message,
+                        &conn,
+                        self.epoch,
+                        request_id,
+                        start_command,
+                        run_id,
+                        &message,
                     );
                 }
                 return Err(other(message));
@@ -794,14 +887,25 @@ impl DiscoveryRunner {
                 .map(|request_id| vec![RequestOutcome::accepted(request_id, start_command, run_id)])
                 .unwrap_or_default();
             if let Err(error) = discovery::update_discovery_progress_with_outcomes(
-                &conn, self.epoch, run_id, RunStatus::Running, &progress, &accepted,
+                &conn,
+                self.epoch,
+                run_id,
+                RunStatus::Running,
+                &progress,
+                &accepted,
             ) {
                 if matches!(error, AppError::StaleOwner(_)) {
                     return Err(error);
                 }
                 let message = format!("failed to initialize discovery progress: {error}");
                 let rejected: Vec<RequestOutcome<'_>> = request_id
-                    .map(|request_id| vec![RequestOutcome::rejected(request_id, start_command, &message)])
+                    .map(|request_id| {
+                        vec![RequestOutcome::rejected(
+                            request_id,
+                            start_command,
+                            &message,
+                        )]
+                    })
                     .unwrap_or_default();
                 let _ = discovery::fail_discovery_run_with_outcomes(
                     &conn, self.epoch, run_id, &message, &rejected,
@@ -926,14 +1030,8 @@ impl DiscoveryRunner {
             // candidates from the persisted config and freeze them in the
             // paused -> running transaction below. Existing P05 rows are
             // verified against this same lineage instead of rewritten.
-            let resume_lineage = run_lineage(
-                &config,
-                &raw,
-                run_id,
-                &dataset,
-                &scheduled,
-                self.epoch,
-            )?;
+            let resume_lineage =
+                run_lineage(&config, &raw, run_id, &dataset, &scheduled, self.epoch)?;
             (
                 PreparedRun {
                     config,
@@ -962,11 +1060,16 @@ impl DiscoveryRunner {
             discovery::assert_owner(&conn, self.epoch)?;
             let registration = if let Some(ledger) = &self.trial_ledger {
                 Some(trial_ledger_workspace::register_missing_lineage(
-                    &conn, ledger,
-                    self.workspace_id.as_deref().ok_or_else(|| other("workspace identity missing"))?,
+                    &conn,
+                    ledger,
+                    self.workspace_id
+                        .as_deref()
+                        .ok_or_else(|| other("workspace identity missing"))?,
                     &resume_lineage,
                 )?)
-            } else { None };
+            } else {
+                None
+            };
             discovery::resume_discovery_run_bound(
                 &conn,
                 self.epoch,
@@ -982,17 +1085,30 @@ impl DiscoveryRunner {
                 resume_sequence,
             )?;
             let accepted: Vec<RequestOutcome<'_>> = request_id
-                .map(|request_id| vec![RequestOutcome::accepted(request_id, RESUME_COMMAND, run_id)])
+                .map(|request_id| {
+                    vec![RequestOutcome::accepted(request_id, RESUME_COMMAND, run_id)]
+                })
                 .unwrap_or_default();
             if let Err(error) = discovery::update_discovery_progress_with_outcomes(
-                &conn, self.epoch, run_id, RunStatus::Running, &progress, &accepted,
+                &conn,
+                self.epoch,
+                run_id,
+                RunStatus::Running,
+                &progress,
+                &accepted,
             ) {
                 if matches!(error, AppError::StaleOwner(_)) {
                     return Err(error);
                 }
                 let message = format!("failed to checkpoint resumed discovery: {error}");
                 let rejected: Vec<RequestOutcome<'_>> = request_id
-                    .map(|request_id| vec![RequestOutcome::rejected(request_id, RESUME_COMMAND, &message)])
+                    .map(|request_id| {
+                        vec![RequestOutcome::rejected(
+                            request_id,
+                            RESUME_COMMAND,
+                            &message,
+                        )]
+                    })
                     .unwrap_or_default();
                 let _ = discovery::fail_discovery_run_with_outcomes(
                     &conn, self.epoch, run_id, &message, &rejected,
@@ -1047,7 +1163,9 @@ impl DiscoveryRunner {
     /// host polls coordinator exit under its own deadline. A user pause
     /// already in flight keeps its request id and receives its own outcome.
     pub(crate) fn request_pause_for_shutdown(&self, run_id: i64) -> AppResult<()> {
-        let Some(control) = self.control(run_id)? else { return Ok(()) };
+        let Some(control) = self.control(run_id)? else {
+            return Ok(());
+        };
         match control.state.try_lock() {
             Ok(mut state) => {
                 if state.phase == ControlPhase::Running {
@@ -1055,7 +1173,9 @@ impl DiscoveryRunner {
                 }
             }
             Err(std::sync::TryLockError::WouldBlock) => {} // Retry next poll.
-            Err(std::sync::TryLockError::Poisoned(_)) => return Err(other("discovery control lock poisoned during shutdown")),
+            Err(std::sync::TryLockError::Poisoned(_)) => {
+                return Err(other("discovery control lock poisoned during shutdown"))
+            }
         }
         Ok(())
     }
@@ -1064,7 +1184,12 @@ impl DiscoveryRunner {
     /// in the coordinator after the in-flight candidate drains, so the request
     /// id rides on the control state and is recorded by that transition's
     /// transaction (P03b R1).
-    pub fn pause_for_request(&self, db: &SharedDb, run_id: i64, request_id: Option<&str>) -> AppResult<()> {
+    pub fn pause_for_request(
+        &self,
+        db: &SharedDb,
+        run_id: i64,
+        request_id: Option<&str>,
+    ) -> AppResult<()> {
         let control = self
             .control(run_id)?
             .ok_or_else(|| other(format!("discovery run {run_id} has no active coordinator")))?;
@@ -1144,12 +1269,18 @@ impl DiscoveryRunner {
             let cancelled_pause_message = pause_cancelled_message(run_id);
             let mut outcomes = own.clone();
             if let Some(pause_request_id) = pause_request_id.as_deref() {
-                outcomes.push(RequestOutcome::rejected(pause_request_id, PAUSE_COMMAND, &cancelled_pause_message));
+                outcomes.push(RequestOutcome::rejected(
+                    pause_request_id,
+                    PAUSE_COMMAND,
+                    &cancelled_pause_message,
+                ));
             }
             let run = {
                 let conn = lock(db, "db")?;
                 discovery::assert_owner(&conn, self.epoch)?;
-                discovery::cancel_discovery_run_with_outcomes(&conn, self.epoch, run_id, &outcomes)?;
+                discovery::cancel_discovery_run_with_outcomes(
+                    &conn, self.epoch, run_id, &outcomes,
+                )?;
                 discovery::get_discovery_run(&conn, run_id)?
             };
             state.pause_request_id = None;
@@ -1197,7 +1328,11 @@ impl DiscoveryRunner {
     /// `progress` on a connection the caller already holds, so it can be
     /// read in the same critical section as other state (P03b: the state
     /// version a snapshot is labelled with).
-    pub fn progress_on(&self, conn: &rusqlite::Connection, run_id: i64) -> AppResult<DiscoveryProgressSnapshot> {
+    pub fn progress_on(
+        &self,
+        conn: &rusqlite::Connection,
+        run_id: i64,
+    ) -> AppResult<DiscoveryProgressSnapshot> {
         let run = discovery::get_discovery_run(conn, run_id)?;
         let jobs = discovery::list_discovery_jobs(conn, run_id)?;
         progress_snapshot(&run, &jobs)
@@ -1209,7 +1344,10 @@ impl DiscoveryRunner {
     }
 
     /// `active_progress` on a connection the caller already holds.
-    pub fn active_progress_on(&self, conn: &rusqlite::Connection) -> AppResult<Option<DiscoveryProgressSnapshot>> {
+    pub fn active_progress_on(
+        &self,
+        conn: &rusqlite::Connection,
+    ) -> AppResult<Option<DiscoveryProgressSnapshot>> {
         let Some(run) = discovery::active_discovery_run(conn)? else {
             return Ok(None);
         };
@@ -1243,7 +1381,10 @@ impl DiscoveryRunner {
     /// list to empty before it releases the workspace, so the last
     /// checkpoint is committed by this epoch and not repaired by the next.
     pub fn active_coordinator_run_ids(&self) -> AppResult<Vec<i64>> {
-        let mut ids: Vec<i64> = lock(&self.controls, "discovery controls")?.keys().copied().collect();
+        let mut ids: Vec<i64> = lock(&self.controls, "discovery controls")?
+            .keys()
+            .copied()
+            .collect();
         ids.sort_unstable();
         Ok(ids)
     }
@@ -1272,10 +1413,19 @@ impl DiscoveryRunner {
             .name(format!("discovery-coordinator-{run_id}"))
             .spawn(move || {
                 let ended = catch_unwind(AssertUnwindSafe(|| {
-                    runner.coordinator_loop(db.clone(), sink.clone(), run_id, control.clone(), prepared);
+                    runner.coordinator_loop(
+                        db.clone(),
+                        sink.clone(),
+                        run_id,
+                        control.clone(),
+                        prepared,
+                    );
                 }));
                 if let Err(payload) = ended {
-                    let message = format!("discovery coordinator panic: {}", panic_payload_message(payload.as_ref()));
+                    let message = format!(
+                        "discovery coordinator panic: {}",
+                        panic_payload_message(payload.as_ref())
+                    );
                     // The sink may be what panics, and this tells it about the failure.
                     let _ = catch_unwind(AssertUnwindSafe(|| {
                         fail_run_after_panic(&db, sink.as_ref(), run_id, &control, &message);
@@ -1335,7 +1485,11 @@ impl DiscoveryRunner {
                         }
                         let scheduled = prepared.candidates[next].clone();
                         let claimed = match lock(&db, "db").and_then(|conn| {
-                            self.check_candidate_registration(&conn, run_id, scheduled.candidate.index)?;
+                            self.check_candidate_registration(
+                                &conn,
+                                run_id,
+                                scheduled.candidate.index,
+                            )?;
                             discovery::claim_candidate_jobs_with_attempt(
                                 &conn,
                                 state.epoch,
@@ -1573,28 +1727,34 @@ impl DiscoveryRunner {
                 // the projection. A result that cannot be kept immutably is
                 // not committed at all.
                 let artifact = match self.artifact_store.as_deref() {
-                    Some(store) => match store_candidate_artifact(store, run_id, &outcome.work, &output) {
-                        Ok(reference) => Some(reference),
-                        Err(error) => {
-                            drop(conn);
-                            fail_run_after_commit(
-                                &db,
-                                sink.as_ref(),
-                                run_id,
-                                &mut state,
-                                &control.changed,
-                                &format!(
-                                    "candidate {} result artifact could not be stored: {error}",
-                                    outcome.work.candidate.index
-                                ),
-                            );
-                            stop = true;
-                            continue;
+                    Some(store) => {
+                        match store_candidate_artifact(store, run_id, &outcome.work, &output) {
+                            Ok(reference) => Some(reference),
+                            Err(error) => {
+                                drop(conn);
+                                fail_run_after_commit(
+                                    &db,
+                                    sink.as_ref(),
+                                    run_id,
+                                    &mut state,
+                                    &control.changed,
+                                    &format!(
+                                        "candidate {} result artifact could not be stored: {error}",
+                                        outcome.work.candidate.index
+                                    ),
+                                );
+                                stop = true;
+                                continue;
+                            }
                         }
-                    },
+                    }
                     None => None,
                 };
-                match discovery::commit_candidate_assessment_with_artifact(&mut conn, &assessment, artifact.as_ref()) {
+                match discovery::commit_candidate_assessment_with_artifact(
+                    &mut conn,
+                    &assessment,
+                    artifact.as_ref(),
+                ) {
                     Ok(record_id) => record_id,
                     Err(error) => {
                         drop(conn);
@@ -1965,10 +2125,28 @@ fn run_lineage(
             .bases
             .iter()
             .find(|base| base.id == candidate.base_id)
-            .ok_or_else(|| other(format!("candidate {} names unknown base {}", candidate.index, candidate.base_id)))?;
-        let axes: Vec<Value> = base.axes.iter().map(|axis| serde_json::to_value(axis.key).unwrap_or(Value::Null)).collect();
-        let axis_names: Vec<String> = axes.iter().filter_map(|a| a.as_str().map(str::to_string)).collect();
-        let signal = |key: &str| base.strategy.get(key).and_then(Value::as_str).unwrap_or("?").to_string();
+            .ok_or_else(|| {
+                other(format!(
+                    "candidate {} names unknown base {}",
+                    candidate.index, candidate.base_id
+                ))
+            })?;
+        let axes: Vec<Value> = base
+            .axes
+            .iter()
+            .map(|axis| serde_json::to_value(axis.key).unwrap_or(Value::Null))
+            .collect();
+        let axis_names: Vec<String> = axes
+            .iter()
+            .filter_map(|a| a.as_str().map(str::to_string))
+            .collect();
+        let signal = |key: &str| {
+            base.strategy
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or("?")
+                .to_string()
+        };
         let dsl = base
             .strategy
             .get("dsl")
@@ -2005,7 +2183,10 @@ fn run_lineage(
             } else {
                 "Not stated: a mechanical parameter sweep of a preset strategy. Treated as unexplained until a hypothesis with stated failure modes replaces it (P15).".into()
             },
-            strategy_hash: format!("strategy-doc-v1:{}", sha256_hex(&canonical_json(dsl.unwrap_or(&base.strategy))?)),
+            strategy_hash: format!(
+                "strategy-doc-v1:{}",
+                sha256_hex(&canonical_json(dsl.unwrap_or(&base.strategy))?)
+            ),
             strategy_id: None,
             parent_strategy_id: None,
             variation_kind: Some(if dsl.is_some() {
@@ -2126,7 +2307,14 @@ fn register_lineage(
 ) -> AppResult<(Vec<String>, crate::research::trial_ledger::LedgerBinding)> {
     let snapshot = unique_snapshot(conn, dataset.id, &dataset.content_hash)?;
     let registered = register_lineage_with(
-        ledger, conn, workspace_id, request_id, config, dataset, lineage, snapshot,
+        ledger,
+        conn,
+        workspace_id,
+        request_id,
+        config,
+        dataset,
+        lineage,
+        snapshot,
     )?;
     Ok((registered.event_ids, registered.head))
 }
@@ -2156,42 +2344,57 @@ fn register_lineage_with(
 ) -> AppResult<LineageRegistration> {
     trial_ledger_workspace::require_current(ledger, conn)?;
     let splits = candidate_split_hashes(config, dataset.candle_count)?;
-    let events = lineage.iter().map(|(hypothesis, attempt)| {
-        let index = attempt.candidate_index.ok_or_else(|| other("candidate index missing"))?;
-        let seeds = attempt.input_fingerprint.get("seeds")
-            .ok_or_else(|| other("candidate seeds missing"))?;
-        let strategy_hash = attempt.input_fingerprint.get("strategyHash")
-            .and_then(Value::as_str).ok_or_else(|| other("strategy hash missing"))?;
-        let split_hash = match splits.get(&index) {
-            Some((frozen, split)) if frozen == strategy_hash => split,
-            _ => return Err(other(format!(
-                "candidate {index} does not match the frozen config's enumeration"
-            ))),
-        };
-        Ok(TrialEventInput {
-            kind: TrialKind::Variant,
-            origin: TrialOrigin::Request {
-                request_id: request_id.into(), candidate_index: index as u64,
-            },
-            hypothesis_hash: Some(hypothesis.hash()?),
-            strategy_hash: Some(strategy_hash.into()),
-            dataset_hash: Some(dataset.content_hash.clone()),
-            snapshot_id: snapshot.as_ref().map(|(_, id)| id.clone()),
-            split_hash: Some(split_hash.clone()),
-            seeds_hash: Some(trial_hash(seeds)?),
-            engine_fingerprint_hash: Some(trial_hash(&attempt.engine_fingerprint)?),
-            benchmark_id: None,
-            benchmark_params_hash: None,
-            reproduction_of: None,
-            benchmark_evidence: None,
+    let events = lineage
+        .iter()
+        .map(|(hypothesis, attempt)| {
+            let index = attempt
+                .candidate_index
+                .ok_or_else(|| other("candidate index missing"))?;
+            let seeds = attempt
+                .input_fingerprint
+                .get("seeds")
+                .ok_or_else(|| other("candidate seeds missing"))?;
+            let strategy_hash = attempt
+                .input_fingerprint
+                .get("strategyHash")
+                .and_then(Value::as_str)
+                .ok_or_else(|| other("strategy hash missing"))?;
+            let split_hash = match splits.get(&index) {
+                Some((frozen, split)) if frozen == strategy_hash => split,
+                _ => {
+                    return Err(other(format!(
+                        "candidate {index} does not match the frozen config's enumeration"
+                    )))
+                }
+            };
+            Ok(TrialEventInput {
+                kind: TrialKind::Variant,
+                origin: TrialOrigin::Request {
+                    request_id: request_id.into(),
+                    candidate_index: index as u64,
+                },
+                hypothesis_hash: Some(hypothesis.hash()?),
+                strategy_hash: Some(strategy_hash.into()),
+                dataset_hash: Some(dataset.content_hash.clone()),
+                snapshot_id: snapshot.as_ref().map(|(_, id)| id.clone()),
+                split_hash: Some(split_hash.clone()),
+                seeds_hash: Some(trial_hash(seeds)?),
+                engine_fingerprint_hash: Some(trial_hash(&attempt.engine_fingerprint)?),
+                benchmark_id: None,
+                benchmark_params_hash: None,
+                reproduction_of: None,
+                benchmark_evidence: None,
+            })
         })
-    }).collect::<AppResult<Vec<_>>>()?;
-    let registered = ledger.register_batch(&TrialBatchInput {
-        workspace_id: workspace_id.into(),
-        instrument_id: snapshot.map(|(instrument, _)| instrument),
-        tests_per_trial: trial_ledger_workspace::DISCOVERY_TESTS_PER_TRIAL,
-        events,
-    }).map_err(|error| other(error.to_string()))?;
+        .collect::<AppResult<Vec<_>>>()?;
+    let registered = ledger
+        .register_batch(&TrialBatchInput {
+            workspace_id: workspace_id.into(),
+            instrument_id: snapshot.map(|(instrument, _)| instrument),
+            tests_per_trial: trial_ledger_workspace::DISCOVERY_TESTS_PER_TRIAL,
+            events,
+        })
+        .map_err(|error| other(error.to_string()))?;
     let head = trial_ledger_workspace::require_current(ledger, conn)?;
     Ok(LineageRegistration {
         event_ids: registered.event_ids,
@@ -2210,7 +2413,9 @@ fn store_candidate_artifact(
     output: &CandidateExecutionOutput,
 ) -> AppResult<ArtifactRef> {
     if work.config.walk_forward.is_some() != output.walk_forward.is_some() {
-        return Err(other("walk-forward evidence does not match the run declaration"));
+        return Err(other(
+            "walk-forward evidence does not match the run declaration",
+        ));
     }
     if let Some(evidence) = &output.walk_forward {
         let declared = work.config.walk_forward.expect("presence checked above");
@@ -2227,10 +2432,15 @@ fn store_candidate_artifact(
             || evidence.plan.plan.fold_count != declared.fold_count
             || evidence.plan.folds.len() != declared.fold_count as usize
             || evidence.folds.len() != declared.fold_count as usize
-            || !evidence.folds.iter().zip(&evidence.plan.folds)
+            || !evidence
+                .folds
+                .iter()
+                .zip(&evidence.plan.folds)
                 .all(|(fold, planned)| fold.window == *planned)
         {
-            return Err(other("walk-forward evidence identity or fold count mismatch"));
+            return Err(other(
+                "walk-forward evidence identity or fold count mismatch",
+            ));
         }
     }
     let mut document = json!({
@@ -2300,13 +2510,25 @@ fn pause_run_after_drain(
         // Persist the next sequence while the run is still running, then move
         // to paused. A crash between these commits can create a harmless
         // sequence gap, but can never repeat an emitted sequence.
-        discovery::update_discovery_progress(&conn, state.epoch, run_id, RunStatus::Running, &progress)?;
+        discovery::update_discovery_progress(
+            &conn,
+            state.epoch,
+            run_id,
+            RunStatus::Running,
+            &progress,
+        )?;
         let pause_request_id = state.pause_request_id.clone();
         let accepted: Vec<RequestOutcome<'_>> = pause_request_id
             .as_deref()
             .map(|request_id| vec![RequestOutcome::accepted(request_id, PAUSE_COMMAND, run_id)])
             .unwrap_or_default();
-        discovery::transition_run_with_outcomes(&conn, state.epoch, run_id, RunStatus::Paused, &accepted)?;
+        discovery::transition_run_with_outcomes(
+            &conn,
+            state.epoch,
+            run_id,
+            RunStatus::Paused,
+            &accepted,
+        )?;
     }
     // Committed: only now is the pause request answered (H2).
     state.pause_request_id = None;
@@ -2382,12 +2604,24 @@ fn fail_run_after_commit(
     let failed_pause_message = pause_failed_message(run_id);
     let rejected: Vec<RequestOutcome<'_>> = pause_request_id
         .as_deref()
-        .map(|request_id| vec![RequestOutcome::rejected(request_id, PAUSE_COMMAND, &failed_pause_message)])
+        .map(|request_id| {
+            vec![RequestOutcome::rejected(
+                request_id,
+                PAUSE_COMMAND,
+                &failed_pause_message,
+            )]
+        })
         .unwrap_or_default();
     let committed = (|| -> AppResult<DiscoveryRunRow> {
         let conn = lock(db, "db")?;
         discovery::assert_owner(&conn, state.epoch)?;
-        discovery::fail_discovery_run_with_outcomes(&conn, state.epoch, run_id, message, &rejected)?;
+        discovery::fail_discovery_run_with_outcomes(
+            &conn,
+            state.epoch,
+            run_id,
+            message,
+            &rejected,
+        )?;
         discovery::get_discovery_run(&conn, run_id)
     })();
     match committed {

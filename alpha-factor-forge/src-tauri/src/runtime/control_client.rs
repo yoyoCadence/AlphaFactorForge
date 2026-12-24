@@ -46,7 +46,9 @@ impl fmt::Display for ClientError {
         match self {
             ClientError::Io(error) => write!(f, "control api connection: {error}"),
             ClientError::Protocol(message) => write!(f, "control api protocol: {message}"),
-            ClientError::Http { status, body } => write!(f, "control api answered {status}: {body}"),
+            ClientError::Http { status, body } => {
+                write!(f, "control api answered {status}: {body}")
+            }
         }
     }
 }
@@ -71,7 +73,11 @@ pub struct ControlClient {
 
 impl ControlClient {
     pub fn new(port: u16, token: ControlToken) -> Self {
-        Self { port, token, timeout: Duration::from_secs(10) }
+        Self {
+            port,
+            token,
+            timeout: Duration::from_secs(10),
+        }
     }
 
     /// `GET /v1/info`.
@@ -85,25 +91,38 @@ impl ControlClient {
     /// result is the command's own outcome, exactly as the dispatcher
     /// produced it (a rejection is a `CommandError` with its code).
     pub fn dispatch(&self, envelope: &Value) -> Result<Result<Value, CommandError>, ClientError> {
-        let body = serde_json::to_vec(envelope).map_err(|error| ClientError::Protocol(error.to_string()))?;
+        let body = serde_json::to_vec(envelope)
+            .map_err(|error| ClientError::Protocol(error.to_string()))?;
         let response = self.request("POST", "/v1/commands", Some(&body), &[])?;
         let json = response.json()?;
         if let Some(error) = json.get("error") {
-            let error: CommandError = serde_json::from_value(error.clone())
-                .map_err(|error| ClientError::Protocol(format!("error body is not a CommandError: {error}")))?;
+            let error: CommandError = serde_json::from_value(error.clone()).map_err(|error| {
+                ClientError::Protocol(format!("error body is not a CommandError: {error}"))
+            })?;
             return Ok(Err(error));
         }
         match json.get("result") {
             Some(result) if response.status == 200 => Ok(Ok(result.clone())),
-            _ => Err(ClientError::Http { status: response.status, body: String::from_utf8_lossy(&response.body).into_owned() }),
+            _ => Err(ClientError::Http {
+                status: response.status,
+                body: String::from_utf8_lossy(&response.body).into_owned(),
+            }),
         }
     }
 
     /// `GET /v1/events`: the page after `after`, waiting up to `wait` (the
     /// server clamps it to `MAX_LONG_POLL`) for the ledger to grow.
-    pub fn events(&self, after: i64, limit: Option<usize>, wait: Duration) -> Result<Value, ClientError> {
+    pub fn events(
+        &self,
+        after: i64,
+        limit: Option<usize>,
+        wait: Duration,
+    ) -> Result<Value, ClientError> {
         let wait = wait.min(MAX_LONG_POLL);
-        let mut path = format!("/v1/events?afterEventId={after}&waitMs={}", wait.as_millis());
+        let mut path = format!(
+            "/v1/events?afterEventId={after}&waitMs={}",
+            wait.as_millis()
+        );
         if let Some(limit) = limit {
             path.push_str(&format!("&limit={limit}"));
         }
@@ -119,7 +138,10 @@ impl ControlClient {
         if response.status == 202 {
             Ok(())
         } else {
-            Err(ClientError::Http { status: response.status, body: String::from_utf8_lossy(&response.body).into_owned() })
+            Err(ClientError::Http {
+                status: response.status,
+                body: String::from_utf8_lossy(&response.body).into_owned(),
+            })
         }
     }
 
@@ -144,12 +166,18 @@ impl ControlClient {
     ) -> Result<HttpResponse, ClientError> {
         let mut head = format!("{method} {path_and_query} HTTP/1.1\r\n");
         head.push_str(&format!("Host: 127.0.0.1:{}\r\n", self.port));
-        head.push_str(&format!("Authorization: Bearer {}\r\n", self.token.as_str()));
+        head.push_str(&format!(
+            "Authorization: Bearer {}\r\n",
+            self.token.as_str()
+        ));
         head.push_str("Accept: application/json\r\n");
         head.push_str("Connection: close\r\n");
         if body.is_some() || method == "POST" {
             head.push_str("Content-Type: application/json\r\n");
-            head.push_str(&format!("Content-Length: {}\r\n", body.map_or(0, <[u8]>::len)));
+            head.push_str(&format!(
+                "Content-Length: {}\r\n",
+                body.map_or(0, <[u8]>::len)
+            ));
         }
         for (name, value) in extra_headers {
             head.push_str(&format!("{name}: {value}\r\n"));
@@ -167,7 +195,10 @@ fn expect_ok(response: &HttpResponse) -> Result<(), ClientError> {
     if response.status == 200 {
         Ok(())
     } else {
-        Err(ClientError::Http { status: response.status, body: String::from_utf8_lossy(&response.body).into_owned() })
+        Err(ClientError::Http {
+            status: response.status,
+            body: String::from_utf8_lossy(&response.body).into_owned(),
+        })
     }
 }
 
@@ -208,14 +239,29 @@ fn parse_response(raw: &[u8]) -> Result<HttpResponse, String> {
     let declared = headers
         .iter()
         .find(|(name, _)| name == "content-length")
-        .map(|(_, value)| value.parse::<usize>().map_err(|_| "Content-Length is not a number".to_string()))
+        .map(|(_, value)| {
+            value
+                .parse::<usize>()
+                .map_err(|_| "Content-Length is not a number".to_string())
+        })
         .transpose()?;
     let body = match declared {
-        Some(length) if raw.len() >= body_start + length => raw[body_start..body_start + length].to_vec(),
-        Some(length) => return Err(format!("body truncated: {} of {length} bytes", raw.len() - body_start)),
+        Some(length) if raw.len() >= body_start + length => {
+            raw[body_start..body_start + length].to_vec()
+        }
+        Some(length) => {
+            return Err(format!(
+                "body truncated: {} of {length} bytes",
+                raw.len() - body_start
+            ))
+        }
         None => raw[body_start..].to_vec(),
     };
-    Ok(HttpResponse { status, headers, body })
+    Ok(HttpResponse {
+        status,
+        headers,
+        body,
+    })
 }
 
 #[cfg(test)]
@@ -226,11 +272,22 @@ mod tests {
     fn a_response_is_split_into_status_headers_and_the_declared_body() {
         let response = parse_response(b"HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}").unwrap();
         assert_eq!(response.status, 404);
-        assert_eq!(response.headers[0], ("content-type".to_string(), "application/json".to_string()));
+        assert_eq!(
+            response.headers[0],
+            ("content-type".to_string(), "application/json".to_string())
+        );
         assert_eq!(response.body, b"{}");
-        assert!(parse_response(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n{}").unwrap_err().contains("truncated"));
-        assert!(parse_response(b"garbage").unwrap_err().contains("terminator"));
-        assert!(parse_response(b"HTTP/1.1 abc\r\n\r\n").unwrap_err().contains("status line"));
+        assert!(
+            parse_response(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n{}")
+                .unwrap_err()
+                .contains("truncated")
+        );
+        assert!(parse_response(b"garbage")
+            .unwrap_err()
+            .contains("terminator"));
+        assert!(parse_response(b"HTTP/1.1 abc\r\n\r\n")
+            .unwrap_err()
+            .contains("status line"));
     }
 
     #[test]

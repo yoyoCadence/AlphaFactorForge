@@ -94,7 +94,8 @@ pub struct HypothesisRow {
     pub created_at: String,
 }
 
-const HYPOTHESIS_COLUMNS: &str = "id, hypothesis_hash, version, source, mechanism, applicability_json, failure_modes,
+const HYPOTHESIS_COLUMNS: &str =
+    "id, hypothesis_hash, version, source, mechanism, applicability_json, failure_modes,
     strategy_hash, strategy_id, parent_strategy_id, variation_kind, created_at";
 
 fn hypothesis_from_row(row: &Row<'_>) -> rusqlite::Result<HypothesisRow> {
@@ -119,14 +120,23 @@ fn hypothesis_from_row(row: &Row<'_>) -> rusqlite::Result<HypothesisRow> {
 /// Returns the id and whether this call created it.
 pub fn register_hypothesis(conn: &Connection, draft: &HypothesisDraft) -> AppResult<(i64, bool)> {
     if !["manual", "discovery", "ai"].contains(&draft.source.as_str()) {
-        return Err(AppError::Other(format!("hypothesis source {:?} is not manual/discovery/ai", draft.source)));
+        return Err(AppError::Other(format!(
+            "hypothesis source {:?} is not manual/discovery/ai",
+            draft.source
+        )));
     }
     if draft.mechanism.trim().is_empty() || draft.failure_modes.trim().is_empty() {
-        return Err(AppError::Other("a hypothesis states its mechanism and its failure modes".into()));
+        return Err(AppError::Other(
+            "a hypothesis states its mechanism and its failure modes".into(),
+        ));
     }
     let hash = draft.hash()?;
     if let Some(id) = conn
-        .query_row("SELECT id FROM hypotheses WHERE hypothesis_hash = ?1", [&hash], |r| r.get::<_, i64>(0))
+        .query_row(
+            "SELECT id FROM hypotheses WHERE hypothesis_hash = ?1",
+            [&hash],
+            |r| r.get::<_, i64>(0),
+        )
         .optional()?
     {
         return Ok((id, false));
@@ -155,13 +165,21 @@ pub fn register_hypothesis(conn: &Connection, draft: &HypothesisDraft) -> AppRes
 
 pub fn get_hypothesis(conn: &Connection, id: i64) -> AppResult<Option<HypothesisRow>> {
     Ok(conn
-        .query_row(&format!("SELECT {HYPOTHESIS_COLUMNS} FROM hypotheses WHERE id = ?1"), [id], hypothesis_from_row)
+        .query_row(
+            &format!("SELECT {HYPOTHESIS_COLUMNS} FROM hypotheses WHERE id = ?1"),
+            [id],
+            hypothesis_from_row,
+        )
         .optional()?)
 }
 
 pub fn list_hypotheses(conn: &Connection, limit: usize) -> AppResult<Vec<HypothesisRow>> {
-    let mut stmt = conn.prepare(&format!("SELECT {HYPOTHESIS_COLUMNS} FROM hypotheses ORDER BY id DESC LIMIT ?1"))?;
-    let rows = stmt.query_map([limit as i64], hypothesis_from_row)?.collect::<Result<Vec<_>, _>>()?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {HYPOTHESIS_COLUMNS} FROM hypotheses ORDER BY id DESC LIMIT ?1"
+    ))?;
+    let rows = stmt
+        .query_map([limit as i64], hypothesis_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
 
@@ -204,13 +222,21 @@ pub fn register_run_lineage_with_events(
     event_ids: Option<&[String]>,
 ) -> AppResult<Vec<(i64, i64)>> {
     if event_ids.is_some_and(|ids| ids.len() != lineage.len()) {
-        return Err(AppError::Other("trial event count differs from run lineage".into()));
+        return Err(AppError::Other(
+            "trial event count differs from run lineage".into(),
+        ));
     }
     let mut ids = Vec::with_capacity(lineage.len());
     for (index, (hypothesis, attempt)) in lineage.iter().enumerate() {
         let (hypothesis_id, _) = register_hypothesis(conn, hypothesis)?;
-        let draft = AttemptDraft { hypothesis_id, ..attempt.clone() };
-        ids.push((hypothesis_id, register_attempt_with_event(conn, &draft, event_ids.map(|ids| ids[index].as_str()))?));
+        let draft = AttemptDraft {
+            hypothesis_id,
+            ..attempt.clone()
+        };
+        ids.push((
+            hypothesis_id,
+            register_attempt_with_event(conn, &draft, event_ids.map(|ids| ids[index].as_str()))?,
+        ));
     }
     Ok(ids)
 }
@@ -236,10 +262,16 @@ pub fn ensure_resumable_lineage_with_events(
             .optional()?;
         let Some(existing) = existing else {
             let (hypothesis_id, _) = register_hypothesis(conn, hypothesis)?;
-            let draft = AttemptDraft { hypothesis_id, ..expected.clone() };
-            let event = events.map(|map| map.get(&expected.attempt_key)
-                .map(String::as_str)
-                .ok_or_else(|| AppError::Other("trial_not_registered".into())))
+            let draft = AttemptDraft {
+                hypothesis_id,
+                ..expected.clone()
+            };
+            let event = events
+                .map(|map| {
+                    map.get(&expected.attempt_key)
+                        .map(String::as_str)
+                        .ok_or_else(|| AppError::Other("trial_not_registered".into()))
+                })
                 .transpose()?;
             register_attempt_with_event(conn, &draft, event)?;
             inserted += 1;
@@ -281,7 +313,8 @@ pub fn ensure_resumable_lineage_with_events(
         if events.is_some() {
             let linked: Option<String> = conn.query_row(
                 "SELECT trial_event_id FROM research_attempts WHERE attempt_key = ?1",
-                [&expected.attempt_key], |row| row.get(0),
+                [&expected.attempt_key],
+                |row| row.get(0),
             )?;
             if linked.is_none() {
                 return Err(AppError::Other("trial_not_registered".into()));
@@ -293,7 +326,11 @@ pub fn ensure_resumable_lineage_with_events(
 
 /// Queue one attempt (`submitted`). A repeated key is an error: the caller
 /// that wants "the same attempt" looks it up instead.
-pub fn register_attempt_with_event(conn: &Connection, draft: &AttemptDraft, event_id: Option<&str>) -> AppResult<i64> {
+pub fn register_attempt_with_event(
+    conn: &Connection,
+    draft: &AttemptDraft,
+    event_id: Option<&str>,
+) -> AppResult<i64> {
     conn.execute(
         "INSERT INTO research_attempts (attempt_key, hypothesis_id, strategy_id, dataset_id, discovery_run_id,
              candidate_index, status, input_fingerprint_json, engine_fingerprint_json, epoch, trial_event_id)
@@ -316,7 +353,11 @@ pub fn register_attempt_with_event(conn: &Connection, draft: &AttemptDraft, even
 
 /// `submitted` → `running` for a claimed candidate. Returns rows moved
 /// (0 when the run has no history rows, e.g. legacy test paths).
-pub fn mark_candidate_running(conn: &Connection, run_id: i64, candidate_index: i64) -> AppResult<usize> {
+pub fn mark_candidate_running(
+    conn: &Connection,
+    run_id: i64,
+    candidate_index: i64,
+) -> AppResult<usize> {
     Ok(conn.execute(
         "UPDATE research_attempts SET status = 'running'
          WHERE discovery_run_id = ?1 AND candidate_index = ?2 AND status = 'submitted'",
@@ -346,7 +387,12 @@ pub fn complete_candidate(
 /// unfinished attempts (`fail_unfinished`); this mirrors the test-only
 /// per-candidate job failure.
 #[cfg(test)]
-pub fn fail_candidate(conn: &Connection, run_id: i64, candidate_index: i64, message: &str) -> AppResult<usize> {
+pub fn fail_candidate(
+    conn: &Connection,
+    run_id: i64,
+    candidate_index: i64,
+    message: &str,
+) -> AppResult<usize> {
     Ok(conn.execute(
         "UPDATE research_attempts
          SET status = 'failed', outcome_json = ?3, finished_at = datetime('now')
@@ -391,7 +437,11 @@ pub fn skip_unfinished(conn: &Connection, run_id: i64, reason: &str) -> AppResul
 /// The same content is the same row.
 pub fn insert_artifact(conn: &Connection, reference: &ArtifactRef) -> AppResult<i64> {
     if let Some(id) = conn
-        .query_row("SELECT id FROM research_artifacts WHERE sha256 = ?1", [&reference.sha256], |r| r.get::<_, i64>(0))
+        .query_row(
+            "SELECT id FROM research_artifacts WHERE sha256 = ?1",
+            [&reference.sha256],
+            |r| r.get::<_, i64>(0),
+        )
         .optional()?
     {
         return Ok(id);
@@ -436,7 +486,8 @@ const ATTEMPT_COLUMNS: &str = "a.id, a.attempt_key, a.hypothesis_id, a.strategy_
     a.candidate_index, a.status, a.input_fingerprint_json, a.engine_fingerprint_json, a.outcome_json, a.epoch,
     a.submitted_at, a.finished_at, r.id, r.sha256, r.kind, r.byte_len, r.relative_path, r.created_at";
 
-const ATTEMPT_FROM: &str = "research_attempts a LEFT JOIN research_artifacts r ON r.id = a.result_artifact_id";
+const ATTEMPT_FROM: &str =
+    "research_attempts a LEFT JOIN research_artifacts r ON r.id = a.result_artifact_id";
 
 fn attempt_from_row(row: &Row<'_>) -> rusqlite::Result<AttemptRow> {
     let status: String = row.get(7)?;
@@ -466,7 +517,11 @@ fn attempt_from_row(row: &Row<'_>) -> rusqlite::Result<AttemptRow> {
         discovery_run_id: row.get(5)?,
         candidate_index: row.get(6)?,
         status: AttemptStatus::parse(&status).map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(7, rusqlite::types::Type::Text, Box::new(error))
+            rusqlite::Error::FromSqlConversionFailure(
+                7,
+                rusqlite::types::Type::Text,
+                Box::new(error),
+            )
         })?,
         input_fingerprint: serde_json::from_str(&input).unwrap_or(Value::Null),
         engine_fingerprint: serde_json::from_str(&engine).unwrap_or(Value::Null),
@@ -503,7 +558,13 @@ pub fn list_attempts(conn: &Connection, filter: &AttemptFilter) -> AppResult<Vec
     ))?;
     let rows = stmt
         .query_map(
-            params![filter.discovery_run_id, filter.strategy_id, filter.dataset_id, filter.hypothesis_id, limit],
+            params![
+                filter.discovery_run_id,
+                filter.strategy_id,
+                filter.dataset_id,
+                filter.hypothesis_id,
+                limit
+            ],
             attempt_from_row,
         )?
         .collect::<Result<Vec<_>, _>>()?;
@@ -512,20 +573,30 @@ pub fn list_attempts(conn: &Connection, filter: &AttemptFilter) -> AppResult<Vec
 
 pub fn get_attempt(conn: &Connection, id: i64) -> AppResult<Option<AttemptRow>> {
     Ok(conn
-        .query_row(&format!("SELECT {ATTEMPT_COLUMNS} FROM {ATTEMPT_FROM} WHERE a.id = ?1"), [id], attempt_from_row)
+        .query_row(
+            &format!("SELECT {ATTEMPT_COLUMNS} FROM {ATTEMPT_FROM} WHERE a.id = ?1"),
+            [id],
+            attempt_from_row,
+        )
         .optional()?)
 }
 
 #[cfg(test)]
 pub fn get_attempt_by_key(conn: &Connection, key: &str) -> AppResult<Option<AttemptRow>> {
     Ok(conn
-        .query_row(&format!("SELECT {ATTEMPT_COLUMNS} FROM {ATTEMPT_FROM} WHERE a.attempt_key = ?1"), [key], attempt_from_row)
+        .query_row(
+            &format!("SELECT {ATTEMPT_COLUMNS} FROM {ATTEMPT_FROM} WHERE a.attempt_key = ?1"),
+            [key],
+            attempt_from_row,
+        )
         .optional()?)
 }
 
 /// Every artifact path the database references (for `ArtifactStore::unreferenced`).
 pub fn referenced_artifact_paths(conn: &Connection) -> AppResult<Vec<String>> {
     let mut stmt = conn.prepare("SELECT relative_path FROM research_artifacts ORDER BY id")?;
-    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }

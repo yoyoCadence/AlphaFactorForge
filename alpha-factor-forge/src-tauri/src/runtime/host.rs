@@ -69,7 +69,9 @@ impl HostMode {
         match self {
             HostMode::Embedded(workspace) => Ok(workspace.db.clone()),
             HostMode::Connected(connected) => Ok(connected.db.clone()),
-            HostMode::Switching(reason) => Err(AppError::Other(format!("the workspace is not available: {reason}"))),
+            HostMode::Switching(reason) => Err(AppError::Other(format!(
+                "the workspace is not available: {reason}"
+            ))),
         }
     }
 }
@@ -93,9 +95,14 @@ pub struct AdmissionGuard<'a>(&'a Admission);
 impl Admission {
     /// A guard for one mutating command, or `Busy` while a hand-over runs.
     pub fn admit(&self) -> AppResult<AdmissionGuard<'_>> {
-        let mut state = self.state.lock().map_err(|_| AppError::Other("admission lock poisoned".into()))?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| AppError::Other("admission lock poisoned".into()))?;
         if state.closed {
-            return Err(AppError::Other("busy: the desktop is handing the workspace over; retry in a moment".into()));
+            return Err(AppError::Other(
+                "busy: the desktop is handing the workspace over; retry in a moment".into(),
+            ));
         }
         state.active += 1;
         Ok(AdmissionGuard(self))
@@ -104,7 +111,9 @@ impl Admission {
     /// Refuse new commands and wait for the active ones; false on timeout
     /// (admission stays closed; the caller decides).
     pub fn close_and_drain(&self, timeout: Duration) -> bool {
-        let Ok(mut state) = self.state.lock() else { return false };
+        let Ok(mut state) = self.state.lock() else {
+            return false;
+        };
         state.closed = true;
         let deadline = Instant::now() + timeout;
         while state.active > 0 {
@@ -150,9 +159,13 @@ pub enum HostError {
 impl fmt::Display for HostError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HostError::CannotConnect(error) => write!(f, "another host owns the workspace and {error}"),
+            HostError::CannotConnect(error) => {
+                write!(f, "another host owns the workspace and {error}")
+            }
             HostError::CannotOpen(error) => write!(f, "cannot open the workspace: {error}"),
-            HostError::SwitchFailed { reason, now } => write!(f, "{reason} (the desktop is now {now})"),
+            HostError::SwitchFailed { reason, now } => {
+                write!(f, "{reason} (the desktop is now {now})")
+            }
         }
     }
 }
@@ -180,7 +193,10 @@ pub trait ServiceLauncher: Send + Sync {
 /// asks (both are built by the same package into the same directory).
 pub fn service_executable_beside(current_exe: &Path) -> PathBuf {
     let name = format!("{}{}", service::BINARY_NAME, std::env::consts::EXE_SUFFIX);
-    current_exe.parent().map(|dir| dir.join(&name)).unwrap_or_else(|| PathBuf::from(name))
+    current_exe
+        .parent()
+        .map(|dir| dir.join(&name))
+        .unwrap_or_else(|| PathBuf::from(name))
 }
 
 /// Spawns `<exe> run --data-dir <dir>` detached from the desktop, with its
@@ -254,13 +270,19 @@ pub fn hand_over_to_service(
     // 2. Take the workspace out of the slot.
     let workspace = {
         let mut mode = slot.lock().map_err(|_| poisoned())?;
-        match std::mem::replace(&mut *mode, HostMode::Switching("handing over to the background service".into())) {
+        match std::mem::replace(
+            &mut *mode,
+            HostMode::Switching("handing over to the background service".into()),
+        ) {
             HostMode::Embedded(workspace) => workspace,
             other => {
                 let now = other.kind();
                 *mode = other;
                 admission.reopen();
-                return Err(HostError::SwitchFailed { reason: "not in embedded mode".into(), now });
+                return Err(HostError::SwitchFailed {
+                    reason: "not in embedded mode".into(),
+                    now,
+                });
             }
         }
     };
@@ -299,7 +321,10 @@ pub fn hand_over_to_service(
                     DESKTOP_EMBEDDED
                 }
                 Err(error) => {
-                    restore(slot, HostMode::Switching(format!("{reason}; and re-owning failed: {error}")));
+                    restore(
+                        slot,
+                        HostMode::Switching(format!("{reason}; and re-owning failed: {error}")),
+                    );
                     SWITCHING
                 }
             };
@@ -311,15 +336,25 @@ pub fn hand_over_to_service(
 
 /// The reverse: stop the service (it drains to a checkpoint), take the
 /// lock back, and be embedded again. On entry `slot` must be `Connected`.
-pub fn take_back_from_service(slot: &Mutex<HostMode>, admission: &Admission, data_dir: &Path) -> Result<(), HostError> {
+pub fn take_back_from_service(
+    slot: &Mutex<HostMode>,
+    admission: &Admission,
+    data_dir: &Path,
+) -> Result<(), HostError> {
     let connected = {
         let mut mode = slot.lock().map_err(|_| poisoned())?;
-        match std::mem::replace(&mut *mode, HostMode::Switching("taking the workspace back from the service".into())) {
+        match std::mem::replace(
+            &mut *mode,
+            HostMode::Switching("taking the workspace back from the service".into()),
+        ) {
             HostMode::Connected(connected) => connected,
             other => {
                 let now = other.kind();
                 *mode = other;
-                return Err(HostError::SwitchFailed { reason: "not connected to a service".into(), now });
+                return Err(HostError::SwitchFailed {
+                    reason: "not connected to a service".into(),
+                    now,
+                });
             }
         }
     };
@@ -330,7 +365,10 @@ pub fn take_back_from_service(slot: &Mutex<HostMode>, admission: &Admission, dat
             // that was following it left exactly as it was (H1: a failed
             // take-back must not cost the window its events).
             restore(slot, HostMode::Connected(connected));
-            return Err(HostError::SwitchFailed { reason: format!("the service did not stop: {error}"), now: DESKTOP_CONNECT });
+            return Err(HostError::SwitchFailed {
+                reason: format!("the service did not stop: {error}"),
+                now: DESKTOP_CONNECT,
+            });
         }
     }
     // The service is gone (its shutdown woke the forwarder's poll, so
@@ -345,14 +383,25 @@ pub fn take_back_from_service(slot: &Mutex<HostMode>, admission: &Admission, dat
             Ok(())
         }
         Err(error) => {
-            restore(slot, HostMode::Switching(format!("the service stopped but the workspace could not be re-owned: {error}")));
-            Err(HostError::SwitchFailed { reason: error.to_string(), now: SWITCHING })
+            restore(
+                slot,
+                HostMode::Switching(format!(
+                    "the service stopped but the workspace could not be re-owned: {error}"
+                )),
+            );
+            Err(HostError::SwitchFailed {
+                reason: error.to_string(),
+                now: SWITCHING,
+            })
         }
     }
 }
 
 fn poisoned() -> HostError {
-    HostError::SwitchFailed { reason: "host mode lock poisoned".into(), now: SWITCHING }
+    HostError::SwitchFailed {
+        reason: "host mode lock poisoned".into(),
+        now: SWITCHING,
+    }
 }
 
 fn restore(slot: &Mutex<HostMode>, mode: HostMode) {
@@ -366,7 +415,10 @@ fn restore(slot: &Mutex<HostMode>, mode: HostMode) {
 fn drain_coordinators(workspace: &Workspace, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
     loop {
-        let remaining = workspace.discovery.active_coordinator_run_ids().unwrap_or_default();
+        let remaining = workspace
+            .discovery
+            .active_coordinator_run_ids()
+            .unwrap_or_default();
         if remaining.is_empty() {
             return true;
         }
@@ -389,11 +441,15 @@ fn wait_for_service(data_dir: &Path, timeout: Duration) -> Result<ConnectedHost,
     loop {
         let last = match connect::connect(data_dir) {
             Ok(connected) => return Ok(connected),
-            Err(ConnectError::Schema(error)) => return Err(format!("the service's workspace cannot be used: {error}")),
+            Err(ConnectError::Schema(error)) => {
+                return Err(format!("the service's workspace cannot be used: {error}"))
+            }
             Err(error) => error.to_string(),
         };
         if Instant::now() >= deadline {
-            return Err(format!("the service did not come up within {timeout:?}: {last}"));
+            return Err(format!(
+                "the service did not come up within {timeout:?}: {last}"
+            ));
         }
         thread::sleep(Duration::from_millis(100));
     }

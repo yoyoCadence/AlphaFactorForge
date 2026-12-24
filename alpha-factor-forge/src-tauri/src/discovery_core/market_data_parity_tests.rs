@@ -57,7 +57,10 @@ fn envelope_constants_and_rule_inventory_match_the_fixture() {
         fixture["contracts"]["marketDataQuality"],
         MARKET_DATA_QUALITY_VERSION
     );
-    assert_eq!(fixture["contracts"]["candle"], super::types::CANDLE_CONTRACT_VERSION);
+    assert_eq!(
+        fixture["contracts"]["candle"],
+        super::types::CANDLE_CONTRACT_VERSION
+    );
     assert_eq!(
         fixture["constants"]["minTimestampMs"].as_i64(),
         Some(MIN_MARKET_TIMESTAMP_MS)
@@ -157,7 +160,9 @@ fn every_reachable_rule_id_has_a_rejection_row() {
         );
     }
     assert!(
-        !observed.iter().any(|seen| seen == "timestamp_not_representable"),
+        !observed
+            .iter()
+            .any(|seen| seen == "timestamp_not_representable"),
         "rule 3 is unreachable and must not be produced by any fixture row"
     );
 }

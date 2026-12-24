@@ -159,7 +159,9 @@ pub(crate) fn applied_versions(conn: &Connection) -> AppResult<Vec<String>> {
         return Ok(Vec::new());
     }
     let mut stmt = conn.prepare("SELECT version FROM schema_migrations ORDER BY version")?;
-    let versions = stmt.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let versions = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
     Ok(versions)
 }
 

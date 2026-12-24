@@ -134,12 +134,18 @@ pub fn acquire(conn: &mut Connection, kind: HolderKind, pid: u32) -> AppResult<A
 /// `write_transaction_quiet` and leave the version alone.
 pub fn write_transaction(conn: &Connection, epoch: Option<i64>) -> AppResult<Transaction<'_>> {
     let tx = write_transaction_quiet(conn, epoch)?;
-    tx.execute("UPDATE runtime_state SET mutation_seq = mutation_seq + 1 WHERE id = 1", [])?;
+    tx.execute(
+        "UPDATE runtime_state SET mutation_seq = mutation_seq + 1 WHERE id = 1",
+        [],
+    )?;
     Ok(tx)
 }
 
 /// The same reservation and epoch check, without moving the state version.
-pub fn write_transaction_quiet(conn: &Connection, epoch: Option<i64>) -> AppResult<Transaction<'_>> {
+pub fn write_transaction_quiet(
+    conn: &Connection,
+    epoch: Option<i64>,
+) -> AppResult<Transaction<'_>> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     if let Some(epoch) = epoch {
         assert_epoch(&tx, epoch)?;
@@ -149,7 +155,11 @@ pub fn write_transaction_quiet(conn: &Connection, epoch: Option<i64>) -> AppResu
 
 /// The current state version (`runtime_state.mutation_seq`).
 pub fn state_version(conn: &Connection) -> AppResult<i64> {
-    Ok(conn.query_row("SELECT mutation_seq FROM runtime_state WHERE id = 1", [], |r| r.get(0))?)
+    Ok(conn.query_row(
+        "SELECT mutation_seq FROM runtime_state WHERE id = 1",
+        [],
+        |r| r.get(0),
+    )?)
 }
 
 /// Fail with `StaleOwner` unless the stored epoch is exactly `expected`.
@@ -251,7 +261,10 @@ mod tests {
         assert_eq!(row.holder_kind, "desktop-embedded");
         assert_eq!(row.pid, 42);
         assert_eq!(row.holder_instance_id, first.instance_id);
-        assert_eq!(row.heartbeat_seq, 0, "a new acquisition restarts the counter");
+        assert_eq!(
+            row.heartbeat_seq, 0,
+            "a new acquisition restarts the counter"
+        );
 
         let second = acquire(&mut conn, HolderKind::Service, 43).unwrap();
         assert_eq!(second.epoch, 2, "the epoch never decreases");
@@ -269,11 +282,16 @@ mod tests {
         let new = acquire(&mut conn, HolderKind::Service, 2).unwrap();
         let error = assert_epoch(&conn, old.epoch).unwrap_err();
         assert!(matches!(error, AppError::StaleOwner(_)), "got {error:?}");
-        assert!(error.to_string().contains("epoch is 2, this writer holds 1"));
+        assert!(error
+            .to_string()
+            .contains("epoch is 2, this writer holds 1"));
         assert!(assert_epoch(&conn, new.epoch).is_ok());
 
         // The stale owner's heartbeat is refused too, and does not touch the counter.
-        assert!(matches!(heartbeat(&conn, old.epoch), Err(AppError::StaleOwner(_))));
+        assert!(matches!(
+            heartbeat(&conn, old.epoch),
+            Err(AppError::StaleOwner(_))
+        ));
         assert_eq!(read(&conn).unwrap().unwrap().heartbeat_seq, 0);
     }
 
@@ -291,7 +309,11 @@ mod tests {
         // Counter moved: alive, however long the interval.
         assert!(!lease_is_stale(3, 4, Duration::from_secs(3600)));
         // Counter still: unreachable only once the reader has waited STALE_AFTER.
-        assert!(!lease_is_stale(3, 3, STALE_AFTER - Duration::from_millis(1)));
+        assert!(!lease_is_stale(
+            3,
+            3,
+            STALE_AFTER - Duration::from_millis(1)
+        ));
         assert!(lease_is_stale(3, 3, STALE_AFTER));
         // Six heartbeat periods of tolerance, as the contract states.
         assert_eq!(STALE_AFTER, HEARTBEAT_PERIOD * 6);

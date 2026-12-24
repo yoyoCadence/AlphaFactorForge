@@ -259,10 +259,7 @@ impl Validator {
             return None;
         }
         if let Some(minimum) = minimum_lookback {
-            if value.fract() != 0.0
-                || value < minimum as f64
-                || value > DSL_MAX_LOOKBACK as f64
-            {
+            if value.fract() != 0.0 || value < minimum as f64 || value > DSL_MAX_LOOKBACK as f64 {
                 self.errors.push(format!(
                     "{path}: lookback must be int in [{minimum}, {DSL_MAX_LOOKBACK}]"
                 ));
