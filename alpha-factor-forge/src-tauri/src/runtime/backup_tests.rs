@@ -8,6 +8,7 @@ use super::*;
 use crate::db::ownership::HolderKind;
 use crate::market::provenance::{record_raw, RawObservation};
 use crate::research::history;
+use crate::research::trial_ledger::REGISTRY_FILE_NAME;
 use crate::runtime::{open_workspace, Workspace};
 use crate::test_dir::TestDir;
 use alpha_factor_forge::discovery_core::market_foundation::SeriesRole;
@@ -403,6 +404,157 @@ fn a_ledger_that_is_missing_or_behind_stops_the_backup() {
     assert_eq!(fs::read_dir(&*out).unwrap().count(), 0);
 }
 
+/// One more trial in the ledger that belongs to `dir`.
+fn count_a_trial(dir: &Path, key: &str) {
+    use crate::research::trial_ledger::{TrialBatchInput, TrialEventInput, TrialKind, TrialOrigin};
+    let ledger = TrialLedger::open(&registry_dir(dir).unwrap(), dir).unwrap();
+    let event = TrialEventInput {
+        kind: TrialKind::Legacy,
+        origin: TrialOrigin::Legacy {
+            attempt_key: key.into(),
+        },
+        hypothesis_hash: None,
+        strategy_hash: Some("strategy".into()),
+        dataset_hash: Some("dataset".into()),
+        snapshot_id: None,
+        split_hash: None,
+        seeds_hash: None,
+        engine_fingerprint_hash: Some("engine".into()),
+        benchmark_id: None,
+        benchmark_params_hash: None,
+        reproduction_of: None,
+        benchmark_evidence: None,
+    };
+    ledger
+        .register_batch(&TrialBatchInput {
+            workspace_id: key.into(),
+            instrument_id: None,
+            tests_per_trial: 1,
+            events: vec![event],
+        })
+        .unwrap();
+}
+
+/// How many trials the workspace in `dir` counts. Opens it as the desktop does.
+fn trials(dir: &Path) -> u64 {
+    let workspace = open(dir);
+    let conn = workspace.db.lock().unwrap();
+    read_workspace_binding(&conn).unwrap().unwrap().seq
+}
+
+/// Each test folder has a ledger of its own, so another folder is another
+/// computer here.
+#[test]
+fn a_restored_workspace_is_the_same_and_opens_on_another_computer() {
+    let f = Fixture::new();
+    count_a_trial(&f.dir, "first");
+    let (from, made) = f.backup("one");
+    made.unwrap();
+    count_a_trial(&f.dir, "not in the backup");
+
+    let there =
+        TestDir::at(std::env::temp_dir().join(format!("aff-backup-there-{}", std::process::id())));
+    let restored = restore(&from, &there).unwrap();
+    let added = restored.trials.as_ref().unwrap();
+    assert_eq!((added.added_events, added.skipped_events), (1, 0));
+    assert!(restored
+        .to_string()
+        .contains("added to the ledger of this computer: 1"));
+    assert!(!restored.to_string().contains("contradictions"));
+    let mut expected: Vec<String> = restored.manifest.files.keys().cloned().collect();
+    expected.retain(|path| path.starts_with("artifacts/"));
+    expected.insert(0, db::DB_FILE_NAME.into());
+    expected.push(lease::LOCK_FILE_NAME.into());
+    assert_eq!(files_under(&there).unwrap(), expected);
+    let copy = open_read_only(&there.join(db::DB_FILE_NAME)).unwrap();
+    assert_eq!(dump(&copy), dump(&f.workspace.db.lock().unwrap()));
+    drop(copy);
+    assert_eq!(trials(&there), 1);
+    assert!(
+        left_out(&there, &BTreeMap::new()).unwrap().len() == 2,
+        "documents only"
+    );
+
+    // Trials of this computer stay counted, and those of the backup are not
+    // counted twice.
+    count_a_trial(&there, "here");
+    clear(&there).unwrap();
+    let mut again = restore(&from, &there).unwrap();
+    let added = again.trials.as_mut().unwrap();
+    assert_eq!((added.added_events, added.skipped_events), (0, 1));
+    added.conflicts = 3;
+    assert!(again
+        .to_string()
+        .contains("contradictions with that ledger: 3"));
+    assert_eq!(trials(&there), 2);
+    // A computer with a ledger of its own.
+    clear(&there).unwrap();
+    fs::remove_dir_all(registry_dir(&there).unwrap()).unwrap();
+    count_a_trial(&there, "of another workspace");
+    let added = restore(&from, &there).unwrap().trials.unwrap();
+    assert_eq!((added.added_events, added.skipped_events), (1, 0));
+    assert_eq!(trials(&there), 2);
+    // A backup can be made of it again.
+    create(&there, &f.out.join("of the copy")).unwrap();
+    verify(&from).unwrap();
+}
+
+#[test]
+fn a_restore_overwrites_nothing_and_leaves_nothing_behind_when_it_fails() {
+    let f = Fixture::new();
+    let (from, made) = f.backup("one");
+    let made = made.unwrap();
+    let refused = |dir: &Path| restore(&from, dir).err().unwrap().to_string();
+    assert!(refused(&f.dir).contains("is not empty"));
+    assert!(refused(&from.join("inside")).contains("into itself"));
+    verify(&from).unwrap();
+
+    let empty = TestDir::new("backup-empty");
+    let new = f.out.join("new");
+    let mut wrong = made.clone();
+    let path = made.files.keys().next().unwrap();
+    wrong.files.get_mut(path).unwrap().byte_len += 1;
+    fs::create_dir(&new).unwrap();
+    let error = restore_into(&from, &wrong, &new).err().unwrap().to_string();
+    assert!(error.contains("changed while it was copied"), "{error}");
+    fs::remove_dir(&new).unwrap(); // which only an empty folder allows
+
+    // Another program was faster. Its files stay.
+    let held = lease::try_lock_workspace(&empty).unwrap();
+    assert!(restore(&from, &empty).is_err());
+    assert_eq!(files_under(&empty).unwrap(), [lease::LOCK_FILE_NAME]);
+    drop(held);
+    fs::remove_file(empty.join(lease::LOCK_FILE_NAME)).unwrap();
+
+    // The ledger in this backup is older than its workspace.
+    let ledger = fs::read(from.join(LEDGER)).unwrap();
+    count_a_trial(&f.dir, "later");
+    let Fixture {
+        workspace,
+        dir,
+        out,
+    } = f;
+    drop(workspace);
+    assert_eq!(trials(&dir), 1);
+    let from = out.join("two");
+    let mut stale = create(&dir, &from).unwrap();
+    fs::write(from.join(LEDGER), ledger).unwrap();
+    stale
+        .files
+        .insert(LEDGER.into(), describe(&from.join(LEDGER)).unwrap());
+    fs::write(from.join(MANIFEST), seal(stale).unwrap()).unwrap();
+    for target in [&*empty, &new] {
+        let error = restore(&from, target).err().unwrap().to_string();
+        assert!(error.contains("trials of the backup: registry_"), "{error}");
+    }
+    assert_eq!(fs::read_dir(&*empty).unwrap().count(), 0);
+    assert!(!new.exists());
+
+    fs::write(from.join(DATABASE), b"damaged").unwrap();
+    let error = restore(&from, &empty).err().unwrap().to_string();
+    assert!(error.contains("workspace.sqlite3 was changed"), "{error}");
+}
+
 /// A workspace from before the trial ledger, on a computer that has none.
 #[test]
 fn an_older_database_without_a_ledger_can_be_backed_up() {
@@ -422,6 +574,9 @@ fn an_older_database_without_a_ledger_can_be_backed_up() {
     assert_eq!(made.schema_version, "0006_request_effects");
     assert_eq!(made.files.len(), 1);
     assert!(made.to_string().contains("trial ledger: not used yet"));
+    let there = out.join("there");
+    assert!(restore(&out.join("old"), &there).unwrap().trials.is_none());
+    assert!(!registry_dir(&there).unwrap().exists());
 }
 
 #[test]
@@ -497,4 +652,56 @@ fn long_lists_are_cut_with_their_number() {
     let lines: Vec<String> = (0..12).map(|i| format!("f{i}")).collect();
     assert_eq!(shorten(&lines[..2]), "f0; f1");
     assert!(shorten(&lines).ends_with("f9; and 2 more"));
+}
+
+/// A system restore or a sync tool can put an older ledger back, and then the
+/// workspace no longer opens. A damaged ledger is named, never replaced.
+#[test]
+fn a_ledger_that_was_put_back_gets_its_trials_again() {
+    let f = Fixture::new();
+    count_a_trial(&f.dir, "first");
+    let Fixture {
+        workspace,
+        dir,
+        out,
+    } = f;
+    drop(workspace);
+    let registry = registry_dir(&dir).unwrap();
+    let ledger = registry.join(REGISTRY_FILE_NAME);
+    let replace_ledger = |bytes: &[u8]| {
+        for file in files_under(&registry).unwrap() {
+            fs::remove_file(registry.join(file)).unwrap();
+        }
+        fs::write(&ledger, bytes).unwrap();
+    };
+    let older = fs::read(&ledger).unwrap();
+    count_a_trial(&dir, "second");
+    assert_eq!(trials(&dir), 2);
+    let from = out.join("backup");
+    create(&dir, &from).unwrap();
+
+    replace_ledger(&older);
+    let database = dir.join(db::DB_FILE_NAME);
+    let refused = open_workspace(&database, HolderKind::DesktopEmbedded).err();
+    let refused = refused.unwrap().to_string();
+    assert!(refused.contains("registry_rolled_back"), "{refused}");
+    clear(&dir).unwrap();
+    let added = restore(&from, &dir).unwrap().trials.unwrap();
+    assert_eq!((added.added_events, added.skipped_events), (1, 1));
+    assert_eq!(trials(&dir), 2);
+
+    // Put back and then used: the two histories contradict each other, and the
+    // contract (§7.3) offers no way to join them.
+    clear(&dir).unwrap();
+    replace_ledger(&older);
+    count_a_trial(&dir, "third");
+    let error = restore(&from, &dir).err().unwrap().to_string();
+    assert!(error.contains("registry_diverged"), "{error}");
+    assert_eq!(fs::read_dir(&*dir).unwrap().count(), 0);
+
+    replace_ledger(b"damaged");
+    let error = restore(&from, &dir).err().unwrap().to_string();
+    assert!(error.contains(&registry.display().to_string()), "{error}");
+    assert_eq!(fs::read(&ledger).unwrap(), b"damaged");
+    assert_eq!(fs::read_dir(&*dir).unwrap().count(), 0);
 }

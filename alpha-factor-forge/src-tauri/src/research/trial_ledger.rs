@@ -161,7 +161,10 @@ pub enum LedgerError {
     UnsupportedVolume(String),
     #[error("registry_schema_newer: {0}")]
     SchemaTooNew(String),
-    #[error("registry_missing: {0}")]
+    #[error(
+        "registry_missing: there is no trial ledger at {0}, and this workspace cannot be \
+         opened without it; `alpha-factor-forge-service restore` brings both back from a backup"
+    )]
     RegistryMissing(String),
     #[error("invalid_trial_batch: {0}")]
     InvalidBatch(String),

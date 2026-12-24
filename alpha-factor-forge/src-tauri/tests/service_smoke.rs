@@ -453,61 +453,8 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
 fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     let workspace = Workspace(fresh_dir("agent-evaluation"));
     let dir = workspace.0.clone();
-    let run = |args: &[&str]| {
-        let output = service(args, &dir).output().unwrap();
-        let document: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
-            panic!(
-                "{args:?}: stdout is not one JSON document ({e}): {}",
-                String::from_utf8_lossy(&output.stdout)
-            )
-        });
-        (
-            output.status.code(),
-            document,
-            String::from_utf8_lossy(&output.stderr).into_owned(),
-        )
-    };
-    let candles: Vec<Value> = (0..240_i64)
-        .map(|i| {
-            let close = if i % 2 == 0 { 110.0 } else { 90.0 };
-            json!({ "timestamp": 1_600_000_000_000_i64 + i * 86_400_000, "open": close, "high": close + 1.0, "low": close - 1.0, "close": close, "volume": 1_000.0 })
-        })
-        .collect();
-    let payload_file = dir.with_extension("candles.json");
-    std::fs::write(&payload_file, json!({ "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1d", "source": "smoke" }, "candles": candles }).to_string()).unwrap();
-    let (code, imported, _) = run(&[
-        "call",
-        "dataset.import",
-        "--payload-file",
-        payload_file.to_str().unwrap(),
-    ]);
-    std::fs::remove_file(&payload_file).unwrap();
-    assert_eq!(code, Some(0), "{imported}");
-    let dataset_id = imported["result"]["datasetId"].as_i64().unwrap();
-
-    let fixture: Value =
-        serde_json::from_str(include_str!("../../fixtures/rs-core/runner-config-v1.json")).unwrap();
-    let mut strategy = fixture["enumerationCases"][0]["input"]["bases"][0]["strategy"].clone();
-    for (key, value) in [
-        ("fastMA", 1),
-        ("slowMA", 3),
-        ("emaPeriod", 2),
-        ("rsiPeriod", 2),
-        ("macdFast", 1),
-        ("macdSlow", 2),
-        ("macdSignal", 1),
-        ("bbPeriod", 2),
-    ] {
-        strategy[key] = json!(value);
-    }
-    let (code, saved, _) = run(&[
-        "call",
-        "strategy.save",
-        "--payload",
-        &json!({ "name": "smoke", "strategy": strategy }).to_string(),
-    ]);
-    assert_eq!(code, Some(0), "{saved}");
-    let strategy_id = saved["result"]["strategyId"].as_i64().unwrap();
+    let run = |args: &[&str]| run_json(args, &dir);
+    let (dataset_id, strategy_id) = dataset_and_strategy(&dir);
 
     let record_path = dir
         .with_extension("records")
@@ -648,6 +595,69 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     assert_eq!(document["error"]["code"], "Validation");
 }
 
+/// One command of the real binary: exit code, its JSON document, and stderr.
+fn run_json(args: &[&str], dir: &Path) -> (Option<i32>, Value, String) {
+    let output = service(args, dir).output().unwrap();
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
+        panic!(
+            "{args:?}: stdout is not one JSON document ({e}): {}",
+            String::from_utf8_lossy(&output.stdout)
+        )
+    });
+    (
+        output.status.code(),
+        document,
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// A dataset and a strategy to evaluate; returns their ids.
+fn dataset_and_strategy(dir: &Path) -> (i64, i64) {
+    let run = |args: &[&str]| run_json(args, dir);
+    let candles: Vec<Value> = (0..240_i64)
+        .map(|i| {
+            let close = if i % 2 == 0 { 110.0 } else { 90.0 };
+            json!({ "timestamp": 1_600_000_000_000_i64 + i * 86_400_000, "open": close, "high": close + 1.0, "low": close - 1.0, "close": close, "volume": 1_000.0 })
+        })
+        .collect();
+    let payload_file = dir.with_extension("candles.json");
+    std::fs::write(&payload_file, json!({ "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1d", "source": "smoke" }, "candles": candles }).to_string()).unwrap();
+    let (code, imported, _) = run(&[
+        "call",
+        "dataset.import",
+        "--payload-file",
+        payload_file.to_str().unwrap(),
+    ]);
+    std::fs::remove_file(&payload_file).unwrap();
+    assert_eq!(code, Some(0), "{imported}");
+    let dataset_id = imported["result"]["datasetId"].as_i64().unwrap();
+
+    let fixture: Value =
+        serde_json::from_str(include_str!("../../fixtures/rs-core/runner-config-v1.json")).unwrap();
+    let mut strategy = fixture["enumerationCases"][0]["input"]["bases"][0]["strategy"].clone();
+    for (key, value) in [
+        ("fastMA", 1),
+        ("slowMA", 3),
+        ("emaPeriod", 2),
+        ("rsiPeriod", 2),
+        ("macdFast", 1),
+        ("macdSlow", 2),
+        ("macdSignal", 1),
+        ("bbPeriod", 2),
+    ] {
+        strategy[key] = json!(value);
+    }
+    let (code, saved, _) = run(&[
+        "call",
+        "strategy.save",
+        "--payload",
+        &json!({ "name": "smoke", "strategy": strategy }).to_string(),
+    ]);
+    assert_eq!(code, Some(0), "{saved}");
+    let strategy_id = saved["result"]["strategyId"].as_i64().unwrap();
+    (dataset_id, strategy_id)
+}
+
 /// P14: while the service holds the workspace open, a copy of the database file
 /// alone is empty, and a backup is complete.
 #[test]
@@ -701,6 +711,59 @@ fn a_running_workspace_is_backed_up_and_the_backup_is_checked() {
         let usage = Command::new(SERVICE).args(args).output().unwrap();
         assert_eq!(usage.status.code(), Some(64), "{args:?}");
     }
+}
+
+/// P14: without the trial ledger a workspace cannot be opened, whether the ledger
+/// was deleted or only the workspace was carried to another computer. A backup
+/// brings both back, and the count of trials goes on.
+#[test]
+fn a_lost_ledger_and_another_computer_are_no_dead_end_with_a_backup() {
+    let first = Workspace(fresh_dir("restore-first"));
+    let second = Workspace(fresh_dir("restore-second"));
+    let outside = Workspace(fresh_dir("restore-out"));
+    std::fs::create_dir_all(&outside.0).unwrap();
+    let backup = outside.0.join("backup");
+    let backup = backup.to_str().unwrap();
+    let (dataset_id, strategy_id) = dataset_and_strategy(&first.0);
+    let payload = json!({ "strategyId": strategy_id, "datasetId": dataset_id }).to_string();
+    let evaluate = |dir: &Path| {
+        let args = ["call", "evaluation.run", "--payload", &payload];
+        let (code, document, stderr) = run_json(&args, dir);
+        assert_eq!(code, Some(0), "{document}\n{stderr}");
+        document["result"]["trials"]["datasetTrialCount"].clone()
+    };
+    assert_eq!(evaluate(&first.0), 1);
+    let made = service(&["backup", "--out", backup], &first.0).output();
+    assert_eq!(made.unwrap().status.code(), Some(0));
+
+    std::fs::remove_dir_all(first.0.with_extension("registry")).unwrap();
+    let (code, lost, _) = run_json(&["call", "dataset.list"], &first.0);
+    let message = lost["error"]["message"].as_str().unwrap();
+    assert_eq!(code, Some(1), "{lost}");
+    assert!(
+        message.contains("registry_missing") && message.contains("restore"),
+        "{message}"
+    );
+
+    let restore = |dir: &Path| {
+        service(&["restore", "--from", backup], dir)
+            .output()
+            .unwrap()
+    };
+    let restored = restore(&second.0);
+    let printed = String::from_utf8_lossy(&restored.stdout);
+    assert_eq!(restored.status.code(), Some(0), "{restored:?}");
+    assert!(
+        printed.contains("trials added to the ledger of this computer: 1"),
+        "{printed}"
+    );
+    let (code, listed, _) = run_json(&["call", "dataset.list"], &second.0);
+    assert_eq!(code, Some(0), "{listed}");
+    assert_eq!(listed["result"]["datasets"].as_array().unwrap().len(), 1);
+    assert_eq!(evaluate(&second.0), 2);
+    let again = restore(&second.0);
+    assert_eq!(again.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&again.stderr).contains("is not empty"));
 }
 
 /// AGENT-API-7: the real binary serves the catalog as MCP tools over stdio:

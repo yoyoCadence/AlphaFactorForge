@@ -444,8 +444,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   - Later: **DOC-TASKS-ARCHIVE-001** when no other open PR edits this file. **CI-RUSTFMT-001** is done. Not now: **PARITY-001**. Waits for the maintainer's values: the rest of **AGENT-API-3b**.
 - **P14, first half: backup and restore** (proposed 2026-12-24, started ahead of P13 because all research history is in one file that nothing can back up) — see the [design](docs/plans/workspace-backup-v1.md). One PR per line:
   - [x] Design. Tested on the real program: copying the database file while the app is open gives an empty database, and a workspace without the trial ledger cannot be opened at all, not even to read ([handoff](handoffs/2026-12-24-workspace-backup-design-v1.md)). Delivered by [#340](https://github.com/yoyoCadence/AlphaFactorForge/pull/340) (head `eca25ce`/merge `926834e`, workflow 51573522265, all exact-head jobs successful; Codex did not review it: over its usage limit).
-  - [x] S1: `backup --out <new folder>` and `verify-backup --from <folder>` in the headless program. They also work while the app is open ([handoff](handoffs/2026-12-24-workspace-backup-command-v1.md)). Delivery pending.
-  - [ ] S2: `restore` into a new folder; the message for a missing ledger names the way out.
+  - [x] S1: `backup --out <new folder>` and `verify-backup --from <folder>` in the headless program. They also work while the app is open ([handoff](handoffs/2026-12-24-workspace-backup-command-v1.md)). Delivered by [#341](https://github.com/yoyoCadence/AlphaFactorForge/pull/341) (head `58ee8e9`/merge `95d93ce`, workflow 51576279521, all exact-head jobs successful; Codex did not review it: over its usage limit).
+  - [x] S2: `restore --from <folder>` into a new or empty folder. A lost trial ledger or a new computer is no dead end any more, if there is a backup ([handoff](handoffs/2026-12-24-workspace-restore-v1.md)). Delivery pending.
   - [ ] S3: the desktop's backup button and its message when a workspace cannot be opened.
   - [ ] S4: a snapshot before each database upgrade. Waits for the maintainer (D1).
 
