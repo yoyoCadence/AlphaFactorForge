@@ -12,7 +12,7 @@
 //! the frozen defaults.
 
 use alpha_factor_forge::discovery_core::config::{
-    discovery_axis_keys, discovery_contract_versions_for, DISCOVERY_CONFIG_VERSION,
+    discovery_axis_keys, new_run_contract_versions, DISCOVERY_CONFIG_VERSION,
     DISCOVERY_CONFIG_VERSION_V2, DISCOVERY_CONFIG_VERSION_V3, DISCOVERY_DSL_PRESET_VERSION,
     DISCOVERY_PRESET_VERSION,
 };
@@ -84,7 +84,7 @@ pub fn campaign_config() -> Value {
     let mut config = discovery_config();
     config["envelopeVersion"] = json!(DISCOVERY_CONFIG_VERSION_V3);
     config["contracts"] =
-        serde_json::to_value(discovery_contract_versions_for(DISCOVERY_CONFIG_VERSION_V3))
+        serde_json::to_value(new_run_contract_versions(DISCOVERY_CONFIG_VERSION_V3))
             .expect("version names are JSON");
     let policy = &declaration()["instruments"][0]["samplePolicy"];
     config["walkForward"] = json!({
@@ -177,7 +177,7 @@ pub fn discovery_config_schema() -> Value {
             "maxConcurrency",
         ],
     );
-    schema["description"] = json!("A discovery config; every rule is in docs/discovery-config-contract.md. `benchmarkCosts` must equal every base's costs. `walkForward` belongs to v3 only, which requires it. Agent profile (B5): gateConfig and scoreConfig must equal the frozen defaults.");
+    schema["description"] = json!("A discovery config; every rule is in docs/discovery-config-contract.md. `benchmarkCosts` must equal every base's costs. `walkForward` belongs to v3 only, which requires it. Agent profile (B5): gateConfig and scoreConfig must equal the frozen defaults, and `contracts` must pin gate-v2 with random-entry-v2.");
     schema
 }
 

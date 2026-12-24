@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import type { BacktestSummary, Dataset, ValidationRecordRow } from '../tauri-client/commands';
 import { makeMockClient } from '../tauri-client/mockClient';
 import { seedHistory, SEED_LENIENT_GATE, SEED_STRATEGIES } from '../tauri-client/mockHistorySeed';
-import { GATE_CONTRACT_VERSION, DEFAULT_GATE_CONFIG } from './gate';
+import { DEFAULT_GATE_CONFIG } from './gate';
+import { JUDGE_V2 } from './judgeVersions';
 import { SCORE_FORMULA_VERSION } from './score';
 import {
   describeDataset,
@@ -171,11 +172,25 @@ describe('parseValidationRecordJson', () => {
       record_version: 'validation-record-v2',
       record_json: JSON.stringify({ version: 'validation-record-v2', gate: { pass: true, criteria: [] } }),
     });
-    expect(parsed.kind).toBe('v2');
-    if (parsed.kind !== 'v2') throw new Error('unreachable');
+    expect(parsed.kind).toBe('readable');
+    if (parsed.kind !== 'readable') throw new Error('unreachable');
     expect(parsed.missing.slice().sort()).toEqual([
       'benchmark', 'contracts', 'datasetHash', 'embargo', 'randomEntry', 'score', 'splitPlan', 'strategyHash', 'testedCombinations',
     ]);
+  });
+
+  it('says that random evidence is missing, except for a v3 candidate without trades', () => {
+    const missing = (version: string, tradeCount: number, randomEntry?: null) => {
+      const parsed = parseValidationRecordJson({
+        record_version: version,
+        record_json: JSON.stringify({ version, validationMetrics: { values: { tradeCount } }, benchmark: { benchmarks: [], ...(randomEntry === null ? { randomEntry } : {}) } }),
+      });
+      return parsed.kind === 'readable' && parsed.missing.includes('randomEntry');
+    };
+    expect(missing('validation-record-v3', 0, null)).toBe(false);
+    expect(missing('validation-record-v3', 3, null)).toBe(true);
+    expect(missing('validation-record-v3', 0)).toBe(true);
+    expect(missing('validation-record-v2', 0, null)).toBe(true);
   });
 
   it('reads a real composer-built passing and failing record', async () => {
@@ -193,9 +208,10 @@ describe('parseValidationRecordJson', () => {
     expect(ranked[1].strategy_id).toBe(report.strategyIds[0]);
 
     const passed = parseValidationRecordJson(ranked[0]);
-    if (passed.kind !== 'v2') throw new Error(`expected v2, got ${passed.kind}`);
+    if (passed.kind !== 'readable') throw new Error(`expected a readable record, got ${passed.kind}`);
     expect(passed.missing).toEqual([]);
-    expect(passed.contracts.gate).toBe(GATE_CONTRACT_VERSION);
+    expect(passed.contracts.gate).toBe(JUDGE_V2.gate);
+    expect(passed.contracts.randomEntry).toBe(JUDGE_V2.randomEntry);
     expect(passed.contracts.score).toBe(SCORE_FORMULA_VERSION);
     expect(passed.gate?.pass).toBe(true);
     expect(passed.gate?.criteria).toHaveLength(8);
@@ -215,7 +231,7 @@ describe('parseValidationRecordJson', () => {
     expect(passed.validationNetReturn).not.toBeNull();
 
     const failed = parseValidationRecordJson(ranked[1]);
-    if (failed.kind !== 'v2') throw new Error(`expected v2, got ${failed.kind}`);
+    if (failed.kind !== 'readable') throw new Error(`expected a readable record, got ${failed.kind}`);
     expect(failed.missing).toEqual([]);
     expect(failed.contracts.score).toBeNull();
     expect(failed.gate?.pass).toBe(false);
@@ -299,8 +315,10 @@ describe('fmtStamp', () => {
 });
 
 describe('fmtGateValue', () => {
-  it('formats each gate-v1 criterion in its own unit', () => {
+  it('formats each criterion in its own unit', () => {
     expect(fmtGateValue('minTrades', 9, 'gate-v1')).toBe('9');
+    expect(fmtGateValue('minTrades', 9, 'gate-v2')).toBe('9');
+    expect(fmtGateValue('maxDrawdown', 0.027, 'gate-v2')).toBe('2.70%');
     expect(fmtGateValue('benchmarkWins', 4, 'gate-v1')).toBe('4');
     expect(fmtGateValue('avgTradeReturn', 0.0054, 'gate-v1')).toBe('0.54%');
     expect(fmtGateValue('rollingConsistency', 0.6092, 'gate-v1')).toBe('60.92%');
@@ -311,7 +329,7 @@ describe('fmtGateValue', () => {
   });
 
   it('keeps the raw reading for anything it cannot type', () => {
-    expect(fmtGateValue('minTrades', 9, 'gate-v2')).toBe('9.0000');
+    expect(fmtGateValue('minTrades', 9, 'gate-v3')).toBe('9.0000');
     expect(fmtGateValue('minTrades', 9, null)).toBe('9.0000');
     expect(fmtGateValue('someNewCriterion', 0.5, 'gate-v1')).toBe('0.5000');
     expect(fmtGateValue('constructor', 0.5, 'gate-v1')).toBe('0.5000');

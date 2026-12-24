@@ -15,6 +15,7 @@ import { strategyFromPrepared } from '../services/strategyLibrary';
 import { DEFAULT_GATE_CONFIG, type GateVerdict } from '../services/gate';
 import { scoreCandidate } from '../services/score';
 import type { BenchmarkRun } from '../services/benchmarks';
+import { JUDGE_V1, JUDGE_V2, type JudgeVersions } from '../services/judgeVersions';
 import {
   buildBenchmarkRecord,
   buildValidationBundle,
@@ -51,7 +52,7 @@ const verdict = (): GateVerdict => ({
   config: DEFAULT_GATE_CONFIG,
 });
 
-const makeBundle = (): ValidationBundle => {
+const makeBundle = (judge: JudgeVersions = JUDGE_V2): ValidationBundle => {
   const run = { train: result(0), validation: result(100) };
   const benchmarks: BenchmarkRun[] = (
     ['buyHold', 'smaCross', 'rsiReversion', 'bollingerReversion'] as const
@@ -65,6 +66,7 @@ const makeBundle = (): ValidationBundle => {
     splitPlan: planValidationSplit(100, 22),
     validationRun: run,
     benchmark: buildBenchmarkRecord({
+      judge,
       interval: '1h',
       validationRange: { from: 56, to: 66 },
       costs: { feePct: 0.05, slipPct: 0.02 },
@@ -298,9 +300,43 @@ describe('mockClient validation records', () => {
     expect(id).toBeGreaterThan(0);
   });
 
-  it('rejects a benchmark impersonated by null, a non-object, or a wrong version', async () => {
+  it('saves candidates of both judges, and no mixture of the two', async () => {
+    const { db } = makeMockClient();
+    await save(db, makeBundle(JUDGE_V1));
+    await save(db, makeBundle(JUDGE_V2));
+    expect((await db.listValidationRecords()).map((r) => r.record_version).sort()).toEqual(['validation-record-v2', 'validation-record-v3']);
+    const { validationSummary, record } = makeBundle(JUDGE_V2);
+    const env = JSON.parse(record.record_json) as { contracts: Record<string, string>; gate: { version: string } };
+    for (const mixed of [
+      { ...env, contracts: { ...env.contracts, gate: 'gate-v1' } },
+      { ...env, contracts: { ...env.contracts, randomEntry: 'random-entry-v1' } },
+      { ...env, gate: { ...env.gate, version: 'gate-v1' } },
+    ]) {
+      const bundle = { ...makeBundle(JUDGE_V2), validationSummary, record: { ...record, record_json: JSON.stringify(mixed) } };
+      await expect(save(db, bundle)).rejects.toThrow(/contract versions|Gate evidence/);
+    }
+  });
+
+  it('accepts missing Random Entry evidence exactly when there were no trades', async () => {
     const { db } = makeMockClient();
     const b = makeBundle();
+    const without = (tradeCount: number) => {
+      const env = JSON.parse(b.record.record_json) as { benchmark: { randomEntry: unknown } };
+      env.benchmark.randomEntry = null;
+      return {
+        ...b,
+        validationSummary: { ...b.validationSummary, trade_count: tradeCount, benchmark_result_json: JSON.stringify(env.benchmark) },
+        record: { ...b.record, record_json: JSON.stringify(env) },
+      };
+    };
+    await expect(save(db, without(3))).rejects.toThrow(/bench-record-v2 object/);
+    expect(await save(db, without(0))).toBeGreaterThan(0);
+    await expect(save(db, { ...b, validationSummary: { ...b.validationSummary, trade_count: 0 } })).rejects.toThrow(/bench-record-v2 object/);
+  });
+
+  it.each([JUDGE_V1, JUDGE_V2])('rejects a benchmark impersonated by null, a non-object, or a wrong version ($gate)', async (judge) => {
+    const { db } = makeMockClient();
+    const b = makeBundle(judge);
     // keep summary and envelope CONSISTENT — the shape lock itself must reject
     const withBenchmark = (benchJson: string) => {
       const env = JSON.parse(b.record.record_json) as Record<string, unknown>;
@@ -316,9 +352,9 @@ describe('mockClient validation records', () => {
       '[]',
       '{}',
       JSON.stringify({ version: 'bench-record-v999', benchmarks: [], randomEntry: {} }),
-      JSON.stringify({ version: 'bench-record-v1', benchmarks: [] }),
+      JSON.stringify({ version: judge.benchmarkRecord, benchmarks: [] }),
     ]) {
-      await expect(save(db, withBenchmark(bogus))).rejects.toThrow(/bench-record-v1 object/);
+      await expect(save(db, withBenchmark(bogus))).rejects.toThrow(`${judge.benchmarkRecord} object`);
     }
     expect(await db.listValidationRecords()).toHaveLength(0);
   });

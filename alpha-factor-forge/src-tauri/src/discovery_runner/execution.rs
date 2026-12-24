@@ -24,13 +24,15 @@ use alpha_factor_forge::discovery_core::{
     enumerate::EnumeratedCandidate,
     gate::{
         benchmark_views, encode_gate_verdict, evaluate_gate, EvaluateGateArgs, GateCandidateView,
-        GateConfig, GateConfigOverrides, GateRandomEntryView, GateVerdict, GATE_CONTRACT_VERSION,
+        GateConfig, GateConfigOverrides, GateRandomEntryView, GateVerdict,
     },
     identity::strategy_hash,
+    judge::{JudgeVersions, JUDGE_V1},
     metrics::{ClosedTrade, Metrics, TradeSide, METRICS_CONTRACT_VERSION},
     random_entry::{
         run_random_entry_benchmark, RandomEntryArgs, RandomEntryBenchmark, RandomEntryCandidate,
     },
+    random_entry_v2::{run_random_entry_v2, RandomEntryV2Args},
     score::{
         score_candidate, score_candidate_with_complexity, ComplexityUnits,
         ParamsStrategyProjection, ScoreBreakdown, ScoreCandidateArgs, ScoreCandidateView,
@@ -50,10 +52,7 @@ use chrono::{TimeZone, Utc};
 use serde::Serialize;
 use serde_json::{Map, Number, Value};
 
-use crate::db::{
-    repositories::{BacktestSummary, TradeRow, ValidationRecordRow},
-    validation_record::{BENCHMARK_RECORD_VERSION, VALIDATION_RECORD_VERSION},
-};
+use crate::db::repositories::{BacktestSummary, TradeRow, ValidationRecordRow};
 const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 /// P05: everything about the ENGINE a candidate ran on, frozen into its
@@ -62,16 +61,17 @@ const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 /// with equal input fingerprints but different engine fingerprints are
 /// different experiments.
 pub fn engine_fingerprint(config: &ResolvedDiscoveryConfig) -> Value {
+    let judge = config.judge();
     serde_json::json!({
         "package": env!("CARGO_PKG_VERSION"),
         "configContracts": config.contracts,
         "execution": EXECUTION_CONTRACT_VERSION,
         "metrics": METRICS_CONTRACT_VERSION,
         "benchmarks": BENCHMARK_CONTRACT_VERSION,
-        "gate": GATE_CONTRACT_VERSION,
+        "gate": judge.gate,
         "score": SCORE_FORMULA_VERSION,
-        "validationRecord": VALIDATION_RECORD_VERSION,
-        "benchmarkRecord": BENCHMARK_RECORD_VERSION,
+        "validationRecord": judge.validation_record,
+        "benchmarkRecord": judge.benchmark_record,
     })
 }
 
@@ -614,7 +614,7 @@ fn build_benchmark_record(
     dataset: ExecutionDataset<'_>,
     plan: &ValidationSplitPlan,
     benchmarks: &[BenchmarkRun],
-    random_entry: &RandomEntryBenchmark,
+    random_entry: Option<&RandomEntryBenchmark>,
 ) -> Result<Value, CandidateExecutionError> {
     let mut entries = Vec::with_capacity(DETERMINISTIC_BENCHMARK_IDS.len());
     for id in DETERMINISTIC_BENCHMARK_IDS {
@@ -654,7 +654,7 @@ fn build_benchmark_record(
     let mut record = Map::new();
     record.insert(
         "version".into(),
-        Value::String(BENCHMARK_RECORD_VERSION.into()),
+        Value::String(config.judge().benchmark_record.into()),
     );
     record.insert(
         "benchmarkContract".into(),
@@ -668,7 +668,13 @@ fn build_benchmark_record(
     );
     record.insert("costs".into(), Value::Object(costs));
     record.insert("benchmarks".into(), Value::Array(entries));
-    record.insert("randomEntry".into(), encode_random_entry(random_entry)?);
+    record.insert(
+        "randomEntry".into(),
+        match random_entry {
+            Some(random_entry) => encode_random_entry(random_entry)?,
+            None => Value::Null,
+        },
+    );
     Ok(Value::Object(record))
 }
 
@@ -741,6 +747,7 @@ fn trade_rows(trades: &[ClosedTrade]) -> Vec<TradeRow> {
 }
 
 struct RecordParts<'a> {
+    judge: &'static JudgeVersions,
     strategy_id: i64,
     strategy_hash: &'a str,
     dataset: ExecutionDataset<'a>,
@@ -768,7 +775,7 @@ fn build_validation_record(parts: &RecordParts<'_>) -> Result<Value, CandidateEx
         Some(score) => to_json_value(score, "score breakdown")?,
         None => Value::Null,
     };
-    let encoded_gate = encode_gate_verdict(parts.gate);
+    let encoded_gate = encode_gate_verdict(parts.gate, parts.judge.gate);
 
     let mut contracts = Map::new();
     contracts.insert(
@@ -783,7 +790,14 @@ fn build_validation_record(parts: &RecordParts<'_>) -> Result<Value, CandidateEx
         "metrics".into(),
         Value::String(METRICS_CONTRACT_VERSION.into()),
     );
-    contracts.insert("gate".into(), Value::String(GATE_CONTRACT_VERSION.into()));
+    contracts.insert("gate".into(), Value::String(parts.judge.gate.into()));
+    // A v2 record has no entry for it: it always used `random-entry-v1`.
+    if *parts.judge != JUDGE_V1 {
+        contracts.insert(
+            "randomEntry".into(),
+            Value::String(parts.judge.random_entry.into()),
+        );
+    }
     contracts.insert(
         "score".into(),
         parts
@@ -802,7 +816,7 @@ fn build_validation_record(parts: &RecordParts<'_>) -> Result<Value, CandidateEx
     let mut record = Map::new();
     record.insert(
         "version".into(),
-        Value::String(VALIDATION_RECORD_VERSION.into()),
+        Value::String(parts.judge.validation_record.into()),
     );
     record.insert("contracts".into(), Value::Object(contracts));
     record.insert(
@@ -931,30 +945,52 @@ pub fn execute_candidate(
     })
     .map_err(|error| context(error, "run deterministic benchmarks"))?;
 
-    // Do not manufacture evidence for a zero-trade candidate: the benchmark's
-    // existing fail-closed error is the run failure evidence.
+    // A candidate without trades has no evidence to compare. Since `gate-v2`
+    // that is one more failed criterion; `random-entry-v1` refuses it, and that
+    // error ends the run.
+    let judge = args.config.judge();
     let random_candidate = RandomEntryCandidate {
         trades: validation.trades.clone(),
         net_return: validation.metrics.net_return,
     };
-    let random_entry = run_random_entry_benchmark(&RandomEntryArgs {
-        candles: evaluation_candles,
-        interval: args.dataset.interval,
-        costs: benchmark_costs,
-        candidate: &random_candidate,
-        seed: i64::from(args.candidate.seeds.random_entry),
-        runs: Some(args.config.random_entry.runs),
-        start_equity: Some(args.config.execution.start_equity),
-        from: Some(plan.validation.from),
-        to: Some(plan.validation.to),
-    })
+    let seed = i64::from(args.candidate.seeds.random_entry);
+    let runs = Some(args.config.random_entry.runs);
+    let start_equity = Some(args.config.execution.start_equity);
+    let from = Some(plan.validation.from);
+    let to = Some(plan.validation.to);
+    let random_entry = if *judge == JUDGE_V1 {
+        run_random_entry_benchmark(&RandomEntryArgs {
+            candles: evaluation_candles,
+            interval: args.dataset.interval,
+            costs: benchmark_costs,
+            candidate: &random_candidate,
+            seed,
+            runs,
+            start_equity,
+            from,
+            to,
+        })
+        .map(Some)
+    } else {
+        run_random_entry_v2(&RandomEntryV2Args {
+            candles: evaluation_candles,
+            costs: benchmark_costs,
+            size_pct: strategy.size_pct,
+            candidate: &random_candidate,
+            seed,
+            runs,
+            start_equity,
+            from,
+            to,
+        })
+    }
     .map_err(|error| context(error, "run Random Entry benchmark"))?;
 
     let views = benchmark_views(&benchmarks);
     let gate = evaluate_gate(&EvaluateGateArgs {
         candidate: GateCandidateView::from(&validation),
         benchmarks: &views,
-        random_entry: Some(GateRandomEntryView::from(&random_entry)),
+        random_entry: random_entry.as_ref().map(GateRandomEntryView::from),
         config: Some(gate_overrides(args.config.gate_config)),
     })
     .map_err(|error| context(error, "evaluate Gate"))?;
@@ -979,9 +1015,15 @@ pub fn execute_candidate(
         None
     };
 
-    let benchmark_record =
-        build_benchmark_record(args.config, args.dataset, &plan, &benchmarks, &random_entry)?;
+    let benchmark_record = build_benchmark_record(
+        args.config,
+        args.dataset,
+        &plan,
+        &benchmarks,
+        random_entry.as_ref(),
+    )?;
     let validation_record = build_validation_record(&RecordParts {
+        judge,
         strategy_id: args.strategy_id,
         strategy_hash: &args.candidate.strategy_hash,
         dataset: args.dataset,
@@ -1020,7 +1062,7 @@ pub fn execute_candidate(
         id: None,
         strategy_id: args.strategy_id,
         dataset_id: args.dataset.id,
-        record_version: VALIDATION_RECORD_VERSION.into(),
+        record_version: judge.validation_record.into(),
         gate_passed: gate.pass,
         score: score_value,
         record_json,

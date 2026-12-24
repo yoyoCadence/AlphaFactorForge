@@ -36,6 +36,7 @@ use alpha_factor_forge::discovery_core::config::{
     params_strategy_schema, validate_dsl_strategy, validate_params_strategy, ConfigError,
 };
 use alpha_factor_forge::discovery_core::gate::DEFAULT_GATE_CONFIG;
+use alpha_factor_forge::discovery_core::judge::JUDGE_V2;
 use alpha_factor_forge::discovery_core::market_foundation::{interval_ms, INTERVAL_MS};
 use alpha_factor_forge::discovery_core::score::DEFAULT_SCORE_CONFIG;
 use alpha_factor_forge::discovery_core::split::plan_validation_split;
@@ -890,7 +891,8 @@ pub fn catalog_json() -> Value {
 
 // ---------- agent profile ----------
 
-/// B5: an agent start must use the frozen default Gate/Score configuration.
+/// B5: an agent start must use the frozen default Gate/Score configuration and
+/// the current Gate version. The older one is weaker and only serves resumes.
 /// The runner's own parser resolves the config, so no second interpretation
 /// of the envelope exists; anything it refuses is left for the dispatcher.
 pub fn check_agent_profile(command: &str, payload: &Value) -> Result<(), CommandError> {
@@ -914,6 +916,12 @@ pub fn check_agent_profile(command: &str, payload: &Value) -> Result<(), Command
             "agent profile (B5): gateConfig and scoreConfig must equal the frozen defaults",
             false,
         ));
+    }
+    if *resolved.judge() != JUDGE_V2 {
+        return Err(validation(format!(
+            "agent profile (B5): a new run must pin contracts.gate \"{}\" and contracts.randomEntry \"{}\"; the older pair only resumes and reproduces old runs",
+            JUDGE_V2.gate, JUDGE_V2.random_entry
+        )));
     }
     Ok(())
 }
@@ -1987,7 +1995,7 @@ const EVALUATION_KEYS: [&str; 4] = [
 ];
 
 /// B7: the only top-level keys a validation record document may carry (E7;
-/// the runner and the desktop both write `validation-record-v2` with exactly
+/// the runner and the desktop both write v2 and v3 records with exactly
 /// these). Anything else refuses the whole record; nothing is filtered.
 pub const VALIDATION_RECORD_KEYS: [&str; 15] = [
     "version",
@@ -2180,7 +2188,7 @@ pub fn evaluation_config(
     holding_allowance_bars: i64,
 ) -> Result<Value, CommandError> {
     use alpha_factor_forge::discovery_core::config::{
-        discovery_contract_versions, DISCOVERY_CONFIG_VERSION, DISCOVERY_DEFAULT_CANDIDATE_CAP,
+        new_run_contract_versions, DISCOVERY_CONFIG_VERSION, DISCOVERY_DEFAULT_CANDIDATE_CAP,
         DISCOVERY_PRESET_VERSION,
     };
     use alpha_factor_forge::discovery_core::random_entry::DEFAULT_RANDOM_ENTRY_RUNS;
@@ -2196,7 +2204,9 @@ pub fn evaluation_config(
     };
     Ok(json!({
         "envelopeVersion": DISCOVERY_CONFIG_VERSION,
-        "contracts": encode(serde_json::to_value(discovery_contract_versions()))?,
+        "contracts": encode(serde_json::to_value(new_run_contract_versions(
+            DISCOVERY_CONFIG_VERSION
+        )))?,
         "dataset": { "id": dataset_id, "contentHash": dataset_hash },
         "bases": [{
             "id": EVALUATION_BASE_ID,
@@ -2955,6 +2965,8 @@ pub fn render_markdown() -> String {
     out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
     out.push_str("Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.\n\n");
+    out.push_str("A strategy that closes no Validation trades is rejected: the last Gate criterion says so and the record's `benchmark.randomEntry` is null. ");
+    out.push_str("A record whose `contracts.gate` is `gate-v1` compared the strategy with random long trades that use all the capital. For a strategy that goes short or both ways, or uses part of the capital, evaluate it again instead of quoting that Gate.\n\n");
     out.push_str("### Search cost (non-authoritative)\n\n");
     out.push_str("A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v1`; design: [`docs/plans/score-agent-001-v1.md`](plans/score-agent-001-v1.md)): `scoreAtSearch` is the same score-v1 score with its data-mining N raised to `max(N, K)`, K being the dataset's current `datasetTrialCount`, so the more you have tried a dataset the more each score there is discounted. ");
     out.push_str("Weight and cap come from the record's own score breakdown. `search` is computed when read: it is never stored in the record, never part of `outcomeDigest`, and never used to rank, gate or promote. ");
@@ -2964,7 +2976,7 @@ pub fn render_markdown() -> String {
     out.push_str("- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, `result.list` filters the `test` and `full` segments out in the database query, `result.get` refuses them, and research history (attempt outcomes and result documents) is read through fixed allowlists that refuse a row whole rather than filter it.\n");
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
-    out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig`; `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
+    out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig` and pin the current Gate (`gate-v2` with `random-entry-v2`); `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
     out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, a strategy that a person saved cannot be hidden, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b).\n");
     out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");

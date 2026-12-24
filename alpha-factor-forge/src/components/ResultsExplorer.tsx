@@ -61,6 +61,7 @@ import {
   type ExplorerFilters,
   type ParsedRecord,
 } from '../services/resultsExplorer';
+import { JUDGE_V1 } from '../services/judgeVersions';
 import { AnnualizationNote } from './AnnualizationNote';
 import { priceDecimals } from '../charts/scale';
 import { HelpTip } from './HelpTip';
@@ -474,7 +475,7 @@ function RecordDetail(props: RecordListProps & { record: ValidationRecordRow }):
         <b>驗證紀錄 #{record.id}</b> · {describeStrategy(data.strategies, record.strategy_id)} · {describeDataset(data.datasets, record.dataset_id)}
         <br />
         工作 {record.discovery_run_id != null ? `探索 #${record.discovery_run_id}` : '手動保存'} · 建立 {fmtStamp(record.created_at)} UTC · {record.record_version}
-        {parsed.kind === 'v2' && (
+        {parsed.kind === 'readable' && (
           <>
             <br />
             策略指紋 {shortHash(parsed.strategyHash)} · 資料指紋 {shortHash(parsed.datasetHash)}
@@ -496,8 +497,8 @@ function RecordDetail(props: RecordListProps & { record: ValidationRecordRow }):
           快照無法讀取：{parsed.reason}
         </div>
       )}
-      {parsed.kind === 'v2' && <SnapshotView parsed={parsed} cell={cell} />}
-      {parsed.kind === 'v2' && parsed.missing.length > 0 && (
+      {parsed.kind === 'readable' && <SnapshotView parsed={parsed} cell={cell} />}
+      {parsed.kind === 'readable' && parsed.missing.length > 0 && (
         <div data-testid="results-explorer-missing" style={{ color: t.color.warn, marginTop: 6 }}>
           快照缺少：{parsed.missing.join('、')}
         </div>
@@ -507,7 +508,7 @@ function RecordDetail(props: RecordListProps & { record: ValidationRecordRow }):
   );
 }
 
-function SnapshotView({ parsed, cell }: { parsed: Extract<ParsedRecord, { kind: 'v2' }>; cell: React.CSSProperties }): React.ReactElement {
+export function SnapshotView({ parsed, cell }: { parsed: Extract<ParsedRecord, { kind: 'readable' }>; cell: React.CSSProperties }): React.ReactElement {
   const t = useTheme();
   const S = makeStyles(t);
   const mono: React.CSSProperties = { fontFamily: t.font.mono, fontSize: 11 };
@@ -581,6 +582,12 @@ function SnapshotView({ parsed, cell }: { parsed: Extract<ParsedRecord, { kind: 
           候選 Validation 淨報酬 {fmtPct(parsed.validationNetReturn)} · 基準：
           {parsed.benchmarks.map((b) => ` ${b.id} ${fmtPct(b.netReturn)}`).join(' ·')}
           {parsed.randomEntry && ` · Random Entry ${parsed.randomEntry.runs} 次，候選百分位 ${fmtNum(parsed.randomEntry.candidatePercentile, 1)}`}
+          {!parsed.randomEntry && !parsed.missing.includes('randomEntry') && ' · 候選沒有交易，因此沒有 Random Entry 比較'}
+        </div>
+      )}
+      {parsed.contracts.gate === JUDGE_V1.gate && (
+        <div data-testid="results-explorer-gate-v1-note" style={{ color: t.color.warn, marginTop: 4 }}>
+          這筆紀錄用舊版隨機基準（{JUDGE_V1.gate}）判定：它一律和做多、全部資金的隨機交易比較。做空、雙向或小部位策略的 Random Entry 結果不可靠，請重新執行。
         </div>
       )}
     </div>

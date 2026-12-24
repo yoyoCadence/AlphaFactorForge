@@ -52,6 +52,14 @@ pub(super) fn call_from(
     (output, String::from_utf8(progress).unwrap())
 }
 
+/// `runner_config` with the Gate that a new agent run must pin.
+fn agent_config(dataset_id: i64, dataset_hash: &str) -> Value {
+    let mut config = runner_config(dataset_id, dataset_hash, 1);
+    config["contracts"]["gate"] = json!("gate-v2");
+    config["contracts"]["randomEntry"] = json!("random-entry-v2");
+    config
+}
+
 pub(super) fn ok(dir: &std::path::Path, command: &str, payload: Value) -> Value {
     let (output, _) = call(dir, command, payload, None);
     assert_eq!(output.exit_code, EXIT_OK, "{command}: {}", output.document);
@@ -61,7 +69,7 @@ pub(super) fn ok(dir: &std::path::Path, command: &str, payload: Value) -> Value 
 #[test]
 fn call_runs_a_discovery_in_the_foreground_and_replays_by_request_id() {
     let (_guard, dir, dataset_id, dataset_hash) = workspace_with_dataset();
-    let config = runner_config(dataset_id, &dataset_hash, 1);
+    let config = agent_config(dataset_id, &dataset_hash);
 
     let (started, progress) = call(
         &dir,
@@ -136,18 +144,21 @@ fn refusals_are_structured_and_create_nothing() {
         "a mutating refusal names its request id"
     );
 
-    // B5: agents cannot loosen the gate or reweight the score, including when
-    // the config would fail a parse that assumed a single core.
-    let mut gate = runner_config(dataset_id, &dataset_hash, 1);
+    // B5: agents cannot loosen the gate, choose the weaker one of old runs or
+    // reweight the score, including when the config would fail a parse that
+    // assumed a single core.
+    let old_gate = runner_config(dataset_id, &dataset_hash, 1);
+    assert_eq!(old_gate["contracts"]["gate"], "gate-v1");
+    let mut gate = agent_config(dataset_id, &dataset_hash);
     gate["gateConfig"]["minTrades"] = json!(1);
     let mut wide = gate.clone();
     wide["maxConcurrency"] = json!(4096);
-    let mut score = runner_config(dataset_id, &dataset_hash, 1);
+    let mut score = agent_config(dataset_id, &dataset_hash);
     let weights = score["scoreConfig"]["weights"].as_object_mut().unwrap();
     let key = weights.keys().next().unwrap().clone();
     let weight = weights[&key].as_f64().unwrap();
     weights.insert(key, json!(weight * 2.0));
-    for config in [gate, wide, score] {
+    for config in [old_gate, gate, wide, score] {
         let document = refused("discovery.start", config.clone());
         assert_eq!(document["error"]["code"], "Validation");
         assert!(
@@ -297,7 +308,7 @@ fn an_agent_imports_a_dataset_reads_only_its_visible_prefix_and_runs_discovery_o
     assert_eq!(plan["agentVisibleBars"], 192);
 
     // The agent's own dataset feeds discovery through the same command line.
-    let (run, _) = call(&dir, "discovery.start", runner_config(id, &hash, 1), None);
+    let (run, _) = call(&dir, "discovery.start", agent_config(id, &hash), None);
     assert_eq!(run.exit_code, EXIT_OK, "{}", run.document);
     assert_eq!(run.document["finalRun"]["status"], "completed");
 }

@@ -45,4 +45,4 @@ hide strategies instead of deleting them ([decision 8](2026-12-22-open-decisions
 ## Resolution
 
 Delivered by [#328](https://github.com/yoyoCadence/AlphaFactorForge/pull/328): head `7c8f26e65a7338f27232a5354693edc3ffb1ee37`, merge `7930973f43c76edc382b2fadafebb322e5301bc0`, workflow 51369016413.
-All jobs passed on that head; the Codex review had no findings.
+All jobs passed on that head; Codex did not review it: over its usage limit.

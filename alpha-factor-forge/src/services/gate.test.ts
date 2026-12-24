@@ -2,15 +2,14 @@ import { describe, it, expect } from 'vitest';
 import type { BacktestResult } from '../core/backtest';
 import type { ClosedTrade, EquityPoint, Metrics } from '../core/metrics';
 import { DETERMINISTIC_BENCHMARK_IDS, type BenchmarkRun } from './benchmarks';
+import { JUDGE_V1, JUDGE_V2 } from './judgeVersions';
 import type { RandomEntryBenchmark } from './randomEntry';
 import {
   DEFAULT_GATE_CONFIG,
-  GATE_CONTRACT_VERSION,
   evaluateGate,
   rollingPositiveRatio,
   type GateCriterionId,
 } from './gate';
-import { GATE_CONTRACT_VERSION as VALIDATION_RECORD_GATE_CONTRACT_VERSION } from './validationRecord';
 
 const zeroMetrics = (): Metrics => ({
   netReturn: 0,
@@ -126,9 +125,17 @@ describe('evaluateGate', () => {
     expect(verdict.config).toEqual(DEFAULT_GATE_CONFIG);
   });
 
-  it('owns and re-exports one gate-v1 contract constant', () => {
-    expect(GATE_CONTRACT_VERSION).toBe('gate-v1');
-    expect(VALIDATION_RECORD_GATE_CONTRACT_VERSION).toBe(GATE_CONTRACT_VERSION);
+  it('pins each Gate with its own random benchmark and records', () => {
+    expect(JUDGE_V1).toEqual({ gate: 'gate-v1', randomEntry: 'random-entry-v1', benchmarkRecord: 'bench-record-v1', validationRecord: 'validation-record-v2' });
+    expect(JUDGE_V2).toEqual({ gate: 'gate-v2', randomEntry: 'random-entry-v2', benchmarkRecord: 'bench-record-v2', validationRecord: 'validation-record-v3' });
+  });
+
+  it('rejects a candidate without trades instead of throwing', () => {
+    const verdict = evaluateGate({ ...passArgs(), randomEntry: null });
+    expect(verdict.pass).toBe(false);
+    expect(verdict.criteria.filter((c) => !c.pass)).toEqual([
+      { id: 'randomEntryPercentile', pass: false, value: null, threshold: 95, detail: 'the candidate closed no trades' },
+    ]);
   });
 
   it('fails each §5.1 criterion independently', () => {

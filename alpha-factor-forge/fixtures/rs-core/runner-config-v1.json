@@ -14,8 +14,8 @@
     "command": "npm run fixtures:runner-config",
     "sourceHashEncoding": "utf8-lf-v1",
     "sourceHashes": {
-      "generator": "sha256:c64c89f9cdc3038fe187f4d70ca0083845c8a45503b32f923ea8037ef2d37a2e",
-      "discoveryConfig": "sha256:b3962393a655f4c7acc47827b03abeed62c173fe394b657646187bc3fbde3316",
+      "generator": "sha256:5425a8a1d2c984a54fb374e8affd791be2e9b1057bf302dac6303a9be4ae61f0",
+      "discoveryConfig": "sha256:f912f60c11ddb6885dee6f0e4cab763225ec1191515dd03535c52092fb027dcd",
       "candidateEnumeration": "sha256:926596a3062de54bb85144de7c04c7ed1d7221795c6d7fec083dd92fe11c143b",
       "discoverySeed": "sha256:e554aa682d57da5e195734689412cfd6509050d2213a9a4844cbbdb1855f05d6",
       "hashing": "sha256:ed2f1bd67868014afc28a4717d899950db86d134d74e0d249e82561a593d5a6e",
@@ -1240,6 +1240,264 @@
           "logicalCores": 4
         }
       }
+    },
+    {
+      "id": "config-gate-v2",
+      "logicalCores": 8,
+      "input": {
+        "envelopeVersion": "discovery-config-v1",
+        "contracts": {
+          "strategyHash": "strategy-v2",
+          "datasetHash": "dataset-content-v2",
+          "split": "validation-split-v1",
+          "embargo": "embargo-derivation-v1",
+          "backtest": "backtest-execution-v1",
+          "metrics": "metrics-v2",
+          "benchmarks": "benchmark-suite-v1",
+          "randomEntry": "random-entry-v2",
+          "gate": "gate-v2",
+          "score": "score-v1",
+          "seed": "seed-v1",
+          "enumeration": "discovery-enumeration-v1"
+        },
+        "dataset": {
+          "id": 7,
+          "contentHash": "dataset-content-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "bases": [
+          {
+            "id": "ma-cross",
+            "presetVersion": "discovery-preset-v1",
+            "strategy": {
+              "mode": "params",
+              "fastMA": 9,
+              "slowMA": 21,
+              "emaPeriod": 50,
+              "rsiPeriod": 14,
+              "rsiBuy": 30,
+              "rsiSell": 70,
+              "macdFast": 12,
+              "macdSlow": 26,
+              "macdSignal": 9,
+              "bbPeriod": 20,
+              "bbMult": 2,
+              "entrySig": "maCrossUp",
+              "exitSig": "maCrossDown",
+              "entryRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossUp",
+                  "r": "maSlow"
+                }
+              ],
+              "exitRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossDown",
+                  "r": "maSlow"
+                }
+              ],
+              "entryCode": "crossUp(macd, macdSignal)",
+              "exitCode": "crossDown(macd, macdSignal)",
+              "slPct": 0,
+              "tpPct": 0,
+              "feePct": 0.05,
+              "slipPct": 0.02,
+              "sizePct": 100,
+              "fillMode": "close",
+              "direction": "long"
+            },
+            "axes": [
+              {
+                "key": "fastMA",
+                "min": 5,
+                "max": 11,
+                "step": 3
+              }
+            ]
+          }
+        ],
+        "embargo": {
+          "holdingAllowanceBars": 10
+        },
+        "execution": {
+          "startEquity": 10000
+        },
+        "benchmarkCosts": {
+          "feePct": 0.05,
+          "slipPct": 0.02
+        },
+        "randomEntry": {
+          "runs": 200
+        },
+        "gateConfig": {
+          "minTrades": 30,
+          "minAvgTradeReturn": 0,
+          "rollingWindowBars": 30,
+          "minRollingPositiveRatio": 0.55,
+          "maxDrawdown": 0.35,
+          "maxMonthlyContribution": 0.4,
+          "maxSingleTradeContribution": 0.25,
+          "minRandomEntryPercentile": 95
+        },
+        "scoreConfig": {
+          "caps": {
+            "cagr": 1,
+            "sortino": 5,
+            "calmar": 5,
+            "profitFactor": 3,
+            "consistencySigmaScale": 10,
+            "complexityUnits": 40,
+            "turnover": 0.1,
+            "dataMiningLog10": 4
+          },
+          "weights": {
+            "cagr": 1,
+            "sortino": 1,
+            "calmar": 1,
+            "regime": 0,
+            "profitFactor": 1,
+            "consistency": 1,
+            "complexity": 0.5,
+            "turnover": 0.5,
+            "dataMining": 1
+          }
+        },
+        "rootSeed": 20260726,
+        "caps": {
+          "candidates": 256
+        },
+        "maxConcurrency": null
+      },
+      "expected": {
+        "envelopeVersion": "discovery-config-v1",
+        "contracts": {
+          "strategyHash": "strategy-v2",
+          "datasetHash": "dataset-content-v2",
+          "split": "validation-split-v1",
+          "embargo": "embargo-derivation-v1",
+          "backtest": "backtest-execution-v1",
+          "metrics": "metrics-v2",
+          "benchmarks": "benchmark-suite-v1",
+          "randomEntry": "random-entry-v2",
+          "gate": "gate-v2",
+          "score": "score-v1",
+          "seed": "seed-v1",
+          "enumeration": "discovery-enumeration-v1"
+        },
+        "dataset": {
+          "id": 7,
+          "contentHash": "dataset-content-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "bases": [
+          {
+            "id": "ma-cross",
+            "presetVersion": "discovery-preset-v1",
+            "strategy": {
+              "mode": "params",
+              "fastMA": 9,
+              "slowMA": 21,
+              "emaPeriod": 50,
+              "rsiPeriod": 14,
+              "rsiBuy": 30,
+              "rsiSell": 70,
+              "macdFast": 12,
+              "macdSlow": 26,
+              "macdSignal": 9,
+              "bbPeriod": 20,
+              "bbMult": 2,
+              "entrySig": "maCrossUp",
+              "exitSig": "maCrossDown",
+              "entryRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossUp",
+                  "r": "maSlow"
+                }
+              ],
+              "exitRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossDown",
+                  "r": "maSlow"
+                }
+              ],
+              "entryCode": "crossUp(macd, macdSignal)",
+              "exitCode": "crossDown(macd, macdSignal)",
+              "slPct": 0,
+              "tpPct": 0,
+              "feePct": 0.05,
+              "slipPct": 0.02,
+              "sizePct": 100,
+              "fillMode": "close",
+              "direction": "long"
+            },
+            "axes": [
+              {
+                "key": "fastMA",
+                "min": 5,
+                "max": 11,
+                "step": 3
+              }
+            ]
+          }
+        ],
+        "embargo": {
+          "holdingAllowanceBars": 10
+        },
+        "execution": {
+          "startEquity": 10000
+        },
+        "benchmarkCosts": {
+          "feePct": 0.05,
+          "slipPct": 0.02
+        },
+        "randomEntry": {
+          "runs": 200
+        },
+        "gateConfig": {
+          "minTrades": 30,
+          "minAvgTradeReturn": 0,
+          "rollingWindowBars": 30,
+          "minRollingPositiveRatio": 0.55,
+          "maxDrawdown": 0.35,
+          "maxMonthlyContribution": 0.4,
+          "maxSingleTradeContribution": 0.25,
+          "minRandomEntryPercentile": 95
+        },
+        "scoreConfig": {
+          "caps": {
+            "cagr": 1,
+            "sortino": 5,
+            "calmar": 5,
+            "profitFactor": 3,
+            "consistencySigmaScale": 10,
+            "complexityUnits": 40,
+            "turnover": 0.1,
+            "dataMiningLog10": 4
+          },
+          "weights": {
+            "cagr": 1,
+            "sortino": 1,
+            "calmar": 1,
+            "regime": 0,
+            "profitFactor": 1,
+            "consistency": 1,
+            "complexity": 0.5,
+            "turnover": 0.5,
+            "dataMining": 1
+          }
+        },
+        "rootSeed": 20260726,
+        "caps": {
+          "candidates": 256
+        },
+        "concurrency": {
+          "requested": null,
+          "resolved": 7,
+          "logicalCores": 8
+        }
+      }
     }
   ],
   "configErrorCases": [
@@ -1776,6 +2034,396 @@
           "split": "validation-split-v1",
           "embargo": "embargo-derivation-v1",
           "backtest": "backtest-execution-v1",
+          "metrics": "metrics-v1",
+          "benchmarks": "benchmark-suite-v1",
+          "randomEntry": "random-entry-v1",
+          "gate": "gate-v1",
+          "score": "score-v1",
+          "seed": "seed-v1",
+          "enumeration": "discovery-enumeration-v1"
+        },
+        "dataset": {
+          "id": 7,
+          "contentHash": "dataset-content-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "bases": [
+          {
+            "id": "ma-cross",
+            "presetVersion": "discovery-preset-v1",
+            "strategy": {
+              "mode": "params",
+              "fastMA": 9,
+              "slowMA": 21,
+              "emaPeriod": 50,
+              "rsiPeriod": 14,
+              "rsiBuy": 30,
+              "rsiSell": 70,
+              "macdFast": 12,
+              "macdSlow": 26,
+              "macdSignal": 9,
+              "bbPeriod": 20,
+              "bbMult": 2,
+              "entrySig": "maCrossUp",
+              "exitSig": "maCrossDown",
+              "entryRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossUp",
+                  "r": "maSlow"
+                }
+              ],
+              "exitRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossDown",
+                  "r": "maSlow"
+                }
+              ],
+              "entryCode": "crossUp(macd, macdSignal)",
+              "exitCode": "crossDown(macd, macdSignal)",
+              "slPct": 0,
+              "tpPct": 0,
+              "feePct": 0.05,
+              "slipPct": 0.02,
+              "sizePct": 100,
+              "fillMode": "close",
+              "direction": "long"
+            },
+            "axes": [
+              {
+                "key": "fastMA",
+                "min": 5,
+                "max": 11,
+                "step": 3
+              }
+            ]
+          }
+        ],
+        "embargo": {
+          "holdingAllowanceBars": 10
+        },
+        "execution": {
+          "startEquity": 10000
+        },
+        "benchmarkCosts": {
+          "feePct": 0.05,
+          "slipPct": 0.02
+        },
+        "randomEntry": {
+          "runs": 200
+        },
+        "gateConfig": {
+          "minTrades": 30,
+          "minAvgTradeReturn": 0,
+          "rollingWindowBars": 30,
+          "minRollingPositiveRatio": 0.55,
+          "maxDrawdown": 0.35,
+          "maxMonthlyContribution": 0.4,
+          "maxSingleTradeContribution": 0.25,
+          "minRandomEntryPercentile": 95
+        },
+        "scoreConfig": {
+          "caps": {
+            "cagr": 1,
+            "sortino": 5,
+            "calmar": 5,
+            "profitFactor": 3,
+            "consistencySigmaScale": 10,
+            "complexityUnits": 40,
+            "turnover": 0.1,
+            "dataMiningLog10": 4
+          },
+          "weights": {
+            "cagr": 1,
+            "sortino": 1,
+            "calmar": 1,
+            "regime": 0,
+            "profitFactor": 1,
+            "consistency": 1,
+            "complexity": 0.5,
+            "turnover": 0.5,
+            "dataMining": 1
+          }
+        },
+        "rootSeed": 20260726,
+        "caps": {
+          "candidates": 256
+        },
+        "maxConcurrency": null
+      },
+      "expectedErrorIncludes": "contracts.metrics must be \"metrics-v2\""
+    },
+    {
+      "id": "config-gate-version-unknown",
+      "logicalCores": 8,
+      "input": {
+        "envelopeVersion": "discovery-config-v1",
+        "contracts": {
+          "strategyHash": "strategy-v2",
+          "datasetHash": "dataset-content-v2",
+          "split": "validation-split-v1",
+          "embargo": "embargo-derivation-v1",
+          "backtest": "backtest-execution-v1",
+          "metrics": "metrics-v2",
+          "benchmarks": "benchmark-suite-v1",
+          "randomEntry": "random-entry-v1",
+          "gate": "gate-v3",
+          "score": "score-v1",
+          "seed": "seed-v1",
+          "enumeration": "discovery-enumeration-v1"
+        },
+        "dataset": {
+          "id": 7,
+          "contentHash": "dataset-content-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "bases": [
+          {
+            "id": "ma-cross",
+            "presetVersion": "discovery-preset-v1",
+            "strategy": {
+              "mode": "params",
+              "fastMA": 9,
+              "slowMA": 21,
+              "emaPeriod": 50,
+              "rsiPeriod": 14,
+              "rsiBuy": 30,
+              "rsiSell": 70,
+              "macdFast": 12,
+              "macdSlow": 26,
+              "macdSignal": 9,
+              "bbPeriod": 20,
+              "bbMult": 2,
+              "entrySig": "maCrossUp",
+              "exitSig": "maCrossDown",
+              "entryRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossUp",
+                  "r": "maSlow"
+                }
+              ],
+              "exitRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossDown",
+                  "r": "maSlow"
+                }
+              ],
+              "entryCode": "crossUp(macd, macdSignal)",
+              "exitCode": "crossDown(macd, macdSignal)",
+              "slPct": 0,
+              "tpPct": 0,
+              "feePct": 0.05,
+              "slipPct": 0.02,
+              "sizePct": 100,
+              "fillMode": "close",
+              "direction": "long"
+            },
+            "axes": [
+              {
+                "key": "fastMA",
+                "min": 5,
+                "max": 11,
+                "step": 3
+              }
+            ]
+          }
+        ],
+        "embargo": {
+          "holdingAllowanceBars": 10
+        },
+        "execution": {
+          "startEquity": 10000
+        },
+        "benchmarkCosts": {
+          "feePct": 0.05,
+          "slipPct": 0.02
+        },
+        "randomEntry": {
+          "runs": 200
+        },
+        "gateConfig": {
+          "minTrades": 30,
+          "minAvgTradeReturn": 0,
+          "rollingWindowBars": 30,
+          "minRollingPositiveRatio": 0.55,
+          "maxDrawdown": 0.35,
+          "maxMonthlyContribution": 0.4,
+          "maxSingleTradeContribution": 0.25,
+          "minRandomEntryPercentile": 95
+        },
+        "scoreConfig": {
+          "caps": {
+            "cagr": 1,
+            "sortino": 5,
+            "calmar": 5,
+            "profitFactor": 3,
+            "consistencySigmaScale": 10,
+            "complexityUnits": 40,
+            "turnover": 0.1,
+            "dataMiningLog10": 4
+          },
+          "weights": {
+            "cagr": 1,
+            "sortino": 1,
+            "calmar": 1,
+            "regime": 0,
+            "profitFactor": 1,
+            "consistency": 1,
+            "complexity": 0.5,
+            "turnover": 0.5,
+            "dataMining": 1
+          }
+        },
+        "rootSeed": 20260726,
+        "caps": {
+          "candidates": 256
+        },
+        "maxConcurrency": null
+      },
+      "expectedErrorIncludes": "contracts.gate must be one of gate-v1, gate-v2 (recorded \"gate-v3\")"
+    },
+    {
+      "id": "config-random-entry-version-unknown",
+      "logicalCores": 8,
+      "input": {
+        "envelopeVersion": "discovery-config-v1",
+        "contracts": {
+          "strategyHash": "strategy-v2",
+          "datasetHash": "dataset-content-v2",
+          "split": "validation-split-v1",
+          "embargo": "embargo-derivation-v1",
+          "backtest": "backtest-execution-v1",
+          "metrics": "metrics-v2",
+          "benchmarks": "benchmark-suite-v1",
+          "randomEntry": "random-entry-v3",
+          "gate": "gate-v1",
+          "score": "score-v1",
+          "seed": "seed-v1",
+          "enumeration": "discovery-enumeration-v1"
+        },
+        "dataset": {
+          "id": 7,
+          "contentHash": "dataset-content-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "bases": [
+          {
+            "id": "ma-cross",
+            "presetVersion": "discovery-preset-v1",
+            "strategy": {
+              "mode": "params",
+              "fastMA": 9,
+              "slowMA": 21,
+              "emaPeriod": 50,
+              "rsiPeriod": 14,
+              "rsiBuy": 30,
+              "rsiSell": 70,
+              "macdFast": 12,
+              "macdSlow": 26,
+              "macdSignal": 9,
+              "bbPeriod": 20,
+              "bbMult": 2,
+              "entrySig": "maCrossUp",
+              "exitSig": "maCrossDown",
+              "entryRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossUp",
+                  "r": "maSlow"
+                }
+              ],
+              "exitRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossDown",
+                  "r": "maSlow"
+                }
+              ],
+              "entryCode": "crossUp(macd, macdSignal)",
+              "exitCode": "crossDown(macd, macdSignal)",
+              "slPct": 0,
+              "tpPct": 0,
+              "feePct": 0.05,
+              "slipPct": 0.02,
+              "sizePct": 100,
+              "fillMode": "close",
+              "direction": "long"
+            },
+            "axes": [
+              {
+                "key": "fastMA",
+                "min": 5,
+                "max": 11,
+                "step": 3
+              }
+            ]
+          }
+        ],
+        "embargo": {
+          "holdingAllowanceBars": 10
+        },
+        "execution": {
+          "startEquity": 10000
+        },
+        "benchmarkCosts": {
+          "feePct": 0.05,
+          "slipPct": 0.02
+        },
+        "randomEntry": {
+          "runs": 200
+        },
+        "gateConfig": {
+          "minTrades": 30,
+          "minAvgTradeReturn": 0,
+          "rollingWindowBars": 30,
+          "minRollingPositiveRatio": 0.55,
+          "maxDrawdown": 0.35,
+          "maxMonthlyContribution": 0.4,
+          "maxSingleTradeContribution": 0.25,
+          "minRandomEntryPercentile": 95
+        },
+        "scoreConfig": {
+          "caps": {
+            "cagr": 1,
+            "sortino": 5,
+            "calmar": 5,
+            "profitFactor": 3,
+            "consistencySigmaScale": 10,
+            "complexityUnits": 40,
+            "turnover": 0.1,
+            "dataMiningLog10": 4
+          },
+          "weights": {
+            "cagr": 1,
+            "sortino": 1,
+            "calmar": 1,
+            "regime": 0,
+            "profitFactor": 1,
+            "consistency": 1,
+            "complexity": 0.5,
+            "turnover": 0.5,
+            "dataMining": 1
+          }
+        },
+        "rootSeed": 20260726,
+        "caps": {
+          "candidates": 256
+        },
+        "maxConcurrency": null
+      },
+      "expectedErrorIncludes": "contracts.randomEntry must be one of random-entry-v1, random-entry-v2 (recorded \"random-entry-v3\")"
+    },
+    {
+      "id": "config-gate-v2-with-random-entry-v1",
+      "logicalCores": 8,
+      "input": {
+        "envelopeVersion": "discovery-config-v1",
+        "contracts": {
+          "strategyHash": "strategy-v2",
+          "datasetHash": "dataset-content-v2",
+          "split": "validation-split-v1",
+          "embargo": "embargo-derivation-v1",
+          "backtest": "backtest-execution-v1",
           "metrics": "metrics-v2",
           "benchmarks": "benchmark-suite-v1",
           "randomEntry": "random-entry-v1",
@@ -1893,7 +2541,137 @@
         },
         "maxConcurrency": null
       },
-      "expectedErrorIncludes": "contracts.gate must be \"gate-v1\""
+      "expectedErrorIncludes": "contracts.gate \"gate-v2\" needs contracts.randomEntry \"random-entry-v2\" (recorded \"random-entry-v1\")"
+    },
+    {
+      "id": "config-gate-v1-with-random-entry-v2",
+      "logicalCores": 8,
+      "input": {
+        "envelopeVersion": "discovery-config-v1",
+        "contracts": {
+          "strategyHash": "strategy-v2",
+          "datasetHash": "dataset-content-v2",
+          "split": "validation-split-v1",
+          "embargo": "embargo-derivation-v1",
+          "backtest": "backtest-execution-v1",
+          "metrics": "metrics-v2",
+          "benchmarks": "benchmark-suite-v1",
+          "randomEntry": "random-entry-v2",
+          "gate": "gate-v1",
+          "score": "score-v1",
+          "seed": "seed-v1",
+          "enumeration": "discovery-enumeration-v1"
+        },
+        "dataset": {
+          "id": 7,
+          "contentHash": "dataset-content-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "bases": [
+          {
+            "id": "ma-cross",
+            "presetVersion": "discovery-preset-v1",
+            "strategy": {
+              "mode": "params",
+              "fastMA": 9,
+              "slowMA": 21,
+              "emaPeriod": 50,
+              "rsiPeriod": 14,
+              "rsiBuy": 30,
+              "rsiSell": 70,
+              "macdFast": 12,
+              "macdSlow": 26,
+              "macdSignal": 9,
+              "bbPeriod": 20,
+              "bbMult": 2,
+              "entrySig": "maCrossUp",
+              "exitSig": "maCrossDown",
+              "entryRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossUp",
+                  "r": "maSlow"
+                }
+              ],
+              "exitRules": [
+                {
+                  "l": "maFast",
+                  "op": "crossDown",
+                  "r": "maSlow"
+                }
+              ],
+              "entryCode": "crossUp(macd, macdSignal)",
+              "exitCode": "crossDown(macd, macdSignal)",
+              "slPct": 0,
+              "tpPct": 0,
+              "feePct": 0.05,
+              "slipPct": 0.02,
+              "sizePct": 100,
+              "fillMode": "close",
+              "direction": "long"
+            },
+            "axes": [
+              {
+                "key": "fastMA",
+                "min": 5,
+                "max": 11,
+                "step": 3
+              }
+            ]
+          }
+        ],
+        "embargo": {
+          "holdingAllowanceBars": 10
+        },
+        "execution": {
+          "startEquity": 10000
+        },
+        "benchmarkCosts": {
+          "feePct": 0.05,
+          "slipPct": 0.02
+        },
+        "randomEntry": {
+          "runs": 200
+        },
+        "gateConfig": {
+          "minTrades": 30,
+          "minAvgTradeReturn": 0,
+          "rollingWindowBars": 30,
+          "minRollingPositiveRatio": 0.55,
+          "maxDrawdown": 0.35,
+          "maxMonthlyContribution": 0.4,
+          "maxSingleTradeContribution": 0.25,
+          "minRandomEntryPercentile": 95
+        },
+        "scoreConfig": {
+          "caps": {
+            "cagr": 1,
+            "sortino": 5,
+            "calmar": 5,
+            "profitFactor": 3,
+            "consistencySigmaScale": 10,
+            "complexityUnits": 40,
+            "turnover": 0.1,
+            "dataMiningLog10": 4
+          },
+          "weights": {
+            "cagr": 1,
+            "sortino": 1,
+            "calmar": 1,
+            "regime": 0,
+            "profitFactor": 1,
+            "consistency": 1,
+            "complexity": 0.5,
+            "turnover": 0.5,
+            "dataMining": 1
+          }
+        },
+        "rootSeed": 20260726,
+        "caps": {
+          "candidates": 256
+        },
+        "maxConcurrency": null
+      },
+      "expectedErrorIncludes": "contracts.gate \"gate-v1\" needs contracts.randomEntry \"random-entry-v1\" (recorded \"random-entry-v2\")"
     },
     {
       "id": "config-preset-version-mismatch",

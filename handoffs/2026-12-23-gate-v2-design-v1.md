@@ -49,4 +49,4 @@ Documentation only: the [design](../docs/plans/gate-v2-v1.md) and the board.
 ## Resolution
 
 Delivered by [#329](https://github.com/yoyoCadence/AlphaFactorForge/pull/329): head `9ea7f1a06861e105875e4c2f31440628eac2aff0`, merge `213cf7941107f3c27f3223bf13c433a105985f97`, workflow 51371665112.
-All jobs passed on that head; the Codex review had no findings.
+All jobs passed on that head; Codex did not review it: over its usage limit.

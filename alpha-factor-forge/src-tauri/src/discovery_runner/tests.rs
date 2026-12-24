@@ -15,6 +15,7 @@ mod campaign;
 mod commands;
 mod control_api;
 mod coordinator_panic;
+mod gate_v2;
 mod history;
 mod agent_cli;
 mod agent_evaluation;

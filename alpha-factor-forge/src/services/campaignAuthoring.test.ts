@@ -41,7 +41,7 @@ describe('campaign authoring', () => {
     );
     const parsed = parseDiscoveryConfig(envelope as { envelopeVersion: typeof DISCOVERY_CONFIG_VERSION_V3 } & Record<string, unknown>, { logicalCores: 4 });
     expect(parsed.envelopeVersion).toBe(DISCOVERY_CONFIG_VERSION_V3);
-    expect(parsed.contracts).toEqual(DISCOVERY_CONTRACT_VERSIONS_V3);
+    expect(parsed.contracts).toEqual({ ...DISCOVERY_CONTRACT_VERSIONS_V3, randomEntry: 'random-entry-v2', gate: 'gate-v2' });
     expect(parsed.dataset).toEqual({ id: 11, contentHash: option.snapshot.datasetHash });
     expect(parsed.walkForward).toEqual({ minimumTrainBars: 1000, foldValidationBars: 500, foldCount: 3 });
     expect(parsed.benchmarkCosts).toEqual({ feePct: strategy.feePct, slipPct: strategy.slipPct });

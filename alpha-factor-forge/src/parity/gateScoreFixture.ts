@@ -905,7 +905,7 @@ export function buildGateScoreParityFixture(sourceHashes: FixtureSourceHashes) {
     return {
       id: definition.id,
       input: definition.input,
-      expected: canonicalizeExpected(encodeGateVerdict(verdict)),
+      expected: canonicalizeExpected(encodeGateVerdict(verdict, GATE_CONTRACT_VERSION)),
     };
   });
 

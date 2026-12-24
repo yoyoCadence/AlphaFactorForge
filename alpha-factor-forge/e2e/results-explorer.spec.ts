@@ -30,7 +30,7 @@ test('ranks seeded validation records, opens the snapshot, and loads trades', as
   const detail = page.getByTestId('results-explorer-record-detail');
   await expect(detail).toBeVisible();
   await expect(detail).toContainText('策略指紋');
-  await expect(detail).toContainText('gate=gate-v1');
+  await expect(detail).toContainText('gate=gate-v2');
   await expect(detail).toContainText('score=score-v1');
   const gateRows = page.locator('tr[data-testid^="results-explorer-gate-"]');
   await expect(gateRows).toHaveCount(8);

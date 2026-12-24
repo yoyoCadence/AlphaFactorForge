@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GATE_CONFIG } from './gate';
+import { JUDGES } from './judgeVersions';
 import { DEFAULT_SCORE_CONFIG } from './score';
 import { defaultStrategy } from './strategy';
 import { MAX_RANDOM_ENTRY_RUNS } from './randomEntry';
@@ -96,11 +97,24 @@ describe('discovery-config-v1 parsing', () => {
     expect(() => parse((config) => { config.envelopeVersion = 'discovery-config-v4'; }))
       .toThrow(/envelopeVersion must be one of discovery-config-v1, discovery-config-v2, discovery-config-v3/);
     expect(() => parse((config) => {
-      (config.contracts as Record<string, string>).gate = 'gate-v2';
-    })).toThrow(/contracts\.gate must be "gate-v1"/);
+      (config.contracts as Record<string, string>).metrics = 'metrics-v1';
+    })).toThrow(/contracts\.metrics must be "metrics-v2"/);
     expect(() => parse((config) => {
       (config.bases as Record<string, unknown>[])[0].presetVersion = 'preset-v9';
     })).toThrow(/presetVersion must be "discovery-preset-v1"/);
+  });
+
+  it('accepts the Gate and the random benchmark only as one of the two pairs', () => {
+    const pin = (gate: string, randomEntry: string) => parse((config) => {
+      Object.assign(config.contracts as Record<string, string>, { gate, randomEntry });
+    });
+    for (const judge of JUDGES) {
+      expect(pin(judge.gate, judge.randomEntry).contracts).toMatchObject({ gate: judge.gate, randomEntry: judge.randomEntry });
+    }
+    expect(() => pin('gate-v2', 'random-entry-v1')).toThrow(/contracts\.gate "gate-v2" needs contracts\.randomEntry "random-entry-v2" \(recorded "random-entry-v1"\)/);
+    expect(() => pin('gate-v1', 'random-entry-v2')).toThrow(/contracts\.gate "gate-v1" needs contracts\.randomEntry "random-entry-v1"/);
+    expect(() => pin('gate-v3', 'random-entry-v2')).toThrow(/contracts\.gate must be one of gate-v1, gate-v2 \(recorded "gate-v3"\)/);
+    expect(() => pin('gate-v2', 'random-entry-v3')).toThrow(/contracts\.randomEntry must be one of random-entry-v1, random-entry-v2/);
   });
 
   it('rejects non-params candidate modes here, not deeper in the engine', () => {

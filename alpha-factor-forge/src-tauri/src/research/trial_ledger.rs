@@ -78,6 +78,7 @@ use serde_json::{json, Value};
 use super::{canonical_json, sha256_hex};
 use alpha_factor_forge::discovery_core::benchmarks::{
     run_deterministic_benchmarks, RunBenchmarksArgs, BENCHMARK_CONTRACT_VERSION,
+    DETERMINISTIC_BENCHMARK_IDS,
 };
 use alpha_factor_forge::discovery_core::market_foundation::{
     format_instrument_id, parse_instrument_id,
@@ -85,6 +86,9 @@ use alpha_factor_forge::discovery_core::market_foundation::{
 use alpha_factor_forge::discovery_core::precision::{PrecisionPlan, PRECISION_MAX_COUNT};
 use alpha_factor_forge::discovery_core::random_entry::{
     run_random_entry_benchmark, RandomEntryArgs, RANDOM_ENTRY_CONTRACT_VERSION,
+};
+use alpha_factor_forge::discovery_core::random_entry_v2::{
+    run_random_entry_v2, RandomEntryV2Args, RANDOM_ENTRY_V2_CONTRACT_VERSION,
 };
 
 pub const TRIAL_LEDGER_VERSION: &str = "trial-ledger-v1";
@@ -449,8 +453,8 @@ pub enum LedgerIntegrity {
 
 /// Frozen benchmark identity (spec §4.2). Costs vary per run and are not
 /// part of it; the strategy parameters of `benchmark-suite-v1` §6 and the
-/// `random-entry-v1` contract are. A contract version change must revisit
-/// this table (pinned by a test).
+/// `random-entry-v1` and `random-entry-v2` contracts are. A contract version
+/// change must revisit this table (pinned by a test).
 fn frozen_benchmark_params(id: &str) -> Option<Value> {
     let (contract, params) = match id {
         "buyHold" => (BENCHMARK_CONTRACT_VERSION, json!({})),
@@ -469,6 +473,9 @@ fn frozen_benchmark_params(id: &str) -> Option<Value> {
                    "entrySig": "bbLowerTouch", "exitSig": "bbUpperTouch"}),
         ),
         _ if id == RANDOM_ENTRY_CONTRACT_VERSION => (RANDOM_ENTRY_CONTRACT_VERSION, json!({})),
+        _ if id == RANDOM_ENTRY_V2_CONTRACT_VERSION => {
+            (RANDOM_ENTRY_V2_CONTRACT_VERSION, json!({}))
+        }
         _ => return None,
     };
     Some(json!({"benchmark": id, "contract": contract, "params": params}))
@@ -518,7 +525,7 @@ pub fn run_and_attest_deterministic_benchmark(
     args: &RunBenchmarksArgs<'_>,
     context: BenchmarkContext,
 ) -> Result<TrialEventInput, LedgerError> {
-    if id == RANDOM_ENTRY_CONTRACT_VERSION || benchmark_params_hash(id).is_none() {
+    if !DETERMINISTIC_BENCHMARK_IDS.contains(&id) {
         return invalid(format!(
             "benchmarkId {id:?} is not a deterministic benchmark"
         ));
@@ -562,11 +569,54 @@ pub fn run_and_attest_random_entry_benchmark(
 ) -> Result<TrialEventInput, LedgerError> {
     run_random_entry_benchmark(args)
         .map_err(|error| LedgerError::InvalidBatch(format!("benchmark execution: {error}")))?;
-    let pairing = canonical_text(&json!({
+    let pairing = json!({
         "candidateTrades": args.candidate.trades,
         "contract": RANDOM_ENTRY_CONTRACT_VERSION,
-    }))?;
-    let seed = canonical_text(&json!({"rootSeed": args.seed, "seeds": [args.seed]}))?;
+    });
+    random_entry_event(
+        RANDOM_ENTRY_CONTRACT_VERSION,
+        &pairing,
+        args.seed,
+        candidate_strategy_hash,
+        context,
+    )
+}
+
+/// The same for `random-entry-v2`, which also places by position size. A
+/// candidate without trades has no benchmark run, and so no event.
+pub fn run_and_attest_random_entry_v2_benchmark(
+    args: &RandomEntryV2Args<'_>,
+    candidate_strategy_hash: String,
+    context: BenchmarkContext,
+) -> Result<TrialEventInput, LedgerError> {
+    let run = run_random_entry_v2(args)
+        .map_err(|error| LedgerError::InvalidBatch(format!("benchmark execution: {error}")))?;
+    if run.is_none() {
+        return invalid("a candidate without trades has no Random Entry benchmark");
+    }
+    let pairing = json!({
+        "candidateTrades": args.candidate.trades,
+        "contract": RANDOM_ENTRY_V2_CONTRACT_VERSION,
+        "sizePct": args.size_pct,
+    });
+    random_entry_event(
+        RANDOM_ENTRY_V2_CONTRACT_VERSION,
+        &pairing,
+        args.seed,
+        candidate_strategy_hash,
+        context,
+    )
+}
+
+fn random_entry_event(
+    contract: &str,
+    pairing: &Value,
+    seed: i64,
+    candidate_strategy_hash: String,
+    context: BenchmarkContext,
+) -> Result<TrialEventInput, LedgerError> {
+    let pairing = canonical_text(pairing)?;
+    let seed = canonical_text(&json!({"rootSeed": seed, "seeds": [seed]}))?;
     let event = TrialEventInput {
         kind: TrialKind::Benchmark,
         origin: context.origin,
@@ -577,8 +627,8 @@ pub fn run_and_attest_random_entry_benchmark(
         split_hash: Some(context.split_hash),
         seeds_hash: Some(sha256_hex(seed.as_bytes())),
         engine_fingerprint_hash: Some(context.engine_fingerprint_hash),
-        benchmark_id: Some(RANDOM_ENTRY_CONTRACT_VERSION.into()),
-        benchmark_params_hash: benchmark_params_hash(RANDOM_ENTRY_CONTRACT_VERSION),
+        benchmark_id: Some(contract.into()),
+        benchmark_params_hash: benchmark_params_hash(contract),
         reproduction_of: None,
         benchmark_evidence: None,
     };
@@ -1765,7 +1815,6 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use alpha_factor_forge::discovery_core::benchmarks::DETERMINISTIC_BENCHMARK_IDS;
     use alpha_factor_forge::discovery_core::precision::{
         evaluate_precision_plan, PrecisionReason, PrecisionStatus,
     };
@@ -1915,12 +1964,10 @@ mod tests {
         .unwrap()
     }
 
-    fn attested_random_entry_event(request: &str, index: u64) -> TrialEventInput {
+    fn random_entry_candidate(
+    ) -> alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate {
         use alpha_factor_forge::discovery_core::metrics::{ClosedTrade, TradeSide};
-        use alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate;
-
-        let candles = benchmark_candles();
-        let candidate = RandomEntryCandidate {
+        alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate {
             trades: vec![ClosedTrade {
                 entry_time: 1,
                 exit_time: 3,
@@ -1933,7 +1980,37 @@ mod tests {
                 reason: None,
             }],
             net_return: 0.02,
-        };
+        }
+    }
+
+    fn attest_random_entry_v2(
+        candidate: &alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate,
+        size_pct: f64,
+        request: &str,
+    ) -> Result<TrialEventInput, LedgerError> {
+        run_and_attest_random_entry_v2_benchmark(
+            &RandomEntryV2Args {
+                candles: &benchmark_candles(),
+                costs: alpha_factor_forge::discovery_core::benchmarks::BenchmarkCosts {
+                    fee_pct: 0.0,
+                    slip_pct: 0.0,
+                },
+                size_pct,
+                candidate,
+                seed: 42,
+                runs: Some(2),
+                start_equity: None,
+                from: None,
+                to: None,
+            },
+            "candidate-strategy".into(),
+            benchmark_context(request, 0),
+        )
+    }
+
+    fn attested_random_entry_event(request: &str, index: u64) -> TrialEventInput {
+        let candles = benchmark_candles();
+        let candidate = random_entry_candidate();
         run_and_attest_random_entry_benchmark(
             &RandomEntryArgs {
                 candles: &candles,
@@ -2233,6 +2310,37 @@ mod tests {
             2,
             "benchmark events are still recorded"
         );
+
+        // `random-entry-v2`: exempt with evidence, and only for the candidate,
+        // size and contract that ran.
+        let candidate = random_entry_candidate();
+        let full = attest_random_entry_v2(&candidate, 100.0, "v2").unwrap();
+        let half = attest_random_entry_v2(&candidate, 50.0, "v2").unwrap();
+        assert_eq!(full.benchmark_id.as_deref(), Some("random-entry-v2"));
+        assert_ne!(full.hypothesis_hash, half.hypothesis_hash);
+        let mut mixed = batch("v2", 1);
+        mixed.events[0] = full.clone();
+        mixed.events[0].benchmark_id = Some(RANDOM_ENTRY_CONTRACT_VERSION.into());
+        mixed.events[0].benchmark_params_hash =
+            benchmark_params_hash(RANDOM_ENTRY_CONTRACT_VERSION);
+        assert_eq!(
+            ledger.register_batch(&mixed).err().unwrap().code(),
+            "invalid_trial_batch"
+        );
+        let mut attested = batch("v2", 1);
+        attested.events[0] = full;
+        assert_eq!(
+            ledger.register_batch(&attested).unwrap().admission,
+            Admission::Blocked(AdmissionBlocked::NoEffectiveTrials)
+        );
+        let idle = alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate {
+            trades: vec![],
+            net_return: 0.0,
+        };
+        assert!(attest_random_entry_v2(&idle, 100.0, "v2")
+            .unwrap_err()
+            .to_string()
+            .contains("without trades"));
 
         let mut missing_seed = batch("r3", 1);
         missing_seed.events[0] = benchmark_event("r3", 0, RANDOM_ENTRY_CONTRACT_VERSION);
@@ -2930,12 +3038,12 @@ mod tests {
         // A contract bump must revisit `frozen_benchmark_params`.
         assert_eq!(BENCHMARK_CONTRACT_VERSION, "benchmark-suite-v1");
         assert_eq!(RANDOM_ENTRY_CONTRACT_VERSION, "random-entry-v1");
+        assert_eq!(RANDOM_ENTRY_V2_CONTRACT_VERSION, "random-entry-v2");
         let mut hashes = BTreeSet::new();
-        for id in DETERMINISTIC_BENCHMARK_IDS
-            .iter()
-            .copied()
-            .chain([RANDOM_ENTRY_CONTRACT_VERSION])
-        {
+        for id in DETERMINISTIC_BENCHMARK_IDS.iter().copied().chain([
+            RANDOM_ENTRY_CONTRACT_VERSION,
+            RANDOM_ENTRY_V2_CONTRACT_VERSION,
+        ]) {
             let hash = benchmark_params_hash(id).unwrap_or_else(|| panic!("{id} missing"));
             assert!(hashes.insert(hash), "{id} hash is unique");
         }
