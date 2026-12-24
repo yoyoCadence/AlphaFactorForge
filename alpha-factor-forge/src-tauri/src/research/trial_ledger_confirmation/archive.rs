@@ -186,6 +186,13 @@ impl TrialLedger {
         tx.commit()?;
         Ok(output)
     }
+
+    /// Every check an import makes before it touches a ledger, without a ledger.
+    /// Returns the ID of the exported registry.
+    pub fn check_witnessed_json_lines(bytes: &[u8]) -> Result<String, LedgerError> {
+        let checked = decode::ValidatedWitnessed::parse(bytes)?;
+        Ok(checked.alpha().registry_id().to_string())
+    }
 }
 
 #[cfg(test)]

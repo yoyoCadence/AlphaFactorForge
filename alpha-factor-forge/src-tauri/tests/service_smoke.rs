@@ -648,6 +648,61 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     assert_eq!(document["error"]["code"], "Validation");
 }
 
+/// P14: while the service holds the workspace open, a copy of the database file
+/// alone is empty, and a backup is complete.
+#[test]
+fn a_running_workspace_is_backed_up_and_the_backup_is_checked() {
+    let workspace = Workspace(fresh_dir("backup"));
+    let dir = workspace.0.clone();
+    let outside = Workspace(fresh_dir("backup-out"));
+    std::fs::create_dir_all(&outside.0).unwrap();
+    let child = service(&["run"], &dir).spawn().unwrap();
+    let mut spawned = Spawned { child };
+    let (_, token) = wait_for_manifest(&dir);
+    let database = std::fs::read(dir.join("alphafactorforge.sqlite3")).unwrap();
+    assert!(!database.windows(8).any(|part| part == b"datasets"));
+
+    let out = outside.0.join("first");
+    let backup = || {
+        service(&["backup", "--out", out.to_str().unwrap()], &dir)
+            .output()
+            .unwrap()
+    };
+    let verify = || {
+        Command::new(SERVICE)
+            .args(["verify-backup", "--from", out.to_str().unwrap()])
+            .output()
+            .unwrap()
+    };
+    let made = backup();
+    let printed = String::from_utf8_lossy(&made.stdout);
+    assert_eq!(made.status.code(), Some(0), "{made:?}");
+    assert!(printed.contains("trial ledger: included"), "{printed}");
+    assert!(!printed.contains("left out"), "{printed}");
+    let snapshot = std::fs::read(out.join("workspace.sqlite3")).unwrap();
+    assert!(snapshot.windows(8).any(|part| part == b"datasets"));
+    assert!(!out.join("control-token").exists());
+    assert!(!snapshot.windows(64).any(|part| part == token.as_bytes()));
+    assert_eq!(verify().status.code(), Some(0));
+
+    // The service noticed nothing, and the same name is not used twice.
+    let stop = service(&["stop"], &dir).output().unwrap();
+    assert_eq!(stop.status.code(), Some(0));
+    assert_eq!(spawned.child.wait().unwrap().code(), Some(0));
+    let again = backup();
+    assert_eq!(again.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&again.stderr).contains("already exists"));
+
+    std::fs::remove_file(out.join("trial-ledger.jsonl")).unwrap();
+    let broken = verify();
+    assert_eq!(broken.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&broken.stderr).contains("trial-ledger.jsonl is missing"));
+    for args in [&["backup"][..], &["verify-backup", "--to", "x"]] {
+        let usage = Command::new(SERVICE).args(args).output().unwrap();
+        assert_eq!(usage.status.code(), Some(64), "{args:?}");
+    }
+}
+
 /// AGENT-API-7: the real binary serves the catalog as MCP tools over stdio:
 /// one JSON-RPC message per line on stdout (nothing else), each tool call
 /// owns the workspace only for that call, and EOF on stdin ends the server.

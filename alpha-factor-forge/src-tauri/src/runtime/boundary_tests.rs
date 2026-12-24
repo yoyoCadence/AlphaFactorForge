@@ -12,6 +12,7 @@
 const HOST_AGNOSTIC_SOURCES: &[(&str, &str)] = &[
     ("runtime/mod.rs", include_str!("mod.rs")),
     ("runtime/lease.rs", include_str!("lease.rs")),
+    ("runtime/backup.rs", include_str!("backup.rs")),
     ("runtime/commands.rs", include_str!("commands.rs")),
     ("runtime/connect.rs", include_str!("connect.rs")),
     ("runtime/host.rs", include_str!("host.rs")),

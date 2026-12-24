@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use super::backup;
 use super::commands::{Dispatcher, InFlightRequests};
 use super::control_api::{
     self, ControlServer, ControlToken, EndpointManifest, EventNotifier, NotifyingSink,
@@ -94,6 +95,8 @@ USAGE:
                                       [--payload <json> | --payload-file <path>]
                                       [--request-id <id>] [--record-out <path>]
   alpha-factor-forge-service mcp      [--data-dir <dir>]
+  alpha-factor-forge-service backup   --out <new-folder> [--data-dir <dir>]
+  alpha-factor-forge-service verify-backup --from <folder>
   alpha-factor-forge-service --help
 
   run     Own the workspace and serve the loopback control API until stopped.
@@ -106,6 +109,12 @@ USAGE:
           stdout; exit 0 ok, 1 refused, 2 owned elsewhere, 3 schema too new.
   mcp     Serve the same catalog as MCP tools over stdio (JSON-RPC, one
           message per line). Each tool call owns the workspace for that call.
+  backup  Copy the workspace into a new folder: the database, the documents it
+          names, and the trial ledger that all workspaces of this user share.
+          Works while the desktop or a service has the workspace open.
+  verify-backup
+          Check that a backup is complete, unchanged and readable by this
+          build. Changes nothing.
   fetch   Retrieve one instrument's range from its exchange, record what came
           back, and report the coverage. Owns the workspace while it runs, so
           it is refused (exit 2) while a service holds it.
@@ -166,6 +175,15 @@ pub enum Cli {
     /// AGENT-API-7: serve the catalog as MCP tools over stdio.
     Mcp {
         data_dir: Option<PathBuf>,
+    },
+    /// P14: copy the workspace into a new folder.
+    Backup {
+        data_dir: Option<PathBuf>,
+        out: PathBuf,
+    },
+    /// P14: check such a folder.
+    VerifyBackup {
+        from: PathBuf,
     },
     Help,
 }
@@ -286,6 +304,16 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
             }
         }
         return Ok(Cli::Mcp { data_dir });
+    }
+    if args.first().is_some_and(|a| a.as_ref() == "backup") {
+        let [out, data_dir] = backup::parse_dirs(&args[1..], ["--out", "--data-dir"])?;
+        let out = out.ok_or("backup needs --out <new-folder>")?;
+        return Ok(Cli::Backup { data_dir, out });
+    }
+    if args.first().is_some_and(|a| a.as_ref() == "verify-backup") {
+        let [from] = backup::parse_dirs(&args[1..], ["--from"])?;
+        let from = from.ok_or("verify-backup needs --from <folder>")?;
+        return Ok(Cli::VerifyBackup { from });
     }
     if args.first().is_some_and(|a| a.as_ref() == "commands") {
         return match args.get(1).map(|a| a.as_ref()) {
@@ -822,6 +850,17 @@ pub fn main(args: Vec<String>) -> i32 {
             }
             Ok(EXIT_OK)
         }
+        Cli::Backup { data_dir, out } => resolve_data_dir(data_dir).and_then(|dir| {
+            let manifest = backup::create(&dir, &out).map_err(ServiceError::from)?;
+            println!("backed up to {}\n{manifest}", out.display());
+            Ok(EXIT_OK)
+        }),
+        Cli::VerifyBackup { from } => backup::verify(&from)
+            .map(|manifest| {
+                println!("{} is complete\n{manifest}", from.display());
+                EXIT_OK
+            })
+            .map_err(ServiceError::from),
         Cli::Call(call) => run_call(call),
         Cli::Mcp { data_dir } => super::mcp::serve_stdio(data_dir)
             .map(|()| EXIT_OK)

@@ -29,6 +29,9 @@ pub mod agent_examples;
 pub mod agent_market;
 // SCORE-AGENT-001: the non-authoritative search cost view of an evaluation.
 pub mod agent_search_cost;
+// P14: copying a workspace to a folder and checking such a folder (`backup`).
+#[allow(dead_code)]
+pub mod backup;
 // AGENT-API-7: the MCP stdio adapter over the same catalog (`mcp`).
 pub mod commands;
 pub mod mcp;

@@ -287,6 +287,9 @@ cd alpha-factor-forge/src-tauri
 cargo run --bin alpha-factor-forge-service -- run      # 持有工作區並服務，直到 stop
 cargo run --bin alpha-factor-forge-service -- status   # 顯示已發布的端點與是否回應
 cargo run --bin alpha-factor-forge-service -- stop     # drain 進行中的 run 到 checkpoint 後退出
+# 備份整個工作區到新資料夾（程式開著也可以；不要只複製資料庫檔，那會漏掉最近的資料）；還原命令尚未提供
+cargo run --bin alpha-factor-forge-service -- backup --out <新資料夾>
+cargo run --bin alpha-factor-forge-service -- verify-backup --from <備份資料夾>
 # 隔離工作區：加 --data-dir <目錄>；exit code：2 另一宿主持有、3 資料庫較新、4 無 service
 ```
 
