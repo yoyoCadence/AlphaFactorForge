@@ -213,6 +213,7 @@ fn main() {
             // --- Files (Phase A, minimal) ---
             commands::file_commands::save_report,
             commands::file_commands::export_report,
+            commands::file_commands::backup_workspace,
             // --- Native pop-out windows (Phase A UI) ---
             commands::window_commands::open_popout_window,
             // --- AI (Phase C stub) ---

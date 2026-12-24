@@ -4,7 +4,7 @@ Date: 2026-12-24
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `95d93ce`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #342
 
 ## Summary
 
@@ -59,4 +59,5 @@ The error for a missing ledger now names this command.
 
 ## Resolution
 
-<pending>
+Delivered by [#342](https://github.com/yoyoCadence/AlphaFactorForge/pull/342): head `5e3ce94f2cc25ae9427c5461d76b85cbd2ff593f`, merge `243ca93a4e8ee4aa44aad3c1848699200fb09c04`, workflow 51578563790.
+All jobs passed on that head; Codex did not review it: over its usage limit.

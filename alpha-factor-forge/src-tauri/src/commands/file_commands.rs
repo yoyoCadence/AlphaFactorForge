@@ -1,13 +1,70 @@
 // File import/export commands. Slice 7-2 writes already-formatted JSON/CSV
-// reports from the typed frontend wrapper; broader backup/restore remains later.
+// reports from the typed frontend wrapper. P14: the backup of the workspace;
+// restoring one is a command of the service, because it needs a workspace that
+// is not open.
 
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, Manager};
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State};
 
 use crate::error::{AppError, AppResult};
+use crate::runtime::backup;
+use crate::AppState;
+
+/// What the user is told about a finished backup.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceBackup {
+    /// The folder it is in.
+    pub path: String,
+    pub bytes: u64,
+    /// What was in the workspace folder and is not in the backup.
+    pub not_included: Vec<String>,
+}
+
+/// Back the whole workspace up into a new folder under the downloads folder.
+/// It only reads, through its own connection, so it needs no admission and also
+/// works while the background service owns the workspace.
+#[tauri::command]
+pub async fn backup_workspace(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<WorkspaceBackup> {
+    let downloads = downloads_dir(&app)?;
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        back_up_into(&downloads, &data_dir, chrono::Local::now().naive_local())
+    })
+    .await
+    .map_err(|error| AppError::Other(format!("backup task failed: {error}")))?
+}
+
+fn back_up_into(
+    downloads: &Path,
+    data_dir: &Path,
+    now: chrono::NaiveDateTime,
+) -> AppResult<WorkspaceBackup> {
+    std::fs::create_dir_all(downloads)?;
+    let path = downloads.join(format!(
+        "AlphaFactorForge-backup-{}",
+        now.format("%Y%m%d-%H%M%S")
+    ));
+    let manifest = backup::create(data_dir, &path)?;
+    Ok(WorkspaceBackup {
+        path: path.to_string_lossy().into_owned(),
+        bytes: manifest.files.values().map(|file| file.byte_len).sum(),
+        not_included: manifest.not_included,
+    })
+}
+
+fn downloads_dir(app: &AppHandle) -> AppResult<PathBuf> {
+    app.path()
+        .download_dir()
+        .map_err(|e| AppError::Other(format!("no downloads dir: {e}")))
+}
 
 #[tauri::command]
 pub async fn save_report(
@@ -15,10 +72,7 @@ pub async fn save_report(
     suggested_filename: String,
     contents: String,
 ) -> AppResult<String> {
-    let dir = app
-        .path()
-        .download_dir()
-        .map_err(|e| AppError::Other(format!("no downloads dir: {e}")))?;
+    let dir = downloads_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         std::fs::create_dir_all(&dir)?;
         let file_name = safe_report_filename(&suggested_filename)?;
@@ -139,7 +193,7 @@ fn write_new_report_within(
 
 #[cfg(test)]
 mod tests {
-    use super::{safe_report_filename, write_new_report, write_new_report_within};
+    use super::{back_up_into, safe_report_filename, write_new_report, write_new_report_within};
     use std::path::PathBuf;
     use std::sync::{Arc, Barrier};
 
@@ -154,6 +208,39 @@ mod tests {
 
     fn name_of(path: &PathBuf) -> String {
         path.file_name().unwrap().to_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn a_backup_gets_a_folder_of_its_own_in_the_downloads() {
+        use crate::db::{self, ownership::HolderKind};
+        let dir = crate::test_dir::TestDir::new("backup-command");
+        let _open = crate::runtime::open_workspace(
+            &dir.join(db::DB_FILE_NAME),
+            HolderKind::DesktopEmbedded,
+        )
+        .unwrap();
+        std::fs::write(dir.join("notes.txt"), "mine").unwrap();
+        let downloads = crate::test_dir::TestDir::new("backup-downloads");
+        let downloads = downloads.join("new");
+        let now = chrono::DateTime::from_timestamp(1_798_113_600, 0)
+            .unwrap()
+            .naive_utc();
+
+        let made = back_up_into(&downloads, &dir, now).unwrap();
+
+        let path = downloads.join("AlphaFactorForge-backup-20261224-120000");
+        assert_eq!(made.path, path.to_str().unwrap());
+        assert_eq!(made.not_included, ["notes.txt"]);
+        let checked = crate::runtime::backup::verify(&path).unwrap();
+        let bytes: u64 = checked.files.values().map(|file| file.byte_len).sum();
+        assert_eq!(made.bytes, bytes);
+        assert_eq!(
+            serde_json::to_value(&made).unwrap(),
+            serde_json::json!({ "path": made.path, "bytes": bytes, "notIncluded": ["notes.txt"] })
+        );
+        // The same second again: refused, and the first one is untouched.
+        assert!(back_up_into(&downloads, &dir, now).is_err());
+        crate::runtime::backup::verify(&path).unwrap();
     }
 
     #[test]

@@ -20,6 +20,13 @@ use crate::error::AppError;
 use crate::runtime::connect::ConnectError;
 use crate::runtime::host::HostError;
 
+/// The ledger is an older copy, or another one.
+const LEDGER_IS_BEHIND: [&str; 3] = [
+    "registry_rolled_back",
+    "registry_evidence_rolled_back",
+    "registry_replaced",
+];
+
 const TITLE: &str = "AlphaFactorForge 無法啟動";
 
 /// The message for a workspace that could not be opened or connected to:
@@ -64,6 +71,14 @@ fn workspace_advice(error: &HostError) -> &'static str {
         }
         HostError::CannotOpen(AppError::Io(_)) => {
             "無法讀寫工作區資料夾。請檢查資料夾權限與磁碟空間。"
+        }
+        HostError::CannotOpen(AppError::Other(reason)) if reason.starts_with("registry_missing") => {
+            "找不到這個工作區的試驗帳本，沒有它就不能開啟。帳本在工作區以外的資料夾，可能被清理工具刪除，或這個工作區是從另一台電腦搬來的。\n如果有備份：先把工作區資料夾移到別處（不要刪除），再執行 alpha-factor-forge-service restore --from <備份資料夾>。"
+        }
+        HostError::CannotOpen(AppError::Other(reason))
+            if LEDGER_IS_BEHIND.iter().any(|code| reason.starts_with(code)) =>
+        {
+            "試驗帳本比這個工作區舊，或不是同一本，所以不能開啟。帳本可能被系統還原或同步工具換掉了。\n如果有備份：先把工作區資料夾移到別處（不要刪除），再執行 alpha-factor-forge-service restore --from <備份資料夾>，備份裡的試驗會補回帳本。"
         }
         HostError::CannotOpen(_) | HostError::SwitchFailed { .. } => "無法使用這個工作區。",
     }
@@ -179,6 +194,32 @@ mod tests {
         let message = workspace_failure_message(&dir(), &io);
         assert!(message.starts_with("無法讀寫工作區資料夾"), "{message}");
         assert!(message.contains("access denied"));
+    }
+
+    /// P14: only where `restore` helps does the message name it. A ledger that
+    /// contradicts the workspace stays blocked (trial-ledger contract §7.3).
+    #[test]
+    fn a_ledger_that_a_backup_can_repair_names_the_way_out() {
+        let message = |reason: &str| {
+            workspace_failure_message(
+                &dir(),
+                &HostError::CannotOpen(AppError::Other(reason.into())),
+            )
+        };
+        let missing = message("registry_missing: there is no trial ledger at C:/ledger");
+        assert!(
+            missing.starts_with("找不到這個工作區的試驗帳本"),
+            "{missing}"
+        );
+        for reason in LEDGER_IS_BEHIND {
+            let behind = message(reason);
+            assert!(behind.starts_with("試驗帳本比這個工作區舊"), "{behind}");
+            assert!(behind.contains("restore --from"), "{behind}");
+        }
+        assert!(missing.contains("restore --from"), "{missing}");
+        for reason in ["registry_diverged", "registry_chain_broken"] {
+            assert!(!message(reason).contains("restore"), "{reason}");
+        }
     }
 
     #[test]

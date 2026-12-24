@@ -10,6 +10,7 @@ import { priceJumpWarnings } from '../services/priceJumpWarnings';
 import { datasetName } from '../services/datasetText';
 import { fmtTime } from '../services/resultsExplorer';
 import { HelpTip } from './HelpTip';
+import { BackupPanel } from './BackupPanel';
 import { DeleteDataset } from './DeleteDataset';
 import { DownloadPanel } from './DownloadPanel';
 import { ImportPanel, type ImportPanelProps } from './ImportPanel';
@@ -94,6 +95,7 @@ export function DatasetSection({
       </div>
       <DownloadPanel available={tauriAvailable} selId={selId} onDownloaded={onDownloaded} onSelect={onSelectDataset} />
       <ImportPanel busy={busyData} available={tauriAvailable} onImport={onImport} onError={onImportError} />
+      <BackupPanel available={tauriAvailable} />
     </section>
   );
 }

@@ -576,6 +576,12 @@ export function makeMockClient() {
       globalThis.setTimeout(() => URL.revokeObjectURL(url), 0);
       return `browser-download:${suggestedFilename}`;
     },
+    // P14: takes `backupStep` ms; `backupFail=1` ends the way a full disk does.
+    backupWorkspace: async () => {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, Number(mockSearchParam('backupStep') ?? 0)));
+      if (mockSearchParam('backupFail') === '1') throw new Error('mock: no space left on device');
+      return { path: 'C:\\mock\\Downloads\\AlphaFactorForge-backup-20261224-120000', bytes: 12_340_000, notIncluded: ['notes.txt'] };
+    },
   };
 
   const importDataset = async (input: ImportCandlesInput): Promise<number> => {

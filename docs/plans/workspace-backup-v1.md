@@ -71,7 +71,7 @@ alpha-factor-forge-service verify-backup  --from <備份>
 alpha-factor-forge-service restore --from <備份> [--data-dir <新資料夾>]
 ```
 
-這是操作者的命令，不進 agent 目錄：agent 命令不接受路徑（既有規則），而且還原會改變帳本。桌面版的按鈕在 S3。
+這是操作者的命令，不進 agent 目錄：agent 命令不接受路徑（既有規則），而且還原會改變帳本。桌面版的「備份整個工作區」（S3）把同一種備份存進「下載」裡的新資料夾；還原仍是命令，因為它需要一個沒有開啟的工作區。
 
 ## 6. 切片
 
