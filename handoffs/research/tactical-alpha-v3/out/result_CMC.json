@@ -1,0 +1,519 @@
+[
+  {
+    "label": "CMC_2026_annual",
+    "start": "2026-01-01",
+    "end": "2026-11-30",
+    "primary": "weak_volume",
+    "coverage": {
+      "2026-01-01": {
+        "eligible": 87,
+        "verified": 87,
+        "fraction": 1.0
+      }
+    },
+    "benchmarks": {
+      "BTC": {
+        "total": -0.32903948379132464,
+        "dca": -0.1824282209279079,
+        "mdd": -0.3958602833209406,
+        "months": 11
+      },
+      "QQQ": {
+        "total": 0.07709997001377045,
+        "dca": -0.013918281550337808,
+        "mdd": -0.19904953042554363,
+        "months": 11
+      },
+      "SPY": {
+        "total": 0.08120175060705681,
+        "dca": 0.01730252301373425,
+        "mdd": -0.1145953079155837,
+        "months": 11
+      }
+    },
+    "profiles": {
+      "base": {
+        "v2_close": {
+          "total": -0.377600392903078,
+          "dca": -0.0914796615756418,
+          "mdd": -0.5077567854110581,
+          "months": 11,
+          "exposure": 0.7903335089489739,
+          "closed": 135,
+          "win": 0.31851851851851853,
+          "mean_trade": -0.010509077166727986,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.07170620206387897,
+          "turnover_initial_nav": 35.85310103193949,
+          "open_positions": 1
+        }
+      },
+      "weak": {
+        "v2_close": {
+          "total": -0.2842156062405492,
+          "dca": -0.10004619146918481,
+          "mdd": -0.39642722646324025,
+          "months": 11,
+          "exposure": 0.6097675589692914,
+          "closed": 110,
+          "win": 0.3181818181818182,
+          "mean_trade": -0.012666479388618682,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.06764842569624775,
+          "turnover_initial_nav": 33.8242128481239,
+          "open_positions": 0
+        }
+      },
+      "volume": {
+        "v2_close": {
+          "total": -0.0511693896267339,
+          "dca": 0.29042863431346766,
+          "mdd": -0.4493959825876358,
+          "months": 11,
+          "exposure": 0.703608600573882,
+          "closed": 103,
+          "win": 0.3300970873786408,
+          "mean_trade": 0.001609124001573199,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.06084307226091396,
+          "turnover_initial_nav": 30.42153613045699,
+          "open_positions": 0
+        }
+      },
+      "weak_volume": {
+        "v2_close": {
+          "total": -0.3663778403063954,
+          "dca": -0.09851882525088529,
+          "mdd": -0.496824840942956,
+          "months": 11,
+          "exposure": 0.5133683336693604,
+          "closed": 91,
+          "win": 0.3076923076923077,
+          "mean_trade": -0.02231486523731492,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.051022852447106595,
+          "turnover_initial_nav": 25.511426223553322,
+          "open_positions": 0
+        },
+        "open_slip": {
+          "total": -0.44104614041500145,
+          "dca": -0.11664156193061181,
+          "mdd": -0.5787643637506248,
+          "months": 11,
+          "exposure": 0.5125772936647559,
+          "closed": 91,
+          "win": 0.1978021978021978,
+          "mean_trade": -0.02858964289068588,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.06902123722445204,
+          "turnover_initial_nav": 23.007079074817362,
+          "open_positions": 0
+        },
+        "open_capacity": {
+          "total": -0.44104614041500145,
+          "dca": -0.11664156193061181,
+          "mdd": -0.5787643637506248,
+          "months": 11,
+          "exposure": 0.5125772936647559,
+          "closed": 91,
+          "win": 0.1978021978021978,
+          "mean_trade": -0.02858964289068588,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.06902123722445204,
+          "turnover_initial_nav": 23.007079074817362,
+          "open_positions": 0
+        },
+        "high_cost_capacity": {
+          "total": -0.47910047365883124,
+          "dca": -0.14346030219406347,
+          "mdd": -0.6041861970073695,
+          "months": 11,
+          "exposure": 0.5124404340166989,
+          "closed": 91,
+          "win": 0.1978021978021978,
+          "mean_trade": -0.03248306725879876,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.11152120406340325,
+          "turnover_initial_nav": 22.304240812680643,
+          "open_positions": 0
+        },
+        "stale_mark": {
+          "total": -0.44104614041500145,
+          "dca": -0.11664156193061181,
+          "mdd": -0.5787643637506248,
+          "months": 11,
+          "exposure": 0.5125772936647559,
+          "closed": 91,
+          "win": 0.1978021978021978,
+          "mean_trade": -0.02858964289068588,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.06902123722445204,
+          "turnover_initial_nav": 23.007079074817362,
+          "open_positions": 0
+        }
+      }
+    },
+    "exposure_matched_benchmark": {
+      "total": -0.08908153771065652,
+      "dca": -0.01133574933787318,
+      "mdd": -0.2790119001947635,
+      "months": 11
+    },
+    "largest_closed_trades": [
+      {
+        "id": "39064",
+        "entry": "2026-09-29",
+        "exit": "2026-10-14",
+        "r": 0.5325459457448165,
+        "missing": false
+      },
+      {
+        "id": "7226",
+        "entry": "2026-05-13",
+        "exit": "2026-06-02",
+        "r": 0.44943215954648985,
+        "missing": false
+      },
+      {
+        "id": "35491",
+        "entry": "2026-03-19",
+        "exit": "2026-04-08",
+        "r": 0.4334657754583606,
+        "missing": false
+      },
+      {
+        "id": "13502",
+        "entry": "2026-06-02",
+        "exit": "2026-06-22",
+        "r": 0.3757642137473909,
+        "missing": false
+      },
+      {
+        "id": "1437",
+        "entry": "2026-05-02",
+        "exit": "2026-05-16",
+        "r": 0.3302454387064666,
+        "missing": false
+      }
+    ],
+    "worst_closed_trades": [
+      {
+        "id": "35626",
+        "entry": "2026-01-14",
+        "exit": "2026-01-16",
+        "r": -0.3649219113517914,
+        "missing": false
+      },
+      {
+        "id": "8916",
+        "entry": "2026-06-04",
+        "exit": "2026-06-06",
+        "r": -0.265438087934032,
+        "missing": false
+      },
+      {
+        "id": "13502",
+        "entry": "2026-05-27",
+        "exit": "2026-05-29",
+        "r": -0.25899460802460006,
+        "missing": false
+      },
+      {
+        "id": "36410",
+        "entry": "2026-06-02",
+        "exit": "2026-06-05",
+        "r": -0.23720236141308138,
+        "missing": false
+      },
+      {
+        "id": "38515",
+        "entry": "2026-05-22",
+        "exit": "2026-06-02",
+        "r": -0.2325979747558039,
+        "missing": false
+      }
+    ]
+  },
+  {
+    "label": "CMC_2026_quarter",
+    "start": "2026-01-01",
+    "end": "2026-11-30",
+    "primary": "weak_volume",
+    "coverage": {
+      "2026-01-01": {
+        "eligible": 87,
+        "verified": 87,
+        "fraction": 1.0
+      },
+      "2026-04-01": {
+        "eligible": 85,
+        "verified": 85,
+        "fraction": 1.0
+      },
+      "2026-07-01": {
+        "eligible": 85,
+        "verified": 85,
+        "fraction": 1.0
+      },
+      "2026-10-01": {
+        "eligible": 86,
+        "verified": 86,
+        "fraction": 1.0
+      }
+    },
+    "benchmarks": {
+      "BTC": {
+        "total": -0.32903948379132464,
+        "dca": -0.1824282209279079,
+        "mdd": -0.3958602833209406,
+        "months": 11
+      },
+      "QQQ": {
+        "total": 0.07709997001377045,
+        "dca": -0.013918281550337808,
+        "mdd": -0.19904953042554363,
+        "months": 11
+      },
+      "SPY": {
+        "total": 0.08120175060705681,
+        "dca": 0.01730252301373425,
+        "mdd": -0.1145953079155837,
+        "months": 11
+      }
+    },
+    "profiles": {
+      "base": {
+        "v2_close": {
+          "total": 0.23901667086880374,
+          "dca": 0.46381364457678287,
+          "mdd": -0.40465280322986386,
+          "months": 11,
+          "exposure": 0.835356842671388,
+          "closed": 127,
+          "win": 0.3700787401574803,
+          "mean_trade": 0.012815137228621437,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.08834059096487208,
+          "turnover_initial_nav": 44.17029548243605,
+          "open_positions": 4
+        }
+      },
+      "weak": {
+        "v2_close": {
+          "total": 0.07685804870328905,
+          "dca": 0.1302292853668301,
+          "mdd": -0.25178433658196864,
+          "months": 11,
+          "exposure": 0.5962607411773572,
+          "closed": 105,
+          "win": 0.3238095238095238,
+          "mean_trade": 0.004147375635258953,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.07697860096754441,
+          "turnover_initial_nav": 38.48930048377219,
+          "open_positions": 0
+        }
+      },
+      "volume": {
+        "v2_close": {
+          "total": 0.47946360911302666,
+          "dca": 0.7588905572238525,
+          "mdd": -0.4181928539481601,
+          "months": 11,
+          "exposure": 0.7392036388681641,
+          "closed": 102,
+          "win": 0.37254901960784315,
+          "mean_trade": 0.0282185288603126,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.07120253219188419,
+          "turnover_initial_nav": 35.601266095942115,
+          "open_positions": 2
+        }
+      },
+      "weak_volume": {
+        "v2_close": {
+          "total": -0.12981391712674673,
+          "dca": 0.07308687798281199,
+          "mdd": -0.3247810410275487,
+          "months": 11,
+          "exposure": 0.48429223298030816,
+          "closed": 83,
+          "win": 0.3253012048192771,
+          "mean_trade": -0.006340432051115242,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.05234529591318827,
+          "turnover_initial_nav": 26.17264795659415,
+          "open_positions": 0
+        },
+        "open_slip": {
+          "total": -0.1700212742661107,
+          "dca": 0.121055321560535,
+          "mdd": -0.3906804246443375,
+          "months": 11,
+          "exposure": 0.48586148381119854,
+          "closed": 83,
+          "win": 0.24096385542168675,
+          "mean_trade": -0.009560924310496911,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.07091477495309197,
+          "turnover_initial_nav": 23.638258317697314,
+          "open_positions": 0
+        },
+        "open_capacity": {
+          "total": -0.1700212742661107,
+          "dca": 0.121055321560535,
+          "mdd": -0.3906804246443375,
+          "months": 11,
+          "exposure": 0.48586148381119854,
+          "closed": 83,
+          "win": 0.24096385542168675,
+          "mean_trade": -0.009560924310496911,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.07091477495309197,
+          "turnover_initial_nav": 23.638258317697314,
+          "open_positions": 0
+        },
+        "high_cost_capacity": {
+          "total": -0.22196400309035758,
+          "dca": 0.08822546760278116,
+          "mdd": -0.42388877526163915,
+          "months": 11,
+          "exposure": 0.48572599703438346,
+          "closed": 83,
+          "win": 0.2289156626506024,
+          "mean_trade": -0.013530616011021726,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.11463596699644969,
+          "turnover_initial_nav": 22.927193399289926,
+          "open_positions": 0
+        },
+        "stale_mark": {
+          "total": -0.1700212742661107,
+          "dca": 0.121055321560535,
+          "mdd": -0.3906804246443375,
+          "months": 11,
+          "exposure": 0.48586148381119854,
+          "closed": 83,
+          "win": 0.24096385542168675,
+          "mean_trade": -0.009560924310496911,
+          "missing_writeoffs": 0,
+          "skip_missing": 0,
+          "capacity_limits": 0,
+          "fees_initial_nav": 0.07091477495309197,
+          "turnover_initial_nav": 23.638258317697314,
+          "open_positions": 0
+        }
+      }
+    },
+    "exposure_matched_benchmark": {
+      "total": -0.04349568852860186,
+      "dca": 0.015519027321912793,
+      "mdd": -0.24920011164915123,
+      "months": 11
+    },
+    "largest_closed_trades": [
+      {
+        "id": "6535",
+        "entry": "2026-05-13",
+        "exit": "2026-06-02",
+        "r": 0.6330053455713684,
+        "missing": false
+      },
+      {
+        "id": "39064",
+        "entry": "2026-09-29",
+        "exit": "2026-10-14",
+        "r": 0.5325459457448165,
+        "missing": false
+      },
+      {
+        "id": "35491",
+        "entry": "2026-03-19",
+        "exit": "2026-04-08",
+        "r": 0.4334657754583606,
+        "missing": false
+      },
+      {
+        "id": "13502",
+        "entry": "2026-06-02",
+        "exit": "2026-06-22",
+        "r": 0.37576421374739066,
+        "missing": false
+      },
+      {
+        "id": "2280",
+        "entry": "2026-09-08",
+        "exit": "2026-09-28",
+        "r": 0.3538455080924543,
+        "missing": false
+      }
+    ],
+    "worst_closed_trades": [
+      {
+        "id": "35626",
+        "entry": "2026-01-14",
+        "exit": "2026-01-16",
+        "r": -0.3649219113517914,
+        "missing": false
+      },
+      {
+        "id": "8916",
+        "entry": "2026-06-04",
+        "exit": "2026-06-06",
+        "r": -0.265438087934032,
+        "missing": false
+      },
+      {
+        "id": "13502",
+        "entry": "2026-05-27",
+        "exit": "2026-05-29",
+        "r": -0.25899460802460017,
+        "missing": false
+      },
+      {
+        "id": "8916",
+        "entry": "2026-01-15",
+        "exit": "2026-01-21",
+        "r": -0.19362435841987835,
+        "missing": false
+      },
+      {
+        "id": "32196",
+        "entry": "2026-02-05",
+        "exit": "2026-02-11",
+        "r": -0.1905829452000415,
+        "missing": false
+      }
+    ]
+  }
+]

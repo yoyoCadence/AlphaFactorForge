@@ -1,0 +1,15 @@
+/data/
+/v2/
+/__pycache__/
+/out/coverage_VENUE_2022_25.csv
+/out/coverage_VENUE_2026_annual.csv
+/out/coverage_VENUE_2026_base_volume.csv
+/out/coverage_CMC_2026_annual.csv
+/out/nav_CMC_*.csv
+/out/nav_VENUE_2022_25.csv
+/out/nav_VENUE_2026_quarter.csv
+/out/nav_VENUE_2026_base_volume.csv
+/out/trades_CMC_*.csv
+/out/trades_VENUE_2022_25.csv
+/out/trades_VENUE_2026_quarter.csv
+/out/trades_VENUE_2026_base_volume.csv

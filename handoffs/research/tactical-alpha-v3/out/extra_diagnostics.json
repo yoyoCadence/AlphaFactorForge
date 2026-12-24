@@ -1,0 +1,991 @@
+{
+  "US_2026": {
+    "primary_open_capacity": {
+      "total": 0.607272135238665,
+      "dca": 0.3443734464848196,
+      "mdd": -0.14902771857737074,
+      "months": 9,
+      "exposure": 0.8209634498234966,
+      "closed": 61,
+      "win": 0.4098360655737705,
+      "mean_trade": 0.03524373475776809,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 10,
+      "fees_initial_nav": 0.057215977198481004,
+      "turnover_initial_nav": 28.607988599240496,
+      "open_positions": 5
+    },
+    "omit_top_1": {
+      "ids": [
+        "03237H101"
+      ],
+      "metrics": {
+        "total": 0.3363524574137746,
+        "dca": 0.1825761235544805,
+        "mdd": -0.1495896474962587,
+        "months": 9,
+        "exposure": 0.8155033247980433,
+        "closed": 60,
+        "win": 0.38333333333333336,
+        "mean_trade": 0.018920346530027176,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 10,
+        "fees_initial_nav": 0.052437744769642435,
+        "turnover_initial_nav": 26.218872384821214,
+        "open_positions": 5
+      }
+    },
+    "omit_top_3": {
+      "ids": [
+        "03237H101",
+        "00091E109",
+        "008064206"
+      ],
+      "metrics": {
+        "total": 0.06946160798620338,
+        "dca": 0.10222082345257322,
+        "mdd": -0.16098964209272082,
+        "months": 9,
+        "exposure": 0.8314955050925997,
+        "closed": 59,
+        "win": 0.3728813559322034,
+        "mean_trade": -0.0014671059867016635,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 9,
+        "fees_initial_nav": 0.04486522662735396,
+        "turnover_initial_nav": 22.432613313676995,
+        "open_positions": 5
+      }
+    },
+    "omit_top_5": {
+      "ids": [
+        "03237H101",
+        "00091E109",
+        "008064206",
+        "714157203",
+        "05637B105"
+      ],
+      "metrics": {
+        "total": -0.01659341965685146,
+        "dca": 0.05914241861997982,
+        "mdd": -0.1774102935799886,
+        "months": 9,
+        "exposure": 0.8323935389302348,
+        "closed": 59,
+        "win": 0.3559322033898305,
+        "mean_trade": -0.008366096525868769,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 7,
+        "fees_initial_nav": 0.04317956839497695,
+        "turnover_initial_nav": 21.589784197488473,
+        "open_positions": 5
+      }
+    },
+    "base_open_capacity": {
+      "total": 0.12889529091289464,
+      "dca": 0.03657886674285238,
+      "mdd": -0.16786407724897912,
+      "months": 9,
+      "exposure": 0.939907952848935,
+      "closed": 72,
+      "win": 0.375,
+      "mean_trade": 0.008761869255050132,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 9,
+      "fees_initial_nav": 0.061379735947112046,
+      "turnover_initial_nav": 30.689867973556026,
+      "open_positions": 5
+    },
+    "base_high_cost_capacity": {
+      "total": 0.03889531418131709,
+      "dca": -0.010855757156253532,
+      "mdd": -0.19426169004763727,
+      "months": 9,
+      "exposure": 0.9425392535780031,
+      "closed": 72,
+      "win": 0.3472222222222222,
+      "mean_trade": 0.002704839467121458,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 9,
+      "fees_initial_nav": 0.14741933033143131,
+      "turnover_initial_nav": 29.483866066286257,
+      "open_positions": 5
+    },
+    "volume_open_capacity": {
+      "total": 0.607272135238665,
+      "dca": 0.3443734464848196,
+      "mdd": -0.14902771857737074,
+      "months": 9,
+      "exposure": 0.8209634498234966,
+      "closed": 61,
+      "win": 0.4098360655737705,
+      "mean_trade": 0.03524373475776809,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 10,
+      "fees_initial_nav": 0.057215977198481004,
+      "turnover_initial_nav": 28.607988599240496,
+      "open_positions": 5
+    },
+    "volume_high_cost_capacity": {
+      "total": 0.5012965659055741,
+      "dca": 0.29182233544500247,
+      "mdd": -0.15320380678820833,
+      "months": 9,
+      "exposure": 0.8231171697286626,
+      "closed": 61,
+      "win": 0.39344262295081966,
+      "mean_trade": 0.02902880814995763,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 10,
+      "fees_initial_nav": 0.13844525182612832,
+      "turnover_initial_nav": 27.689050365225672,
+      "open_positions": 5
+    },
+    "weak_volume_open_capacity": {
+      "total": -0.10203813313289689,
+      "dca": -0.06971517257385607,
+      "mdd": -0.1840411983679373,
+      "months": 9,
+      "exposure": 0.3185748748108633,
+      "closed": 29,
+      "win": 0.27586206896551724,
+      "mean_trade": -0.023823678291813685,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 6,
+      "fees_initial_nav": 0.02106905504702324,
+      "turnover_initial_nav": 10.53452752351162,
+      "open_positions": 2
+    },
+    "weak_volume_high_cost_capacity": {
+      "total": -0.13210069135728142,
+      "dca": -0.08676327061543432,
+      "mdd": -0.2090330259179427,
+      "months": 9,
+      "exposure": 0.3189015601910906,
+      "closed": 29,
+      "win": 0.27586206896551724,
+      "mean_trade": -0.0296836529781535,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 6,
+      "fees_initial_nav": 0.05193746585297022,
+      "turnover_initial_nav": 10.38749317059404,
+      "open_positions": 2
+    },
+    "monthly_nav_returns": {
+      "2026-03": -0.09566837693368724,
+      "2026-04": 0.10912843919169424,
+      "2026-05": 0.14534968497087375,
+      "2026-06": 0.08942896577307358,
+      "2026-07": 0.016827039142919276,
+      "2026-08": 0.1899932721800739,
+      "2026-09": 0.009506639738559475,
+      "2026-10": 0.0018939451648174455,
+      "2026-11": 0.049349871584899896
+    }
+  },
+  "VENUE_2026_annual": {
+    "primary_open_capacity": {
+      "total": -0.16518880316359985,
+      "dca": 0.031720823734306736,
+      "mdd": -0.35199736399430737,
+      "months": 11,
+      "exposure": 0.39889662199476733,
+      "closed": 74,
+      "win": 0.28378378378378377,
+      "mean_trade": -0.005522016417628198,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 5,
+      "fees_initial_nav": 0.06781215888218341,
+      "turnover_initial_nav": 22.604052960727802,
+      "open_positions": 0
+    },
+    "omit_top_1": {
+      "ids": [
+        "7226:INJ"
+      ],
+      "metrics": {
+        "total": -0.16509993634804487,
+        "dca": 0.03842862287302906,
+        "mdd": -0.35192509650436654,
+        "months": 11,
+        "exposure": 0.40343934315682534,
+        "closed": 74,
+        "win": 0.2702702702702703,
+        "mean_trade": -0.007822752255156775,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 5,
+        "fees_initial_nav": 0.0681052193904055,
+        "turnover_initial_nav": 22.701739796801828,
+        "open_positions": 0
+      }
+    },
+    "omit_top_3": {
+      "ids": [
+        "7226:INJ",
+        "2280:FIL",
+        "1437:ZEC"
+      ],
+      "metrics": {
+        "total": -0.2669885330511864,
+        "dca": -0.04592476730196404,
+        "mdd": -0.38972372355981577,
+        "months": 11,
+        "exposure": 0.4078699694016872,
+        "closed": 75,
+        "win": 0.25333333333333335,
+        "mean_trade": -0.01907662431568797,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 4,
+        "fees_initial_nav": 0.0664529748632687,
+        "turnover_initial_nav": 22.150991621089556,
+        "open_positions": 0
+      }
+    },
+    "omit_top_5": {
+      "ids": [
+        "7226:INJ",
+        "2280:FIL",
+        "1437:ZEC",
+        "36507:PUMP",
+        "22974:TAO"
+      ],
+      "metrics": {
+        "total": -0.3531118556747497,
+        "dca": -0.10249092445098029,
+        "mdd": -0.4579969894124437,
+        "months": 11,
+        "exposure": 0.38766619428359805,
+        "closed": 73,
+        "win": 0.2328767123287671,
+        "mean_trade": -0.027966413094118948,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 4,
+        "fees_initial_nav": 0.06104295588166265,
+        "turnover_initial_nav": 20.34765196055421,
+        "open_positions": 0
+      }
+    },
+    "base_open_capacity": {
+      "total": -0.1511401546665364,
+      "dca": -0.018127040699402852,
+      "mdd": -0.3870111183211339,
+      "months": 11,
+      "exposure": 0.6543943966568532,
+      "closed": 109,
+      "win": 0.24770642201834864,
+      "mean_trade": -0.0018926452925965313,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 11,
+      "fees_initial_nav": 0.11006432437861709,
+      "turnover_initial_nav": 36.688108126205734,
+      "open_positions": 0
+    },
+    "base_high_cost_capacity": {
+      "total": -0.22083519680968067,
+      "dca": -0.06503170226779065,
+      "mdd": -0.416718642838351,
+      "months": 11,
+      "exposure": 0.65447700767973,
+      "closed": 109,
+      "win": 0.23853211009174313,
+      "mean_trade": -0.005894224260492507,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 7,
+      "fees_initial_nav": 0.17609931615091892,
+      "turnover_initial_nav": 35.219863230183776,
+      "open_positions": 0
+    },
+    "volume_open_capacity": {
+      "total": 0.1232938689857428,
+      "dca": 0.28016068330790156,
+      "mdd": -0.35567840948381646,
+      "months": 11,
+      "exposure": 0.5858791353023008,
+      "closed": 93,
+      "win": 0.26881720430107525,
+      "mean_trade": 0.01376454767085687,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 9,
+      "fees_initial_nav": 0.09590127417536862,
+      "turnover_initial_nav": 31.96709139178954,
+      "open_positions": 0
+    },
+    "volume_high_cost_capacity": {
+      "total": 0.03540793061339231,
+      "dca": 0.22011565133987587,
+      "mdd": -0.38471441441757503,
+      "months": 11,
+      "exposure": 0.5874332471421649,
+      "closed": 93,
+      "win": 0.25806451612903225,
+      "mean_trade": 0.00970094183895527,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 8,
+      "fees_initial_nav": 0.1543895264190374,
+      "turnover_initial_nav": 30.877905283807493,
+      "open_positions": 0
+    },
+    "weak_volume_open_capacity": {
+      "total": -0.16518880316359985,
+      "dca": 0.031720823734306736,
+      "mdd": -0.35199736399430737,
+      "months": 11,
+      "exposure": 0.39889662199476733,
+      "closed": 74,
+      "win": 0.28378378378378377,
+      "mean_trade": -0.005522016417628198,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 5,
+      "fees_initial_nav": 0.06781215888218341,
+      "turnover_initial_nav": 22.604052960727802,
+      "open_positions": 0
+    },
+    "weak_volume_high_cost_capacity": {
+      "total": -0.21026976568565603,
+      "dca": 0.005199749519056773,
+      "mdd": -0.3753648071552095,
+      "months": 11,
+      "exposure": 0.39926999401714947,
+      "closed": 74,
+      "win": 0.2702702702702703,
+      "mean_trade": -0.009507896109454121,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 5,
+      "fees_initial_nav": 0.11010771741028443,
+      "turnover_initial_nav": 22.0215434820569,
+      "open_positions": 0
+    },
+    "monthly_nav_returns": {
+      "2026-01": -0.1664852466066592,
+      "2026-02": -0.009333312020460283,
+      "2026-03": 0.04278130544254144,
+      "2026-04": -0.16454544197147813,
+      "2026-05": 0.19498416574970556,
+      "2026-06": -0.16841578800862778,
+      "2026-07": -0.015185190233997115,
+      "2026-08": 0.08299421200589374,
+      "2026-09": 0.135412612791316,
+      "2026-10": -0.027298136147565155,
+      "2026-11": -0.008600284700988059
+    }
+  },
+  "VENUE_2026_quarter": {
+    "primary_open_capacity": {
+      "total": -0.055077571633991074,
+      "dca": 0.09995011567810153,
+      "mdd": -0.30481882327479304,
+      "months": 11,
+      "exposure": 0.40880791125172616,
+      "closed": 75,
+      "win": 0.28,
+      "mean_trade": -0.0015854630411950232,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 6,
+      "fees_initial_nav": 0.07311432901602517,
+      "turnover_initial_nav": 24.371443005341725,
+      "open_positions": 0
+    },
+    "omit_top_1": {
+      "ids": [
+        "6535:NEAR"
+      ],
+      "metrics": {
+        "total": -0.27576683842508976,
+        "dca": -0.018558805387135613,
+        "mdd": -0.47829259882970765,
+        "months": 11,
+        "exposure": 0.3961309546680504,
+        "closed": 76,
+        "win": 0.25,
+        "mean_trade": -0.018060468075263677,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 4,
+        "fees_initial_nav": 0.0652873410376312,
+        "turnover_initial_nav": 21.762447012543735,
+        "open_positions": 0
+      }
+    },
+    "omit_top_3": {
+      "ids": [
+        "6535:NEAR",
+        "39064:NIGHT",
+        "2280:FIL"
+      ],
+      "metrics": {
+        "total": -0.36887747531254966,
+        "dca": -0.12555228405483387,
+        "mdd": -0.4750908704311122,
+        "months": 11,
+        "exposure": 0.3864263819276378,
+        "closed": 75,
+        "win": 0.24,
+        "mean_trade": -0.029371179844461026,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 3,
+        "fees_initial_nav": 0.0640951411934277,
+        "turnover_initial_nav": 21.36504706447591,
+        "open_positions": 0
+      }
+    },
+    "omit_top_5": {
+      "ids": [
+        "6535:NEAR",
+        "39064:NIGHT",
+        "2280:FIL",
+        "1437:ZEC",
+        "36507:PUMP"
+      ],
+      "metrics": {
+        "total": -0.40185565402030454,
+        "dca": -0.15761677507927996,
+        "mdd": -0.5025190581492222,
+        "months": 11,
+        "exposure": 0.3781821924821196,
+        "closed": 73,
+        "win": 0.2328767123287671,
+        "mean_trade": -0.0337237630590464,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 4,
+        "fees_initial_nav": 0.062010676873448425,
+        "turnover_initial_nav": 20.670225624482814,
+        "open_positions": 0
+      }
+    },
+    "base_open_capacity": {
+      "total": 0.0872753741457335,
+      "dca": 0.061756847972597395,
+      "mdd": -0.4419099777998021,
+      "months": 11,
+      "exposure": 0.6984050845323854,
+      "closed": 111,
+      "win": 0.27927927927927926,
+      "mean_trade": 0.003407972518652082,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 15,
+      "fees_initial_nav": 0.1373213744166902,
+      "turnover_initial_nav": 45.773791472230066,
+      "open_positions": 2
+    },
+    "base_high_cost_capacity": {
+      "total": 0.008583178604117503,
+      "dca": 0.015168701786733019,
+      "mdd": -0.45247543260011125,
+      "months": 11,
+      "exposure": 0.6999070256379252,
+      "closed": 111,
+      "win": 0.2702702702702703,
+      "mean_trade": -0.00047613950112927376,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 10,
+      "fees_initial_nav": 0.22014881873316114,
+      "turnover_initial_nav": 44.02976374663223,
+      "open_positions": 2
+    },
+    "volume_open_capacity": {
+      "total": 0.8167138354371704,
+      "dca": 0.7464908904136862,
+      "mdd": -0.288816241870848,
+      "months": 11,
+      "exposure": 0.6125373317919794,
+      "closed": 92,
+      "win": 0.31521739130434784,
+      "mean_trade": 0.04419093726499234,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 16,
+      "fees_initial_nav": 0.12490767639367112,
+      "turnover_initial_nav": 41.635892131223734,
+      "open_positions": 1
+    },
+    "volume_high_cost_capacity": {
+      "total": 0.6893904199815224,
+      "dca": 0.6683002834411569,
+      "mdd": -0.30037961486784004,
+      "months": 11,
+      "exposure": 0.6143947561209577,
+      "closed": 92,
+      "win": 0.30434782608695654,
+      "mean_trade": 0.04000537747500829,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 15,
+      "fees_initial_nav": 0.2009588460169043,
+      "turnover_initial_nav": 40.19176920338085,
+      "open_positions": 1
+    },
+    "weak_volume_open_capacity": {
+      "total": -0.055077571633991074,
+      "dca": 0.09995011567810153,
+      "mdd": -0.30481882327479304,
+      "months": 11,
+      "exposure": 0.40880791125172616,
+      "closed": 75,
+      "win": 0.28,
+      "mean_trade": -0.0015854630411950232,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 6,
+      "fees_initial_nav": 0.07311432901602517,
+      "turnover_initial_nav": 24.371443005341725,
+      "open_positions": 0
+    },
+    "weak_volume_high_cost_capacity": {
+      "total": -0.10629299912933554,
+      "dca": 0.07073573189565319,
+      "mdd": -0.34010975332600313,
+      "months": 11,
+      "exposure": 0.40954931245528725,
+      "closed": 75,
+      "win": 0.26666666666666666,
+      "mean_trade": -0.005587120486191877,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 6,
+      "fees_initial_nav": 0.11869776906644249,
+      "turnover_initial_nav": 23.73955381328851,
+      "open_positions": 0
+    },
+    "monthly_nav_returns": {
+      "2026-01": -0.1664852466066592,
+      "2026-02": -0.009333312020460283,
+      "2026-03": 0.04278130544254144,
+      "2026-04": -0.07440800210947596,
+      "2026-05": 0.15059418598164176,
+      "2026-06": -0.12792420342377275,
+      "2026-07": -0.012877280951121617,
+      "2026-08": 0.017470629241645996,
+      "2026-09": 0.18638538159455842,
+      "2026-10": 0.0002267477709940735,
+      "2026-11": -0.008600284700988059
+    }
+  },
+  "VENUE_2022_25": {
+    "primary_open_capacity": {
+      "total": 1.3696854521037216,
+      "dca": 0.8501342561161003,
+      "mdd": -0.5205324179385264,
+      "months": 48,
+      "exposure": 0.33215924338459357,
+      "closed": 226,
+      "win": 0.3274336283185841,
+      "mean_trade": 0.033836048106111453,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 23,
+      "fees_initial_nav": 0.34914231332477474,
+      "turnover_initial_nav": 116.38077110825837,
+      "open_positions": 0
+    },
+    "omit_top_1": {
+      "ids": [
+        "2010:ADA"
+      ],
+      "metrics": {
+        "total": 0.783269531027529,
+        "dca": 0.4629189174771442,
+        "mdd": -0.5304724230171478,
+        "months": 48,
+        "exposure": 0.3305250646567494,
+        "closed": 224,
+        "win": 0.32142857142857145,
+        "mean_trade": 0.025272506124227923,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 21,
+        "fees_initial_nav": 0.3191654185776044,
+        "turnover_initial_nav": 106.38847285920137,
+        "open_positions": 0
+      }
+    },
+    "omit_top_3": {
+      "ids": [
+        "2010:ADA",
+        "1720:IOTA",
+        "4157:RUNE"
+      ],
+      "metrics": {
+        "total": 0.45280960019026506,
+        "dca": 0.43704807538076884,
+        "mdd": -0.5344592287592962,
+        "months": 48,
+        "exposure": 0.33204715629197784,
+        "closed": 222,
+        "win": 0.31981981981981983,
+        "mean_trade": 0.02087989313579502,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 15,
+        "fees_initial_nav": 0.2640535135384402,
+        "turnover_initial_nav": 88.0178378461467,
+        "open_positions": 0
+      }
+    },
+    "omit_top_5": {
+      "ids": [
+        "2010:ADA",
+        "1720:IOTA",
+        "4157:RUNE",
+        "34466:PENGU",
+        "3513:FTM"
+      ],
+      "metrics": {
+        "total": 0.05197767875412951,
+        "dca": 0.1615066827103233,
+        "mdd": -0.5652620918059443,
+        "months": 48,
+        "exposure": 0.326474403857652,
+        "closed": 219,
+        "win": 0.3105022831050228,
+        "mean_trade": 0.010444413214821051,
+        "missing_writeoffs": 0,
+        "skip_missing": 0,
+        "capacity_limits": 12,
+        "fees_initial_nav": 0.22963891218222718,
+        "turnover_initial_nav": 76.54630406074224,
+        "open_positions": 0
+      }
+    },
+    "base_open_capacity": {
+      "total": -0.16554465295463394,
+      "dca": 0.3723773491669322,
+      "mdd": -0.7464132266621801,
+      "months": 48,
+      "exposure": 0.6352660642758723,
+      "closed": 418,
+      "win": 0.29904306220095694,
+      "mean_trade": 0.012870196618497627,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 1,
+      "fees_initial_nav": 0.315460235369788,
+      "turnover_initial_nav": 105.15341178992945,
+      "open_positions": 2
+    },
+    "base_high_cost_capacity": {
+      "total": -0.40539973983644195,
+      "dca": 0.16353615682748024,
+      "mdd": -0.7702844065020447,
+      "months": 48,
+      "exposure": 0.6357069130922247,
+      "closed": 418,
+      "win": 0.2894736842105263,
+      "mean_trade": 0.008272498745101397,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 0,
+      "fees_initial_nav": 0.4464385574930927,
+      "turnover_initial_nav": 89.28771149861852,
+      "open_positions": 2
+    },
+    "volume_open_capacity": {
+      "total": -0.11059734811487554,
+      "dca": 0.4364753934463017,
+      "mdd": -0.7290245044205836,
+      "months": 48,
+      "exposure": 0.5926261531202899,
+      "closed": 380,
+      "win": 0.29736842105263156,
+      "mean_trade": 0.01353538818943297,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 1,
+      "fees_initial_nav": 0.2930019600309557,
+      "turnover_initial_nav": 97.66732001031873,
+      "open_positions": 1
+    },
+    "volume_high_cost_capacity": {
+      "total": -0.3362098499613966,
+      "dca": 0.24140998322234775,
+      "mdd": -0.7548289601423077,
+      "months": 48,
+      "exposure": 0.5925687155252976,
+      "closed": 380,
+      "win": 0.29210526315789476,
+      "mean_trade": 0.009473126191255196,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 0,
+      "fees_initial_nav": 0.4237067899230709,
+      "turnover_initial_nav": 84.74135798461424,
+      "open_positions": 1
+    },
+    "weak_volume_open_capacity": {
+      "total": 1.3696854521037216,
+      "dca": 0.8501342561161003,
+      "mdd": -0.5205324179385264,
+      "months": 48,
+      "exposure": 0.33215924338459357,
+      "closed": 226,
+      "win": 0.3274336283185841,
+      "mean_trade": 0.033836048106111453,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 23,
+      "fees_initial_nav": 0.34914231332477474,
+      "turnover_initial_nav": 116.38077110825837,
+      "open_positions": 0
+    },
+    "weak_volume_high_cost_capacity": {
+      "total": 1.0070473393984898,
+      "dca": 0.6905092275056806,
+      "mdd": -0.540941640532095,
+      "months": 48,
+      "exposure": 0.3341712409060555,
+      "closed": 226,
+      "win": 0.3185840707964602,
+      "mean_trade": 0.030032694605421,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 20,
+      "fees_initial_nav": 0.5356236678470934,
+      "turnover_initial_nav": 107.12473356941877,
+      "open_positions": 0
+    },
+    "monthly_nav_returns": {
+      "2022-01": 0.0,
+      "2022-02": 0.0,
+      "2022-03": 0.5178241383817044,
+      "2022-04": -0.16283018083074674,
+      "2022-05": -0.015736659688748045,
+      "2022-06": 0.0,
+      "2022-07": -0.05685974485184353,
+      "2022-08": -0.1472214187328862,
+      "2022-09": -0.053138538680604364,
+      "2022-10": 0.11715606460297057,
+      "2022-11": -0.26426759475185413,
+      "2022-12": -0.03877596880103151,
+      "2023-01": 0.40645514405088834,
+      "2023-02": 0.279343266830536,
+      "2023-03": -0.05119483915534573,
+      "2023-04": -0.07800267816696949,
+      "2023-05": 0.0,
+      "2023-06": 0.0,
+      "2023-07": -0.06696736725582175,
+      "2023-08": -0.012204661044880383,
+      "2023-09": 0.02762800107275787,
+      "2023-10": 0.05382335850927622,
+      "2023-11": -0.01329210025369143,
+      "2023-12": 0.08331006429211629,
+      "2024-01": -0.044645619925978264,
+      "2024-02": 0.04050357639072688,
+      "2024-03": 0.055121605642448834,
+      "2024-04": 0.0,
+      "2024-05": -0.01840396192327376,
+      "2024-06": -0.07533151111932146,
+      "2024-07": -0.024215232912763507,
+      "2024-08": -0.21423594933046597,
+      "2024-09": 0.10588448100631109,
+      "2024-10": -0.05947409124689007,
+      "2024-11": 0.7566990883846871,
+      "2024-12": 0.17291539580372972,
+      "2025-01": 0.0,
+      "2025-02": -0.02263493793284377,
+      "2025-03": -0.03864288150810624,
+      "2025-04": -0.0006665316903808893,
+      "2025-05": -0.043403844082260834,
+      "2025-06": -0.0204620446068835,
+      "2025-07": 0.719168080422204,
+      "2025-08": -0.05272276102175044,
+      "2025-09": -0.03534817021613035,
+      "2025-10": -0.050582606112820616,
+      "2025-11": -0.07238453136969447,
+      "2025-12": -0.01520669200585223
+    }
+  },
+  "CMC_2026_same_venue_ids": {
+    "n": 65,
+    "metrics": {
+      "total": -0.4264105916674632,
+      "dca": -0.12657757319874785,
+      "mdd": -0.5262557547612838,
+      "months": 11,
+      "exposure": 0.42798799175856833,
+      "closed": 78,
+      "win": 0.21794871794871795,
+      "mean_trade": -0.03096966890144026,
+      "missing_writeoffs": 0,
+      "skip_missing": 0,
+      "capacity_limits": 0,
+      "fees_initial_nav": 0.06272772962872682,
+      "turnover_initial_nav": 20.9092432095756,
+      "open_positions": 0
+    }
+  },
+  "event_10d": {
+    "US_2026": {
+      "base": {
+        "events": 315,
+        "complete": 315,
+        "mean": -0.0013323787245204833,
+        "excess": -0.007879914613562545,
+        "win": 0.4793650793650794
+      },
+      "volume": {
+        "events": 93,
+        "complete": 93,
+        "mean": 0.0005798833645085544,
+        "excess": -2.3089559610315707e-05,
+        "win": 0.4731182795698925
+      },
+      "no_volume": {
+        "events": 222,
+        "complete": 222,
+        "mean": -0.0021334614915461607,
+        "excess": -0.011171287271299287,
+        "win": 0.481981981981982
+      },
+      "weak": {
+        "events": 62,
+        "complete": 62,
+        "mean": 0.016294810643237206,
+        "excess": 0.0113144120699524,
+        "win": 0.41935483870967744
+      },
+      "nonweak": {
+        "events": 253,
+        "complete": 253,
+        "mean": -0.0056520852098998365,
+        "excess": -0.012583662654582014,
+        "win": 0.49407114624505927
+      },
+      "weak_volume": {
+        "events": 17,
+        "complete": 17,
+        "mean": -0.030443978602295144,
+        "excess": -0.02652056260369211,
+        "win": 0.23529411764705882
+      }
+    },
+    "VENUE_2022_25": {
+      "base": {
+        "events": 1545,
+        "complete": 1545,
+        "mean": 0.004154793998412571,
+        "excess": -0.00681218688864092,
+        "win": 0.4368932038834951
+      },
+      "volume": {
+        "events": 942,
+        "complete": 942,
+        "mean": 0.014384836769828137,
+        "excess": 0.0002728652958413561,
+        "win": 0.46602972399150744
+      },
+      "no_volume": {
+        "events": 603,
+        "complete": 603,
+        "mean": -0.011826466848475428,
+        "excess": -0.017880377863404278,
+        "win": 0.3913764510779436
+      },
+      "weak": {
+        "events": 763,
+        "complete": 763,
+        "mean": 0.005990478193114464,
+        "excess": 0.003119230317105424,
+        "win": 0.4521625163826999
+      },
+      "nonweak": {
+        "events": 782,
+        "complete": 782,
+        "mean": 0.002363710826344099,
+        "excess": -0.016502303676344834,
+        "win": 0.4219948849104859
+      },
+      "weak_volume": {
+        "events": 494,
+        "complete": 494,
+        "mean": 0.024867960361326442,
+        "excess": 0.015668888641057064,
+        "win": 0.5080971659919028
+      }
+    },
+    "VENUE_2026": {
+      "base": {
+        "events": 269,
+        "complete": 269,
+        "mean": -0.011056208496575865,
+        "excess": -0.008388748855719906,
+        "win": 0.3828996282527881
+      },
+      "volume": {
+        "events": 192,
+        "complete": 192,
+        "mean": -0.007260117490540156,
+        "excess": -0.006781930792248196,
+        "win": 0.375
+      },
+      "no_volume": {
+        "events": 77,
+        "complete": 77,
+        "mean": -0.0205217860700675,
+        "excess": -0.012395360130870144,
+        "win": 0.4025974025974026
+      },
+      "weak": {
+        "events": 149,
+        "complete": 149,
+        "mean": -0.022901471976061814,
+        "excess": -0.017043436319055253,
+        "win": 0.3221476510067114
+      },
+      "nonweak": {
+        "events": 120,
+        "complete": 120,
+        "mean": 0.0036516603237858546,
+        "excess": 0.002357488077921486,
+        "win": 0.4583333333333333
+      },
+      "weak_volume": {
+        "events": 113,
+        "complete": 113,
+        "mean": -0.025561154702475948,
+        "excess": -0.01889168199906541,
+        "win": 0.3008849557522124
+      }
+    }
+  },
+  "training_only_fib_confirmed_pivots": {
+    "all_confirmed_pullbacks": {
+      "n": 463,
+      "mean10": 0.004529627387055429,
+      "win": 0.4060475161987041
+    },
+    "fib_382_618": {
+      "n": 148,
+      "mean10": 0.013628673135769497,
+      "win": 0.3918918918918919
+    },
+    "other_pullback": {
+      "n": 315,
+      "mean10": 0.00025452017813580124,
+      "win": 0.4126984126984127
+    }
+  }
+}

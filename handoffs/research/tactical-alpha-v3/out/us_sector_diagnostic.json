@@ -1,0 +1,88 @@
+{
+  "sector_labels": "current Yahoo resolution metadata, not point-in-time classification; post-hoc sensitivity",
+  "healthcare_roster_count": 24,
+  "exclude_healthcare": {
+    "total": -0.06323193653516601,
+    "dca": -0.07747341365901894,
+    "mdd": -0.23141734634615974,
+    "months": 9,
+    "exposure": 0.7796670717712139,
+    "closed": 59,
+    "win": 0.3728813559322034,
+    "mean_trade": -0.003871066873889002,
+    "missing_writeoffs": 0,
+    "skip_missing": 0,
+    "capacity_limits": 10,
+    "fees_initial_nav": 0.04505086153207296,
+    "turnover_initial_nav": 22.525430766036482,
+    "open_positions": 2
+  },
+  "sector_closed_trade_return_sums": [
+    {
+      "sector": "Basic Materials",
+      "count": 4,
+      "sum": -0.23929816551163702,
+      "mean": -0.059824541377909254
+    },
+    {
+      "sector": "Communication Services",
+      "count": 1,
+      "sum": -0.0264668034172989,
+      "mean": -0.0264668034172989
+    },
+    {
+      "sector": "Consumer Cyclical",
+      "count": 3,
+      "sum": 0.2706459882203762,
+      "mean": 0.09021532940679207
+    },
+    {
+      "sector": "Consumer Defensive",
+      "count": 1,
+      "sum": 0.1682226123150492,
+      "mean": 0.1682226123150492
+    },
+    {
+      "sector": "Energy",
+      "count": 1,
+      "sum": 0.0917657470425621,
+      "mean": 0.0917657470425621
+    },
+    {
+      "sector": "Financial Services",
+      "count": 7,
+      "sum": 0.07636790131625829,
+      "mean": 0.010909700188036898
+    },
+    {
+      "sector": "Healthcare",
+      "count": 19,
+      "sum": 1.623935617102493,
+      "mean": 0.08547029563697332
+    },
+    {
+      "sector": "Industrials",
+      "count": 10,
+      "sum": -0.22111783628819903,
+      "mean": -0.022111783628819902
+    },
+    {
+      "sector": "Real Estate",
+      "count": 6,
+      "sum": 0.10147403103326068,
+      "mean": 0.016912338505543446
+    },
+    {
+      "sector": "Technology",
+      "count": 8,
+      "sum": 0.30931536549937605,
+      "mean": 0.038664420687422006
+    },
+    {
+      "sector": "Utilities",
+      "count": 1,
+      "sum": -0.004976637088386,
+      "mean": -0.004976637088386
+    }
+  ]
+}
