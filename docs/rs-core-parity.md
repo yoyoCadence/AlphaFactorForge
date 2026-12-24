@@ -10,6 +10,10 @@ See [ETF semantics](etf-semantics-v1.md). Legacy fixtures and metric contracts
 are unchanged; `etf_parity_tests.rs` and `etfSemanticsFixture.test.ts` consume
 the same matrix, including invalid inputs and financial conservation examples.
 
+P18 adds `execution-kernel-v1` (2026-12-23), which exists only in Rust. An
+independent Python script authors its expected results; see
+[Execution kernel](execution-kernel-v1.md).
+
 ## Contract and ownership
 
 - `alpha-factor-forge/src/core/indicators/index.ts` is the indicator semantic
