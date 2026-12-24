@@ -8,16 +8,22 @@
 //! yet; `backtest-execution-v1` stays the engine of every existing run.
 
 mod amount;
+mod event;
+#[cfg(test)]
+mod event_tests;
 mod ledger;
 mod refusal;
+mod state;
 mod terms;
 #[cfg(test)]
 mod tests;
 
 use amount::Rounding;
 pub use amount::{Amount, AmountError};
-pub use ledger::{buy, mark, sell, Account, Booking, Side, Valuation};
+pub use event::{Action, CloseReason, Entry, Event, OrderEnd, TradeCause};
+pub use ledger::{affordable_quantity, buy, mark, sell, Account, Booking, Side, Valuation};
 pub use refusal::Refusal;
+pub use state::{Applied, ExitLevels, OpenOrder, State};
 pub use terms::{CostProfile, TermsError, TradingTerms};
 
 pub const EXECUTION_KERNEL_VERSION: &str = "execution-kernel-v1";

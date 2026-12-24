@@ -33,6 +33,7 @@ pub(super) enum Rounding {
 impl Amount {
     pub const ZERO: Self = Self(0);
     pub const ONE: Self = Self(SCALE);
+    pub const MAX: Self = Self(MAX_UNITS);
 
     fn checked(units: i128) -> Result<Self, AmountError> {
         if units.abs() <= MAX_UNITS {

@@ -126,22 +126,19 @@ fn require_lots(terms: &TradingTerms, quantity: Amount) -> Result<(), Refusal> {
     )
 }
 
-/// Buys `quantity` at `observed`, or the largest whole number of lots that the
-/// cash pays for, costs included.
-pub fn buy(
-    account: &Account,
+/// The purchase of at most `quantity` that `funds` pay for, costs included.
+fn largest_purchase(
     terms: &TradingTerms,
+    funds: Amount,
     quantity: Amount,
     observed: Amount,
-) -> Result<(Account, Booking), Refusal> {
-    terms.validate()?;
-    require_lots(terms, quantity)?;
+) -> Result<Booking, Refusal> {
     let price = fill_price(terms, Side::Buy, observed)?;
     let affordable = |lots: i128| -> Option<Booking> {
         // A purchase too large to express is too large to pay.
         let quantity = Amount::from_steps(lots, terms.lot_size).ok()?;
         let booking = settle(terms, Side::Buy, quantity, price).ok()?;
-        let left = account.cash.plus(booking.cash_delta).ok()?;
+        let left = funds.plus(booking.cash_delta).ok()?;
         (!left.is_negative()).then_some(booking)
     };
     // The total grows with every lot, so the largest affordable number of lots
@@ -161,6 +158,31 @@ pub fn buy(
         booking.notional >= terms.minimum_notional,
         Refusal::BelowMinimum,
     )?;
+    Ok(booking)
+}
+
+/// The size of an order that spends at most `funds`, judged by the last
+/// completed close. The price at the fill can still make it smaller.
+pub fn affordable_quantity(
+    terms: &TradingTerms,
+    funds: Amount,
+    last_close: Amount,
+) -> Result<Amount, Refusal> {
+    terms.validate()?;
+    Ok(largest_purchase(terms, funds, Amount::MAX, last_close)?.quantity)
+}
+
+/// Buys `quantity` at `observed`, or the largest whole number of lots that the
+/// cash pays for, costs included.
+pub fn buy(
+    account: &Account,
+    terms: &TradingTerms,
+    quantity: Amount,
+    observed: Amount,
+) -> Result<(Account, Booking), Refusal> {
+    terms.validate()?;
+    require_lots(terms, quantity)?;
+    let booking = largest_purchase(terms, account.cash, quantity, observed)?;
     let next = Account {
         cash: account.cash.plus(booking.cash_delta)?,
         quantity: account.quantity.plus(booking.quantity)?,

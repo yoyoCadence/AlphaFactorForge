@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Author fixtures/rs-core/execution-kernel-v1.json (P18, docs/execution-kernel-v1.md).
+"""Author fixtures/rs-core/execution-kernel-v1.json and execution-kernel-events-v1.json
+(P18, docs/execution-kernel-v1.md).
 
 An independent reference for the Rust ledger: exact fractions instead of scaled
 integers, and another way to find the affordable quantity. It neither runs nor
@@ -9,6 +10,7 @@ Usage (from alpha-factor-forge/):
   python3 -I scripts/author-execution-kernel-fixture.py          # write
   python3 -I scripts/author-execution-kernel-fixture.py --check  # compare
 """
+import hashlib
 import json
 import math
 import pathlib
@@ -16,7 +18,7 @@ import random
 import sys
 from fractions import Fraction as F
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "fixtures/rs-core/execution-kernel-v1.json"
+FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "fixtures/rs-core"
 
 
 def text(value):
@@ -235,11 +237,426 @@ CASES = [
          ("sell", "1", "33.3"), ("sell", "1", "33.3")], [(3, "costBasis", "0"), (3, "quantity", "0")]),
 ] + [random_case(index) for index in range(24)]
 
-NOTE = "Authored by scripts/author-execution-kernel-fixture.py, not by the kernel. Synthetic terms and prices."
+# --- Events ---------------------------------------------------------------------------
+
+MINUTE = 60_000
+START = 1_766_000_040_000
 
 
 def compact(value):
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256(*parts):
+    return hashlib.sha256("".join(parts).encode()).hexdigest()
+
+
+class Refused(Exception):
+    pass
+
+
+def need(ok, code):
+    if not ok:
+        raise Refused(code)
+
+
+class Machine:
+    """The rules of docs/execution-kernel-v1.md, "Events", on top of Book."""
+
+    def __init__(self, t, cash, same_instant=False):
+        self.t, self.same_instant = t, same_instant
+        self.book = Book(t, cash)
+        self.seq, self.chain, self.previous = 0, "", None
+        self.observed = self.market = START
+        self.reduce_only, self.order, self.levels, self.last = False, None, None, None
+        self.chain = sha256(compact(self.state()))
+
+    def state(self):
+        return {
+            "version": "execution-kernel-v1", "terms": self.t, "sameInstantFill": self.same_instant,
+            "account": self.book.account(), "seq": self.seq, "chain": self.chain, "previousChain": self.previous,
+            "observedAtMs": self.observed, "marketAtMs": self.market, "reduceOnly": self.reduce_only,
+            "order": self.order, "levels": self.levels, "lastPrice": self.last,
+        }
+
+    def apply(self, event):
+        """The entries, or "repeated"; raises Refused and then changes nothing."""
+        kept = {**self.__dict__, "book": Book.__new__(Book)}
+        kept["book"].__dict__ = dict(self.book.__dict__)
+        try:
+            return self._apply(event)
+        except Refused:
+            self.__dict__ = kept
+            raise
+
+    def _apply(self, event):
+        seq, observed, action = event["seq"], event["observedAtMs"], event["action"]
+        if seq == self.seq and self.previous is not None:
+            need(sha256(self.previous, compact(event)) == self.chain, "conflicting_event")
+            return "repeated"
+        need(seq > self.seq, "old_event")
+        need(seq == self.seq + 1, "missing_event")
+        need(observed >= self.observed, "invalid_time")
+        self.previous, self.chain = self.chain, sha256(self.chain, compact(event))
+        self.seq, self.observed = seq, observed
+        return getattr(self, action["type"])(**{k: v for k, v in action.items() if k != "type"})
+
+    def end(self, end, unfilled=None):
+        order, self.order = self.order, None
+        return {"type": "orderEnded", "order": order["order"], "end": end, "unfilled": unfilled or order["quantity"]}
+
+    def submitOrder(self, side, quantity, decidedAtMs, targetOpenMs, stopLossRate, takeProfitRate):
+        need(decidedAtMs <= self.observed, "invalid_time")
+        need(self.order is None, "order_open")
+        need(self.book.lots(F(quantity)), "invalid_quantity")
+        need(targetOpenMs > self.observed or (self.same_instant and targetOpenMs == self.observed), "invalid_time")
+        if side == "buy":
+            need(not self.reduce_only, "reduce_only")
+            need(stopLossRate is None or 0 < F(stopLossRate) < 1, "invalid_level")
+            need(takeProfitRate is None or F(takeProfitRate) > 0, "invalid_level")
+        else:
+            need(stopLossRate is None and takeProfitRate is None, "invalid_level")
+            need(F(quantity) <= self.book.quantity, "insufficient_holdings")
+        self.order = {
+            "order": self.seq, "side": side, "quantity": quantity, "submittedAtMs": self.observed,
+            "targetOpenMs": targetOpenMs, "stopLossRate": stopLossRate, "takeProfitRate": takeProfitRate,
+        }
+        return []
+
+    def fill(self, order, atMs, price):
+        need(self.order is not None and self.order["order"] == order, "unknown_order")
+        placed = self.order
+        need(atMs == placed["targetOpenMs"], "wrong_open")
+        need(self.market <= atMs <= self.observed, "invalid_time")
+        self.market, self.last = atMs, price
+        result = getattr(self.book, placed["side"])(F(placed["quantity"]), F(price))
+        if result == "insufficient_cash":
+            return [self.end("cash")]
+        if result == "below_minimum":
+            return [self.end("belowMinimum")]
+        need(isinstance(result, dict), result)
+        tick = F(self.t["priceStep"])
+        if placed["side"] == "buy":
+            stop, target = placed["stopLossRate"], placed["takeProfitRate"]
+            self.levels = {
+                "stopLoss": stop and text(max(tick, down(F(result["price"]) * (1 - F(stop)), tick))),
+                "takeProfit": target and text(up(F(result["price"]) * (1 + F(target)), tick)),
+            } if stop or target else None
+        elif self.book.quantity == 0:
+            self.levels = None
+        rest = F(placed["quantity"]) - F(result["quantity"])
+        return [{"type": "traded", "cause": "order", "atMs": atMs, "booking": result},
+                self.end("cash" if rest else "filled", text(rest))]
+
+    def closeOrder(self, order, reason):
+        need(self.order is not None and self.order["order"] == order, "unknown_order")
+        need((self.observed >= self.order["targetOpenMs"]) == (reason == "expired"), "invalid_time")
+        return [self.end(reason)]
+
+    def bar(self, openAtMs, closeAtMs, open, high, low, close):
+        o, h, l, c = map(F, (open, high, low, close))
+        need(0 < l <= min(o, c) and max(o, c) <= h and openAtMs < closeAtMs, "invalid_bar")
+        need(openAtMs >= self.market, "invalid_time")
+        need(self.order is None or self.order["targetOpenMs"] >= closeAtMs, "order_due")
+        need(closeAtMs <= self.observed, "invalid_time")
+        self.market, self.last = closeAtMs, close
+        stop, target = (self.levels[k] and F(self.levels[k]) for k in ("stopLoss", "takeProfit")) if self.levels else (None, None)
+        if stop and l <= stop:
+            cause, price = "stopLoss", min(o, stop)
+        elif target and h >= target:
+            cause, price = "takeProfit", max(o, target)
+        else:
+            return []
+        result = self.book.sell(self.book.quantity, price)
+        if isinstance(result, str):
+            return [{"type": "exitFailed", "cause": cause, "reason": result}]
+        self.levels = None
+        entries = [{"type": "traded", "cause": cause, "atMs": closeAtMs, "booking": result}]
+        if self.order and self.order["side"] == "sell":
+            entries.append(self.end("positionClosed"))
+        return entries
+
+    def reduceOnly(self):
+        self.reduce_only = True
+        return [self.end("reduceOnly")] if self.order and self.order["side"] == "buy" else []
+
+
+def order(side, quantity, target, stop=None, profit=None, decided=0):
+    return {"type": "submitOrder", "side": side, "quantity": quantity, "decidedAtMs": START + decided,
+            "targetOpenMs": START + target, "stopLossRate": stop, "takeProfitRate": profit}
+
+
+def fill(number, at, price):
+    return {"type": "fill", "order": number, "atMs": START + at, "price": price}
+
+
+def close(number, reason):
+    return {"type": "closeOrder", "order": number, "reason": reason}
+
+
+def bar(at, *prices, length=MINUTE):
+    return {"type": "bar", "openAtMs": START + at, "closeAtMs": START + at + length,
+            **dict(zip(("open", "high", "low", "close"), prices))}
+
+
+REDUCE_ONLY = {"type": "reduceOnly"}
+
+
+class Stream:
+    def __init__(self, name, t, cash, same_instant=False):
+        self.name, self.cash, self.machine, self.steps = name, cash, Machine(t, cash, same_instant), []
+        self.opened = sha256(compact(self.machine.state()))
+
+    def send(self, observed, action, seq=None):
+        """`observed` counts from START; `seq` is the next number unless given."""
+        event = {"seq": self.machine.seq + 1 if seq is None else seq, "observedAtMs": START + observed, "action": action}
+        try:
+            result = {"result": self.machine.apply(event)}
+        except Refused as refusal:
+            result = {"refused": str(refusal)}
+        if result.get("result") == "repeated":
+            result = {"repeated": True}
+        state = self.machine.state()
+        self.steps.append({
+            "event": event, **({"entries": result["result"]} if "result" in result else result),
+            "account": state["account"], "order": state["order"] and state["order"]["order"], "levels": state["levels"],
+            "checkpoint": sha256(compact(state)),
+        })
+        return self.steps[-1]
+
+    def expect(self, observed, action, *found, seq=None):
+        """`found`: a refusal code, "repeated", or (path, literal) pairs worked out by hand."""
+        step = self.send(observed, action, seq)
+        for item in found:
+            if isinstance(item, str):
+                assert item == step.get("refused", "repeated" if "repeated" in step else None), (self.name, len(self.steps), item, step)
+                continue
+            path, literal = item
+            value = step
+            for key in path.split("."):
+                value = value[int(key) if isinstance(value, list) else key]
+            assert value == literal, (self.name, len(self.steps), path, value, literal)
+        if not any(isinstance(item, str) for item in found):
+            assert "entries" in step, (self.name, len(self.steps), step)
+
+    def document(self):
+        return {"name": self.name, "terms": self.machine.t, "openingCash": self.cash,
+                "sameInstantFill": self.machine.same_instant, "openedAtMs": START, "opened": self.opened, "steps": self.steps}
+
+
+def authored_streams():
+    M, out = MINUTE, []
+
+    def stream(*args, **kwargs):
+        out.append(Stream(*args, **kwargs))
+        return out[-1].expect
+
+    # 100 x 1.0002 = 100.02; stop 100.02 x 0.95 = 95.019 -> 95.01; target 100.02 x 1.1 = 110.022 -> 110.03.
+    e = stream("stop-inside-the-bar", US, "10000")
+    e(500, order("buy", "10", M, "0.05", "0.1"), ("order", 1))
+    e(M + 800, fill(1, M, "100"), ("entries.0.booking.price", "100.02"), ("entries.1.end", "filled"),
+      ("levels.stopLoss", "95.01"), ("levels.takeProfit", "110.03"), ("order", None))
+    e(2 * M, bar(M, "100", "101", "95.02", "96"), ("entries", []))
+    # 95.01 x 0.9998 = 94.990998 -> 94.99.
+    e(3 * M, bar(2 * M, "96", "97", "95.01", "96"), ("entries.0.cause", "stopLoss"), ("entries.0.booking.price", "94.99"),
+      ("account.quantity", "0"), ("levels", None))
+    e(4 * M, bar(3 * M, "50", "200", "40", "50"), ("entries", []))
+
+    e = stream("the-entry-bar-can-hit-the-stop", US, "10000")
+    e(0, order("buy", "10", M, "0.05", "0.1"))
+    e(M, fill(1, M, "100"))
+    e(2 * M, bar(M, "100", "100", "90", "99"), ("entries.0.cause", "stopLoss"), ("entries.0.booking.price", "94.99"))
+
+    e = stream("a-gap-below-the-stop-gets-the-open", US, "10000")
+    e(0, order("buy", "10", M, "0.05"))
+    e(M, fill(1, M, "100"), ("levels.takeProfit", None))
+    e(3 * M, bar(2 * M, "80", "99", "79", "98"), ("entries.0.booking.price", "79.98"))
+
+    e = stream("a-gap-above-the-target-gets-the-open", US, "10000")
+    e(0, order("buy", "10", M, None, "0.1"))
+    e(M, fill(1, M, "100"), ("levels.stopLoss", None))
+    e(3 * M, bar(2 * M, "120", "121", "60", "61"), ("entries.0.cause", "takeProfit"), ("entries.0.booking.price", "119.97"))
+
+    e = stream("both-levels-in-one-bar-means-the-stop", US, "10000")
+    e(0, order("buy", "10", M, "0.05", "0.1"))
+    e(M, fill(1, M, "100"))
+    e(2 * M, bar(M, "100", "110.03", "95.01", "100"), ("entries.0.cause", "stopLoss"))
+
+    e = stream("the-target-itself-is-enough", US, "10000")
+    e(0, order("buy", "10", M, "0.05", "0.1"))
+    e(M, fill(1, M, "100"))
+    e(2 * M, bar(M, "100", "110.02", "99", "100"), ("entries", []))
+    # 110.03 x 0.9998 = 110.007994 -> 110.
+    e(3 * M, bar(2 * M, "100", "110.03", "99", "100"), ("entries.0.cause", "takeProfit"), ("entries.0.booking.price", "110"))
+
+    e = stream("a-stop-ends-the-waiting-sale", US, "10000")
+    e(0, order("buy", "10", M, "0.05"))
+    e(M, fill(1, M, "100"))
+    e(M + 5, order("sell", "4", 2 * M), ("order", 3))
+    e(2 * M, bar(M, "100", "100", "90", "91"), ("entries.0.cause", "stopLoss"), ("entries.1.end", "positionClosed"),
+      ("entries.1.unfilled", "4"), ("order", None))
+    e(2 * M, fill(3, 2 * M, "91"), "unknown_order")
+
+    e = stream("part-sale-keeps-and-new-purchase-replaces-the-levels", US, "10000")
+    e(0, order("buy", "10", M, "0.05", "0.1"))
+    e(M, fill(1, M, "100"))
+    e(M, order("sell", "4", 2 * M))
+    e(2 * M, fill(3, 2 * M, "104"), ("account.quantity", "6"), ("levels.stopLoss", "95.01"))
+    e(2 * M, order("buy", "2", 3 * M, "0.5"))
+    e(3 * M, fill(5, 3 * M, "104"), ("account.quantity", "8"), ("levels.stopLoss", "52.01"), ("levels.takeProfit", None))
+    e(3 * M, order("buy", "1", 4 * M))
+    e(4 * M, fill(7, 4 * M, "104"), ("levels", None))
+
+    e = stream("the-cash-decides", US, "1000")
+    e(0, order("buy", "10", M))
+    e(M, fill(1, M, "100"), ("entries.0.booking.quantity", "9"), ("entries.1.end", "cash"), ("entries.1.unfilled", "1"))
+    e(M, order("buy", "1", 2 * M))
+    e(2 * M, fill(3, 2 * M, "100"), ("entries.0.end", "cash"), ("entries.0.unfilled", "1"), ("account.quantity", "9"))
+
+    e = stream("the-minimum-decides", CRYPTO, "10000")
+    e(0, order("buy", "0.00005", M))
+    e(M, fill(1, M, "90000"), ("entries.0.end", "belowMinimum"), ("account.cash", "10000"))
+    e(M, order("buy", "0.00006", 2 * M, "0.1"))
+    e(2 * M, fill(3, 2 * M, "90000"), ("account.quantity", "0.00006"))
+    # 0.00006 x 80000 = 4.8, below the minimum of 5: nobody buys it, and the levels stay.
+    e(3 * M, bar(2 * M, "80000", "80000", "80000", "80000"), ("entries.0.type", "exitFailed"),
+      ("entries.0.reason", "below_minimum"), ("levels.stopLoss", "81016.2"))
+    e(3 * M, order("sell", "0.00006", 4 * M))
+    e(4 * M, fill(6, 4 * M, "80000"), ("entries.0.end", "belowMinimum"), ("account.quantity", "0.00006"))
+    e(4 * M, order("sell", "0.00006", 5 * M))
+    e(5 * M, bar(4 * M, "80000", "84000", "80000", "84000"), ("entries.0.reason", "below_minimum"), ("order", 8))
+    e(5 * M, fill(8, 5 * M, "84000"), ("account.quantity", "0"), ("levels", None))
+
+    e = stream("ends-of-an-order", US, "10000")
+    e(0, order("buy", "1", M))
+    e(1, order("buy", "1", M), "order_open")
+    e(1, close(2, "cancelled"), "unknown_order")
+    e(1, close(1, "expired"), "invalid_time")
+    e(M - 1, close(1, "cancelled"), ("entries.0.end", "cancelled"))
+    e(M - 1, close(1, "cancelled"), "unknown_order", seq=3)
+    e(M, order("buy", "1", 2 * M))
+    e(2 * M, close(3, "cancelled"), "invalid_time")
+    e(2 * M, close(3, "expired"), ("entries.0.end", "expired"), ("entries.0.unfilled", "1"))
+    e(2 * M, fill(3, 2 * M, "100"), "unknown_order")
+
+    e = stream("only-selling", US, "10000")
+    e(0, order("buy", "5", M))
+    e(M, fill(1, M, "100"))
+    e(M, order("buy", "5", 2 * M))
+    e(M + 1, REDUCE_ONLY, ("entries.0.end", "reduceOnly"), ("order", None))
+    e(M + 2, order("buy", "5", 2 * M), "reduce_only")
+    e(M + 2, order("sell", "2", 2 * M))
+    e(M + 3, REDUCE_ONLY, ("entries", []), ("order", 5))
+    e(2 * M, fill(5, 2 * M, "100"), ("account.quantity", "3"))
+
+    e = stream("one-price-for-one-order", US, "10000")
+    e(1000, order("buy", "1", 1000), "invalid_time")
+    e(1000, order("buy", "1", 999), "invalid_time")
+    e(1000, order("buy", "1", 1001, decided=1001), "invalid_time")
+    e(1000, order("buy", "1", M, decided=1000), ("order", 1))
+    e(M - 1, fill(1, M, "100"), "invalid_time")
+    e(2 * M, fill(1, 2 * M, "100"), "wrong_open")
+    e(2 * M, fill(1, M - 1, "100"), "wrong_open")
+    e(2 * M, fill(1, M, "0"), "invalid_price")
+    e(2 * M, fill(9, M, "100"), "unknown_order")
+    # Learned late, but it is the price of the time the order was for.
+    e(9 * M, fill(1, M, "100"), ("entries.1.end", "filled"))
+    e(9 * M - 1, order("buy", "1", 10 * M), "invalid_time")
+
+    e = stream("historical-bars-may-fill-at-once", US, "10000", same_instant=True)
+    e(1000, order("buy", "1", 999), "invalid_time")
+    e(1000, order("buy", "1", 1000, decided=1000))
+    e(1000, fill(1, 1000, "100"), ("entries.1.end", "filled"))
+
+    e = stream("bars-in-order", US, "10000")
+    e(M, bar(0, "100", "101", "99", "100"), ("entries", []))
+    e(M, bar(0, "100", "101", "99", "100"), "invalid_time")
+    e(2 * M, bar(M - 1, "100", "101", "99", "100"), "invalid_time")
+    e(2 * M - 1, bar(M, "100", "101", "99", "100"), "invalid_time")
+    for prices in (("100", "99", "98", "99"), ("100", "101", "100.5", "101"), ("100", "101", "99", "102"),
+                   ("100", "101", "99", "98"), ("1", "1", "0", "1")):
+        e(2 * M, bar(M, *prices), "invalid_bar")
+    e(2 * M, bar(M, "100", "101", "99", "100", length=0), "invalid_bar")
+    e(2 * M, order("buy", "1", 3 * M))
+    e(4 * M, bar(2 * M, "100", "101", "99", "100", length=M + 1), "order_due")
+    e(4 * M, bar(2 * M, "100", "101", "99", "100"), ("order", 2))
+    e(4 * M, bar(3 * M, "100", "101", "99", "100"), "order_due")
+    e(4 * M, fill(2, 3 * M, "100"), ("order", None))
+    e(4 * M, bar(3 * M, "100", "101", "99", "100"), ("entries", []))
+
+    e = stream("sent-again", US, "10000")
+    e(0, REDUCE_ONLY, "old_event", seq=0)
+    e(0, order("buy", "1", M), "missing_event", seq=2)
+    e(0, order("buy", "1", M))
+    e(0, order("buy", "1", M), "repeated", seq=1)
+    e(0, order("buy", "2", M), "conflicting_event", seq=1)
+    e(1, order("buy", "1", M), "conflicting_event", seq=1)
+    e(M, fill(1, M, "100"))
+    e(M, fill(1, M, "100"), "repeated", seq=2)
+    e(0, order("buy", "1", M), "old_event", seq=1)
+    e(M, REDUCE_ONLY, "missing_event", seq=4)
+
+    e = stream("orders-that-make-no-sense", FREE, "1000")
+    e(0, order("buy", "0", M), "invalid_quantity")
+    e(0, order("buy", "-1", M), "invalid_quantity")
+    e(0, order("buy", "0.15", M), "invalid_quantity")
+    e(0, order("sell", "0.1", M), "insufficient_holdings")
+    e(0, order("buy", "1", M, "0"), "invalid_level")
+    e(0, order("buy", "1", M, "1"), "invalid_level")
+    e(0, order("buy", "1", M, None, "0"), "invalid_level")
+    e(0, order("buy", "1", M, "0.999", "5"))
+    e(M, fill(1, M, "0.01"), ("levels.stopLoss", "0.01"), ("levels.takeProfit", "0.06"))
+    e(M, order("sell", "1", 2 * M, "0.1"), "invalid_level")
+    e(M, order("sell", "1", 2 * M, None, "0.1"), "invalid_level")
+    e(M, order("sell", "1.1", 2 * M), "insufficient_holdings")
+    return out
+
+
+def random_stream(index):
+    """Bars of one minute, a trader who acts at random, and a messenger who makes mistakes."""
+    rng = random.Random(18_000 + index)
+    t, price, cash = [(CRYPTO, 90_000.0, "10000"), (US, 480.0, "10000"), (TW, 188.0, "1000000"), (FREE, 20.0, "500")][index % 4]
+    lot, tick = F(t["lotSize"]), F(t["priceStep"])
+    s = Stream(f"random-{index:02d}", t, cash)
+    m = s.machine
+    snap = lambda value: text(max(tick, down(F(value), tick)))
+    for minute in range(26):
+        now = minute * MINUTE
+        opening = snap(price)
+        placed = m.order
+        if placed:
+            if rng.random() < 0.15:
+                s.send(now + 5, bar(now, opening, opening, opening, opening))
+            if rng.random() < 0.1:
+                s.send(now + 10, close(placed["order"], "expired"))
+            else:
+                s.send(now + 10, fill(placed["order"], now, opening))
+        if rng.random() < 0.1 and m.seq:
+            last = [step for step in s.steps if step["event"]["seq"] == m.seq and "entries" in step][-1]["event"]
+            s.send(last["observedAtMs"] - START, last["action"], m.seq)
+        if m.order is None and rng.random() < 0.6:
+            holds = m.book.quantity > 0
+            sell = rng.random() < (0.6 if holds else 0.05)
+            limit = m.book.quantity if holds and sell else m.book.opening / F(price)
+            quantity = max(lot, down(limit * F(rng.choice([0.3, 0.7, 1, 1.1])), lot))
+            rate = lambda: rng.choice([None, "0.01", "0.02", "0.035"])
+            s.send(now + 20, order("sell" if sell else "buy", text(quantity), now + MINUTE,
+                                   None if sell else rate(), None if sell else rate(), decided=now))
+            if m.order and rng.random() < 0.08:
+                s.send(now + 30, close(m.order["order"], "cancelled"))
+        path = [price]
+        for _ in range(6):
+            path.append(path[-1] * math.exp(rng.gauss(0, 0.006)))
+        s.send(now + MINUTE, bar(now, opening, max(opening, *map(snap, path), key=F), min(opening, *map(snap, path), key=F), snap(path[-1])))
+        price = path[-1] * (math.exp(rng.gauss(0, 0.03)) if rng.random() < 0.15 else 1)
+        if minute == 20 and index % 5 == 0:
+            s.send(now + MINUTE, REDUCE_ONLY)
+    return s
+
+
+STREAMS = [s.document() for s in authored_streams() + [random_stream(index) for index in range(12)]]
+
+NOTE = "Authored by scripts/author-execution-kernel-fixture.py, not by the kernel. Synthetic terms and prices."
 
 
 def lines(key, items):
@@ -251,9 +668,18 @@ def lines(key, items):
     return f'{{"version":"execution-kernel-v1","note":{compact(NOTE)},"{key}":[\n' + ",\n".join(parts) + "\n]}\n"
 
 
+DOCUMENTS = {
+    "execution-kernel-v1.json": lines("cases", CASES),
+    "execution-kernel-events-v1.json": lines("streams", STREAMS),
+}
+
 if __name__ == "__main__":
-    body = lines("cases", CASES)
-    if sys.argv[1:] == ["--check"]:
-        sys.exit(0 if OUT.read_text(encoding="utf-8") == body else "the fixture differs from this script")
-    OUT.write_text(body, encoding="utf-8", newline="\n")
-    print(len(CASES), "cases,", sum(len(case["steps"]) for case in CASES), "steps")
+    for name, body in DOCUMENTS.items():
+        json.loads(body)
+        if sys.argv[1:] == ["--check"]:
+            if (FIXTURES / name).read_text(encoding="utf-8") != body:
+                sys.exit(f"{name} differs from this script")
+        else:
+            (FIXTURES / name).write_text(body, encoding="utf-8", newline="\n")
+    for items in (CASES, STREAMS):
+        print(len(items), "cases,", sum(len(item["steps"]) for item in items), "steps")
