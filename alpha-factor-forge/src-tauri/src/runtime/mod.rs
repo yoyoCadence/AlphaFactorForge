@@ -30,8 +30,8 @@ pub mod agent_market;
 // SCORE-AGENT-001: the non-authoritative search cost view of an evaluation.
 pub mod agent_search_cost;
 // AGENT-API-7: the MCP stdio adapter over the same catalog (`mcp`).
-pub mod mcp;
 pub mod commands;
+pub mod mcp;
 // P04b: the desktop's connect mode and host-mode switches.
 pub mod connect;
 // P04a: the control interface. The desktop binary compiles the whole module
@@ -96,7 +96,9 @@ impl OwnershipHandle {
     /// under this holder, which cannot happen while it holds the OS lock and
     /// therefore indicates the lock file was tampered with or replaced.
     pub fn lost(&self) -> bool {
-        self.heartbeat.as_ref().is_some_and(|hb| hb.lost.load(Ordering::SeqCst))
+        self.heartbeat
+            .as_ref()
+            .is_some_and(|hb| hb.lost.load(Ordering::SeqCst))
     }
 }
 
@@ -125,7 +127,11 @@ impl Heartbeat {
                 .name("workspace-heartbeat".into())
                 .spawn(move || heartbeat_loop(db, epoch, period, stop, lost))?
         };
-        Ok(Self { stop, lost, thread: Some(thread) })
+        Ok(Self {
+            stop,
+            lost,
+            thread: Some(thread),
+        })
     }
 
     fn stop(mut self) {
@@ -197,9 +203,12 @@ pub fn open_workspace_with(
     kind: HolderKind,
     heartbeat_period: Duration,
 ) -> AppResult<Workspace> {
-    let data_dir = db_path
-        .parent()
-        .ok_or_else(|| AppError::Other(format!("database path has no parent: {}", db_path.display())))?;
+    let data_dir = db_path.parent().ok_or_else(|| {
+        AppError::Other(format!(
+            "database path has no parent: {}",
+            db_path.display()
+        ))
+    })?;
     // 1. The OS lock, before anything touches the database (§1.2 step 1).
     let lock = lease::try_lock_workspace(data_dir)?;
     // 2–3. Open (busy timeout) and migrate — only the lock holder gets here.
@@ -207,11 +216,13 @@ pub fn open_workspace_with(
     // 4. Record ourselves and bump the epoch.
     let acquired = ownership::acquire(&mut conn, kind, std::process::id())?;
     let workspace_id = runtime_ledger::workspace_id(&conn)?;
-    let bound = trial_ledger_workspace::adopt(&mut conn, data_dir, &workspace_id, Some(acquired.epoch))?;
+    let bound =
+        trial_ledger_workspace::adopt(&mut conn, data_dir, &workspace_id, Some(acquired.epoch))?;
     if !bound.report.orphan_event_ids.is_empty() {
         eprintln!(
             "trial ledger: {} registry events have no workspace attempt: {}",
-            bound.report.orphan_event_ids.len(), bound.report.orphan_event_ids.join(", ")
+            bound.report.orphan_event_ids.len(),
+            bound.report.orphan_event_ids.join(", ")
         );
     }
     if !bound.report.legacy_trials_unknown.is_empty() {
@@ -229,13 +240,17 @@ pub fn open_workspace_with(
     // 5. Orphan recovery, as the holder of the new epoch. P05: the runner
     //    keeps every completed candidate's full result beside the database.
     let discovery = DiscoveryRunner::with_epoch(acquired.epoch)
-        .with_artifact_store(crate::research::artifacts::ArtifactStore::in_data_dir(data_dir))
+        .with_artifact_store(crate::research::artifacts::ArtifactStore::in_data_dir(
+            data_dir,
+        ))
         .with_trial_ledger(bound.ledger, &workspace_id);
     let recovery = discovery.recover_orphans(&db)?;
     // P03b: the workspace identity and the request ledger's housekeeping,
     // both as the owner (a stale holder could do neither).
     let workspace_id = {
-        let conn = db.lock().map_err(|_| AppError::Other("db lock poisoned".into()))?;
+        let conn = db
+            .lock()
+            .map_err(|_| AppError::Other("db lock poisoned".into()))?;
         runtime_ledger::purge_old_requests(&conn, Some(acquired.epoch))?;
         runtime_ledger::workspace_id(&conn)?
     };
@@ -264,8 +279,8 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::test_dir::TestDir;
     use crate::db::ownership::lease_is_stale;
+    use crate::test_dir::TestDir;
 
     /// A unique, never-shared path under the OS temp dir. The directory does
     /// not exist yet, which is the desktop's first-launch situation.
@@ -297,12 +312,24 @@ mod tests {
     fn open_workspace_creates_the_directory_migrates_and_sets_the_connection_pragmas() {
         let path = fresh_db_path();
         let _root = temp_root_of(&path);
-        assert!(!path.parent().unwrap().exists(), "the directory must not pre-exist");
+        assert!(
+            !path.parent().unwrap().exists(),
+            "the directory must not pre-exist"
+        );
 
         let workspace = open(&path);
         assert!(path.is_file(), "database file created at the given path");
-        assert!(path.with_file_name(lease::LOCK_FILE_NAME).is_file(), "lock file beside it");
-        assert_eq!(workspace.recovery, RecoveryReport { runs_paused: 0, jobs_requeued: 0 });
+        assert!(
+            path.with_file_name(lease::LOCK_FILE_NAME).is_file(),
+            "lock file beside it"
+        );
+        assert_eq!(
+            workspace.recovery,
+            RecoveryReport {
+                runs_paused: 0,
+                jobs_requeued: 0
+            }
+        );
 
         let conn = workspace.db.lock().unwrap();
         assert_eq!(pragma::<String>(&conn, "journal_mode"), "wal");
@@ -316,7 +343,11 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .unwrap();
         assert_eq!(applied, 11, "0001–0011 applied on first open");
-        assert_eq!(workspace.workspace_id.len(), 32, "0005 minted the workspace id");
+        assert_eq!(
+            workspace.workspace_id.len(),
+            32,
+            "0005 minted the workspace id"
+        );
         drop(conn);
         drop(workspace);
     }
@@ -331,7 +362,10 @@ mod tests {
             .db
             .lock()
             .unwrap()
-            .execute("INSERT INTO app_settings (key, value_json) VALUES ('p02', '\"kept\"')", [])
+            .execute(
+                "INSERT INTO app_settings (key, value_json) VALUES ('p02', '\"kept\"')",
+                [],
+            )
             .expect("write a row");
         drop(first);
 
@@ -341,9 +375,16 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .unwrap();
         assert_eq!(applied, 11, "no migration is re-applied");
-        assert_eq!(second.workspace_id, first_workspace_id, "the id survives a reopen");
+        assert_eq!(
+            second.workspace_id, first_workspace_id,
+            "the id survives a reopen"
+        );
         let value: String = conn
-            .query_row("SELECT value_json FROM app_settings WHERE key = 'p02'", [], |r| r.get(0))
+            .query_row(
+                "SELECT value_json FROM app_settings WHERE key = 'p02'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(value, "\"kept\"");
         drop(conn);
@@ -372,14 +413,29 @@ mod tests {
         }
 
         let workspace = open(&path);
-        assert_eq!(workspace.recovery, RecoveryReport { runs_paused: 1, jobs_requeued: 1 });
+        assert_eq!(
+            workspace.recovery,
+            RecoveryReport {
+                runs_paused: 1,
+                jobs_requeued: 1
+            }
+        );
         let conn = workspace.db.lock().unwrap();
         let status: String = conn
-            .query_row("SELECT status FROM discovery_runs WHERE id = 7", [], |r| r.get(0))
+            .query_row("SELECT status FROM discovery_runs WHERE id = 7", [], |r| {
+                r.get(0)
+            })
             .unwrap();
-        assert_eq!(status, "paused", "D5: an orphaned run is paused, never resumed");
+        assert_eq!(
+            status, "paused",
+            "D5: an orphaned run is paused, never resumed"
+        );
         let job: String = conn
-            .query_row("SELECT status FROM discovery_jobs WHERE discovery_run_id = 7", [], |r| r.get(0))
+            .query_row(
+                "SELECT status FROM discovery_jobs WHERE discovery_run_id = 7",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(job, "queued");
         drop(conn);
@@ -394,14 +450,25 @@ mod tests {
         let _root = temp_root_of(&path);
 
         let first = open(&path);
-        assert_eq!(first.ownership.epoch, 1, "first acquisition of a fresh workspace");
-        assert_eq!(first.discovery.epoch(), Some(1), "the runner writes under the lease epoch");
+        assert_eq!(
+            first.ownership.epoch, 1,
+            "first acquisition of a fresh workspace"
+        );
+        assert_eq!(
+            first.discovery.epoch(),
+            Some(1),
+            "the runner writes under the lease epoch"
+        );
         assert_eq!(first.ownership.kind, HolderKind::DesktopEmbedded);
 
         // 雙啟: a second host (here: a service) is refused before it opens,
         // migrates, or recovers anything; the first owner is untouched.
         let refused = open_workspace(&path, HolderKind::Service);
-        assert!(matches!(refused, Err(AppError::NotOwner(_))), "got {:?}", refused.err());
+        assert!(
+            matches!(refused, Err(AppError::NotOwner(_))),
+            "got {:?}",
+            refused.err()
+        );
         {
             let conn = first.db.lock().unwrap();
             let row = ownership::read(&conn).unwrap().unwrap();
@@ -419,7 +486,10 @@ mod tests {
         assert_eq!(second.ownership.kind, HolderKind::Service);
         {
             let conn = second.db.lock().unwrap();
-            assert_eq!(ownership::read(&conn).unwrap().unwrap().holder_kind, "service");
+            assert_eq!(
+                ownership::read(&conn).unwrap().unwrap().holder_kind,
+                "service"
+            );
             let stale = crate::db::discovery::assert_owner(&conn, Some(1));
             assert!(matches!(stale, Err(AppError::StaleOwner(_))));
             assert!(crate::db::discovery::assert_owner(&conn, Some(2)).is_ok());
@@ -445,12 +515,20 @@ mod tests {
         // at the store level (`discovery_tests`): it parses its config before
         // it reaches the database, so an unparsable config would fail first.
         let recovered = old_runner.recover_orphans(&db);
-        assert!(matches!(recovered, Err(AppError::StaleOwner(_))), "recover: {recovered:?}");
+        assert!(
+            matches!(recovered, Err(AppError::StaleOwner(_))),
+            "recover: {recovered:?}"
+        );
         let cancelled = old_runner.cancel(&db, Arc::new(NullSink), 1);
-        assert!(matches!(cancelled, Err(AppError::StaleOwner(_))), "cancel: {cancelled:?}");
+        assert!(
+            matches!(cancelled, Err(AppError::StaleOwner(_))),
+            "cancel: {cancelled:?}"
+        );
         {
             let conn = db.lock().unwrap();
-            let runs: i64 = conn.query_row("SELECT COUNT(*) FROM discovery_runs", [], |r| r.get(0)).unwrap();
+            let runs: i64 = conn
+                .query_row("SELECT COUNT(*) FROM discovery_runs", [], |r| r.get(0))
+                .unwrap();
             assert_eq!(runs, 0, "nothing was written by the stale runner");
         }
 
@@ -468,17 +546,29 @@ mod tests {
         let workspace = open_workspace_with(&path, HolderKind::DesktopEmbedded, period)
             .expect("open with a fast heartbeat");
 
-        let seq_at = |db: &SharedDb| ownership::read(&db.lock().unwrap()).unwrap().unwrap().heartbeat_seq;
+        let seq_at = |db: &SharedDb| {
+            ownership::read(&db.lock().unwrap())
+                .unwrap()
+                .unwrap()
+                .heartbeat_seq
+        };
         let started = Instant::now();
         let before = seq_at(&workspace.db);
         while seq_at(&workspace.db) < before + 3 {
-            assert!(started.elapsed() < Duration::from_secs(5), "heartbeat never advanced");
+            assert!(
+                started.elapsed() < Duration::from_secs(5),
+                "heartbeat never advanced"
+            );
             thread::sleep(period);
         }
         assert!(!workspace.ownership.lost());
         // Liveness as a reader judges it: the counter moved within its own
         // interval, so the owner is alive regardless of wall clocks.
-        assert!(!lease_is_stale(before, seq_at(&workspace.db), Duration::from_secs(60)));
+        assert!(!lease_is_stale(
+            before,
+            seq_at(&workspace.db),
+            Duration::from_secs(60)
+        ));
 
         // Dropping the handle stops the beat; the counter freezes.
         let db = workspace.db.clone();
@@ -498,23 +588,44 @@ mod tests {
         let path = fresh_db_path();
         let _root = temp_root_of(&path);
         let absent = db::open_migrated(&path).expect_err("no file yet");
-        assert!(absent.to_string().contains("has not created it"), "{absent}");
+        assert!(
+            absent.to_string().contains("has not created it"),
+            "{absent}"
+        );
 
         let owner = open(&path);
         {
             let conn = db::open_migrated(&path).expect("same build, fully migrated");
             assert_eq!(pragma::<String>(&conn, "journal_mode"), "wal");
             assert_eq!(pragma::<i64>(&conn, "foreign_keys"), 1);
-            assert_eq!(pragma::<i64>(&conn, "busy_timeout"), db::BUSY_TIMEOUT.as_millis() as i64);
-            let applied: i64 = conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0)).unwrap();
+            assert_eq!(
+                pragma::<i64>(&conn, "busy_timeout"),
+                db::BUSY_TIMEOUT.as_millis() as i64
+            );
+            let applied: i64 = conn
+                .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+                .unwrap();
             assert_eq!(applied, 11, "nothing applied by the non-owner");
         }
         // Behind: the owner's build is older than this one.
-        owner.db.lock().unwrap().execute("DELETE FROM schema_migrations WHERE version = '0011_strategy_hidden'", []).unwrap();
+        owner
+            .db
+            .lock()
+            .unwrap()
+            .execute(
+                "DELETE FROM schema_migrations WHERE version = '0011_strategy_hidden'",
+                [],
+            )
+            .unwrap();
         let behind = db::open_migrated(&path).expect_err("pending migration");
         assert!(matches!(behind, AppError::SchemaPending(_)), "{behind:?}");
         assert!(behind.to_string().contains("0011_strategy_hidden"));
-        let still: i64 = owner.db.lock().unwrap().query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0)).unwrap();
+        let still: i64 = owner
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(still, 10, "the non-owner did not migrate");
         // Ahead: the owner's build is newer than this one.
         owner.db.lock().unwrap().execute_batch("INSERT INTO schema_migrations (version) VALUES ('0011_strategy_hidden'), ('0099_from_the_future')").unwrap();
@@ -538,19 +649,30 @@ mod tests {
         let error = refused.err().expect("a newer schema must refuse the open");
         assert!(matches!(error, AppError::SchemaTooNew(_)), "got {error:?}");
         assert!(error.to_string().contains("0099_from_the_future"));
-        assert!(error.to_string().contains("0011_strategy_hidden"), "names what this build knows");
+        assert!(
+            error.to_string().contains("0011_strategy_hidden"),
+            "names what this build knows"
+        );
 
         // Refused BEFORE ownership: the row is still unowned, and the lock was
         // released with the failed attempt so a matching build could open it.
         let conn = db::open_at(&path);
-        assert!(matches!(conn, Err(AppError::SchemaTooNew(_))), "plain open is refused too");
+        assert!(
+            matches!(conn, Err(AppError::SchemaTooNew(_))),
+            "plain open is refused too"
+        );
         let raw = rusqlite::Connection::open(&path).unwrap();
         let epoch: i64 = raw
-            .query_row("SELECT epoch FROM workspace_ownership WHERE id = 1", [], |r| r.get(0))
+            .query_row(
+                "SELECT epoch FROM workspace_ownership WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(epoch, 0, "no acquisition happened");
         drop(raw);
-        let lock = lease::try_lock_workspace(path.parent().unwrap()).expect("lock released after the refusal");
+        let lock = lease::try_lock_workspace(path.parent().unwrap())
+            .expect("lock released after the refusal");
         drop(lock);
     }
 

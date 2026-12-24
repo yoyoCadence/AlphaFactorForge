@@ -60,7 +60,11 @@ impl TauriDiscoveryEventSink {
     }
 
     pub fn host_changed(&self, host_mode: &str, service_reachable: bool, reason: Option<&str>) {
-        let payload = HostEvent { host_mode, service_reachable, reason };
+        let payload = HostEvent {
+            host_mode,
+            service_reachable,
+            reason,
+        };
         if let Err(error) = self.app.emit_to(MAIN_WINDOW_LABEL, HOST_EVENT, payload) {
             eprintln!("host event emission failed: {error}");
         }
@@ -91,7 +95,13 @@ impl LedgerEventSink for TauriDiscoveryEventSink {
         // Only the runner's own channels are forwarded; a ledger row on any
         // other channel (none exist today) is not something the window
         // subscribed to.
-        if ![DISCOVERY_PROGRESS_EVENT, DISCOVERY_RESULT_EVENT, DISCOVERY_DONE_EVENT].contains(&channel) {
+        if ![
+            DISCOVERY_PROGRESS_EVENT,
+            DISCOVERY_RESULT_EVENT,
+            DISCOVERY_DONE_EVENT,
+        ]
+        .contains(&channel)
+        {
             return Err(format!("unknown ledger channel {channel:?}"));
         }
         self.app
@@ -108,8 +118,14 @@ impl LedgerEventSink for TauriDiscoveryEventSink {
     }
 
     fn resnapshot_needed(&self, reason: &str, state_version: i64) {
-        let payload = ResnapshotEvent { reason, state_version };
-        if let Err(error) = self.app.emit_to(MAIN_WINDOW_LABEL, RESNAPSHOT_EVENT, payload) {
+        let payload = ResnapshotEvent {
+            reason,
+            state_version,
+        };
+        if let Err(error) = self
+            .app
+            .emit_to(MAIN_WINDOW_LABEL, RESNAPSHOT_EVENT, payload)
+        {
             eprintln!("resnapshot event emission failed: {error}");
         }
     }

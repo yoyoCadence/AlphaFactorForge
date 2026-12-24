@@ -137,7 +137,6 @@ fn write_new_report_within(
     )))
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{safe_report_filename, write_new_report, write_new_report_within};

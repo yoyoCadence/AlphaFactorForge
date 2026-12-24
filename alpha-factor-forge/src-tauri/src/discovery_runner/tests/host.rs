@@ -32,16 +32,31 @@ struct RecordingLedgerSink {
 
 impl RecordingLedgerSink {
     fn channels(&self) -> Vec<String> {
-        self.events.lock().unwrap().iter().map(|(channel, _)| channel.clone()).collect()
+        self.events
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(channel, _)| channel.clone())
+            .collect()
     }
 
     fn wait_for_done(&self) -> Value {
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
-            if let Some((_, payload)) = self.events.lock().unwrap().iter().find(|(channel, _)| channel == DISCOVERY_DONE_EVENT) {
+            if let Some((_, payload)) = self
+                .events
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(channel, _)| channel == DISCOVERY_DONE_EVENT)
+            {
                 return payload.clone();
             }
-            assert!(Instant::now() < deadline, "no Done forwarded; got {:?}", self.channels());
+            assert!(
+                Instant::now() < deadline,
+                "no Done forwarded; got {:?}",
+                self.channels()
+            );
             thread::sleep(Duration::from_millis(20));
         }
     }
@@ -49,7 +64,10 @@ impl RecordingLedgerSink {
 
 impl LedgerEventSink for RecordingLedgerSink {
     fn emit(&self, channel: &str, payload: &Value) -> Result<(), String> {
-        self.events.lock().unwrap().push((channel.to_string(), payload.clone()));
+        self.events
+            .lock()
+            .unwrap()
+            .push((channel.to_string(), payload.clone()));
         Ok(())
     }
 
@@ -62,12 +80,18 @@ impl LedgerEventSink for RecordingLedgerSink {
     }
 
     fn resnapshot_needed(&self, reason: &str, state_version: i64) {
-        self.resnapshots.lock().unwrap().push((reason.to_string(), state_version));
+        self.resnapshots
+            .lock()
+            .unwrap()
+            .push((reason.to_string(), state_version));
     }
 }
 
 fn fast_service() -> RunOptions {
-    RunOptions { heartbeat_period: Duration::from_millis(50), drain_timeout: Duration::from_secs(10) }
+    RunOptions {
+        heartbeat_period: Duration::from_millis(50),
+        drain_timeout: Duration::from_secs(10),
+    }
 }
 
 /// The service, in this process, on a thread — the launcher the hand-over
@@ -79,7 +103,12 @@ struct InProcessLauncher {
 
 impl InProcessLauncher {
     fn join_all(&self) -> Vec<Result<(), ServiceError>> {
-        self.threads.lock().unwrap().drain(..).map(|thread| thread.join().unwrap()).collect()
+        self.threads
+            .lock()
+            .unwrap()
+            .drain(..)
+            .map(|thread| thread.join().unwrap())
+            .collect()
     }
 }
 
@@ -96,7 +125,10 @@ struct FailingLauncher;
 
 impl ServiceLauncher for FailingLauncher {
     fn launch(&self, _data_dir: &std::path::Path) -> std::io::Result<()> {
-        Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no service binary here"))
+        Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "no service binary here",
+        ))
     }
 }
 
@@ -113,13 +145,18 @@ const DEFAULT_SERVICE_STARTUP: Duration = Duration::from_secs(30);
 
 fn service_startup_timeout() -> Duration {
     match std::env::var(SERVICE_STARTUP_ENV) {
-        Ok(text) => Duration::from_secs(text.trim().parse().unwrap_or_else(|_| panic!("{SERVICE_STARTUP_ENV} must be whole seconds, got {text:?}"))),
+        Ok(text) => Duration::from_secs(text.trim().parse().unwrap_or_else(|_| {
+            panic!("{SERVICE_STARTUP_ENV} must be whole seconds, got {text:?}")
+        })),
         Err(_) => DEFAULT_SERVICE_STARTUP,
     }
 }
 
 fn is_published(dir: &std::path::Path) -> bool {
-    matches!(crate::runtime::control_api::read_endpoint_files(dir), Ok(Some(_)))
+    matches!(
+        crate::runtime::control_api::read_endpoint_files(dir),
+        Ok(Some(_))
+    )
 }
 
 /// How far startup got, as far as the workspace directory shows it: the
@@ -134,7 +171,13 @@ fn startup_evidence(dir: &std::path::Path) -> String {
     let mut files = match std::fs::read_dir(dir) {
         Ok(entries) => entries
             .flatten()
-            .map(|entry| format!("{} {}B", entry.file_name().to_string_lossy(), entry.metadata().map(|meta| meta.len()).unwrap_or(0)))
+            .map(|entry| {
+                format!(
+                    "{} {}B",
+                    entry.file_name().to_string_lossy(),
+                    entry.metadata().map(|meta| meta.len()).unwrap_or(0)
+                )
+            })
             .collect(),
         Err(error) => vec![format!("unreadable directory ({error})")],
     };
@@ -176,14 +219,19 @@ fn supervise_failed_startup(dir: &std::path::Path, service: ServiceThread) {
         drop(fence);
         let _ = std::fs::remove_dir_all(&workspace);
     });
-    STARTUP_CLEANUPS.lock().unwrap().push((dir.to_path_buf(), cleanup));
+    STARTUP_CLEANUPS
+        .lock()
+        .unwrap()
+        .push((dir.to_path_buf(), cleanup));
 }
 
 /// Waits for the cleanup of every failed startup wait on `dir`.
 fn wait_for_startup_cleanup(dir: &std::path::Path) {
     let cleanups: Vec<JoinHandle<()>> = {
         let mut all = STARTUP_CLEANUPS.lock().unwrap();
-        let (mine, others): (Vec<_>, Vec<_>) = all.drain(..).partition(|(workspace, _)| workspace.as_path() == dir);
+        let (mine, others): (Vec<_>, Vec<_>) = all
+            .drain(..)
+            .partition(|(workspace, _)| workspace.as_path() == dir);
         *all = others;
         mine.into_iter().map(|(_, cleanup)| cleanup).collect()
     };
@@ -202,7 +250,12 @@ fn wait_for_startup_cleanup(dir: &std::path::Path) {
 /// so a late publication is timed. Whatever is still alive when the wait
 /// fails is handed to [`supervise_failed_startup`], never dropped. There is
 /// no retry: a miss still fails the test.
-fn await_publication(dir: &std::path::Path, service: ServiceThread, timeout: Duration, grace: Duration) -> ServiceThread {
+fn await_publication(
+    dir: &std::path::Path,
+    service: ServiceThread,
+    timeout: Duration,
+    grace: Duration,
+) -> ServiceThread {
     let started = Instant::now();
     // The deadline is checked first, so "published" always means "seen
     // published before the limit".
@@ -211,7 +264,13 @@ fn await_publication(dir: &std::path::Path, service: ServiceThread, timeout: Dur
             return service;
         }
         if service.is_finished() {
-            panic!("the service exited before publishing in {} after {:?}: {}; {}", dir.display(), started.elapsed(), service_outcome(service), startup_evidence(dir));
+            panic!(
+                "the service exited before publishing in {} after {:?}: {}; {}",
+                dir.display(),
+                started.elapsed(),
+                service_outcome(service),
+                startup_evidence(dir)
+            );
         }
         thread::sleep(Duration::from_millis(20));
     }
@@ -250,8 +309,12 @@ fn published_service(dir: &std::path::Path) -> ServiceThread {
 
 /// The message a startup wait fails with.
 fn startup_failure(wait: impl FnOnce() -> ServiceThread) -> String {
-    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(wait)).expect_err("the startup wait must fail");
-    panic.downcast_ref::<String>().cloned().expect("a formatted panic message")
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(wait))
+        .expect_err("the startup wait must fail");
+    panic
+        .downcast_ref::<String>()
+        .cloned()
+        .expect("a formatted panic message")
 }
 
 /// CI-HOST-STARTUP-001: a service that cannot start is reported with its own
@@ -264,10 +327,22 @@ fn a_service_that_exits_before_publishing_is_reported_with_its_error() {
     let _foreign_lock = lease::try_lock_workspace(&dir).unwrap();
     let started = Instant::now();
     let message = startup_failure(|| published_service(&dir));
-    assert!(message.starts_with("the service exited before publishing in "), "{message}");
-    assert!(message.contains(&format!("it failed: {}", service::run(&dir, fast_service()).unwrap_err())), "{message}");
+    assert!(
+        message.starts_with("the service exited before publishing in "),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "it failed: {}",
+            service::run(&dir, fast_service()).unwrap_err()
+        )),
+        "{message}"
+    );
     assert!(message.contains("endpoint: no endpoint files"), "{message}");
-    assert!(started.elapsed() < service_startup_timeout(), "an early exit must not wait out the limit");
+    assert!(
+        started.elapsed() < service_startup_timeout(),
+        "an early exit must not wait out the limit"
+    );
 }
 
 /// CI-HOST-STARTUP-001: a service slower than the limit still fails the test,
@@ -288,11 +363,25 @@ fn a_late_publication_is_timed_and_the_service_is_stopped() {
         // A zero limit is always already over, whatever the machine's speed.
         await_publication(&dir, service, Duration::ZERO, Duration::from_secs(60))
     });
-    assert!(message.starts_with("the service never published in "), "{message}");
-    assert!(message.contains("within 0ns (AFF_TEST_SERVICE_STARTUP_SECS)"), "{message}");
+    assert!(
+        message.starts_with("the service never published in "),
+        "{message}"
+    );
+    assert!(
+        message.contains("within 0ns (AFF_TEST_SERVICE_STARTUP_SECS)"),
+        "{message}"
+    );
     assert!(message.contains("it published late, after "), "{message}");
-    assert!(message.contains("and was stopped (Ok(Stopped))"), "{message}");
-    assert_eq!(outcome_rx.recv_timeout(TEST_TIMEOUT).expect("the stopped service returned"), Ok(()));
+    assert!(
+        message.contains("and was stopped (Ok(Stopped))"),
+        "{message}"
+    );
+    assert_eq!(
+        outcome_rx
+            .recv_timeout(TEST_TIMEOUT)
+            .expect("the stopped service returned"),
+        Ok(())
+    );
     wait_for_startup_cleanup(&dir);
     assert_nothing_is_left(&dir);
 }
@@ -300,9 +389,20 @@ fn a_late_publication_is_timed_and_the_service_is_stopped() {
 /// After a failed startup wait and its cleanup: no endpoint, no workspace
 /// directory, and nobody holding the workspace lock.
 fn assert_nothing_is_left(dir: &std::path::Path) {
-    assert!(!is_published(dir), "an endpoint is still published in {}", dir.display());
-    assert!(!dir.exists(), "the workspace directory was left behind: {}", startup_evidence(dir));
-    assert!(lease::try_lock_workspace(dir).is_ok(), "the workspace lock is still held");
+    assert!(
+        !is_published(dir),
+        "an endpoint is still published in {}",
+        dir.display()
+    );
+    assert!(
+        !dir.exists(),
+        "the workspace directory was left behind: {}",
+        startup_evidence(dir)
+    );
+    assert!(
+        lease::try_lock_workspace(dir).is_ok(),
+        "the workspace lock is still held"
+    );
 }
 
 /// PR #135 review R2: a real service that starts only after the deadline AND
@@ -323,15 +423,35 @@ fn a_service_that_starts_after_a_failed_wait_cannot_take_the_workspace() {
             let _ = outcome_tx.send(outcome.as_ref().map(|_| ()).map_err(ToString::to_string));
             outcome
         });
-        await_publication(&dir, service, Duration::from_millis(20), Duration::from_millis(20))
+        await_publication(
+            &dir,
+            service,
+            Duration::from_millis(20),
+            Duration::from_millis(20),
+        )
     });
-    assert!(message.starts_with("the service never published in "), "{message}");
-    assert!(message.ends_with("the workspace is fenced and a cleanup thread stops the service if it ever publishes"), "{message}");
+    assert!(
+        message.starts_with("the service never published in "),
+        "{message}"
+    );
+    assert!(
+        message.ends_with(
+            "the workspace is fenced and a cleanup thread stops the service if it ever publishes"
+        ),
+        "{message}"
+    );
 
     // Now the service really starts. It is refused the fenced workspace.
     go_tx.send(()).unwrap();
-    let outcome = outcome_rx.recv_timeout(TEST_TIMEOUT).expect("the late service returned");
-    assert!(outcome.as_ref().is_err_and(|error| error.contains("another host owns this workspace")), "{outcome:?}");
+    let outcome = outcome_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("the late service returned");
+    assert!(
+        outcome
+            .as_ref()
+            .is_err_and(|error| error.contains("another host owns this workspace")),
+        "{outcome:?}"
+    );
     wait_for_startup_cleanup(&dir);
     assert_nothing_is_left(&dir);
 }
@@ -353,9 +473,20 @@ fn a_service_already_starting_when_the_wait_fails_is_brought_down() {
         });
         await_publication(&dir, service, Duration::ZERO, Duration::ZERO)
     });
-    assert!(message.starts_with("the service never published in "), "{message}");
-    let outcome = outcome_rx.recv_timeout(TEST_TIMEOUT).expect("the service returned");
-    assert!(outcome == Ok(()) || outcome.as_ref().is_err_and(|error| error.contains("another host owns this workspace")), "{outcome:?}");
+    assert!(
+        message.starts_with("the service never published in "),
+        "{message}"
+    );
+    let outcome = outcome_rx
+        .recv_timeout(TEST_TIMEOUT)
+        .expect("the service returned");
+    assert!(
+        outcome == Ok(())
+            || outcome
+                .as_ref()
+                .is_err_and(|error| error.contains("another host owns this workspace")),
+        "{outcome:?}"
+    );
     wait_for_startup_cleanup(&dir);
     assert_nothing_is_left(&dir);
 }
@@ -375,12 +506,28 @@ fn a_service_that_never_publishes_fails_after_a_finite_wait_with_the_evidence() 
             let _ = release_rx.recv();
             Ok(())
         });
-        await_publication(&dir, stuck, Duration::from_millis(100), Duration::from_millis(100))
+        await_publication(
+            &dir,
+            stuck,
+            Duration::from_millis(100),
+            Duration::from_millis(100),
+        )
     });
-    assert!(started.elapsed() >= Duration::from_millis(200), "both the limit and the grace were waited");
+    assert!(
+        started.elapsed() >= Duration::from_millis(200),
+        "both the limit and the grace were waited"
+    );
     assert!(started.elapsed() < TEST_TIMEOUT, "the wait is finite");
-    assert!(message.starts_with("the service never published in "), "{message}");
-    assert!(message.contains("at the deadline endpoint: no endpoint files; workspace: [half-started.marker 5B]"), "{message}");
+    assert!(
+        message.starts_with("the service never published in "),
+        "{message}"
+    );
+    assert!(
+        message.contains(
+            "at the deadline endpoint: no endpoint files; workspace: [half-started.marker 5B]"
+        ),
+        "{message}"
+    );
     assert!(message.ends_with("it still had not published 100ms later; the workspace is fenced and a cleanup thread stops the service if it ever publishes"), "{message}");
     // The stuck thread is still managed: once it ends, the cleanup finishes.
     drop(release_tx);
@@ -407,15 +554,25 @@ fn the_desktop_owns_a_free_workspace_and_connects_to_a_published_service() {
     // Free: own it (epoch 1), exactly as before P04b.
     let first = host::open_or_connect(&dir).unwrap();
     assert_eq!(first.kind(), host::DESKTOP_EMBEDDED);
-    let HostMode::Embedded(workspace) = first else { unreachable!() };
+    let HostMode::Embedded(workspace) = first else {
+        unreachable!()
+    };
     assert_eq!(workspace.ownership.epoch, 1);
     let workspace_id = workspace.workspace_id.clone();
     drop(workspace);
 
     // Owned by something that publishes nothing: refused with the reason.
     let foreign_lock = lease::try_lock_workspace(&dir).unwrap();
-    let refused = host::open_or_connect(&dir).err().expect("owned without an endpoint");
-    assert!(matches!(refused, HostError::CannotConnect(crate::runtime::connect::ConnectError::NotPublished)), "{refused}");
+    let refused = host::open_or_connect(&dir)
+        .err()
+        .expect("owned without an endpoint");
+    assert!(
+        matches!(
+            refused,
+            HostError::CannotConnect(crate::runtime::connect::ConnectError::NotPublished)
+        ),
+        "{refused}"
+    );
     drop(foreign_lock);
 
     // Owned by a service that answers: connect, proxy, follow.
@@ -426,22 +583,38 @@ fn the_desktop_owns_a_free_workspace_and_connects_to_a_published_service() {
         Err(error) => panic!("never connected: {error}"),
     };
     let proxy = connected.proxy();
-    assert_eq!(proxy.manifest.epoch, 2, "the service took the lease after the desktop");
+    assert_eq!(
+        proxy.manifest.epoch, 2,
+        "the service took the lease after the desktop"
+    );
     assert_eq!(proxy.workspace_id(), workspace_id);
     assert_eq!(proxy.manifest.holder_kind, "service");
     assert_eq!(proxy.active().unwrap(), Value::Null);
     // The non-owner's database connection reads the same rows and may not migrate.
-    let datasets: i64 = connected.db.lock().unwrap().query_row("SELECT COUNT(*) FROM datasets", [], |r| r.get(0)).unwrap();
+    let datasets: i64 = connected
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM datasets", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(datasets, 0);
     let sink = Arc::new(RecordingLedgerSink::default());
-    connected.follow_events(sink.clone(), connected.ledger_end().unwrap()).unwrap();
+    connected
+        .follow_events(sink.clone(), connected.ledger_end().unwrap())
+        .unwrap();
 
     // The service goes away underneath: the window is told once.
-    assert_eq!(service::stop(&dir, TEST_TIMEOUT).unwrap(), service::StopOutcome::Stopped);
+    assert_eq!(
+        service::stop(&dir, TEST_TIMEOUT).unwrap(),
+        service::StopOutcome::Stopped
+    );
     service.join().unwrap().unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
     while sink.lost.load(Ordering::SeqCst) == 0 {
-        assert!(Instant::now() < deadline, "the forwarder never reported the lost service");
+        assert!(
+            Instant::now() < deadline,
+            "the forwarder never reported the lost service"
+        );
         thread::sleep(Duration::from_millis(20));
     }
     connected.stop_following();
@@ -449,7 +622,10 @@ fn the_desktop_owns_a_free_workspace_and_connects_to_a_published_service() {
     drop(connected);
 
     // A stale endpoint left behind does not stop a free workspace being owned.
-    assert_eq!(host::open_or_connect(&dir).unwrap().kind(), host::DESKTOP_EMBEDDED);
+    assert_eq!(
+        host::open_or_connect(&dir).unwrap().kind(),
+        host::DESKTOP_EMBEDDED
+    );
 }
 
 /// The P04 acceptance from the desktop's side: research started in the
@@ -458,34 +634,58 @@ fn the_desktop_owns_a_free_workspace_and_connects_to_a_published_service() {
 /// resumes it through the proxy, sees it finish, and takes the workspace
 /// back afterwards.
 #[test]
-fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_take_back_returns_it() {
+fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_take_back_returns_it()
+{
     let dir = fresh_dir();
     let _guard = TestDir::at(dir.clone());
-    let mut workspace = open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::DesktopEmbedded).unwrap();
+    let mut workspace = open_workspace(
+        &dir.join(crate::db::DB_FILE_NAME),
+        HolderKind::DesktopEmbedded,
+    )
+    .unwrap();
     let candles = alternating_candles(240, 1_577_836_800_000);
     let (dataset_id, dataset_hash) = import_dataset(&workspace.db, &candles);
     // The desktop's runner, but with a worker we can hold at each candidate.
     let (started_tx, started_rx) = mpsc::channel();
     let gate = Arc::new(PermitGate::new());
     let mut gated = workspace.discovery.clone();
-    gated.executor = Arc::new(PermittedProductionExecutor { started: started_tx, gate: gate.clone() });
+    gated.executor = Arc::new(PermittedProductionExecutor {
+        started: started_tx,
+        gate: gate.clone(),
+    });
     workspace.discovery = gated.clone();
     let db = workspace.db.clone();
     let run_id = gated
-        .start(db.clone(), Arc::new(RecordingSink::new(db.clone())), runner_config(dataset_id, &dataset_hash, 2))
+        .start(
+            db.clone(),
+            Arc::new(RecordingSink::new(db.clone())),
+            runner_config(dataset_id, &dataset_hash, 2),
+        )
         .unwrap();
     let trial_ids = {
         let conn = db.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT trial_event_id FROM research_attempts WHERE discovery_run_id = ?1 ORDER BY candidate_index"
         ).unwrap();
-        stmt.query_map([run_id], |row| row.get::<_, String>(0)).unwrap()
-            .collect::<Result<Vec<_>, _>>().unwrap()
+        stmt.query_map([run_id], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
     };
-    assert_eq!(trial_ids.len(), 2, "every candidate was registered before dispatch");
+    assert_eq!(
+        trial_ids.len(),
+        2,
+        "every candidate was registered before dispatch"
+    );
     let ledger = gated.trial_ledger.as_ref().unwrap();
-    assert!(trial_ids.iter().all(|id| ledger.contains_event(id).unwrap()));
-    assert_eq!(started_rx.recv_timeout(TEST_TIMEOUT).unwrap(), 0, "candidate 0 in flight in the desktop");
+    assert!(trial_ids
+        .iter()
+        .all(|id| ledger.contains_event(id).unwrap()));
+    assert_eq!(
+        started_rx.recv_timeout(TEST_TIMEOUT).unwrap(),
+        0,
+        "candidate 0 in flight in the desktop"
+    );
 
     let slot = Mutex::new(HostMode::Embedded(workspace));
     let admission = Admission::default();
@@ -494,15 +694,30 @@ fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_tak
     let (done_tx, done_rx) = mpsc::channel();
     thread::scope(|scope| {
         scope.spawn(|| {
-            let _ = done_tx.send(host::hand_over_to_service(&slot, &admission, &launcher, sink.clone(), &dir));
+            let _ = done_tx.send(host::hand_over_to_service(
+                &slot,
+                &admission,
+                &launcher,
+                sink.clone(),
+                &dir,
+            ));
         });
         // The hand-over asks the coordinator to checkpoint and waits for it.
         wait_for_phase(&gated, run_id, ControlPhase::PauseRequested);
-        assert!(done_rx.recv_timeout(Duration::from_millis(300)).is_err(), "waits for the checkpoint");
+        assert!(
+            done_rx.recv_timeout(Duration::from_millis(300)).is_err(),
+            "waits for the checkpoint"
+        );
         assert_eq!(mode_kind(&slot), host::SWITCHING);
-        assert!(admission.admit().is_err(), "no new embedded work during the hand-over");
+        assert!(
+            admission.admit().is_err(),
+            "no new embedded work during the hand-over"
+        );
         gate.release();
-        done_rx.recv_timeout(TEST_TIMEOUT).expect("hand-over finished").unwrap_or_else(|error| panic!("{error}"));
+        done_rx
+            .recv_timeout(TEST_TIMEOUT)
+            .expect("hand-over finished")
+            .unwrap_or_else(|error| panic!("{error}"));
     });
     assert_eq!(mode_kind(&slot), host::DESKTOP_CONNECT);
     assert!(admission.admit().is_ok(), "admission reopened");
@@ -518,7 +733,10 @@ fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_tak
     assert_eq!(active["runId"], run_id);
     assert_eq!(active["status"], "paused");
     assert_eq!(active["counts"]["completedCandidates"], 1);
-    assert!(gated.active_coordinator_run_ids().unwrap().is_empty(), "the desktop's coordinator exited");
+    assert!(
+        gated.active_coordinator_run_ids().unwrap().is_empty(),
+        "the desktop's coordinator exited"
+    );
 
     // Resume through the proxy: the service's own workers finish it, and the
     // forwarded ledger tells the (would-be) window.
@@ -527,22 +745,51 @@ fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_tak
     assert_eq!(done["status"], "completed");
     assert_eq!(done["runId"], run_id);
     let channels = sink.channels();
-    assert!(channels.iter().any(|c| c == DISCOVERY_RESULT_EVENT), "{channels:?}");
-    assert_eq!(proxy.progress(run_id).unwrap()["counts"]["completedCandidates"], 2);
+    assert!(
+        channels.iter().any(|c| c == DISCOVERY_RESULT_EVENT),
+        "{channels:?}"
+    );
+    assert_eq!(
+        proxy.progress(run_id).unwrap()["counts"]["completedCandidates"],
+        2
+    );
 
     // Take it back: the service drains and stops, the desktop owns again.
     host::take_back_from_service(&slot, &admission, &dir).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED);
-    assert_eq!(embedded_epoch(&slot), 3, "desktop 1 → service 2 → desktop 3");
+    assert_eq!(
+        embedded_epoch(&slot),
+        3,
+        "desktop 1 → service 2 → desktop 3"
+    );
     for outcome in launcher.join_all() {
         outcome.expect("the in-process service exited cleanly");
     }
-    let HostMode::Embedded(workspace) = std::mem::replace(&mut *slot.lock().unwrap(), HostMode::Switching("test over".into())) else {
+    let HostMode::Embedded(workspace) = std::mem::replace(
+        &mut *slot.lock().unwrap(),
+        HostMode::Switching("test over".into()),
+    ) else {
         unreachable!()
     };
-    assert_eq!(workspace.recovery, RecoveryReport::default(), "nothing to repair after a clean take-back");
-    assert_eq!(workspace.discovery.progress(&workspace.db, run_id).unwrap().status, RunStatus::Completed);
-    assert!(crate::runtime::control_api::read_endpoint_files(&dir).unwrap().is_none(), "endpoint withdrawn");
+    assert_eq!(
+        workspace.recovery,
+        RecoveryReport::default(),
+        "nothing to repair after a clean take-back"
+    );
+    assert_eq!(
+        workspace
+            .discovery
+            .progress(&workspace.db, run_id)
+            .unwrap()
+            .status,
+        RunStatus::Completed
+    );
+    assert!(
+        crate::runtime::control_api::read_endpoint_files(&dir)
+            .unwrap()
+            .is_none(),
+        "endpoint withdrawn"
+    );
     drop(workspace);
     drop(db);
 }
@@ -551,7 +798,11 @@ fn a_hand_over_moves_an_in_flight_run_to_the_service_at_a_checkpoint_and_the_tak
 fn a_hand_over_waits_for_admitted_commands_and_a_failed_launch_returns_to_embedded() {
     let dir = fresh_dir();
     let _guard = TestDir::at(dir.clone());
-    let workspace = open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::DesktopEmbedded).unwrap();
+    let workspace = open_workspace(
+        &dir.join(crate::db::DB_FILE_NAME),
+        HolderKind::DesktopEmbedded,
+    )
+    .unwrap();
     let slot = Mutex::new(HostMode::Embedded(workspace));
     let admission = Admission::default();
     let sink = Arc::new(RecordingLedgerSink::default());
@@ -561,27 +812,73 @@ fn a_hand_over_waits_for_admitted_commands_and_a_failed_launch_returns_to_embedd
     let (done_tx, done_rx) = mpsc::channel();
     thread::scope(|scope| {
         scope.spawn(|| {
-            let _ = done_tx.send(host::hand_over_to_service(&slot, &admission, &FailingLauncher, sink.clone(), &dir));
+            let _ = done_tx.send(host::hand_over_to_service(
+                &slot,
+                &admission,
+                &FailingLauncher,
+                sink.clone(),
+                &dir,
+            ));
         });
-        assert!(done_rx.recv_timeout(Duration::from_millis(300)).is_err(), "blocked on the admitted command");
-        assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED, "the workspace was not taken yet");
+        assert!(
+            done_rx.recv_timeout(Duration::from_millis(300)).is_err(),
+            "blocked on the admitted command"
+        );
+        assert_eq!(
+            mode_kind(&slot),
+            host::DESKTOP_EMBEDDED,
+            "the workspace was not taken yet"
+        );
         assert!(admission.admit().is_err(), "but no NEW command gets in");
         drop(in_flight);
         // Drained → released → launch fails → re-owned.
-        let error = done_rx.recv_timeout(TEST_TIMEOUT).expect("finished").expect_err("the launch failed");
-        assert!(matches!(error, HostError::SwitchFailed { now: host::DESKTOP_EMBEDDED, .. }), "{error}");
-        assert!(error.to_string().contains("no service binary here"), "{error}");
+        let error = done_rx
+            .recv_timeout(TEST_TIMEOUT)
+            .expect("finished")
+            .expect_err("the launch failed");
+        assert!(
+            matches!(
+                error,
+                HostError::SwitchFailed {
+                    now: host::DESKTOP_EMBEDDED,
+                    ..
+                }
+            ),
+            "{error}"
+        );
+        assert!(
+            error.to_string().contains("no service binary here"),
+            "{error}"
+        );
     });
     assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED);
     assert_eq!(embedded_epoch(&slot), 2, "released and re-owned");
     assert!(admission.admit().is_ok(), "admission reopened");
-    assert!(matches!(lease::try_lock_workspace(&dir), Err(crate::error::AppError::NotOwner(_))), "the desktop holds the lock again");
+    assert!(
+        matches!(
+            lease::try_lock_workspace(&dir),
+            Err(crate::error::AppError::NotOwner(_))
+        ),
+        "the desktop holds the lock again"
+    );
 
     // Take-back is only for connect mode.
     let error = host::take_back_from_service(&slot, &admission, &dir).unwrap_err();
-    assert!(matches!(error, HostError::SwitchFailed { now: host::DESKTOP_EMBEDDED, .. }), "{error}");
+    assert!(
+        matches!(
+            error,
+            HostError::SwitchFailed {
+                now: host::DESKTOP_EMBEDDED,
+                ..
+            }
+        ),
+        "{error}"
+    );
     assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED);
-    drop(std::mem::replace(&mut *slot.lock().unwrap(), HostMode::Switching("test over".into())));
+    drop(std::mem::replace(
+        &mut *slot.lock().unwrap(),
+        HostMode::Switching("test over".into()),
+    ));
 }
 
 #[test]
@@ -597,13 +894,19 @@ fn a_take_back_after_the_service_died_still_re_owns_the_workspace() {
     let slot = Mutex::new(HostMode::Connected(connected));
     let admission = Admission::default();
     // The service is stopped by someone else (or crashed) before the take-back.
-    assert_eq!(service::stop(&dir, TEST_TIMEOUT).unwrap(), service::StopOutcome::Stopped);
+    assert_eq!(
+        service::stop(&dir, TEST_TIMEOUT).unwrap(),
+        service::StopOutcome::Stopped
+    );
     service.join().unwrap().unwrap();
 
     host::take_back_from_service(&slot, &admission, &dir).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED);
     assert_eq!(embedded_epoch(&slot), 2);
-    drop(std::mem::replace(&mut *slot.lock().unwrap(), HostMode::Switching("test over".into())));
+    drop(std::mem::replace(
+        &mut *slot.lock().unwrap(),
+        HostMode::Switching("test over".into()),
+    ));
 }
 
 /// The launcher the desktop really uses: the service BINARY, spawned
@@ -620,10 +923,19 @@ fn the_executable_launcher_hands_over_to_a_real_service_process_when_the_binary_
     // target/debug/deps/<test exe> -> target/debug/<service exe>
     let exe = std::env::current_exe()
         .ok()
-        .and_then(|test_exe| test_exe.parent()?.parent().map(|debug| host::service_executable_beside(&debug.join("x"))))
+        .and_then(|test_exe| {
+            test_exe
+                .parent()?
+                .parent()
+                .map(|debug| host::service_executable_beside(&debug.join("x")))
+        })
         .expect("a build output directory");
     let launcher = host::ExecutableLauncher { exe: exe.clone() };
-    let workspace = open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::DesktopEmbedded).unwrap();
+    let workspace = open_workspace(
+        &dir.join(crate::db::DB_FILE_NAME),
+        HolderKind::DesktopEmbedded,
+    )
+    .unwrap();
     let slot = Mutex::new(HostMode::Embedded(workspace));
     let admission = Admission::default();
     let sink = Arc::new(RecordingLedgerSink::default());
@@ -631,29 +943,61 @@ fn the_executable_launcher_hands_over_to_a_real_service_process_when_the_binary_
     let outcome = host::hand_over_to_service(&slot, &admission, &launcher, sink, &dir);
     if !exe.is_file() {
         let error = outcome.expect_err("no binary: the launch fails");
-        assert!(error.to_string().contains("service binary not found"), "{error}");
-        assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED, "fell back to embedded");
-        eprintln!("service binary absent at {}; only the failure path was exercised", exe.display());
-        drop(std::mem::replace(&mut *slot.lock().unwrap(), HostMode::Switching("test over".into())));
+        assert!(
+            error.to_string().contains("service binary not found"),
+            "{error}"
+        );
+        assert_eq!(
+            mode_kind(&slot),
+            host::DESKTOP_EMBEDDED,
+            "fell back to embedded"
+        );
+        eprintln!(
+            "service binary absent at {}; only the failure path was exercised",
+            exe.display()
+        );
+        drop(std::mem::replace(
+            &mut *slot.lock().unwrap(),
+            HostMode::Switching("test over".into()),
+        ));
         return;
     }
     outcome.unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(mode_kind(&slot), host::DESKTOP_CONNECT);
     let (pid, port) = match &*slot.lock().unwrap() {
-        HostMode::Connected(connected) => (connected.proxy().manifest.pid, connected.proxy().manifest.port),
+        HostMode::Connected(connected) => (
+            connected.proxy().manifest.pid,
+            connected.proxy().manifest.port,
+        ),
         other => panic!("{}", other.kind()),
     };
-    assert_ne!(pid, std::process::id(), "a separate process owns the workspace");
-    assert!(dir.join(host::SERVICE_LOG_FILE_NAME).is_file(), "the service's output goes to its log");
+    assert_ne!(
+        pid,
+        std::process::id(),
+        "a separate process owns the workspace"
+    );
+    assert!(
+        dir.join(host::SERVICE_LOG_FILE_NAME).is_file(),
+        "the service's output goes to its log"
+    );
 
     host::take_back_from_service(&slot, &admission, &dir).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED);
     assert_eq!(embedded_epoch(&slot), 3);
-    let refused = std::net::TcpStream::connect_timeout(&(std::net::Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(1));
+    let refused = std::net::TcpStream::connect_timeout(
+        &(std::net::Ipv4Addr::LOCALHOST, port).into(),
+        Duration::from_secs(1),
+    );
     assert!(refused.is_err(), "the service process stopped listening");
     let log = std::fs::read_to_string(dir.join(host::SERVICE_LOG_FILE_NAME)).unwrap();
-    assert!(log.contains("shutdown requested") && log.contains("stopped"), "{log}");
-    drop(std::mem::replace(&mut *slot.lock().unwrap(), HostMode::Switching("test over".into())));
+    assert!(
+        log.contains("shutdown requested") && log.contains("stopped"),
+        "{log}"
+    );
+    drop(std::mem::replace(
+        &mut *slot.lock().unwrap(),
+        HostMode::Switching("test over".into()),
+    ));
 }
 
 // ---------- 2026-09-18 acceptance regressions (H1, H2, M1) ----------
@@ -670,7 +1014,11 @@ fn seeded_workspace(dir: &std::path::Path) -> (i64, String) {
 /// A desktop connected to an in-process service on `dir`, following it.
 fn connected_and_following(
     dir: &std::path::Path,
-) -> (JoinHandle<Result<(), ServiceError>>, crate::runtime::connect::ConnectedHost, Arc<RecordingLedgerSink>) {
+) -> (
+    JoinHandle<Result<(), ServiceError>>,
+    crate::runtime::connect::ConnectedHost,
+    Arc<RecordingLedgerSink>,
+) {
     let service = published_service(dir);
     let connected = match host::open_or_connect(dir) {
         Ok(HostMode::Connected(connected)) => connected,
@@ -678,7 +1026,9 @@ fn connected_and_following(
         Err(error) => panic!("never connected: {error}"),
     };
     let sink = Arc::new(RecordingLedgerSink::default());
-    connected.follow_events(sink.clone(), connected.ledger_end().unwrap()).unwrap();
+    connected
+        .follow_events(sink.clone(), connected.ledger_end().unwrap())
+        .unwrap();
     (service, connected, sink)
 }
 
@@ -707,30 +1057,54 @@ fn a_failed_take_back_keeps_forwarding_the_services_events() {
     // the right one.
     let token_path = crate::runtime::control_api::token_path(&dir);
     let real_token = std::fs::read_to_string(&token_path).unwrap();
-    std::fs::write(&token_path, "0".repeat(crate::runtime::control_api::TOKEN_HEX_LEN)).unwrap();
+    std::fs::write(
+        &token_path,
+        "0".repeat(crate::runtime::control_api::TOKEN_HEX_LEN),
+    )
+    .unwrap();
     let error = host::take_back_from_service(&slot, &admission, &dir).unwrap_err();
-    assert!(matches!(error, HostError::SwitchFailed { now: host::DESKTOP_CONNECT, .. }), "{error}");
+    assert!(
+        matches!(
+            error,
+            HostError::SwitchFailed {
+                now: host::DESKTOP_CONNECT,
+                ..
+            }
+        ),
+        "{error}"
+    );
     std::fs::write(&token_path, real_token).unwrap();
     assert_eq!(mode_kind(&slot), host::DESKTOP_CONNECT);
 
     // Still connected in every sense: commands work AND events arrive.
     let proxy = match &*slot.lock().unwrap() {
         HostMode::Connected(connected) => {
-            assert!(connected.is_following(), "the forwarder must survive a failed take-back");
+            assert!(
+                connected.is_following(),
+                "the forwarder must survive a failed take-back"
+            );
             connected.proxy()
         }
         other => panic!("{}", other.kind()),
     };
-    let run_id = proxy.start(runner_config(dataset_id, &dataset_hash, 1)).unwrap();
+    let run_id = proxy
+        .start(runner_config(dataset_id, &dataset_hash, 1))
+        .unwrap();
     let done = sink.wait_for_done();
     assert_eq!(done["runId"], run_id);
-    assert_eq!(done["status"], "completed", "restored Connected mode must still forward the service's Done event");
+    assert_eq!(
+        done["status"], "completed",
+        "restored Connected mode must still forward the service's Done event"
+    );
 
     // A take-back that can reach the service succeeds afterwards.
     host::take_back_from_service(&slot, &admission, &dir).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(mode_kind(&slot), host::DESKTOP_EMBEDDED);
     service.join().unwrap().unwrap();
-    drop(std::mem::replace(&mut *slot.lock().unwrap(), HostMode::Switching("test over".into())));
+    drop(std::mem::replace(
+        &mut *slot.lock().unwrap(),
+        HostMode::Switching("test over".into()),
+    ));
 }
 
 /// H2: the service completes a run but the ledger refuses the Done row
@@ -755,34 +1129,78 @@ fn a_missing_terminal_ledger_row_makes_the_window_re_read_once() {
         )
         .unwrap();
 
-    let run_id = proxy.start(runner_config(dataset_id, &dataset_hash, 1)).unwrap();
+    let run_id = proxy
+        .start(runner_config(dataset_id, &dataset_hash, 1))
+        .unwrap();
     wait_until("the run to complete in the database", || {
-        proxy.progress(run_id).map(|run| run["status"] == "completed").unwrap_or(false)
+        proxy
+            .progress(run_id)
+            .map(|run| run["status"] == "completed")
+            .unwrap_or(false)
     });
     wait_until("the window to be told to re-read the gap", || {
-        sink.resnapshots.lock().unwrap().iter().any(|(reason, _)| reason.contains("gap"))
+        sink.resnapshots
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(reason, _)| reason.contains("gap"))
     });
     let page = proxy.client.events(0, None, Duration::ZERO).unwrap();
-    assert!(page["ledgerGap"].is_object(), "the refused append left a gap marker: {page}");
-    assert!(!sink.channels().iter().any(|c| c == DISCOVERY_DONE_EVENT), "no Done row could be forwarded");
-    let (reason, at) = sink.resnapshots.lock().unwrap().iter().find(|(reason, _)| reason.contains("gap")).unwrap().clone();
+    assert!(
+        page["ledgerGap"].is_object(),
+        "the refused append left a gap marker: {page}"
+    );
+    assert!(
+        !sink.channels().iter().any(|c| c == DISCOVERY_DONE_EVENT),
+        "no Done row could be forwarded"
+    );
+    let (reason, at) = sink
+        .resnapshots
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(reason, _)| reason.contains("gap"))
+        .unwrap()
+        .clone();
     assert!(reason.contains("gap"), "{reason}");
     assert_eq!(at, page["stateVersion"].as_i64().unwrap());
-    assert_eq!(proxy.progress(run_id).unwrap()["status"], "completed", "what the re-read returns");
+    assert_eq!(
+        proxy.progress(run_id).unwrap()["status"],
+        "completed",
+        "what the re-read returns"
+    );
 
     // The same marker is not re-announced on later polls.
     thread::sleep(crate::runtime::connect::FORWARD_POLL + Duration::from_millis(500));
     let notifications = sink.resnapshots.lock().unwrap().clone();
-    assert_eq!(notifications.iter().filter(|(reason, _)| reason.contains("gap")).count(), 1, "{notifications:?}");
+    assert_eq!(
+        notifications
+            .iter()
+            .filter(|(reason, _)| reason.contains("gap"))
+            .count(),
+        1,
+        "{notifications:?}"
+    );
     // The state can also move without a ledger row before the gap, which is one
     // more fact to re-read for. Each is announced once.
-    let causes: HashSet<&str> = notifications.iter().map(|(reason, _)| reason.as_str()).collect();
+    let causes: HashSet<&str> = notifications
+        .iter()
+        .map(|(reason, _)| reason.as_str())
+        .collect();
     assert_eq!(causes.len(), notifications.len(), "{notifications:?}");
     assert_eq!(sink.lost.load(Ordering::SeqCst), 0);
 
-    connected.db.lock().unwrap().execute_batch("DROP TRIGGER deny_done;").unwrap();
+    connected
+        .db
+        .lock()
+        .unwrap()
+        .execute_batch("DROP TRIGGER deny_done;")
+        .unwrap();
     connected.stop_following();
-    assert_eq!(service::stop(&dir, TEST_TIMEOUT).unwrap(), service::StopOutcome::Stopped);
+    assert_eq!(
+        service::stop(&dir, TEST_TIMEOUT).unwrap(),
+        service::StopOutcome::Stopped
+    );
     service.join().unwrap().unwrap();
     drop(connected);
 }
@@ -801,21 +1219,36 @@ fn a_restarted_service_is_rediscovered_and_another_workspaces_endpoint_is_refuse
     assert_eq!(old_proxy.manifest.epoch, 1);
 
     // The service stops (its endpoint withdrawn): lost, once.
-    assert_eq!(service::stop(&dir, TEST_TIMEOUT).unwrap(), service::StopOutcome::Stopped);
+    assert_eq!(
+        service::stop(&dir, TEST_TIMEOUT).unwrap(),
+        service::StopOutcome::Stopped
+    );
     first_service.join().unwrap().unwrap();
-    wait_until("the lost notification", || sink.lost.load(Ordering::SeqCst) == 1);
+    wait_until("the lost notification", || {
+        sink.lost.load(Ordering::SeqCst) == 1
+    });
 
     // Another workspace's live endpoint copied into this directory must
     // not be mistaken for ours.
     let other_dir = fresh_dir();
     let _other_guard = TestDir::at(other_dir.clone());
     let other_service = published_service(&other_dir);
-    for name in [crate::runtime::control_api::MANIFEST_FILE_NAME, crate::runtime::control_api::TOKEN_FILE_NAME] {
+    for name in [
+        crate::runtime::control_api::MANIFEST_FILE_NAME,
+        crate::runtime::control_api::TOKEN_FILE_NAME,
+    ] {
         std::fs::copy(other_dir.join(name), dir.join(name)).unwrap();
     }
     thread::sleep(crate::runtime::connect::RECONNECT_PAUSE * 3);
-    assert_eq!(sink.restored.load(Ordering::SeqCst), 0, "another workspace's endpoint was accepted");
-    assert_eq!(service::stop(&other_dir, TEST_TIMEOUT).unwrap(), service::StopOutcome::Stopped);
+    assert_eq!(
+        sink.restored.load(Ordering::SeqCst),
+        0,
+        "another workspace's endpoint was accepted"
+    );
+    assert_eq!(
+        service::stop(&other_dir, TEST_TIMEOUT).unwrap(),
+        service::StopOutcome::Stopped
+    );
     other_service.join().unwrap().unwrap();
     crate::runtime::control_api::remove_endpoint_files(&dir).unwrap();
 
@@ -824,23 +1257,46 @@ fn a_restarted_service_is_rediscovered_and_another_workspaces_endpoint_is_refuse
         let dir = dir.clone();
         thread::spawn(move || service::run(&dir, fast_service()))
     };
-    wait_until("the restored notification", || sink.restored.load(Ordering::SeqCst) == 1);
+    wait_until("the restored notification", || {
+        sink.restored.load(Ordering::SeqCst) == 1
+    });
     let new_proxy = connected.proxy();
-    assert_eq!(new_proxy.manifest.epoch, 2, "the host's proxy now names the restarted service");
-    assert_ne!(new_proxy.manifest.instance_id, old_proxy.manifest.instance_id);
+    assert_eq!(
+        new_proxy.manifest.epoch, 2,
+        "the host's proxy now names the restarted service"
+    );
+    assert_ne!(
+        new_proxy.manifest.instance_id,
+        old_proxy.manifest.instance_id
+    );
     assert!(new_proxy.info().is_ok(), "desktop proxy live");
-    assert!(sink.resnapshots.lock().unwrap().iter().any(|(reason, _)| reason.contains("reconnected")), "the window re-reads after a reconnect");
-    assert!(old_proxy.info().is_err(), "the old endpoint is gone for good");
+    assert!(
+        sink.resnapshots
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(reason, _)| reason.contains("reconnected")),
+        "the window re-reads after a reconnect"
+    );
+    assert!(
+        old_proxy.info().is_err(),
+        "the old endpoint is gone for good"
+    );
 
     // Reads, commands, and events all flow through the new service.
     assert_eq!(new_proxy.active().unwrap(), Value::Null);
-    let run_id = new_proxy.start(runner_config(dataset_id, &dataset_hash, 1)).unwrap();
+    let run_id = new_proxy
+        .start(runner_config(dataset_id, &dataset_hash, 1))
+        .unwrap();
     let done = sink.wait_for_done();
     assert_eq!(done["runId"], run_id);
     assert_eq!(done["status"], "completed");
 
     connected.stop_following();
-    assert_eq!(service::stop(&dir, TEST_TIMEOUT).unwrap(), service::StopOutcome::Stopped);
+    assert_eq!(
+        service::stop(&dir, TEST_TIMEOUT).unwrap(),
+        service::StopOutcome::Stopped
+    );
     second_service.join().unwrap().unwrap();
     drop(connected);
 }

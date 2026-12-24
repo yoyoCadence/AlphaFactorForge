@@ -87,7 +87,12 @@ fn show_dialog(message: &str) {
     // SAFETY: both buffers are NUL-terminated UTF-16 that outlive the call;
     // a null owner window is valid and makes the box a top-level window.
     unsafe {
-        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR);
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
     }
 }
 
@@ -107,12 +112,23 @@ mod tests {
     fn a_newer_schema_tells_the_user_to_use_the_newer_build() {
         for error in [
             HostError::CannotOpen(AppError::SchemaTooNew("0011_future".into())),
-            HostError::CannotConnect(ConnectError::Schema(AppError::SchemaTooNew("0011_future".into()))),
+            HostError::CannotConnect(ConnectError::Schema(AppError::SchemaTooNew(
+                "0011_future".into(),
+            ))),
         ] {
             let message = workspace_failure_message(&dir(), &error);
-            assert!(message.starts_with("這個工作區的資料庫是由較新版本"), "{message}");
-            assert!(message.contains("0011_future"), "the technical reason is kept: {message}");
-            assert!(message.contains("com.alphafactorforge.desktop"), "the workspace is named: {message}");
+            assert!(
+                message.starts_with("這個工作區的資料庫是由較新版本"),
+                "{message}"
+            );
+            assert!(
+                message.contains("0011_future"),
+                "the technical reason is kept: {message}"
+            );
+            assert!(
+                message.contains("com.alphafactorforge.desktop"),
+                "the workspace is named: {message}"
+            );
         }
     }
 
@@ -122,7 +138,10 @@ mod tests {
             "0010_campaign_admission".into(),
         )));
         let message = workspace_failure_message(&dir(), &error);
-        assert!(message.starts_with("工作區目前由較舊版本的背景 service 持有"), "{message}");
+        assert!(
+            message.starts_with("工作區目前由較舊版本的背景 service 持有"),
+            "{message}"
+        );
         assert!(message.contains("0010_campaign_admission"));
     }
 
@@ -130,13 +149,22 @@ mod tests {
     fn every_connect_failure_has_its_own_advice() {
         let cases = [
             (ConnectError::NotPublished, "沒有提供連線端點"),
-            (ConnectError::Unreachable("connection refused".into()), "沒有回應"),
-            (ConnectError::IdentityMismatch("another instance".into()), "已過期"),
+            (
+                ConnectError::Unreachable("connection refused".into()),
+                "沒有回應",
+            ),
+            (
+                ConnectError::IdentityMismatch("another instance".into()),
+                "已過期",
+            ),
             (ConnectError::Other("lock held".into()), "無法連線到它"),
         ];
         for (error, expected) in cases {
             let message = workspace_failure_message(&dir(), &HostError::CannotConnect(error));
-            assert!(message.contains(expected), "{expected} missing from: {message}");
+            assert!(
+                message.contains(expected),
+                "{expected} missing from: {message}"
+            );
             assert!(message.contains("原因："));
             assert!(message.contains("工作區："));
         }
@@ -164,6 +192,9 @@ mod tests {
     #[test]
     fn a_runtime_failure_message_has_advice_then_reason() {
         let message = runtime_failure_message("視窗元件無法啟動。", "WebView2 runtime not found");
-        assert_eq!(message, "視窗元件無法啟動。\n\n原因：WebView2 runtime not found");
+        assert_eq!(
+            message,
+            "視窗元件無法啟動。\n\n原因：WebView2 runtime not found"
+        );
     }
 }

@@ -16,26 +16,56 @@ const HOST_AGNOSTIC_SOURCES: &[(&str, &str)] = &[
     ("runtime/connect.rs", include_str!("connect.rs")),
     ("runtime/host.rs", include_str!("host.rs")),
     ("runtime/control_api.rs", include_str!("control_api.rs")),
-    ("runtime/control_client.rs", include_str!("control_client.rs")),
+    (
+        "runtime/control_client.rs",
+        include_str!("control_client.rs"),
+    ),
     ("runtime/service.rs", include_str!("service.rs")),
     ("service_main.rs", include_str!("../service_main.rs")),
-    ("db/runtime_ledger.rs", include_str!("../db/runtime_ledger.rs")),
+    (
+        "db/runtime_ledger.rs",
+        include_str!("../db/runtime_ledger.rs"),
+    ),
     ("db/mod.rs", include_str!("../db/mod.rs")),
     ("db/ownership.rs", include_str!("../db/ownership.rs")),
     ("db/repositories.rs", include_str!("../db/repositories.rs")),
     ("db/discovery.rs", include_str!("../db/discovery.rs")),
-    ("db/validation_record.rs", include_str!("../db/validation_record.rs")),
-    ("discovery_runner/mod.rs", include_str!("../discovery_runner/mod.rs")),
-    ("discovery_runner/execution.rs", include_str!("../discovery_runner/execution.rs")),
-    ("discovery_runner/numeric_admission.rs", include_str!("../discovery_runner/numeric_admission.rs")),
+    (
+        "db/validation_record.rs",
+        include_str!("../db/validation_record.rs"),
+    ),
+    (
+        "discovery_runner/mod.rs",
+        include_str!("../discovery_runner/mod.rs"),
+    ),
+    (
+        "discovery_runner/execution.rs",
+        include_str!("../discovery_runner/execution.rs"),
+    ),
+    (
+        "discovery_runner/numeric_admission.rs",
+        include_str!("../discovery_runner/numeric_admission.rs"),
+    ),
     ("identity.rs", include_str!("../identity.rs")),
     ("research/mod.rs", include_str!("../research/mod.rs")),
-    ("research/history.rs", include_str!("../research/history.rs")),
-    ("research/artifacts.rs", include_str!("../research/artifacts.rs")),
-    ("research/trial_ledger.rs", include_str!("../research/trial_ledger.rs")),
+    (
+        "research/history.rs",
+        include_str!("../research/history.rs"),
+    ),
+    (
+        "research/artifacts.rs",
+        include_str!("../research/artifacts.rs"),
+    ),
+    (
+        "research/trial_ledger.rs",
+        include_str!("../research/trial_ledger.rs"),
+    ),
     ("market/mod.rs", include_str!("../market/mod.rs")),
     ("market/registry.rs", include_str!("../market/registry.rs")),
-    ("market/provenance.rs", include_str!("../market/provenance.rs")),
+    (
+        "market/provenance.rs",
+        include_str!("../market/provenance.rs"),
+    ),
     ("market/snapshot.rs", include_str!("../market/snapshot.rs")),
     ("error.rs", include_str!("../error.rs")),
 ];
@@ -75,7 +105,10 @@ fn the_desktop_adapter_is_where_tauri_events_live() {
     // The inverse: the adapter exists and is the one place that emits through
     // the framework, so a reviewer looking for the sink finds exactly one.
     let adapter = without_line_comments(include_str!("../desktop/discovery_events.rs"));
-    assert!(adapter.contains("use tauri::"), "the desktop adapter imports tauri");
+    assert!(
+        adapter.contains("use tauri::"),
+        "the desktop adapter imports tauri"
+    );
     assert!(adapter.contains("impl DiscoveryEventSink for TauriDiscoveryEventSink"));
 }
 
@@ -85,12 +118,14 @@ fn the_desktop_adapter_is_where_tauri_events_live() {
 /// framework), so the identifier is a constant pinned here to the config.
 #[test]
 fn the_service_identifier_is_the_desktop_bundle_identifier() {
-    let config: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
     assert_eq!(config["identifier"], super::service::APP_IDENTIFIER);
 }
 
 #[test]
 fn the_comment_stripper_keeps_code_and_drops_doc_prose() {
-    let stripped = without_line_comments("let a = 1; // tauri in a comment\n/// tauri doc\nlet b = 2;");
+    let stripped =
+        without_line_comments("let a = 1; // tauri in a comment\n/// tauri doc\nlet b = 2;");
     assert_eq!(stripped, "let a = 1; \n\nlet b = 2;");
 }

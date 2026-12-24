@@ -7,9 +7,9 @@ pub mod benchmarks;
 pub mod campaign;
 pub mod config;
 pub mod confirmation;
+pub mod confirmation_candidates;
 pub mod confirmation_contracts;
 pub mod confirmation_history;
-pub mod confirmation_candidates;
 pub mod confirmation_v2;
 pub mod dsl;
 pub mod embargo;
@@ -35,8 +35,8 @@ pub mod score;
 pub mod seed;
 pub mod signals;
 pub mod split;
-pub mod types;
 pub mod train_context;
+pub mod types;
 pub mod walk_forward;
 
 #[cfg(test)]

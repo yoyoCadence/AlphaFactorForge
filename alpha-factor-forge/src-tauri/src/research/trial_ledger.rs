@@ -26,16 +26,16 @@
 // same for its not-yet-wired readers).
 #![allow(dead_code)]
 
-#[path = "trial_ledger_binding.rs"]
-mod binding;
 #[path = "trial_ledger_alpha.rs"]
 mod alpha;
+#[path = "trial_ledger_binding.rs"]
+mod binding;
 #[path = "trial_ledger_confirmation.rs"]
 mod confirmation;
-#[path = "trial_ledger_transfer.rs"]
-mod transfer;
 #[path = "trial_ledger_preflight.rs"]
 mod preflight;
+#[path = "trial_ledger_transfer.rs"]
+mod transfer;
 // P13c-4b-2c-5b-1 private research capture; no command or runtime re-export.
 #[path = "trial_ledger_capture.rs"]
 mod capture;
@@ -59,11 +59,11 @@ pub use binding::{
 };
 // Public for the P12b-2 command surface; no runtime caller exists yet.
 #[allow(unused_imports)]
-pub use transfer::ImportSummary;
-#[allow(unused_imports)]
 pub use alpha::{AlphaFamilyState, AlphaStorageOutcome, AlphaStorageStatus, AlphaTransferSummary};
 #[allow(unused_imports)]
-pub use confirmation::{ConfirmationLookup,ConfirmationWriteSummary,WitnessedTransferSummary};
+pub use confirmation::{ConfirmationLookup, ConfirmationWriteSummary, WitnessedTransferSummary};
+#[allow(unused_imports)]
+pub use transfer::ImportSummary;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -189,7 +189,9 @@ pub enum LedgerError {
     TrialHistoryUnknown,
     #[error("alpha_history_unknown: legacy trial-only provenance cannot authorize confirmation")]
     AlphaHistoryUnknown,
-    #[error("confirmation_history_unknown: legacy transport cannot establish confirmation provenance")]
+    #[error(
+        "confirmation_history_unknown: legacy transport cannot establish confirmation provenance"
+    )]
     ConfirmationHistoryUnknown,
 }
 
@@ -694,7 +696,10 @@ fn batch_id_for(family_id: Option<&str>, members: &Value) -> Result<String, Ledg
 /// The caller builds the document from the windows it actually evaluates.
 pub fn split_hash_for(identity: &Value) -> Result<String, LedgerError> {
     let text = canonical_text(&json!({"version": TRIAL_SPLIT_VERSION, "identity": identity}))?;
-    Ok(format!("{TRIAL_SPLIT_VERSION}:{}", sha256_hex(text.as_bytes())))
+    Ok(format!(
+        "{TRIAL_SPLIT_VERSION}:{}",
+        sha256_hex(text.as_bytes())
+    ))
 }
 
 /// Only a versioned split identity proves which bars were evaluated, so only
@@ -944,7 +949,11 @@ fn prepare_batch(input: &TrialBatchInput) -> Result<PreparedBatch, LedgerError> 
                 // Equality with the referenced event is checked later, so
                 // this also keeps unversioned (pre-§20) events from being
                 // reproduced for free. Import re-runs this check (§8.2).
-                if !event.split_hash.as_deref().is_some_and(is_versioned_split_hash) {
+                if !event
+                    .split_hash
+                    .as_deref()
+                    .is_some_and(is_versioned_split_hash)
+                {
                     return Err(LedgerError::ReproductionMismatch(format!(
                         "splitHash is not a {TRIAL_SPLIT_VERSION} identity; register it as a variant"
                     )));
@@ -1258,11 +1267,14 @@ impl TrialLedger {
     /// stored foreign ID. A missing event blocks execution after a restore.
     pub fn contains_event(&self, event_id: &str) -> Result<bool, LedgerError> {
         let conn = self.lock()?;
-        Ok(conn.query_row(
-            "SELECT 1 FROM trial_events WHERE event_id = ?1",
-            [event_id],
-            |_| Ok(()),
-        ).optional()?.is_some())
+        Ok(conn
+            .query_row(
+                "SELECT 1 FROM trial_events WHERE event_id = ?1",
+                [event_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
     }
 
     /// Event IDs registered by this workspace, including the harmless
@@ -1272,7 +1284,8 @@ impl TrialLedger {
         let mut stmt = conn.prepare(
             "SELECT event_id FROM trial_events WHERE json_extract(payload_json, '$.workspaceId') = ?1 ORDER BY seq",
         )?;
-        let ids = stmt.query_map([workspace_id], |row| row.get(0))?
+        let ids = stmt
+            .query_map([workspace_id], |row| row.get(0))?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(ids)
     }
@@ -1645,7 +1658,10 @@ fn is_quarantined(tx: &Transaction<'_>, family_id: &str) -> Result<bool, LedgerE
 
 /// The family's current tests per trial (§22): the largest of its first pin
 /// and every upgrade, or `None` before its first effective trial.
-fn effective_tests_per_trial(conn: &Connection, family_id: &str) -> Result<Option<u64>, LedgerError> {
+fn effective_tests_per_trial(
+    conn: &Connection,
+    family_id: &str,
+) -> Result<Option<u64>, LedgerError> {
     let Some(pinned) = conn
         .query_row(
             "SELECT protocol_json FROM trial_families WHERE family_id = ?1",
@@ -1666,7 +1682,9 @@ fn effective_tests_per_trial(conn: &Connection, family_id: &str) -> Result<Optio
         [family_id],
         |row| row.get(0),
     )?;
-    Ok(Some(upgraded.map_or(pinned, |value| pinned.max(value as u64))))
+    Ok(Some(
+        upgraded.map_or(pinned, |value| pinned.max(value as u64)),
+    ))
 }
 
 fn count_family_effective(
@@ -2561,7 +2579,15 @@ mod tests {
         };
         assert_eq!(
             applied,
-            vec!["0001_trial_ledger", "0002_origin_genesis", "0003_family_protocol_upgrades", "0004_alpha_reservations", "0005_alpha_history_provenance", "0006_confirmation_history", "0007_confirmation_source_witness"]
+            vec![
+                "0001_trial_ledger",
+                "0002_origin_genesis",
+                "0003_family_protocol_upgrades",
+                "0004_alpha_reservations",
+                "0005_alpha_history_provenance",
+                "0006_confirmation_history",
+                "0007_confirmation_source_witness"
+            ]
         );
     }
 
@@ -2632,14 +2658,26 @@ mod tests {
             let mut stmt = conn
                 .prepare("SELECT tests_per_trial, protocol_json FROM family_protocol_upgrades")
                 .unwrap();
-            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+            let rows = stmt
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .unwrap();
             rows.collect::<Result<_, _>>().unwrap()
         };
-        assert_eq!(rows, vec![(3, protocol_json(3).unwrap())], "one upgrade, recorded once");
+        assert_eq!(
+            rows,
+            vec![(3, protocol_json(3).unwrap())],
+            "one upgrade, recorded once"
+        );
         let pin: String = conn
-            .query_row("SELECT protocol_json FROM trial_families", [], |row| row.get(0))
+            .query_row("SELECT protocol_json FROM trial_families", [], |row| {
+                row.get(0)
+            })
             .unwrap();
-        assert_eq!(pin, protocol_json(2).unwrap(), "the first pin itself never changes");
+        assert_eq!(
+            pin,
+            protocol_json(2).unwrap(),
+            "the first pin itself never changes"
+        );
         for sql in [
             "UPDATE family_protocol_upgrades SET tests_per_trial = 2",
             "DELETE FROM family_protocol_upgrades",

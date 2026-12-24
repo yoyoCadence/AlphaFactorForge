@@ -188,8 +188,7 @@ pub fn evaluate_campaign_admission(
 ) -> AppResult<CampaignAdmissionReport> {
     let id = input.instrument_id;
     let resolved = input.resolved;
-    let (declared_sampling, binding) =
-        bind(input.campaign, id, resolved, input.candidates)?;
+    let (declared_sampling, binding) = bind(input.campaign, id, resolved, input.candidates)?;
     if input.batch_id.trim().is_empty() {
         return Err(invalid(id, "batch id is missing"));
     }

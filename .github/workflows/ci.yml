@@ -189,6 +189,27 @@ jobs:
       - name: Audit the Rust dependencies
         run: cargo audit
 
+  # CI-RUSTFMT-001 — every Rust file is formatted, apart from those that
+  # src-tauri/rustfmt-exempt.txt lists with the reason. A listed file that gets
+  # formatted has to leave the list. `cargo fmt` does not see `include!` files.
+  rust-format:
+    name: rust-format
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alpha-factor-forge/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: rustfmt
+
+      - name: Compare the unformatted files with the list
+        run: node ../scripts/format-rust.mjs --check
+
   # AGENT-API-1 — agents build and run the headless service in their own clean
   # Linux containers, which have no WebView/GTK packages. Without the default
   # `desktop` feature the package must build there and the real service binary

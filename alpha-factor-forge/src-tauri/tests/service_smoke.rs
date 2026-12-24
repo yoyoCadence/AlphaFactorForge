@@ -29,8 +29,9 @@ struct Workspace(PathBuf);
 impl Drop for Workspace {
     fn drop(&mut self) {
         if self.0.exists() {
-            std::fs::remove_dir_all(&self.0)
-                .unwrap_or_else(|error| panic!("workspace {} not removed: {error}", self.0.display()));
+            std::fs::remove_dir_all(&self.0).unwrap_or_else(|error| {
+                panic!("workspace {} not removed: {error}", self.0.display())
+            });
         }
         let registry = self.0.with_extension("registry");
         if registry.exists() {
@@ -59,9 +60,15 @@ fn fresh_dir(label: &str) -> PathBuf {
 
 fn service(args: &[&str], dir: &Path) -> Command {
     let mut command = Command::new(SERVICE);
-    command.env("AFF_TEST_TRIAL_REGISTRY_DIR", dir.with_extension("registry"));
+    command.env(
+        "AFF_TEST_TRIAL_REGISTRY_DIR",
+        dir.with_extension("registry"),
+    );
     command.args(args).arg("--data-dir").arg(dir);
-    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     command
 }
 
@@ -78,24 +85,44 @@ fn wait_for_manifest(dir: &Path) -> (Value, String) {
                 }
             }
         }
-        assert!(Instant::now() < deadline, "the service never published an endpoint in {}", dir.display());
+        assert!(
+            Instant::now() < deadline,
+            "the service never published an endpoint in {}",
+            dir.display()
+        );
         std::thread::sleep(Duration::from_millis(50));
     }
 }
 
 /// One HTTP/1.1 request; returns (status, JSON body).
-fn http(port: u16, method: &str, path: &str, token: Option<&str>, body: Option<&Value>) -> (u16, Value) {
-    let payload = body.map(|value| serde_json::to_vec(value).unwrap()).unwrap_or_default();
-    let mut head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+fn http(
+    port: u16,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Option<&Value>,
+) -> (u16, Value) {
+    let payload = body
+        .map(|value| serde_json::to_vec(value).unwrap())
+        .unwrap_or_default();
+    let mut head =
+        format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
     if let Some(token) = token {
         head.push_str(&format!("Authorization: Bearer {token}\r\n"));
     }
     if method == "POST" {
-        head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", payload.len()));
+        head.push_str(&format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
+            payload.len()
+        ));
     }
     head.push_str("\r\n");
-    let mut stream = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(5)).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let mut stream =
+        TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(5))
+            .unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
     stream.write_all(head.as_bytes()).unwrap();
     stream.write_all(&payload).unwrap();
     let mut raw = Vec::new();
@@ -114,7 +141,9 @@ fn port_answers(port: u16) -> bool {
 fn the_service_binary_owns_a_workspace_serves_the_control_api_and_stops_cleanly() {
     let workspace = Workspace(fresh_dir("lifecycle"));
     let dir = workspace.0.clone();
-    let child = service(&["run"], &dir).spawn().expect("spawn the service binary");
+    let child = service(&["run"], &dir)
+        .spawn()
+        .expect("spawn the service binary");
     let mut spawned = Spawned { child };
 
     let (manifest, token) = wait_for_manifest(&dir);
@@ -122,12 +151,18 @@ fn the_service_binary_owns_a_workspace_serves_the_control_api_and_stops_cleanly(
     assert_eq!(manifest["manifestVersion"], "control-endpoint-v1");
     assert_eq!(manifest["holderKind"], "service");
     assert_eq!(manifest["pid"], spawned.child.id());
-    assert!(dir.join("alphafactorforge.sqlite3").is_file(), "the workspace database was created");
+    assert!(
+        dir.join("alphafactorforge.sqlite3").is_file(),
+        "the workspace database was created"
+    );
     assert!(dir.join("ownership.lock").is_file());
 
     // The token gates every route.
     let (status, body) = http(port, "GET", "/v1/info", None, None);
-    assert_eq!((status, body["error"]["code"].as_str()), (401, Some("Unauthorized")));
+    assert_eq!(
+        (status, body["error"]["code"].as_str()),
+        (401, Some("Unauthorized"))
+    );
     let (status, info) = http(port, "GET", "/v1/info", Some(&token), None);
     assert_eq!(status, 200, "{info}");
     assert_eq!(info["workspaceId"], manifest["workspaceId"]);
@@ -150,17 +185,37 @@ fn the_service_binary_owns_a_workspace_serves_the_control_api_and_stops_cleanly(
     let mut foreign = envelope.clone();
     foreign["workspaceId"] = json!("0".repeat(32));
     let (status, answer) = http(port, "POST", "/v1/commands", Some(&token), Some(&foreign));
-    assert_eq!((status, answer["error"]["code"].as_str()), (400, Some("WorkspaceMismatch")));
-    let (status, page) = http(port, "GET", "/v1/events?afterEventId=0&waitMs=0", Some(&token), None);
+    assert_eq!(
+        (status, answer["error"]["code"].as_str()),
+        (400, Some("WorkspaceMismatch"))
+    );
+    let (status, page) = http(
+        port,
+        "GET",
+        "/v1/events?afterEventId=0&waitMs=0",
+        Some(&token),
+        None,
+    );
     assert_eq!(status, 200);
     assert_eq!(page["events"], json!([]));
 
     // 雙啟: a second service on the same workspace exits with code 2 and
     // leaves the first untouched.
-    let second = service(&["run"], &dir).output().expect("run a second service");
-    assert_eq!(second.status.code(), Some(2), "stderr: {}", String::from_utf8_lossy(&second.stderr));
+    let second = service(&["run"], &dir)
+        .output()
+        .expect("run a second service");
+    assert_eq!(
+        second.status.code(),
+        Some(2),
+        "stderr: {}",
+        String::from_utf8_lossy(&second.stderr)
+    );
     assert!(String::from_utf8_lossy(&second.stderr).contains("owns this workspace"));
-    assert_eq!(http(port, "GET", "/v1/info", Some(&token), None).0, 200, "the first still answers");
+    assert_eq!(
+        http(port, "GET", "/v1/info", Some(&token), None).0,
+        200,
+        "the first still answers"
+    );
 
     // `status` sees it live; `stop` drains it and waits for it to be gone.
     let status_output = service(&["status"], &dir).output().unwrap();
@@ -169,15 +224,29 @@ fn the_service_binary_owns_a_workspace_serves_the_control_api_and_stops_cleanly(
     assert_eq!(printed["live"]["pid"], spawned.child.id());
 
     let stop = service(&["stop"], &dir).output().unwrap();
-    assert_eq!(stop.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&stop.stderr));
+    assert_eq!(
+        stop.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&stop.stderr)
+    );
     assert!(String::from_utf8_lossy(&stop.stdout).contains("service stopped"));
     let exit = spawned.child.wait().expect("the service exits after stop");
     assert_eq!(exit.code(), Some(0));
-    assert!(!dir.join("control-endpoint.json").exists(), "endpoint withdrawn");
+    assert!(
+        !dir.join("control-endpoint.json").exists(),
+        "endpoint withdrawn"
+    );
     assert!(!dir.join("control-token").exists());
     assert!(!port_answers(port));
     let mut log = String::new();
-    spawned.child.stdout.take().unwrap().read_to_string(&mut log).unwrap();
+    spawned
+        .child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut log)
+        .unwrap();
     assert!(log.contains("listening on 127.0.0.1:"), "{log}");
     assert!(log.contains("shutdown requested"), "{log}");
     assert!(log.contains("stopped"), "{log}");
@@ -185,12 +254,23 @@ fn the_service_binary_owns_a_workspace_serves_the_control_api_and_stops_cleanly(
 
     // With the lock released, the next host gets in; without a service,
     // `stop` and `status` say so with exit code 4.
-    assert_eq!(service(&["stop"], &dir).output().unwrap().status.code(), Some(4));
-    assert_eq!(service(&["status"], &dir).output().unwrap().status.code(), Some(4));
-    let mut again = Spawned { child: service(&["run"], &dir).spawn().unwrap() };
+    assert_eq!(
+        service(&["stop"], &dir).output().unwrap().status.code(),
+        Some(4)
+    );
+    assert_eq!(
+        service(&["status"], &dir).output().unwrap().status.code(),
+        Some(4)
+    );
+    let mut again = Spawned {
+        child: service(&["run"], &dir).spawn().unwrap(),
+    };
     let (manifest, _) = wait_for_manifest(&dir);
     assert_eq!(manifest["epoch"], 2, "the next owner bumped the epoch");
-    assert_eq!(service(&["stop"], &dir).output().unwrap().status.code(), Some(0));
+    assert_eq!(
+        service(&["stop"], &dir).output().unwrap().status.code(),
+        Some(0)
+    );
     assert_eq!(again.child.wait().unwrap().code(), Some(0));
     drop(again);
     drop(spawned);
@@ -212,12 +292,26 @@ fn usage_errors_and_help_have_their_exit_codes() {
 /// the fixed code: 0 ok, 1 refused, 2 owned elsewhere, 64 usage.
 #[test]
 fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
-    let catalog = Command::new(SERVICE).args(["commands", "--json"]).output().unwrap();
+    let catalog = Command::new(SERVICE)
+        .args(["commands", "--json"])
+        .output()
+        .unwrap();
     assert_eq!(catalog.status.code(), Some(0));
     let catalog: Value = serde_json::from_slice(&catalog.stdout).expect("one JSON document");
     assert_eq!(catalog["catalogVersion"], "command-catalog-v1");
-    let names: Vec<&str> = catalog["commands"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
-    for name in ["commands.list", "system.info", "discovery.start", "events.read", "campaign.start"] {
+    let names: Vec<&str> = catalog["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["name"].as_str().unwrap())
+        .collect();
+    for name in [
+        "commands.list",
+        "system.info",
+        "discovery.start",
+        "events.read",
+        "campaign.start",
+    ] {
         assert!(names.contains(&name), "{name}");
     }
 
@@ -225,8 +319,12 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
     let dir = workspace.0.clone();
     let run = |args: &[&str]| {
         let output = service(args, &dir).output().unwrap();
-        let document: Value = serde_json::from_slice(&output.stdout)
-            .unwrap_or_else(|e| panic!("{args:?}: stdout is not one JSON document ({e}): {}", String::from_utf8_lossy(&output.stdout)));
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
+            panic!(
+                "{args:?}: stdout is not one JSON document ({e}): {}",
+                String::from_utf8_lossy(&output.stdout)
+            )
+        });
         (output.status.code(), document)
     };
     let (code, info) = run(&["call", "system.info"]);
@@ -234,26 +332,57 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
     assert_eq!(info["result"]["holderKind"], "service");
     let (code, ownership) = run(&["call", "ownership.read"]);
     assert_eq!(code, Some(0), "{ownership}");
-    assert_eq!(ownership["result"]["workspaceId"], info["result"]["workspaceId"]);
-    let (code, missing) = run(&["call", "discovery.cancel", "--payload", r#"{"runId":99}"#, "--request-id", "smoke-cancel"]);
-    assert_eq!((code, missing["error"]["code"].as_str()), (Some(1), Some("NotFound")), "{missing}");
+    assert_eq!(
+        ownership["result"]["workspaceId"],
+        info["result"]["workspaceId"]
+    );
+    let (code, missing) = run(&[
+        "call",
+        "discovery.cancel",
+        "--payload",
+        r#"{"runId":99}"#,
+        "--request-id",
+        "smoke-cancel",
+    ]);
+    assert_eq!(
+        (code, missing["error"]["code"].as_str()),
+        (Some(1), Some("NotFound")),
+        "{missing}"
+    );
     assert_eq!(missing["requestId"], "smoke-cancel");
     let (code, usage) = run(&["call", "discovery.progress", "--payload", "{not json"]);
-    assert_eq!((code, usage["error"]["code"].as_str()), (Some(64), Some("Validation")), "{usage}");
+    assert_eq!(
+        (code, usage["error"]["code"].as_str()),
+        (Some(64), Some("Validation")),
+        "{usage}"
+    );
     // Argument errors also print one JSON document (no --data-dir appended
     // here: the missing value must be the parse failure itself).
-    for args in [&["call", "discovery.progress", "--payload"][..], &["call", "x", "--payload", "{}", "--payload-file", "f"]] {
+    for args in [
+        &["call", "discovery.progress", "--payload"][..],
+        &["call", "x", "--payload", "{}", "--payload-file", "f"],
+    ] {
         let output = Command::new(SERVICE).args(args).output().unwrap();
         assert_eq!(output.status.code(), Some(64), "{args:?}");
-        let document: Value = serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
+        let document: Value =
+            serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
         assert_eq!(document["error"]["code"], "Validation", "{args:?}");
     }
     // The catalog never resolves or creates a workspace, even an unusable one.
     let unusable = dir.join("blocked");
     std::fs::write(&unusable, b"a file, not a directory").unwrap();
     let nested = unusable.join("workspace");
-    let output = Command::new(SERVICE).args(["call", "commands.list", "--data-dir"]).arg(&nested).output().unwrap();
-    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stdout));
+    let output = Command::new(SERVICE)
+        .args(["call", "commands.list", "--data-dir"])
+        .arg(&nested)
+        .output()
+        .unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
     let listed: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(listed["result"]["catalogVersion"], "command-catalog-v1");
     assert!(!nested.exists());
@@ -264,23 +393,57 @@ fn the_agent_command_line_prints_one_json_document_with_fixed_exit_codes() {
         .collect();
     let payload_file = dir.with_extension("payload.json");
     std::fs::write(&payload_file, json!({ "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1h", "source": "smoke" }, "candles": candles }).to_string()).unwrap();
-    let (code, imported) = run(&["call", "dataset.import", "--payload-file", payload_file.to_str().unwrap()]);
+    let (code, imported) = run(&[
+        "call",
+        "dataset.import",
+        "--payload-file",
+        payload_file.to_str().unwrap(),
+    ]);
     std::fs::remove_file(&payload_file).unwrap();
     assert_eq!(code, Some(0), "{imported}");
-    assert_eq!(imported["result"]["agentVisibleBars"], 8, "10 bars: the last 2 can be Test");
+    assert_eq!(
+        imported["result"]["agentVisibleBars"], 8,
+        "10 bars: the last 2 can be Test"
+    );
     let id = imported["result"]["datasetId"].as_i64().unwrap();
-    let (code, read) = run(&["call", "dataset.candles", "--payload", &json!({ "datasetId": id }).to_string()]);
-    assert_eq!((code, read["result"]["candles"].as_array().map(Vec::len)), (Some(0), Some(8)), "{read}");
+    let (code, read) = run(&[
+        "call",
+        "dataset.candles",
+        "--payload",
+        &json!({ "datasetId": id }).to_string(),
+    ]);
+    assert_eq!(
+        (code, read["result"]["candles"].as_array().map(Vec::len)),
+        (Some(0), Some(8)),
+        "{read}"
+    );
 
     // While a service owns the workspace, `call` is refused with exit 2.
-    let child = service(&["run"], &dir).spawn().expect("spawn the service binary");
+    let child = service(&["run"], &dir)
+        .spawn()
+        .expect("spawn the service binary");
     let _spawned = Spawned { child };
     wait_for_manifest(&dir);
     let held = service(&["call", "ownership.read"], &dir).output().unwrap();
-    assert_eq!(held.status.code(), Some(2), "{}", String::from_utf8_lossy(&held.stderr));
-    let held: Value = serde_json::from_slice(&held.stdout).expect("one JSON document even when refused");
-    assert_eq!((held["error"]["code"].as_str(), held["error"]["retryable"].as_bool()), (Some("NotOwner"), Some(true)));
-    assert_eq!(service(&["stop"], &dir).output().unwrap().status.code(), Some(0));
+    assert_eq!(
+        held.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&held.stderr)
+    );
+    let held: Value =
+        serde_json::from_slice(&held.stdout).expect("one JSON document even when refused");
+    assert_eq!(
+        (
+            held["error"]["code"].as_str(),
+            held["error"]["retryable"].as_bool()
+        ),
+        (Some("NotOwner"), Some(true))
+    );
+    assert_eq!(
+        service(&["stop"], &dir).output().unwrap().status.code(),
+        Some(0)
+    );
 }
 
 /// AGENT-API-5: the real binary evaluates an agent's strategy on an agent's
@@ -292,9 +455,17 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     let dir = workspace.0.clone();
     let run = |args: &[&str]| {
         let output = service(args, &dir).output().unwrap();
-        let document: Value = serde_json::from_slice(&output.stdout)
-            .unwrap_or_else(|e| panic!("{args:?}: stdout is not one JSON document ({e}): {}", String::from_utf8_lossy(&output.stdout)));
-        (output.status.code(), document, String::from_utf8_lossy(&output.stderr).into_owned())
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
+            panic!(
+                "{args:?}: stdout is not one JSON document ({e}): {}",
+                String::from_utf8_lossy(&output.stdout)
+            )
+        });
+        (
+            output.status.code(),
+            document,
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
     };
     let candles: Vec<Value> = (0..240_i64)
         .map(|i| {
@@ -304,25 +475,53 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
         .collect();
     let payload_file = dir.with_extension("candles.json");
     std::fs::write(&payload_file, json!({ "dataset": { "exchange": "binance", "symbol": "BTCUSDT", "interval": "1d", "source": "smoke" }, "candles": candles }).to_string()).unwrap();
-    let (code, imported, _) = run(&["call", "dataset.import", "--payload-file", payload_file.to_str().unwrap()]);
+    let (code, imported, _) = run(&[
+        "call",
+        "dataset.import",
+        "--payload-file",
+        payload_file.to_str().unwrap(),
+    ]);
     std::fs::remove_file(&payload_file).unwrap();
     assert_eq!(code, Some(0), "{imported}");
     let dataset_id = imported["result"]["datasetId"].as_i64().unwrap();
 
-    let fixture: Value = serde_json::from_str(include_str!("../../fixtures/rs-core/runner-config-v1.json")).unwrap();
+    let fixture: Value =
+        serde_json::from_str(include_str!("../../fixtures/rs-core/runner-config-v1.json")).unwrap();
     let mut strategy = fixture["enumerationCases"][0]["input"]["bases"][0]["strategy"].clone();
-    for (key, value) in [("fastMA", 1), ("slowMA", 3), ("emaPeriod", 2), ("rsiPeriod", 2), ("macdFast", 1), ("macdSlow", 2), ("macdSignal", 1), ("bbPeriod", 2)] {
+    for (key, value) in [
+        ("fastMA", 1),
+        ("slowMA", 3),
+        ("emaPeriod", 2),
+        ("rsiPeriod", 2),
+        ("macdFast", 1),
+        ("macdSlow", 2),
+        ("macdSignal", 1),
+        ("bbPeriod", 2),
+    ] {
         strategy[key] = json!(value);
     }
-    let (code, saved, _) = run(&["call", "strategy.save", "--payload", &json!({ "name": "smoke", "strategy": strategy }).to_string()]);
+    let (code, saved, _) = run(&[
+        "call",
+        "strategy.save",
+        "--payload",
+        &json!({ "name": "smoke", "strategy": strategy }).to_string(),
+    ]);
     assert_eq!(code, Some(0), "{saved}");
     let strategy_id = saved["result"]["strategyId"].as_i64().unwrap();
 
-    let record_path = dir.with_extension("records").join("research-runs/agent/x/record.json");
+    let record_path = dir
+        .with_extension("records")
+        .join("research-runs/agent/x/record.json");
     let payload = json!({ "strategyId": strategy_id, "datasetId": dataset_id }).to_string();
     let (code, evaluated, progress) = run(&[
-        "call", "evaluation.run", "--payload", &payload, "--request-id", "smoke-eval",
-        "--record-out", record_path.to_str().unwrap(),
+        "call",
+        "evaluation.run",
+        "--payload",
+        &payload,
+        "--request-id",
+        "smoke-eval",
+        "--record-out",
+        record_path.to_str().unwrap(),
     ]);
     assert_eq!(code, Some(0), "{evaluated}\n{progress}");
     assert_eq!(evaluated["requestId"], "smoke-eval");
@@ -337,14 +536,27 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     // stdout carry the same number tokens, so the same reader gives the same
     // value (re-serializing a default-parsed value could move an ulp).
     let expected = String::from_utf8(written).unwrap();
-    assert!(expected.starts_with("{\n  \"") && expected.ends_with("}\n") && !expected.contains('\r'), "{expected}");
-    assert_eq!(serde_json::from_str::<Value>(&expected).unwrap(), *record, "the file is result.record");
+    assert!(
+        expected.starts_with("{\n  \"") && expected.ends_with("}\n") && !expected.contains('\r'),
+        "{expected}"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&expected).unwrap(),
+        *record,
+        "the file is result.record"
+    );
 
     // A replay by request id answers with the same run and rewrites the same bytes.
     std::fs::remove_file(&record_path).unwrap();
     let (code, replayed, _) = run(&[
-        "call", "evaluation.run", "--payload", &payload, "--request-id", "smoke-eval",
-        "--record-out", record_path.to_str().unwrap(),
+        "call",
+        "evaluation.run",
+        "--payload",
+        &payload,
+        "--request-id",
+        "smoke-eval",
+        "--record-out",
+        record_path.to_str().unwrap(),
     ]);
     assert_eq!(code, Some(0), "{replayed}");
     assert_eq!(replayed["result"]["runId"], result["runId"]);
@@ -352,34 +564,87 @@ fn the_agent_command_line_evaluates_a_strategy_and_writes_its_record() {
     std::fs::remove_dir_all(dir.with_extension("records")).unwrap();
 
     // The query commands answer over the same workspace.
-    let (code, listed, _) = run(&["call", "result.list", "--payload", &json!({ "datasetId": dataset_id }).to_string()]);
+    let (code, listed, _) = run(&[
+        "call",
+        "result.list",
+        "--payload",
+        &json!({ "datasetId": dataset_id }).to_string(),
+    ]);
     assert_eq!(code, Some(0), "{listed}");
-    let segments: Vec<&str> = listed["result"]["summaries"].as_array().unwrap().iter().map(|row| row["segment"].as_str().unwrap()).collect();
-    assert!(!segments.is_empty() && segments.iter().all(|segment| ["train", "validation"].contains(segment)), "{segments:?}");
+    let segments: Vec<&str> = listed["result"]["summaries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["segment"].as_str().unwrap())
+        .collect();
+    assert!(
+        !segments.is_empty()
+            && segments
+                .iter()
+                .all(|segment| ["train", "validation"].contains(segment)),
+        "{segments:?}"
+    );
     let record_id = result["outcome"]["validationRecordId"].as_i64().unwrap();
-    let (code, fetched, _) = run(&["call", "validation.get", "--payload", &json!({ "validationRecordId": record_id }).to_string()]);
+    let (code, fetched, _) = run(&[
+        "call",
+        "validation.get",
+        "--payload",
+        &json!({ "validationRecordId": record_id }).to_string(),
+    ]);
     assert_eq!(code, Some(0), "{fetched}");
-    assert_eq!(fetched["result"]["record"]["validationMetrics"], result["outcome"]["validation"]);
+    assert_eq!(
+        fetched["result"]["record"]["validationMetrics"],
+        result["outcome"]["validation"]
+    );
     // AGENT-API-6a: the run's research history through the same binary.
-    let (code, attempts, _) = run(&["call", "research.attempt.list", "--payload", &json!({ "discoveryRunId": result["runId"] }).to_string()]);
+    let (code, attempts, _) = run(&[
+        "call",
+        "research.attempt.list",
+        "--payload",
+        &json!({ "discoveryRunId": result["runId"] }).to_string(),
+    ]);
     assert_eq!(code, Some(0), "{attempts}");
-    let attempt_id = attempts["result"]["attempts"][0]["id"].as_i64().expect("one attempt");
-    let (code, detail, _) = run(&["call", "research.attempt.get", "--payload", &json!({ "attemptId": attempt_id }).to_string()]);
+    let attempt_id = attempts["result"]["attempts"][0]["id"]
+        .as_i64()
+        .expect("one attempt");
+    let (code, detail, _) = run(&[
+        "call",
+        "research.attempt.get",
+        "--payload",
+        &json!({ "attemptId": attempt_id }).to_string(),
+    ]);
     assert_eq!(code, Some(0), "{detail}");
     assert_eq!(detail["result"]["result"]["version"], "candidate-result-v1");
     assert!(detail["result"]["resultError"].is_null(), "{detail}");
     // AGENT-API-6b: a validation trades CSV through the same binary.
-    let (code, built, _) = run(&["call", "report.build", "--payload", &json!({ "attemptId": attempt_id, "segment": "validation", "format": "csv" }).to_string()]);
+    let (code, built, _) = run(&[
+        "call",
+        "report.build",
+        "--payload",
+        &json!({ "attemptId": attempt_id, "segment": "validation", "format": "csv" }).to_string(),
+    ]);
     assert_eq!(code, Some(0), "{built}");
     let text = built["result"]["text"].as_str().unwrap();
     assert!(text.starts_with("entry_time,entry_time_iso,exit_time,exit_time_iso,side,entry_price,exit_price,pnl,pnl_pct,reason\n"), "{text}");
-    let (code, test_segment, _) = run(&["call", "report.build", "--payload", &json!({ "attemptId": attempt_id, "segment": "test" }).to_string()]);
-    assert_eq!((code, test_segment["error"]["code"].as_str()), (Some(1), Some("Validation")), "{test_segment}");
+    let (code, test_segment, _) = run(&[
+        "call",
+        "report.build",
+        "--payload",
+        &json!({ "attemptId": attempt_id, "segment": "test" }).to_string(),
+    ]);
+    assert_eq!(
+        (code, test_segment["error"]["code"].as_str()),
+        (Some(1), Some("Validation")),
+        "{test_segment}"
+    );
 
     // --record-out belongs to evaluation.run only: a usage error, as JSON.
-    let output = service(&["call", "result.list", "--record-out", "r.json"], &dir).output().unwrap();
+    let output = service(&["call", "result.list", "--record-out", "r.json"], &dir)
+        .output()
+        .unwrap();
     assert_eq!(output.status.code(), Some(64));
-    let document: Value = serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
+    let document: Value =
+        serde_json::from_slice(&output.stdout).expect("one JSON document on an argument error");
     assert_eq!(document["error"]["code"], "Validation");
 }
 
@@ -391,7 +656,10 @@ fn the_mcp_server_answers_json_rpc_over_stdio_and_exits_on_eof() {
     let workspace = Workspace(fresh_dir("agent-mcp"));
     let dir = workspace.0.clone();
     let mut child = Command::new(SERVICE)
-        .env("AFF_TEST_TRIAL_REGISTRY_DIR", dir.with_extension("registry"))
+        .env(
+            "AFF_TEST_TRIAL_REGISTRY_DIR",
+            dir.with_extension("registry"),
+        )
         .args(["mcp", "--data-dir"])
         .arg(&dir)
         .stdin(Stdio::piped())
@@ -414,22 +682,48 @@ fn the_mcp_server_answers_json_rpc_over_stdio_and_exits_on_eof() {
         }
     } // EOF
     let output = child.wait_with_output().unwrap();
-    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let responses: Vec<Value> = String::from_utf8(output.stdout)
         .unwrap()
         .lines()
-        .map(|line| serde_json::from_str(line).unwrap_or_else(|e| panic!("stdout line is not JSON-RPC ({e}): {line}")))
+        .map(|line| {
+            serde_json::from_str(line)
+                .unwrap_or_else(|e| panic!("stdout line is not JSON-RPC ({e}): {line}"))
+        })
         .collect();
-    let ids: Vec<i64> = responses.iter().map(|r| r["id"].as_i64().unwrap()).collect();
-    assert_eq!(ids, [1, 2, 3, 4, 5], "one response per request, none for the notification");
-    assert_eq!(responses[0]["result"]["serverInfo"]["name"], "alpha-factor-forge");
+    let ids: Vec<i64> = responses
+        .iter()
+        .map(|r| r["id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [1, 2, 3, 4, 5],
+        "one response per request, none for the notification"
+    );
+    assert_eq!(
+        responses[0]["result"]["serverInfo"]["name"],
+        "alpha-factor-forge"
+    );
     let tools = responses[1]["result"]["tools"].as_array().unwrap();
     assert!(tools.iter().any(|t| t["name"] == "evaluation_run"));
-    assert!(tools.iter().all(|t| !t["name"].as_str().unwrap().contains('.')));
+    assert!(tools
+        .iter()
+        .all(|t| !t["name"].as_str().unwrap().contains('.')));
     assert_eq!(responses[2]["result"]["isError"], false, "{}", responses[2]);
-    assert_eq!(responses[2]["result"]["structuredContent"]["result"]["holderKind"], "service");
+    assert_eq!(
+        responses[2]["result"]["structuredContent"]["result"]["holderKind"],
+        "service"
+    );
     assert_eq!(responses[3]["result"]["isError"], true, "{}", responses[3]);
-    assert_eq!(responses[3]["result"]["structuredContent"]["error"]["code"], "Validation");
+    assert_eq!(
+        responses[3]["result"]["structuredContent"]["error"]["code"],
+        "Validation"
+    );
     assert_eq!(responses[4]["error"]["code"], -32601);
     // Each call released the workspace: another owner can take it now.
     let released = service(&["call", "ownership.read"], &dir).output().unwrap();

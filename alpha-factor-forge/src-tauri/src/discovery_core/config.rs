@@ -215,7 +215,10 @@ const SIGNAL_MEANINGS: [(&str, &str); 12] = [
     ("rsiOversold", "RSI(rsiPeriod) crosses back above rsiBuy"),
     ("rsiOverbought", "RSI(rsiPeriod) crosses back below rsiSell"),
     ("macdCrossUp", "the MACD line crosses above its signal line"),
-    ("macdCrossDown", "the MACD line crosses below its signal line"),
+    (
+        "macdCrossDown",
+        "the MACD line crosses below its signal line",
+    ),
     ("bbLowerTouch", "close is below the lower Bollinger band"),
     ("bbUpperTouch", "close is above the upper Bollinger band"),
 ];
@@ -1151,9 +1154,17 @@ pub fn parse_discovery_config(
 ) -> Result<ResolvedDiscoveryConfig, ConfigError> {
     let path = "discoveryConfig";
     let object = require_object(value, path)?;
-    let v3 = object.get("envelopeVersion").and_then(Value::as_str)
-        == Some(DISCOVERY_CONFIG_VERSION_V3);
-    require_exact_keys(object, path, if v3 { &ENVELOPE_KEYS_V3 } else { &ENVELOPE_KEYS })?;
+    let v3 =
+        object.get("envelopeVersion").and_then(Value::as_str) == Some(DISCOVERY_CONFIG_VERSION_V3);
+    require_exact_keys(
+        object,
+        path,
+        if v3 {
+            &ENVELOPE_KEYS_V3
+        } else {
+            &ENVELOPE_KEYS
+        },
+    )?;
 
     let envelope_version = require_string(object, path, "envelopeVersion")?;
     if envelope_version != DISCOVERY_CONFIG_VERSION
@@ -1395,7 +1406,9 @@ pub fn parse_discovery_config(
         let wf_path = format!("{path}.walkForward");
         let wf = require_object(object.get("walkForward").unwrap_or(&Value::Null), &wf_path)?;
         require_exact_keys(
-            wf, &wf_path, &["minimumTrainBars", "foldValidationBars", "foldCount"],
+            wf,
+            &wf_path,
+            &["minimumTrainBars", "foldValidationBars", "foldCount"],
         )?;
         let minimum_train_bars = require_integer_in_range(
             require_number(wf, &wf_path, "minimumTrainBars")?,
@@ -1415,7 +1428,11 @@ pub fn parse_discovery_config(
             2,
             WALK_FORWARD_MAX_FOLDS as i64,
         )? as u64;
-        Some(WalkForwardInput { minimum_train_bars, fold_validation_bars, fold_count })
+        Some(WalkForwardInput {
+            minimum_train_bars,
+            fold_validation_bars,
+            fold_count,
+        })
     } else {
         None
     };
@@ -1647,17 +1664,27 @@ mod tests {
         let mut config = dsl_config();
         config["envelopeVersion"] = serde_json::json!(DISCOVERY_CONFIG_VERSION_V3);
         config["contracts"]["walkForward"] = serde_json::json!(WALK_FORWARD_VERSION);
-        config["contracts"]["walkForwardEvidence"] = serde_json::json!(WALK_FORWARD_EVIDENCE_VERSION);
+        config["contracts"]["walkForwardEvidence"] =
+            serde_json::json!(WALK_FORWARD_EVIDENCE_VERSION);
         config["walkForward"] = serde_json::json!({
             "minimumTrainBars": 20, "foldValidationBars": 8, "foldCount": 3
         });
         let parsed = parse_discovery_config(&config, 8.0).unwrap();
         assert_eq!(parsed.walk_forward.unwrap().fold_count, 3);
-        assert_eq!(parsed.contracts.walk_forward.as_deref(), Some(WALK_FORWARD_VERSION));
+        assert_eq!(
+            parsed.contracts.walk_forward.as_deref(),
+            Some(WALK_FORWARD_VERSION)
+        );
         config["walkForward"]["foldCount"] = serde_json::json!(1);
-        assert!(parse_discovery_config(&config, 8.0).unwrap_err().0.contains("foldCount"));
+        assert!(parse_discovery_config(&config, 8.0)
+            .unwrap_err()
+            .0
+            .contains("foldCount"));
         config["walkForward"]["foldCount"] = serde_json::json!(3);
         config["contracts"]["walkForwardEvidence"] = serde_json::json!("walk-forward-evidence-v0");
-        assert!(parse_discovery_config(&config, 8.0).unwrap_err().0.contains("walkForwardEvidence"));
+        assert!(parse_discovery_config(&config, 8.0)
+            .unwrap_err()
+            .0
+            .contains("walkForwardEvidence"));
     }
 }

@@ -18,26 +18,26 @@ use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
 };
+#[path = "archive_cases.rs"]
+mod archive;
+#[path = "archive_import_cases.rs"]
+mod archive_import;
+#[path = "archive_source_cases.rs"]
+mod archive_source;
+#[path = "binding_observation_tests.rs"]
+mod binding_observation;
 #[path = "storage_capacity.rs"]
 mod capacity;
 #[path = "storage_cases.rs"]
 mod cases;
 #[path = "storage_corruption.rs"]
 mod corruption;
+#[path = "preflight_cases.rs"]
+mod preflight;
 #[path = "witness_migration_tests.rs"]
 mod witness_migrations;
 #[path = "witnessed_tests.rs"]
 mod witnessed;
-#[path = "binding_observation_tests.rs"]
-mod binding_observation;
-#[path = "archive_cases.rs"]
-mod archive;
-#[path = "archive_source_cases.rs"]
-mod archive_source;
-#[path = "preflight_cases.rs"]
-mod preflight;
-#[path = "archive_import_cases.rs"]
-mod archive_import;
 
 struct Dirs {
     root: PathBuf,

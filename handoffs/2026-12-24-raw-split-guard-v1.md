@@ -4,7 +4,7 @@ Date: 2026-12-24
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `d3f6dfc`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #338
 
 ## Why
 
@@ -65,4 +65,5 @@ Prices adjusted for splits would solve it, instead of only stopping it. The P18 
 
 ## Resolution
 
-<pending>
+Delivered by [#338](https://github.com/yoyoCadence/AlphaFactorForge/pull/338): head `d661aa08186c0b832570a1059679854eeab09abe`, merge `d16a02e8e500b5068cc1537d3427ffa20c8bcb4f`, workflow 51527983538.
+All jobs passed on that head; Codex did not review it: over its usage limit.

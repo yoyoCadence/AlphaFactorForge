@@ -43,7 +43,9 @@ pub fn workspace_id(conn: &Connection) -> AppResult<String> {
     let id: String = serde_json::from_str(&raw)
         .map_err(|error| AppError::Other(format!("workspace_id is not a JSON string: {error}")))?;
     if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(AppError::Other(format!("workspace_id is malformed: {id:?}")));
+        return Err(AppError::Other(format!(
+            "workspace_id is malformed: {id:?}"
+        )));
     }
     Ok(id)
 }
@@ -118,13 +120,23 @@ pub fn reserve_request(
     if let Some(existing) = read_request(&tx, request_id)? {
         let same = existing.command == command && existing.payload_hash == payload_hash;
         tx.rollback()?;
-        return Ok(if same { Reservation::Replay(existing) } else { Reservation::Conflict(existing) });
+        return Ok(if same {
+            Reservation::Replay(existing)
+        } else {
+            Reservation::Conflict(existing)
+        });
     }
     tx.execute(
         "INSERT INTO command_requests
             (request_id, workspace_id, command, payload_hash, epoch, status)
          VALUES (?1, ?2, ?3, ?4, ?5, 'pending')",
-        params![request_id, workspace_id, command, payload_hash, epoch.unwrap_or(0)],
+        params![
+            request_id,
+            workspace_id,
+            command,
+            payload_hash,
+            epoch.unwrap_or(0)
+        ],
     )?;
     tx.commit()?;
     Ok(Reservation::Fresh)
@@ -205,7 +217,14 @@ pub fn append_event(
         "INSERT INTO runtime_events
             (epoch, entity_kind, entity_id, event_version, channel, payload_json)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![epoch, entity_kind, entity_id, event_version, channel, payload_json],
+        params![
+            epoch,
+            entity_kind,
+            entity_id,
+            event_version,
+            channel,
+            payload_json
+        ],
     )?;
     let id = tx.last_insert_rowid();
     tx.commit()?;
@@ -214,7 +233,11 @@ pub fn append_event(
 
 /// Events with `event_id > after`, oldest first, at most `limit`. This is the
 /// reconnect cursor read: snapshot first, then everything after the cursor.
-pub fn read_events_after(conn: &Connection, after: i64, limit: usize) -> AppResult<Vec<StoredEvent>> {
+pub fn read_events_after(
+    conn: &Connection,
+    after: i64,
+    limit: usize,
+) -> AppResult<Vec<StoredEvent>> {
     let mut stmt = conn.prepare(
         "SELECT event_id, epoch, entity_kind, entity_id, event_version, channel, committed_at, payload_json
          FROM runtime_events WHERE event_id > ?1 ORDER BY event_id ASC LIMIT ?2",
@@ -263,7 +286,11 @@ pub struct LedgerGap {
 
 pub fn read_ledger_gap(conn: &Connection) -> AppResult<Option<LedgerGap>> {
     let raw: Option<String> = conn
-        .query_row("SELECT value_json FROM app_settings WHERE key = 'ledger_gap'", [], |r| r.get(0))
+        .query_row(
+            "SELECT value_json FROM app_settings WHERE key = 'ledger_gap'",
+            [],
+            |r| r.get(0),
+        )
         .optional()?;
     match raw {
         None => Ok(None),
@@ -299,7 +326,9 @@ mod tests {
 
     fn owned_db() -> (Connection, i64) {
         let mut conn = mem_db();
-        let epoch = acquire(&mut conn, HolderKind::DesktopEmbedded, 1).unwrap().epoch;
+        let epoch = acquire(&mut conn, HolderKind::DesktopEmbedded, 1)
+            .unwrap()
+            .epoch;
         (conn, epoch)
     }
 
@@ -309,9 +338,17 @@ mod tests {
         let id = workspace_id(&conn).unwrap();
         assert_eq!(id.len(), 32);
         crate::db::apply_migrations(&conn).unwrap();
-        assert_eq!(workspace_id(&conn).unwrap(), id, "re-running migrations keeps the id");
+        assert_eq!(
+            workspace_id(&conn).unwrap(),
+            id,
+            "re-running migrations keeps the id"
+        );
         let other = mem_db();
-        assert_ne!(workspace_id(&other).unwrap(), id, "another workspace gets another id");
+        assert_ne!(
+            workspace_id(&other).unwrap(),
+            id,
+            "another workspace gets another id"
+        );
     }
 
     #[test]
@@ -319,7 +356,8 @@ mod tests {
         let (conn, epoch) = owned_db();
         let ws = workspace_id(&conn).unwrap();
 
-        let first = reserve_request(&conn, Some(epoch), "req-1", &ws, "discovery.pause", "h1").unwrap();
+        let first =
+            reserve_request(&conn, Some(epoch), "req-1", &ws, "discovery.pause", "h1").unwrap();
         assert_eq!(first, Reservation::Fresh);
 
         // Still pending: the repeat is told so and nothing is re-executed.
@@ -351,7 +389,10 @@ mod tests {
         // An outcome is written once; completing again is refused.
         let again = complete_request(&conn, Some(epoch), "req-1", Err(&json!({ "code": "Busy" })));
         assert!(again.is_err());
-        assert_eq!(read_request(&conn, "req-1").unwrap().unwrap().status, "succeeded");
+        assert_eq!(
+            read_request(&conn, "req-1").unwrap().unwrap().status,
+            "succeeded"
+        );
     }
 
     #[test]
@@ -361,15 +402,32 @@ mod tests {
         let ws = workspace_id(&conn).unwrap();
 
         let reserved = reserve_request(&conn, Some(old), "req-2", &ws, "discovery.cancel", "h");
-        assert!(matches!(reserved, Err(AppError::StaleOwner(_))), "got {reserved:?}");
-        assert!(read_request(&conn, "req-2").unwrap().is_none(), "nothing reserved");
+        assert!(
+            matches!(reserved, Err(AppError::StaleOwner(_))),
+            "got {reserved:?}"
+        );
+        assert!(
+            read_request(&conn, "req-2").unwrap().is_none(),
+            "nothing reserved"
+        );
 
         reserve_request(&conn, Some(new), "req-2", &ws, "discovery.cancel", "h").unwrap();
         let completed = complete_request(&conn, Some(old), "req-2", Ok(&json!(null)));
         assert!(matches!(completed, Err(AppError::StaleOwner(_))));
-        assert_eq!(read_request(&conn, "req-2").unwrap().unwrap().status, "pending");
+        assert_eq!(
+            read_request(&conn, "req-2").unwrap().unwrap().status,
+            "pending"
+        );
 
-        let appended = append_event(&conn, old, "discovery_run", "1", "discovery-event-v1", "discovery://done", "{}");
+        let appended = append_event(
+            &conn,
+            old,
+            "discovery_run",
+            "1",
+            "discovery-event-v1",
+            "discovery://done",
+            "{}",
+        );
         assert!(matches!(appended, Err(AppError::StaleOwner(_))));
         assert_eq!(read_events_after(&conn, 0, 10).unwrap().len(), 0);
     }
@@ -377,24 +435,71 @@ mod tests {
     #[test]
     fn the_event_ledger_is_monotonic_cursor_readable_and_never_reuses_an_id() {
         let (conn, epoch) = owned_db();
-        let a = append_event(&conn, epoch, "discovery_run", "1", "discovery-event-v1", "discovery://progress", r#"{"sequence":1}"#).unwrap();
-        let b = append_event(&conn, epoch, "discovery_run", "1", "discovery-event-v1", "discovery://result", r#"{"sequence":2}"#).unwrap();
-        let c = append_event(&conn, epoch, "discovery_run", "2", "discovery-event-v1", "discovery://done", r#"{"sequence":3}"#).unwrap();
+        let a = append_event(
+            &conn,
+            epoch,
+            "discovery_run",
+            "1",
+            "discovery-event-v1",
+            "discovery://progress",
+            r#"{"sequence":1}"#,
+        )
+        .unwrap();
+        let b = append_event(
+            &conn,
+            epoch,
+            "discovery_run",
+            "1",
+            "discovery-event-v1",
+            "discovery://result",
+            r#"{"sequence":2}"#,
+        )
+        .unwrap();
+        let c = append_event(
+            &conn,
+            epoch,
+            "discovery_run",
+            "2",
+            "discovery-event-v1",
+            "discovery://done",
+            r#"{"sequence":3}"#,
+        )
+        .unwrap();
         assert!(a < b && b < c);
         assert_eq!(last_event_id(&conn).unwrap(), c);
 
         let after_a = read_events_after(&conn, a, 10).unwrap();
-        assert_eq!(after_a.iter().map(|e| e.event_id).collect::<Vec<_>>(), vec![b, c]);
+        assert_eq!(
+            after_a.iter().map(|e| e.event_id).collect::<Vec<_>>(),
+            vec![b, c]
+        );
         assert_eq!(after_a[0].channel, "discovery://result");
         assert_eq!(after_a[0].epoch, epoch);
         assert_eq!(after_a[0].entity_id, "1");
-        assert_eq!(read_events_after(&conn, c, 10).unwrap().len(), 0, "cursor at the end reads nothing");
-        assert_eq!(read_events_after(&conn, 0, 2).unwrap().len(), 2, "limit honoured");
+        assert_eq!(
+            read_events_after(&conn, c, 10).unwrap().len(),
+            0,
+            "cursor at the end reads nothing"
+        );
+        assert_eq!(
+            read_events_after(&conn, 0, 2).unwrap().len(),
+            2,
+            "limit honoured"
+        );
 
         // Ids are never reused, even after the rows are gone: the sequence
         // remembers the high-water mark across deletes (and, on disk, restarts).
         conn.execute("DELETE FROM runtime_events", []).unwrap();
-        let d = append_event(&conn, epoch, "discovery_run", "3", "discovery-event-v1", "discovery://done", "{}").unwrap();
+        let d = append_event(
+            &conn,
+            epoch,
+            "discovery_run",
+            "3",
+            "discovery-event-v1",
+            "discovery://done",
+            "{}",
+        )
+        .unwrap();
         assert!(d > c, "{d} must follow {c}");
     }
 
@@ -416,7 +521,10 @@ mod tests {
 
         assert_eq!(purge_old_requests(&conn, Some(epoch)).unwrap(), 1);
         assert!(read_request(&conn, "old-done").unwrap().is_none());
-        assert!(read_request(&conn, "old-pending").unwrap().is_some(), "an unknown outcome is never forgotten");
+        assert!(
+            read_request(&conn, "old-pending").unwrap().is_some(),
+            "an unknown outcome is never forgotten"
+        );
         assert!(read_request(&conn, "fresh").unwrap().is_some());
     }
 }
