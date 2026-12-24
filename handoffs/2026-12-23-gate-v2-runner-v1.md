@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `fbbf4cb`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #332
 
 ## Request to the owner of P13c
 
@@ -63,4 +63,5 @@ strategies, so choosing it would be tuning. An agent that copies an old config g
 
 ## Resolution
 
-<pending>
+Delivered by [#332](https://github.com/yoyoCadence/AlphaFactorForge/pull/332): head `af92a8397541075cd0842e114e523915b683f697`, merge `2213e5415c3a8e68e79c022415ce287c70f55532`, workflow 51379575270.
+All jobs passed on that head; Codex did not review it: over its usage limit.
