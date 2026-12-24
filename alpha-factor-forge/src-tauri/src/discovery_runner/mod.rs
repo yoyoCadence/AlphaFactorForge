@@ -35,6 +35,8 @@ use alpha_factor_forge::discovery_core::enumerate::{
     enumerate_candidates, CandidatePlan, EnumeratedCandidate, EnumerationCounts,
 };
 use alpha_factor_forge::discovery_core::market_data;
+use alpha_factor_forge::discovery_core::price_jump::price_jumps;
+use alpha_factor_forge::discovery_core::split::plan_validation_split;
 use alpha_factor_forge::discovery_core::types::Candle as CoreCandle;
 use alpha_factor_forge::discovery_core::walk_forward::{
     WalkForwardStatus, WALK_FORWARD_EVIDENCE_VERSION, WALK_FORWARD_VERSION,
@@ -120,6 +122,28 @@ fn refuse_legacy_negation(config: &ResolvedDiscoveryConfig) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+/// RAW-SPLIT-GUARD-001: a NEW run refuses bars with a split or a similar step,
+/// which every backtest would count as profit or loss. Only bars before any
+/// possible Test bar are looked at, so the answer says nothing about Test. A
+/// dataset too short to split is left to the check that names that problem.
+fn refuse_price_jumps(dataset_id: i64, candles: &[CoreCandle]) -> AppResult<()> {
+    let Ok(plan) = plan_validation_split(candles.len() as i64, 0) else {
+        return Ok(());
+    };
+    let Some(jump) = price_jumps(&candles[..plan.test.from as usize]).next() else {
+        return Ok(());
+    };
+    let day = chrono::DateTime::from_timestamp_millis(jump.time)
+        .map_or_else(|| jump.time.to_string(), |time| time.format("%Y-%m-%d %H:%M UTC").to_string());
+    Err(other(format!(
+        "dataset {dataset_id}: the price jumps from {} to {} between two bars, at {day}. That looks like a \
+         split, a redenominated token or another coin under the same symbol, and a backtest would count it \
+         as profit or loss, so new runs refuse it (RAW-SPLIT-GUARD-001). Import prices adjusted for it, or \
+         only the bars on one side of it",
+        jump.from, jump.to,
+    )))
 }
 
 #[cfg(test)]
@@ -675,6 +699,7 @@ impl DiscoveryRunner {
                 )));
             }
             let (dataset, candles) = load_verified_dataset(&conn, &config)?;
+            refuse_price_jumps(dataset.id, &candles)?;
             preflight_walk_forward(&config, &plan.candidates, candles.len())?;
             // P12d-2c: every campaign check precedes the first write, so a run
             // that contradicts its campaign creates no run row and registers
