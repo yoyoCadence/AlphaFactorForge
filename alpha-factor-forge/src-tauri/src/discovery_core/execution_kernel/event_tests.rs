@@ -120,18 +120,26 @@ fn every_authored_event_is_reproduced_to_the_byte() {
     }
     assert!(steps > 700, "{steps}");
     let expected = [
+        "ambiguous_dividend",
         "conflicting_event",
+        "duplicate_action",
         "insufficient_holdings",
+        "invalid_action_id",
         "invalid_bar",
+        "invalid_dividend",
         "invalid_level",
         "invalid_price",
         "invalid_quantity",
+        "invalid_split",
         "invalid_time",
+        "late_action",
         "missing_event",
+        "missing_fraction_price",
         "old_event",
         "order_due",
         "order_open",
         "reduce_only",
+        "unknown_dividend",
         "unknown_order",
         "wrong_open",
     ];
@@ -176,7 +184,11 @@ fn the_books_match_after_every_event() {
                         booked = booked.plus(booking.cash_delta).unwrap();
                     }
                     Entry::OrderEnded { order, .. } => assert!(ended.insert(order), "twice"),
-                    Entry::ExitFailed { .. } => {}
+                    Entry::DividendPaid { amount, .. }
+                    | Entry::Split {
+                        cash_delta: amount, ..
+                    } => booked = booked.plus(amount).unwrap(),
+                    Entry::DividendAccrued { .. } | Entry::ExitFailed { .. } => {}
                 }
             }
             if let Some(order) = &state.order {
@@ -188,11 +200,51 @@ fn the_books_match_after_every_event() {
             let value = state.value().unwrap();
             assert_eq!(
                 value.equity.minus(account.opening_cash).unwrap(),
-                account.realized.plus(value.unrealized).unwrap()
+                account
+                    .realized
+                    .plus(value.unrealized)
+                    .and_then(|sum| sum.plus(account.dividends))
+                    .unwrap()
             );
             assert!(state.levels.is_none() || account.quantity.is_positive());
         }
     }
+}
+
+/// A dividend or a split is not a gain or a loss. What remains is rounding, and
+/// a fraction that was paid at another price than the last one.
+#[test]
+fn a_dividend_or_split_does_not_change_the_worth() {
+    let mut seen = [0, 0];
+    for stream in streams() {
+        for pair in stream.accepted().windows(2) {
+            let ((before, _), (after, entries)) = (&pair[0], &pair[1]);
+            let index = match entries.first() {
+                Some(Entry::DividendAccrued { amount, .. }) if amount.is_positive() => 0,
+                Some(Entry::Split { cash_delta, .. }) if *cash_delta == Amount::ZERO => 1,
+                _ => continue,
+            };
+            // The scaled price is short by less than one unit for every share.
+            let rounding = after
+                .account
+                .quantity
+                .times(Amount::UNIT, Amount::UNIT, Rounding::Up)
+                .and_then(|lost| {
+                    lost.plus(after.terms.money_step)?
+                        .plus(after.terms.money_step)
+                })
+                .unwrap();
+            let was = before.value().unwrap().equity;
+            let lost = was.minus(after.value().unwrap().equity).unwrap();
+            assert!(
+                !lost.is_negative() && lost <= rounding,
+                "{}: {lost:?}",
+                stream.name
+            );
+            seen[index] += usize::from(before.account.quantity.is_positive());
+        }
+    }
+    assert!(seen.iter().all(|count| *count >= 5), "{seen:?}");
 }
 
 /// Other prices from some moment on leave everything before it as it was.
@@ -231,11 +283,25 @@ fn a_checkpoint_that_does_not_fit_together_is_refused() {
             }
         }
     }
-    let good = holding.expect("a stream with a position, levels and a waiting sale");
+    let mut good = holding.expect("a stream with a position, levels and a waiting sale");
+    good.receivables = [1, 2]
+        .map(|dividend| Receivable {
+            dividend,
+            ex_at_ms: good.market_at_ms,
+            payable_at_ms: None,
+            amount: Amount::ONE,
+        })
+        .into();
+    good.account.dividends = amount("2");
+    good.account.opening_cash = [good.account.cash, good.account.cost_basis]
+        .iter()
+        .fold(Amount::ZERO, |sum, part| sum.plus(*part).unwrap())
+        .minus(good.account.realized)
+        .unwrap();
     assert_eq!(State::restore(&good.checkpoint()).unwrap(), good);
 
     type Edit = fn(&mut State);
-    let edits: [(&str, Edit); 18] = [
+    let edits: [(&str, Edit); 28] = [
         ("version", |s| s.version = "execution-kernel-v2".into()),
         ("terms", |s| s.terms.costs.version.clear()),
         ("cash", |s| {
@@ -277,6 +343,35 @@ fn a_checkpoint_that_does_not_fit_together_is_refused() {
         ("purchase while only selling", |s| {
             s.reduce_only = true;
             s.order.as_mut().unwrap().side = Side::Buy;
+        }),
+        ("a dividend that nobody owes", |s| {
+            s.receivables.truncate(1);
+        }),
+        ("a dividend from the future", |s| {
+            s.receivables[1].dividend = s.seq + 1;
+        }),
+        ("ex-date after the market", |s| {
+            s.receivables[1].ex_at_ms = s.market_at_ms + 1;
+        }),
+        ("the same dividend twice", |s| {
+            s.receivables[1].dividend = s.receivables[0].dividend;
+        }),
+        ("a dividend of nothing", |s| {
+            s.receivables[0].amount = Amount::ZERO;
+            s.receivables[1].amount = "2".parse().unwrap();
+        }),
+        ("fill after the market", |s| {
+            s.last_fill_at_ms = Some(s.market_at_ms + 1);
+        }),
+        ("split after the market", |s| {
+            s.last_split_at_ms = Some(s.market_at_ms + 1);
+        }),
+        ("open count after the market", |s| {
+            s.open_count_at_ms = Some(s.market_at_ms + 1);
+        }),
+        ("empty action", |s| s.actions.push(String::new())),
+        ("dividends", |s| {
+            s.account.dividends = s.account.dividends.plus(Amount::ONE).unwrap();
         }),
     ];
     let next = Event {

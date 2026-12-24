@@ -38,8 +38,23 @@ pub enum Refusal {
     /// The price belongs to another time than the order's.
     WrongOpen,
     Bar,
-    /// The bar goes beyond the order's target time: fill or close it first.
+    /// This goes beyond the order's target time: fill or close it first.
     OrderDue,
+    /// Not positive, not less than the price, or payable before the ex-date.
+    Dividend,
+    UnknownDividend,
+    /// A split at the same moment, and it is not said which shares count.
+    CountedShares,
+    /// Zero shares, or so many that the price can no longer be written.
+    Split,
+    /// A fraction of a lot is left over and no price is given for it.
+    FractionPrice,
+    /// The opening trade of that moment is already booked.
+    LateAction,
+    /// Not 1 to 64 letters, digits and `.`, `_`, `:`, `-`.
+    ActionId,
+    /// This dividend or split is already applied.
+    DuplicateAction,
 }
 
 impl Refusal {
@@ -65,6 +80,14 @@ impl Refusal {
             Self::WrongOpen => "wrong_open",
             Self::Bar => "invalid_bar",
             Self::OrderDue => "order_due",
+            Self::Dividend => "invalid_dividend",
+            Self::UnknownDividend => "unknown_dividend",
+            Self::CountedShares => "ambiguous_dividend",
+            Self::Split => "invalid_split",
+            Self::FractionPrice => "missing_fraction_price",
+            Self::LateAction => "late_action",
+            Self::ActionId => "invalid_action_id",
+            Self::DuplicateAction => "duplicate_action",
         }
     }
 }

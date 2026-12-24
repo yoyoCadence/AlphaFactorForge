@@ -53,8 +53,40 @@ pub enum Action {
         low: Amount,
         close: Amount,
     },
+    /// The shares lose their right to a dividend at `at_ms`, just before the
+    /// opening. The amount is what the account receives for each share.
+    Dividend {
+        /// The source's name for it. It counts once, whoever sends it again.
+        action_id: String,
+        at_ms: i64,
+        amount_per_share: Amount,
+        payable_at_ms: Option<i64>,
+        /// Needed when a split takes effect at the same moment.
+        counted: Option<CountedShares>,
+    },
+    /// The money of a dividend arrives. Its number is that event's `seq`.
+    PayDividend {
+        dividend: u64,
+        at_ms: i64,
+    },
+    /// `old_shares` become `new_shares` at `at_ms`, just before the opening.
+    Split {
+        action_id: String,
+        at_ms: i64,
+        new_shares: u32,
+        old_shares: u32,
+        /// Price of a new share, paid for what is less than a lot.
+        fraction_price: Option<Amount>,
+    },
     /// From now on the account only sells.
     ReduceOnly {},
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CountedShares {
+    BeforeSplit,
+    AfterSplit,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -86,9 +118,28 @@ pub enum Entry {
         end: OrderEnd,
         unfilled: Amount,
     },
+    /// The account has a right to `amount`, but not yet the money.
+    DividendAccrued {
+        dividend: u64,
+        amount: Amount,
+    },
+    DividendPaid {
+        dividend: u64,
+        amount: Amount,
+    },
+    Split {
+        quantity_before: Amount,
+        quantity_after: Amount,
+        /// Received for the fraction of a lot, and its result.
+        cash_delta: Amount,
+        realized: Amount,
+    },
     /// The stop or the target was reached but the sale is not possible. The
     /// position and its levels stay.
-    ExitFailed { cause: TradeCause, reason: String },
+    ExitFailed {
+        cause: TradeCause,
+        reason: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
