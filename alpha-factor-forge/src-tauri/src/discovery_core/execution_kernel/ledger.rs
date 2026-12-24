@@ -5,7 +5,7 @@
 //! exactly, without a tolerance:
 //!
 //! - cash = opening cash + the cash deltas of all bookings;
-//! - equity - opening cash = realized + unrealized.
+//! - equity - opening cash = realized + unrealized + dividends.
 
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,8 @@ pub struct Account {
     /// What the held quantity cost, commission and tax included.
     pub cost_basis: Amount,
     pub realized: Amount,
+    /// All dividends the account became entitled to, paid or not.
+    pub dividends: Amount,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -50,6 +52,8 @@ pub struct Booking {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Valuation {
     pub market_value: Amount,
+    /// Dividends that are not paid yet.
+    pub receivable: Amount,
     pub equity: Amount,
     pub unrealized: Amount,
 }
@@ -67,6 +71,7 @@ impl Account {
             quantity: Amount::ZERO,
             cost_basis: Amount::ZERO,
             realized: Amount::ZERO,
+            dividends: Amount::ZERO,
         })
     }
 }
@@ -227,7 +232,12 @@ pub fn sell(
 }
 
 /// What the account is worth at a raw price, before the costs of selling.
-pub fn mark(account: &Account, terms: &TradingTerms, price: Amount) -> Result<Valuation, Refusal> {
+pub fn mark(
+    account: &Account,
+    terms: &TradingTerms,
+    price: Amount,
+    receivable: Amount,
+) -> Result<Valuation, Refusal> {
     terms.validate()?;
     require(price.is_positive(), Refusal::Price)?;
     let market_value = account
@@ -235,7 +245,8 @@ pub fn mark(account: &Account, terms: &TradingTerms, price: Amount) -> Result<Va
         .times(price, terms.money_step, Rounding::Down)?;
     Ok(Valuation {
         market_value,
-        equity: account.cash.plus(market_value)?,
+        receivable,
+        equity: account.cash.plus(market_value)?.plus(receivable)?,
         unrealized: market_value.minus(account.cost_basis)?,
     })
 }

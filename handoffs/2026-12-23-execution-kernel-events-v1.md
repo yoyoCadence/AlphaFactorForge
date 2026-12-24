@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `cb4acd8`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #335
 
 ## Why
 
@@ -52,4 +52,5 @@ S3: dividends and splits, compared with P08's cases.
 
 ## Resolution
 
-<pending>
+Delivered by [#335](https://github.com/yoyoCadence/AlphaFactorForge/pull/335): head `0596b2cc7a08b382f14a0cb7a361fb773cf60054`, merge `7c8e3bd8e78634c1fb86d5c7eb8fa9e510cc2378`, workflow 51522878109.
+All jobs passed on that head; Codex did not review it: over its usage limit.

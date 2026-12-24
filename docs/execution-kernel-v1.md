@@ -1,10 +1,11 @@
 # Execution kernel (`execution-kernel-v1`)
 
-Status: slices S1 (numbers, costs, buying and selling) and S2 (orders, stops, checkpoints) of P18. Design:
+Status: slices S1 (numbers, costs, buying and selling), S2 (orders, stops, checkpoints) and S3 (dividends, splits) of
+P18. Design:
 [`plans/execution-kernel-v1.md`](plans/execution-kernel-v1.md). Code: `src-tauri/src/discovery_core/execution_kernel/`.
 
-**Nothing uses it yet.** Every existing run keeps [`backtest-execution-v1`](backtest-execution-contract.md). Dividends,
-splits and a driver for historical bars follow in S3 and S4.
+**Nothing uses it yet.** Every existing run keeps [`backtest-execution-v1`](backtest-execution-contract.md). A driver for
+historical bars follows in S4.
 
 ## Boundary
 
@@ -48,9 +49,9 @@ Each booked number is rounded once, against the account:
 
 After every booking, without a tolerance:
 
-- cash = opening cash + the sum of all `cashDelta`;
-- equity = cash + market value;
-- equity − opening cash = `realized` + `unrealized`.
+- cash = opening cash + the sum of all `cashDelta` and paid dividends;
+- equity = cash + market value + dividends that are owed but not paid;
+- equity − opening cash = `realized` + `unrealized` + `dividends`.
 
 ## Events
 
@@ -68,6 +69,9 @@ state and what happened. Times are milliseconds since 1970 in UTC.
 | `fill` | Gives the opening price at the order's target time. The order ends: `filled`, `cash` (the rest was not affordable) or `belowMinimum`. |
 | `closeOrder` | Ends the order without a fill: `cancelled` or `expired`. |
 | `bar` | A completed bar. It can reach the stop or the target, and its close values the account. |
+| `dividend` | The ex-date. The account is owed the money; it cannot spend it yet. |
+| `payDividend` | The money arrives. |
+| `split` | `oldShares` become `newShares`. |
 | `reduceOnly` | From now on only sales. A waiting purchase ends. The kernel never lifts this. |
 
 ### Time
@@ -96,6 +100,33 @@ that size. If the fill is more expensive, the purchase shrinks and the rest ends
 - A sale that is not possible (below the venue's minimum, or costs that the cash cannot pay) is reported as `exitFailed`.
   Position and levels stay, and the next bar tries again.
 
+### Dividends
+
+- `amountPerShare` is what the account receives for each share. Tax that is withheld (30% on US dividends for many
+  foreigners) must already be off; the kernel does not know it.
+- The amount is quantity × `amountPerShare`, rounded down to the money step. It belongs to who held the shares at the
+  ex-date, also when they are sold before the payment.
+- `payDividend` names the dividend by the `seq` of its event. If `payableAtMs` was given, it must be that time. If it was
+  unknown (`null`), the arriving money tells the time.
+- The last price falls by the dividend, and so does the stop, rounded down, but not below one price step. Otherwise the
+  ex-date alone could sell the position. The target stays.
+
+### Splits
+
+- The quantity becomes quantity × new ÷ old, rounded down to whole lots. The rest is paid at `fractionPrice`, without
+  costs, and takes its share of the cost basis with it. A rest without a price is refused (`missing_fraction_price`).
+- The total cost basis stays, apart from that rest. Last price, stop (down) and target (up) are divided by the ratio.
+- A waiting order is scaled too, down to whole lots. If nothing is left, it ends with `belowMinimum`.
+
+### Order of things at one moment
+
+- A dividend or split takes effect before the opening trade of its moment. After that trade it is refused
+  (`late_action`), because the trade would have needed other numbers.
+- If a dividend and a split share a moment, the dividend must say which shares count: `counted` is `beforeSplit` or
+  `afterSplit`. Without it the second of the two is refused (`ambiguous_dividend`). Nothing is guessed.
+- `actionId` is the source's name for the dividend or split. Each name counts once, also as a new event
+  (`duplicate_action`).
+
 ### Sent again, stopped, restored
 
 - `seq` has no gaps. The last event may be sent again: the same content answers `Repeated`, other content is refused.
@@ -113,6 +144,9 @@ that size. If the fill is more expensive, the purchase shrinks and the rest ends
 For events also: `invalid_state`, `old_event`, `missing_event`, `conflicting_event`, `invalid_time`, `order_open`,
 `unknown_order`, `reduce_only`, `invalid_level`, `wrong_open`, `invalid_bar`, `order_due`.
 
+For dividends and splits also: `invalid_dividend`, `unknown_dividend`, `ambiguous_dividend`, `invalid_split`,
+`missing_fraction_price`, `late_action`, `invalid_action_id`, `duplicate_action`.
+
 ## Verification
 
 `fixtures/rs-core/execution-kernel-v1.json` holds the expected result of every step,
@@ -124,4 +158,12 @@ hand:
 cd alpha-factor-forge && python3 -I scripts/author-execution-kernel-fixture.py --check
 ```
 
-All prices, fees and taxes in them are invented. They are not the terms of any venue or broker.
+The cases of [P08](etf-semantics-v1.md) for costs, dividends, splits and worth give the same numbers here. Known
+differences, each named in `etf_comparison_tests.rs`:
+
+- P08 leaves a stop where it is at an ex-date; the kernel lowers it.
+- P08 never pays a dividend whose date is unknown; the kernel pays it when the money arrives.
+- P08 keeps parts of a share after a split. The kernel does so only if the lot size allows them.
+- P08 checks currency and instrument of each input. Here an account has one of each, and the caller keeps them apart.
+
+All prices, fees and taxes in the fixtures are invented. They are not the terms of any venue or broker.

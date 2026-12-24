@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::actions::valid_id;
 use super::event::{Action, CloseReason, Entry, Event, OrderEnd, TradeCause};
 use super::refusal::require;
 use super::{
@@ -37,8 +38,26 @@ pub struct State {
     pub reduce_only: bool,
     pub order: Option<OpenOrder>,
     pub levels: Option<ExitLevels>,
-    /// Close of the last bar, or the opening price of a later fill.
+    /// Close of the last bar, or the opening price of a later fill, brought down
+    /// by a later dividend or split.
     pub last_price: Option<Amount>,
+    pub receivables: Vec<Receivable>,
+    pub last_fill_at_ms: Option<i64>,
+    pub last_split_at_ms: Option<i64>,
+    /// The last dividend that did not say which shares count.
+    pub open_count_at_ms: Option<i64>,
+    /// Every dividend and split that was applied.
+    pub actions: Vec<String>,
+}
+
+/// A dividend that is not paid yet.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Receivable {
+    pub dividend: u64,
+    pub ex_at_ms: i64,
+    pub payable_at_ms: Option<i64>,
+    pub amount: Amount,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -110,6 +129,11 @@ impl State {
             order: None,
             levels: None,
             last_price: None,
+            receivables: Vec::new(),
+            last_fill_at_ms: None,
+            last_split_at_ms: None,
+            open_count_at_ms: None,
+            actions: Vec::new(),
         };
         // The chain starts from the opened account, its terms included.
         state.chain = hash(&[&json(&state)]);
@@ -134,7 +158,14 @@ impl State {
             &self.account,
             &self.terms,
             self.last_price.unwrap_or(Amount::ONE),
+            self.receivable()?,
         )
+    }
+
+    fn receivable(&self) -> Result<Amount, Refusal> {
+        self.receivables
+            .iter()
+            .try_fold(Amount::ZERO, |sum, item| Ok(sum.plus(item.amount)?))
     }
 
     /// What every state that came from `open` and `apply` fulfils.
@@ -164,8 +195,31 @@ impl State {
                 && (holds || account.cost_basis == Amount::ZERO)
                 && (holds || self.levels.is_none())
                 && (!holds || self.last_price.is_some_and(Amount::is_positive))
-                && account.cash.plus(account.cost_basis)?
-                    == account.opening_cash.plus(account.realized)?
+                && account
+                    .cash
+                    .plus(account.cost_basis)?
+                    .plus(self.receivable()?)?
+                    == account
+                        .opening_cash
+                        .plus(account.realized)?
+                        .plus(account.dividends)?
+                && self.receivables.iter().all(|item| {
+                    item.dividend <= self.seq
+                        && item.amount.is_positive()
+                        && item.ex_at_ms <= self.market_at_ms
+                })
+                && self
+                    .receivables
+                    .windows(2)
+                    .all(|pair| pair[0].dividend < pair[1].dividend)
+                && [
+                    self.last_fill_at_ms,
+                    self.last_split_at_ms,
+                    self.open_count_at_ms,
+                ]
+                .iter()
+                .all(|time| time.map_or(true, |time| time <= self.market_at_ms))
+                && self.actions.iter().all(|id| valid_id(id))
                 && valid_time(self.market_at_ms)
                 && valid_time(self.observed_at_ms)
                 && self.market_at_ms <= self.observed_at_ms
@@ -257,6 +311,36 @@ impl State {
                 [*open, *high, *low, *close],
                 &mut entries,
             )?,
+            Action::Dividend {
+                action_id,
+                at_ms,
+                amount_per_share,
+                payable_at_ms,
+                counted,
+            } => next.dividend(
+                action_id,
+                *at_ms,
+                *amount_per_share,
+                *payable_at_ms,
+                *counted,
+                &mut entries,
+            )?,
+            Action::PayDividend { dividend, at_ms } => {
+                next.pay_dividend(*dividend, *at_ms, &mut entries)?;
+            }
+            Action::Split {
+                action_id,
+                at_ms,
+                new_shares,
+                old_shares,
+                fraction_price,
+            } => next.split(
+                action_id,
+                *at_ms,
+                (*new_shares, *old_shares),
+                *fraction_price,
+                &mut entries,
+            )?,
             Action::ReduceOnly {} => {
                 next.reduce_only = true;
                 if let Some(order) = next.order.take_if(|order| order.side == Side::Buy) {
@@ -306,8 +390,17 @@ impl State {
             .ok_or(Refusal::UnknownOrder)
     }
 
+    pub(super) fn require_no_order_before(&self, at_ms: i64) -> Result<(), Refusal> {
+        require(
+            self.order
+                .as_ref()
+                .map_or(true, |order| order.target_open_ms >= at_ms),
+            Refusal::OrderDue,
+        )
+    }
+
     /// The market moved on to `at_ms`, and the program knows.
-    fn advance(&mut self, at_ms: i64) -> Result<(), Refusal> {
+    pub(super) fn advance(&mut self, at_ms: i64) -> Result<(), Refusal> {
         require(
             at_ms >= self.market_at_ms && at_ms <= self.observed_at_ms,
             Refusal::Time,
@@ -327,6 +420,7 @@ impl State {
         require(at_ms == order.target_open_ms, Refusal::WrongOpen)?;
         self.advance(at_ms)?;
         self.last_price = Some(price);
+        self.last_fill_at_ms = Some(at_ms);
         let traded = match order.side {
             Side::Buy => buy(&self.account, &self.terms, order.quantity, price),
             Side::Sell => sell(&self.account, &self.terms, order.quantity, price),
@@ -397,12 +491,7 @@ impl State {
         require(open_at_ms < close_at_ms, Refusal::Bar)?;
         // What happened inside an earlier bar is over.
         require(open_at_ms >= self.market_at_ms, Refusal::Time)?;
-        require(
-            self.order
-                .as_ref()
-                .map_or(true, |order| order.target_open_ms >= close_at_ms),
-            Refusal::OrderDue,
-        )?;
+        self.require_no_order_before(close_at_ms)?;
         self.advance(close_at_ms)?;
         self.last_price = Some(close);
         let Some(levels) = &self.levels else {
@@ -441,7 +530,7 @@ impl State {
     }
 }
 
-fn ended(order: &OpenOrder, end: OrderEnd, unfilled: Amount) -> Entry {
+pub(super) fn ended(order: &OpenOrder, end: OrderEnd, unfilled: Amount) -> Entry {
     Entry::OrderEnded {
         order: order.order,
         end,

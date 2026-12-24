@@ -15,6 +15,7 @@ import json
 import math
 import pathlib
 import random
+import re
 import sys
 from fractions import Fraction as F
 
@@ -60,12 +61,12 @@ class Book:
         self.t = {k: F(v) for k, v in t.items() if k not in ("currency", "costs")}
         self.c = {k: F(v) for k, v in t["costs"].items() if k != "version"}
         self.opening = self.cash = F(cash)
-        self.quantity = self.basis = self.realized = F(0)
+        self.quantity = self.basis = self.realized = self.dividends = F(0)
 
     def account(self):
         return {
             "openingCash": text(self.opening), "cash": text(self.cash), "quantity": text(self.quantity),
-            "costBasis": text(self.basis), "realized": text(self.realized),
+            "costBasis": text(self.basis), "realized": text(self.realized), "dividends": text(self.dividends),
         }
 
     def charges(self, notional, tax_rate):
@@ -139,7 +140,7 @@ class Book:
             return "invalid_price"
         value = down(self.quantity * price, self.t["moneyStep"])
         return {
-            "marketValue": text(value), "equity": text(self.cash + value), "unrealized": text(value - self.basis),
+            "marketValue": text(value), "receivable": "0", "equity": text(self.cash + value), "unrealized": text(value - self.basis),
         }
 
 
@@ -269,6 +270,7 @@ class Machine:
         self.seq, self.chain, self.previous = 0, "", None
         self.observed = self.market = START
         self.reduce_only, self.order, self.levels, self.last = False, None, None, None
+        self.receivables, self.last_fill, self.last_split, self.open_count, self.actions = [], None, None, None, []
         self.chain = sha256(compact(self.state()))
 
     def state(self):
@@ -276,7 +278,9 @@ class Machine:
             "version": "execution-kernel-v1", "terms": self.t, "sameInstantFill": self.same_instant,
             "account": self.book.account(), "seq": self.seq, "chain": self.chain, "previousChain": self.previous,
             "observedAtMs": self.observed, "marketAtMs": self.market, "reduceOnly": self.reduce_only,
-            "order": self.order, "levels": self.levels, "lastPrice": self.last,
+            "order": self.order, "levels": self.levels, "lastPrice": self.last, "receivables": self.receivables,
+            "lastFillAtMs": self.last_fill, "lastSplitAtMs": self.last_split, "openCountAtMs": self.open_count,
+            "actions": self.actions,
         }
 
     def apply(self, event):
@@ -328,7 +332,7 @@ class Machine:
         placed = self.order
         need(atMs == placed["targetOpenMs"], "wrong_open")
         need(self.market <= atMs <= self.observed, "invalid_time")
-        self.market, self.last = atMs, price
+        self.market, self.last, self.last_fill = atMs, price, atMs
         result = getattr(self.book, placed["side"])(F(placed["quantity"]), F(price))
         if result == "insufficient_cash":
             return [self.end("cash")]
@@ -376,6 +380,86 @@ class Machine:
             entries.append(self.end("positionClosed"))
         return entries
 
+    def before_the_opening(self, name, at):
+        need(re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", name), "invalid_action_id")
+        need(name not in self.actions, "duplicate_action")
+        self.actions = self.actions + [name]
+        need(self.last_fill != at, "late_action")
+        need(self.order is None or self.order["targetOpenMs"] >= at, "order_due")
+        need(self.market <= at <= self.observed, "invalid_time")
+        self.market = at
+
+    def dividend(self, actionId, atMs, amountPerShare, payableAtMs, counted):
+        each = F(amountPerShare)
+        need(each > 0 and (self.last is None or each < F(self.last)), "invalid_dividend")
+        need(payableAtMs is None or payableAtMs >= atMs, "invalid_dividend")
+        self.before_the_opening(actionId, atMs)
+        need((self.last_split == atMs) == (counted == "afterSplit"), "ambiguous_dividend")
+        if counted is None:
+            self.open_count = atMs
+        amount = down(self.book.quantity * each, F(self.t["moneyStep"]))
+        if amount:
+            self.book.dividends += amount
+            self.receivables = self.receivables + [
+                {"dividend": self.seq, "exAtMs": atMs, "payableAtMs": payableAtMs, "amount": text(amount)}]
+        if self.last is not None:
+            self.last = text(F(self.last) - each)
+        if self.levels and self.levels["stopLoss"]:
+            tick = F(self.t["priceStep"])
+            self.levels = {**self.levels, "stopLoss": text(max(tick, down(F(self.levels["stopLoss"]) - each, tick)))}
+        return [{"type": "dividendAccrued", "dividend": self.seq, "amount": text(amount)}]
+
+    def payDividend(self, dividend, atMs):
+        found = [r for r in self.receivables if r["dividend"] == dividend]
+        need(found, "unknown_dividend")
+        need(found[0]["payableAtMs"] in (None, atMs), "invalid_time")
+        need(self.market <= atMs <= self.observed, "invalid_time")
+        self.market = atMs
+        self.receivables = [r for r in self.receivables if r["dividend"] != dividend]
+        self.book.cash += F(found[0]["amount"])
+        return [{"type": "dividendPaid", "dividend": dividend, "amount": found[0]["amount"]}]
+
+    def split(self, actionId, atMs, newShares, oldShares, fractionPrice):
+        need(newShares > 0 and oldShares > 0, "invalid_split")
+        need(fractionPrice is None or F(fractionPrice) > 0, "invalid_price")
+        self.before_the_opening(actionId, atMs)
+        need(self.open_count != atMs, "ambiguous_dividend")
+        self.last_split = atMs
+        book, ratio, unit = self.book, F(newShares, oldShares), F(1, 10**8)
+        lot, tick, money = (F(self.t[k]) for k in ("lotSize", "priceStep", "moneyStep"))
+        before = book.quantity
+        entitled = down(before * ratio, unit)
+        book.quantity = down(entitled, lot)
+        received = gain = F(0)
+        if entitled != book.quantity:
+            need(fractionPrice is not None, "missing_fraction_price")
+            part = entitled - book.quantity
+            received = down(part * F(fractionPrice), money)
+            released = down(book.basis * part / entitled, money)
+            gain = received - released
+            book.cash += received
+            book.basis -= released
+            book.realized += gain
+        if self.last is not None:
+            price = down(F(self.last) / ratio, unit)
+            need(price > 0, "invalid_split")
+            self.last = text(price)
+        if not book.quantity:
+            self.levels = None
+        if self.levels:
+            stop, target = self.levels["stopLoss"], self.levels["takeProfit"]
+            self.levels = {"stopLoss": stop and text(max(tick, down(F(stop) / ratio, tick))),
+                           "takeProfit": target and text(max(tick, up(F(target) / ratio, tick)))}
+        entries = [{"type": "split", "quantityBefore": text(before), "quantityAfter": text(book.quantity),
+                    "cashDelta": text(received), "realized": text(gain)}]
+        if self.order:
+            ordered = down(F(self.order["quantity"]) * ratio, lot)
+            if ordered:
+                self.order = {**self.order, "quantity": text(ordered)}
+            else:
+                entries.append(self.end("belowMinimum"))
+        return entries
+
     def reduceOnly(self):
         self.reduce_only = True
         return [self.end("reduceOnly")] if self.order and self.order["side"] == "buy" else []
@@ -397,6 +481,19 @@ def close(number, reason):
 def bar(at, *prices, length=MINUTE):
     return {"type": "bar", "openAtMs": START + at, "closeAtMs": START + at + length,
             **dict(zip(("open", "high", "low", "close"), prices))}
+
+
+def dividend(at, each, payable=None, counted=None, name=None):
+    return {"type": "dividend", "actionId": name or f"div-{at}-{each}", "atMs": START + at, "amountPerShare": each,
+            "payableAtMs": payable and START + payable, "counted": counted}
+
+
+def pay(number, at):
+    return {"type": "payDividend", "dividend": number, "atMs": START + at}
+
+
+def split(at, new, old, fraction=None, name=None):
+    return {"type": "split", "actionId": name or f"split-{at}", "atMs": START + at, "newShares": new, "oldShares": old, "fractionPrice": fraction}
 
 
 REDUCE_ONLY = {"type": "reduceOnly"}
@@ -596,6 +693,88 @@ def authored_streams():
     e(0, order("buy", "1", M), "old_event", seq=1)
     e(M, REDUCE_ONLY, "missing_event", seq=4)
 
+    e = stream("a-dividend-is-owed-before-it-is-paid", US, "10000")
+    e(0, order("buy", "10", M, "0.05", "0.1"))
+    e(M, fill(1, M, "100"), ("levels.stopLoss", "95.01"), ("account.cash", "8998.8"))
+    e(2 * M, dividend(2 * M, "1.234", 5 * M), ("entries.0.amount", "12.34"), ("account.cash", "8998.8"),
+      ("account.dividends", "12.34"), ("levels.stopLoss", "93.77"), ("levels.takeProfit", "110.03"))
+    e(2 * M, order("sell", "10", 3 * M))
+    e(3 * M, fill(4, 3 * M, "98"), ("account.quantity", "0"))
+    e(4 * M, dividend(4 * M, "1", 5 * M), ("entries.0.amount", "0"))
+    e(5 * M, pay(6, 5 * M), "unknown_dividend")
+    e(5 * M, pay(3, 4 * M), "invalid_time")
+    e(6 * M, pay(3, 6 * M), "invalid_time")
+    # Sold before the payment, and still paid. 8998.8 + 979.8 - 1 - 0.02 + 12.34.
+    e(6 * M, pay(3, 5 * M), ("account.cash", "9989.92"))
+    e(6 * M, pay(3, 5 * M), "repeated", seq=7)
+    e(6 * M, pay(3, 5 * M), "unknown_dividend")
+
+    e = stream("dividends-that-make-no-sense", US, "10000")
+    e(0, order("buy", "10", M))
+    e(2 * M, dividend(2 * M, "1"), "order_due")
+    e(2 * M, fill(1, M, "100"))
+    e(2 * M, dividend(M, "1"), "late_action")
+    e(2 * M, dividend(M - 1, "1"), "invalid_time")
+    e(2 * M, dividend(2 * M + 1, "1"), "invalid_time")
+    for each in ("0", "-1", "100"):
+        e(2 * M, dividend(2 * M, each), "invalid_dividend")
+    e(2 * M, dividend(2 * M, "1", 2 * M - 1), "invalid_dividend")
+    e(2 * M, dividend(2 * M, "1", None, "afterSplit"), "ambiguous_dividend")
+    for name in ("a b", "x" * 65, "é", '"'):
+        e(2 * M, dividend(2 * M, "1", name=name), "invalid_action_id")
+    e(2 * M, dividend(2 * M, "99.99"))
+    # The same dividend again, as a new event.
+    e(2 * M, dividend(2 * M, "0.005", name="div-120000-99.99"), "duplicate_action")
+    # The day of the payment was unknown; the money itself says when.
+    e(3 * M, pay(3, 3 * M), ("entries.0.amount", "999.9"))
+
+    e = stream("four-for-one", US, "10000")
+    e(0, order("buy", "10", M, "0.05", "0.1"))
+    e(M, fill(1, M, "100"), ("account.costBasis", "1001.2"))
+    e(M, order("sell", "3", 2 * M))
+    # 95.01 / 4 = 23.7525 -> 23.75; 110.03 / 4 = 27.5075 -> 27.51.
+    e(2 * M, split(2 * M, 4, 1), ("entries.0.quantityBefore", "10"), ("entries.0.quantityAfter", "40"),
+      ("entries.0.cashDelta", "0"), ("account.costBasis", "1001.2"), ("levels.stopLoss", "23.75"), ("levels.takeProfit", "27.51"))
+    e(2 * M, fill(3, 2 * M, "25"), ("entries.0.booking.quantity", "12"), ("account.quantity", "28"))
+    e(2 * M, split(2 * M, 4, 1), "duplicate_action")
+    e(2 * M, split(2 * M, 4, 1, name="other"), "late_action")
+    e(3 * M, bar(2 * M, "25", "25", "24", "25"), ("entries", []))
+
+    e = stream("one-for-four-pays-the-fraction", US, "10000")
+    e(0, order("buy", "10", M, "0.05"))
+    e(M, fill(1, M, "100"))
+    e(M, order("buy", "3", 2 * M))
+    e(2 * M, split(2 * M, 1, 4), "missing_fraction_price")
+    e(2 * M, split(2 * M, 1, 4, "0"), "invalid_price")
+    e(2 * M, split(2 * M, 0, 4, "400"), "invalid_split")
+    e(2 * M, split(2 * M, 4, 0, "400"), "invalid_split")
+    # 2.5 new shares: 2 stay, half a share brings 200 and takes a fifth of 1001.2 with it.
+    e(2 * M, split(2 * M, 1, 4, "400"), ("account.quantity", "2"), ("entries.0.cashDelta", "200"), ("entries.0.realized", "-0.24"),
+      ("account.costBasis", "800.96"), ("levels.stopLoss", "380.04"), ("entries.1.end", "belowMinimum"), ("entries.1.unfilled", "3"))
+    e(3 * M, split(3 * M, 1, 3, "1200.555"), ("account.quantity", "0"), ("account.costBasis", "0"), ("levels", None),
+      ("entries.0.cashDelta", "800.36"))
+
+    e = stream("no-price-falls-to-zero", US, "10000")
+    e(0, order("buy", "100", M, "0.9", "0.1"))
+    # Filled at 1.01: 1.01 * 0.1 = 0.101 and 1.01 * 1.1 = 1.111.
+    e(M, fill(1, M, "1"), ("levels.stopLoss", "0.1"))
+    e(2 * M, dividend(2 * M, "0.5"), ("levels.stopLoss", "0.01"), ("levels.takeProfit", "1.12"))
+    # 0.5 / 100,000,000 is less than the smallest amount.
+    e(3 * M, split(3 * M, 100_000_000, 1), "invalid_split")
+    e(3 * M, split(3 * M, 50_000_000, 1), ("levels.stopLoss", "0.01"), ("levels.takeProfit", "0.01"),
+      ("account.quantity", "5000000000"))
+
+    e = stream("dividend-and-split-at-the-same-moment", US, "10000")
+    e(0, order("buy", "10", M))
+    e(M, fill(1, M, "100"))
+    e(2 * M, dividend(2 * M, "1"), ("entries.0.amount", "10"))
+    e(2 * M, split(2 * M, 4, 1), "ambiguous_dividend")
+    e(3 * M, dividend(3 * M, "1", None, "beforeSplit"), ("entries.0.amount", "10"))
+    e(3 * M, split(3 * M, 4, 1), ("account.quantity", "40"))
+    e(3 * M, dividend(3 * M, "0.25"), "ambiguous_dividend")
+    e(3 * M, dividend(3 * M, "0.25", None, "beforeSplit"), "ambiguous_dividend")
+    e(3 * M, dividend(3 * M, "0.25", None, "afterSplit"), ("entries.0.amount", "10"))
+
     e = stream("orders-that-make-no-sense", FREE, "1000")
     e(0, order("buy", "0", M), "invalid_quantity")
     e(0, order("buy", "-1", M), "invalid_quantity")
@@ -622,7 +801,23 @@ def random_stream(index):
     snap = lambda value: text(max(tick, down(F(value), tick)))
     for minute in range(26):
         now = minute * MINUTE
+        actions = []
+        if index % 4 in (1, 2) and minute:
+            if rng.random() < 0.15:
+                each = text(down(F(price) * F(rng.choice([0.002, 0.01, 0.03])), F(1, 1000)))
+                price = max(price - float(each), 1.0)
+                actions.append(dividend(now, each, rng.choice([None, now + 3 * MINUTE]), rng.choice([None, None, "beforeSplit"])))
+            if rng.random() < 0.12:
+                new, old = rng.choice([(4, 1), (2, 1), (3, 2), (1, 2), (1, 3)])
+                price = price * old / new
+                actions.append(split(now, new, old, rng.choice([None, snap(price), snap(price)])))
         opening = snap(price)
+        for action in actions:
+            s.send(now + 1, action)
+        for owed in m.receivables:
+            due = owed["payableAtMs"]
+            if due == START + now or (due is None and rng.random() < 0.3):
+                s.send(now + 2, pay(owed["dividend"], now))
         placed = m.order
         if placed:
             if rng.random() < 0.15:

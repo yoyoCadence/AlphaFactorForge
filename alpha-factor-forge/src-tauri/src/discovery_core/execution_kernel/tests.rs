@@ -59,7 +59,7 @@ fn every_authored_step_is_reproduced_exactly() {
                 "buy" => buy(&account, terms, step.quantity.unwrap(), step.price),
                 "sell" => sell(&account, terms, step.quantity.unwrap(), step.price),
                 _ => {
-                    let value = mark(&account, terms, step.price);
+                    let value = mark(&account, terms, step.price, Amount::ZERO);
                     assert_eq!(value.as_ref().err().map(|r| r.code()), refused, "{at}");
                     assert_eq!(value.ok(), step.valuation, "{at}");
                     assert_eq!(account, step.account, "{at}");
@@ -108,7 +108,7 @@ fn the_books_match_exactly_after_every_step() {
             assert_eq!(account.cash, booked);
             assert!(!account.cash.is_negative() && !account.quantity.is_negative());
             assert!(account.quantity.is_positive() || account.cost_basis == Amount::ZERO);
-            let value = mark(&account, terms, step.price).unwrap();
+            let value = mark(&account, terms, step.price, Amount::ZERO).unwrap();
             assert_eq!(
                 value.equity.minus(account.opening_cash).unwrap(),
                 account.realized.plus(value.unrealized).unwrap(),
@@ -267,7 +267,7 @@ fn unusable_terms_are_refused_everywhere() {
         assert_eq!(Account::open(&bad, one).unwrap_err().code(), code);
         assert_eq!(buy(&account, &bad, one, one).unwrap_err().code(), code);
         assert_eq!(sell(&account, &bad, one, one).unwrap_err().code(), code);
-        assert_eq!(mark(&account, &bad, one).unwrap_err().code(), code);
+        assert_eq!(mark(&account, &bad, one, one).unwrap_err().code(), code);
     }
     for cash in ["0", "-1", "0.5"] {
         assert_eq!(

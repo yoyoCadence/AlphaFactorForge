@@ -7,7 +7,10 @@
 //! source, clock, database or default cost lives here. Nothing uses this module
 //! yet; `backtest-execution-v1` stays the engine of every existing run.
 
+mod actions;
 mod amount;
+#[cfg(test)]
+mod etf_comparison_tests;
 mod event;
 #[cfg(test)]
 mod event_tests;
@@ -20,10 +23,10 @@ mod tests;
 
 use amount::Rounding;
 pub use amount::{Amount, AmountError};
-pub use event::{Action, CloseReason, Entry, Event, OrderEnd, TradeCause};
+pub use event::{Action, CloseReason, CountedShares, Entry, Event, OrderEnd, TradeCause};
 pub use ledger::{affordable_quantity, buy, mark, sell, Account, Booking, Side, Valuation};
 pub use refusal::Refusal;
-pub use state::{Applied, ExitLevels, OpenOrder, State};
+pub use state::{Applied, ExitLevels, OpenOrder, Receivable, State};
 pub use terms::{CostProfile, TermsError, TradingTerms};
 
 pub const EXECUTION_KERNEL_VERSION: &str = "execution-kernel-v1";

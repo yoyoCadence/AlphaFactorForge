@@ -438,8 +438,8 @@ Task lifecycle: **Backlog -> Next -> In Progress -> Done**.
   8. [ ] **P18** — shared fill and accounting core, see the [design](docs/plans/execution-kernel-v1.md):
      - [x] Design: a new Rust core that applies one event at a time, next to the frozen `backtest-execution-v1`. It counts in whole units, only goes long at first, and decides an order's size when the order is placed ([handoff](handoffs/2026-12-23-execution-kernel-design-v1.md)). Delivered by [#333](https://github.com/yoyoCadence/AlphaFactorForge/pull/333) (head `76310dd`/merge `274b293`, workflow 51479024273, all exact-head jobs successful; Codex did not review it: over its usage limit).
      - [x] S1: exact numbers, costs, and the ledger for buying and selling, checked against an independent script ([handoff](handoffs/2026-12-23-execution-kernel-ledger-v1.md)). Nothing uses it yet. Delivered by [#334](https://github.com/yoyoCadence/AlphaFactorForge/pull/334) (head `4297aaa`/merge `cb4acd8`, workflow 51480910351, all exact-head jobs successful; Codex did not review it: over its usage limit).
-     - [x] S2: orders, time rules, stops, repeated events and checkpoints, equal to the independent script to the byte ([handoff](handoffs/2026-12-23-execution-kernel-events-v1.md)). Delivery pending.
-     - [ ] S3: dividends and splits.
+     - [x] S2: orders, time rules, stops, repeated events and checkpoints, equal to the independent script to the byte ([handoff](handoffs/2026-12-23-execution-kernel-events-v1.md)). Delivered by [#335](https://github.com/yoyoCadence/AlphaFactorForge/pull/335) (head `0596b2c`/merge `7c8e3bd`, workflow 51522878109, all exact-head jobs successful; Codex did not review it: over its usage limit).
+     - [x] S3: dividends and splits, equal to P08's cases apart from named differences ([handoff](handoffs/2026-12-24-execution-kernel-actions-v1.md)). Delivery pending.
      - [ ] S4: a driver for historical bars, compared with `backtest-execution-v1`.
   - Later: **DOC-TASKS-ARCHIVE-001** when no other open PR edits this file, **CI-RUSTFMT-001** after P13c-4b-3. Not now: **PARITY-001**. Waits for the maintainer's values: the rest of **AGENT-API-3b**.
 

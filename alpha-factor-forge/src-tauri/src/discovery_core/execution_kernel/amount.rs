@@ -34,6 +34,8 @@ impl Amount {
     pub const ZERO: Self = Self(0);
     pub const ONE: Self = Self(SCALE);
     pub const MAX: Self = Self(MAX_UNITS);
+    /// The smallest positive amount.
+    pub const UNIT: Self = Self(1);
 
     fn checked(units: i128) -> Result<Self, AmountError> {
         if units.abs() <= MAX_UNITS {
@@ -80,6 +82,22 @@ impl Amount {
         // Rounding down twice equals rounding down once.
         let units = (self.0 * part.0).div_euclid(whole.0);
         Self::ratio(units, step.0, step, Rounding::Down)
+    }
+
+    /// `self * numerator / denominator`, rounded once. `denominator` is positive.
+    pub(super) fn scaled(
+        self,
+        numerator: u32,
+        denominator: u32,
+        step: Self,
+        rounding: Rounding,
+    ) -> Result<Self, AmountError> {
+        Self::ratio(
+            self.0 * i128::from(numerator),
+            step.0 * i128::from(denominator),
+            step,
+            rounding,
+        )
     }
 
     /// The number of whole steps in it, as an amount of steps.
