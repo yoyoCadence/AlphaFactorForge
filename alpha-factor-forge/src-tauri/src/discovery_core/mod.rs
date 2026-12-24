@@ -16,6 +16,7 @@ pub mod embargo;
 pub mod enumerate;
 pub mod etf;
 pub mod etf_metrics;
+pub mod execution_kernel;
 pub mod gate;
 pub mod identity;
 pub mod indicators;

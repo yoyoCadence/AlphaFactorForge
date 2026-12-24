@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `2213e54`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #333
 
 ## Why
 
@@ -52,4 +52,5 @@ separate script, P08 and the present engine. Where AlphaBTC's behaviour is unkno
 
 ## Resolution
 
-<pending>
+Delivered by [#333](https://github.com/yoyoCadence/AlphaFactorForge/pull/333): head `76310ddb95509d49a24ca7ba47c74e1c61aae634`, merge `274b293f42761d2882108f1ceda532f11eb7c216`, workflow 51479024273.
+All jobs passed on that head; Codex did not review it: over its usage limit.
