@@ -97,6 +97,7 @@ USAGE:
   alpha-factor-forge-service mcp      [--data-dir <dir>]
   alpha-factor-forge-service backup   --out <new-folder> [--data-dir <dir>]
   alpha-factor-forge-service verify-backup --from <folder>
+  alpha-factor-forge-service restore  --from <folder> [--data-dir <new-folder>]
   alpha-factor-forge-service --help
 
   run     Own the workspace and serve the loopback control API until stopped.
@@ -115,6 +116,9 @@ USAGE:
   verify-backup
           Check that a backup is complete, unchanged and readable by this
           build. Changes nothing.
+  restore Check a backup and turn it into a workspace. The folder must be new or
+          empty; nothing is overwritten. The trials of the backup are added to
+          the trial ledger of this user.
   fetch   Retrieve one instrument's range from its exchange, record what came
           back, and report the coverage. Owns the workspace while it runs, so
           it is refused (exit 2) while a service holds it.
@@ -183,6 +187,11 @@ pub enum Cli {
     },
     /// P14: check such a folder.
     VerifyBackup {
+        from: PathBuf,
+    },
+    /// P14: turn such a folder into a workspace.
+    Restore {
+        data_dir: Option<PathBuf>,
         from: PathBuf,
     },
     Help,
@@ -314,6 +323,11 @@ pub fn parse_args<S: AsRef<str>>(args: &[S]) -> Result<Cli, String> {
         let [from] = backup::parse_dirs(&args[1..], ["--from"])?;
         let from = from.ok_or("verify-backup needs --from <folder>")?;
         return Ok(Cli::VerifyBackup { from });
+    }
+    if args.first().is_some_and(|a| a.as_ref() == "restore") {
+        let [from, data_dir] = backup::parse_dirs(&args[1..], ["--from", "--data-dir"])?;
+        let from = from.ok_or("restore needs --from <folder>")?;
+        return Ok(Cli::Restore { data_dir, from });
     }
     if args.first().is_some_and(|a| a.as_ref() == "commands") {
         return match args.get(1).map(|a| a.as_ref()) {
@@ -861,6 +875,11 @@ pub fn main(args: Vec<String>) -> i32 {
                 EXIT_OK
             })
             .map_err(ServiceError::from),
+        Cli::Restore { data_dir, from } => resolve_data_dir(data_dir).and_then(|dir| {
+            let restored = backup::restore(&from, &dir).map_err(ServiceError::from)?;
+            println!("restored to {}\n{restored}", dir.display());
+            Ok(EXIT_OK)
+        }),
         Cli::Call(call) => run_call(call),
         Cli::Mcp { data_dir } => super::mcp::serve_stdio(data_dir)
             .map(|()| EXIT_OK)

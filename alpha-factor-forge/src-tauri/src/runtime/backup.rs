@@ -1,5 +1,5 @@
-//! P14 S1 — a workspace backup: one new folder, and the check of such a folder
-//! (docs/plans/workspace-backup-v1.md).
+//! P14 — a workspace backup: one new folder, the check of such a folder, and
+//! the way back (docs/plans/workspace-backup-v1.md).
 //!
 //! `create` only reads the workspace and needs no ownership, so it also works
 //! while the desktop or the service holds the workspace open. The order is
@@ -9,6 +9,10 @@
 //!
 //! The folder gets its final name last, after `verify` has read all of it back.
 //! An interrupted backup therefore leaves only a `<name>.partial` folder.
+//!
+//! `restore` never overwrites: it fills a new or empty folder, and it merges the
+//! trial ledger into the one of this user, so no trial is ever forgotten. The
+//! database comes last, because a folder with a database is a workspace.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -27,7 +31,7 @@ use crate::error::{AppError, AppResult};
 use crate::research::artifacts::{ArtifactRef, ArtifactStore, ARTIFACTS_DIR_NAME};
 use crate::research::sha256_hex;
 use crate::research::trial_ledger::{
-    read_workspace_binding, BindingCheck, TrialLedger, REGISTRY_FILE_NAME,
+    read_workspace_binding, BindingCheck, ImportSummary, TrialLedger, REGISTRY_FILE_NAME,
 };
 use crate::research::trial_ledger_workspace::registry_dir;
 
@@ -484,6 +488,148 @@ pub fn verify(dir: &Path) -> AppResult<Manifest> {
         )));
     }
     Ok(manifest)
+}
+
+/// Turn the backup `from` into the workspace `data_dir`, which must be new or
+/// empty. The trial ledger is merged first: without it, nothing could open the
+/// workspace.
+pub fn restore(from: &Path, data_dir: &Path) -> AppResult<Restored> {
+    let manifest = verify(from)?;
+    let existed = data_dir.is_dir();
+    fs::create_dir_all(data_dir).map_err(at(data_dir))?;
+    let result = restore_into(from, &manifest, data_dir);
+    if result.is_err() && !existed {
+        // Removes an empty folder only.
+        let _ = fs::remove_dir(data_dir);
+    }
+    result.map(|trials| Restored { manifest, trials })
+}
+
+fn restore_into(
+    from: &Path,
+    manifest: &Manifest,
+    data_dir: &Path,
+) -> AppResult<Option<ImportSummary>> {
+    let inside =
+        |dir: &Path| Ok::<_, io::Error>(dir.canonicalize()?.starts_with(from.canonicalize()?));
+    if inside(data_dir).map_err(at(data_dir))? {
+        return Err(fail("a backup cannot be restored into itself"));
+    }
+    require_empty(data_dir)?;
+    // From here on, a program that starts finds the folder taken. One that was
+    // faster has files in it, and they are not ours to clear.
+    let _lock = lease::try_lock_workspace(data_dir)?;
+    require_empty(data_dir)?;
+    let result = fill(from, manifest, data_dir);
+    if result.is_err() {
+        let _ = clear(data_dir);
+    }
+    result
+}
+
+fn require_empty(dir: &Path) -> AppResult<()> {
+    for entry in fs::read_dir(dir).map_err(at(dir))? {
+        if entry.map_err(at(dir))?.file_name() != lease::LOCK_FILE_NAME {
+            return Err(fail(format!(
+                "{} is not empty; move it away, or name another folder with --data-dir",
+                dir.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn clear(dir: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        match path.is_dir() {
+            true => fs::remove_dir_all(path)?,
+            false => fs::remove_file(path)?,
+        }
+    }
+    Ok(())
+}
+
+fn fill(from: &Path, manifest: &Manifest, data_dir: &Path) -> AppResult<Option<ImportSummary>> {
+    let staged = data_dir.join(format!("{}.partial", db::DB_FILE_NAME));
+    for (path, entry) in &manifest.files {
+        let target = match path.as_str() {
+            LEDGER => continue,
+            DATABASE => staged.clone(),
+            document => data_dir.join(document),
+        };
+        copy_new(&from.join(path), &target)?;
+        if describe(&target)? != *entry {
+            return Err(fail(format!("{path} changed while it was copied")));
+        }
+    }
+
+    let mut trials = None;
+    if manifest.trial_registry_id.is_some() {
+        let registry = registry_dir(data_dir)?;
+        let explain = |error: &dyn fmt::Display| {
+            fail(format!(
+                "the trial ledger in {} cannot take the trials of the backup: {error}",
+                registry.display()
+            ))
+        };
+        let bytes = fs::read(from.join(LEDGER)).map_err(at(Path::new(LEDGER)))?;
+        let ledger = TrialLedger::open(&registry, data_dir).map_err(|e| explain(&e))?;
+        let summary = ledger
+            .import_witnessed_json_lines(&bytes)
+            .map_err(|e| explain(&e))?;
+        // What the next start of the program asks, before it is too late.
+        let binding = read_workspace_binding(&open_read_only(&staged)?).map_err(|e| explain(&e))?;
+        match ledger
+            .check_binding(binding.as_ref())
+            .map_err(|e| explain(&e))?
+        {
+            BindingCheck::Current(_) => trials = Some(summary.alpha.trial),
+            blocked => return Err(explain(&blocked.code())),
+        }
+    }
+    let database = data_dir.join(db::DB_FILE_NAME);
+    rename_patiently(&staged, &database).map_err(at(&database))?;
+    Ok(trials)
+}
+
+fn copy_new(from: &Path, to: &Path) -> AppResult<()> {
+    let copy = || {
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut target = File::create_new(to)?;
+        io::copy(&mut File::open(from)?, &mut target)?;
+        target.sync_all()
+    };
+    copy().map_err(at(to))
+}
+
+pub struct Restored {
+    pub manifest: Manifest,
+    /// What the ledger of this computer learned; `None`: the backup has none.
+    pub trials: Option<ImportSummary>,
+}
+
+impl fmt::Display for Restored {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.manifest)?;
+        if let Some(trials) = &self.trials {
+            write!(
+                f,
+                "\n  trials added to the ledger of this computer: {}, already there: {}",
+                trials.added_events, trials.skipped_events
+            )?;
+            if trials.conflicts > 0 {
+                write!(
+                    f,
+                    "\n  contradictions with that ledger: {}; the families concerned are blocked",
+                    trials.conflicts
+                )?;
+            }
+        }
+        Ok(())
+    }
 }
 
 fn shorten(lines: &[String]) -> String {

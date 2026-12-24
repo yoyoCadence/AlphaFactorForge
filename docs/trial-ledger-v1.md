@@ -887,3 +887,15 @@ dataset、候選 index 存在且其 strategy hash 相符時才填入；否則為
 （完整替換與兩次轉移接受、隔離前的匯出被拒）、`r23_the_stored_binding_is_versioned_and_never_defaults_its_evidence`、
 `r23_a_persisted_upgrade_refuses_a_restored_registry_and_keeps_the_last_good_binding`、`r23_a_pre_evidence_binding_is_upgraded_on_the_next_adoption`。
 七個突變（快照比較恆真、忽略分歧來源、取消隔離優先、忽略升級、接受任何版本、允許無證據寫入、接受未排序集合）都被測試抓到。
+
+---
+
+## 24. 實作紀錄：備份與還原（2026-12-24，P14）
+
+- `alpha-factor-forge-service backup` 把帳本的完整匯出（v5，`export_witnessed_json_lines`）放進工作區備份；
+  `restore` 以聯集匯入目前使用者的帳本（§8.3），本機沒有帳本時先建一本新的，再由 §7.3 決定工作區能否改綁。
+  匯入成功而綁定檢查不通過時，還原失敗，工作區不會出現。設計見 [workspace-backup-v1](plans/workspace-backup-v1.md)。
+- 帳本遺失時的 `registry_missing` 訊息會指出這個命令。沒有備份時仍然無法開啟（§19）；是否改照 §7.3 只停止資格判定，
+  由維護者決定（該設計的 D2）。
+- 同一個工作區的兩份副本可以在兩台電腦上各自使用再合併：事件鍵含每次請求的隨機代號，不會互相矛盾。只有在兩邊用**同一個自訂的
+  requestId** 跑不同內容時，合併才會記為衝突並隔離該家族。

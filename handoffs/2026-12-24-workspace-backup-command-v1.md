@@ -4,7 +4,7 @@ Date: 2026-12-24
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `926834e`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #341
 
 ## Summary
 
@@ -54,4 +54,5 @@ Nothing that existed before behaves differently. There is no restore command yet
 
 ## Resolution
 
-<pending>
+Delivered by [#341](https://github.com/yoyoCadence/AlphaFactorForge/pull/341): head `58ee8e9fc1b8f4686e0aa7187f921b30a9fa1ba6`, merge `95d93ce8e7d90dc5bd16f1c2f785804f02a882b5`, workflow 51576279521.
+All jobs passed on that head; Codex did not review it: over its usage limit.
