@@ -406,19 +406,36 @@ fn a_ledger_that_is_missing_or_behind_stops_the_backup() {
 
 /// One more trial in the ledger that belongs to `dir`.
 fn count_a_trial(dir: &Path, key: &str) {
+    register(dir, key, None);
+}
+
+/// A trial of a market family, which is judged by `tests` tests. The same key
+/// with more tests adds no trial and raises the number.
+fn judge_a_family(dir: &Path, tests: u64) {
+    register(dir, "family", Some(tests));
+}
+
+fn register(dir: &Path, key: &str, family_tests: Option<u64>) {
     use crate::research::trial_ledger::{TrialBatchInput, TrialEventInput, TrialKind, TrialOrigin};
     let ledger = TrialLedger::open(&registry_dir(dir).unwrap(), dir).unwrap();
+    let in_family = |value: &str| family_tests.map(|_| value.to_string());
     let event = TrialEventInput {
-        kind: TrialKind::Legacy,
-        origin: TrialOrigin::Legacy {
-            attempt_key: key.into(),
+        kind: family_tests.map_or(TrialKind::Legacy, |_| TrialKind::Variant),
+        origin: match family_tests {
+            None => TrialOrigin::Legacy {
+                attempt_key: key.into(),
+            },
+            Some(_) => TrialOrigin::Request {
+                request_id: key.into(),
+                candidate_index: 0,
+            },
         },
         hypothesis_hash: None,
         strategy_hash: Some("strategy".into()),
         dataset_hash: Some("dataset".into()),
-        snapshot_id: None,
-        split_hash: None,
-        seeds_hash: None,
+        snapshot_id: in_family("snapshot"),
+        split_hash: in_family("split"),
+        seeds_hash: in_family("seeds"),
         engine_fingerprint_hash: Some("engine".into()),
         benchmark_id: None,
         benchmark_params_hash: None,
@@ -428,8 +445,8 @@ fn count_a_trial(dir: &Path, key: &str) {
     ledger
         .register_batch(&TrialBatchInput {
             workspace_id: key.into(),
-            instrument_id: None,
-            tests_per_trial: 1,
+            instrument_id: in_family("crypto:binance:BTCUSDT"),
+            tests_per_trial: family_tests.unwrap_or(1),
             events: vec![event],
         })
         .unwrap();
@@ -674,21 +691,36 @@ fn a_ledger_that_was_put_back_gets_its_trials_again() {
         }
         fs::write(&ledger, bytes).unwrap();
     };
+    let refused = |reason: &str| {
+        let database = dir.join(db::DB_FILE_NAME);
+        let error = open_workspace(&database, HolderKind::DesktopEmbedded).err();
+        assert_eq!(error.unwrap().to_string(), reason);
+    };
+
+    // The same trials, but one was judged by fewer tests then.
+    judge_a_family(&dir, 1);
+    assert_eq!(trials(&dir), 2);
+    let older = fs::read(&ledger).unwrap();
+    judge_a_family(&dir, 2);
+    assert_eq!(trials(&dir), 2);
+    create(&dir, &out.join("more tests")).unwrap();
+    replace_ledger(&older);
+    refused("registry_evidence_rolled_back");
+    clear(&dir).unwrap();
+    restore(&out.join("more tests"), &dir).unwrap();
+    assert_eq!(trials(&dir), 2);
+
     let older = fs::read(&ledger).unwrap();
     count_a_trial(&dir, "second");
-    assert_eq!(trials(&dir), 2);
+    assert_eq!(trials(&dir), 3);
     let from = out.join("backup");
     create(&dir, &from).unwrap();
-
     replace_ledger(&older);
-    let database = dir.join(db::DB_FILE_NAME);
-    let refused = open_workspace(&database, HolderKind::DesktopEmbedded).err();
-    let refused = refused.unwrap().to_string();
-    assert!(refused.contains("registry_rolled_back"), "{refused}");
+    refused("registry_rolled_back");
     clear(&dir).unwrap();
     let added = restore(&from, &dir).unwrap().trials.unwrap();
-    assert_eq!((added.added_events, added.skipped_events), (1, 1));
-    assert_eq!(trials(&dir), 2);
+    assert_eq!((added.added_events, added.skipped_events), (1, 2));
+    assert_eq!(trials(&dir), 3);
 
     // Put back and then used: the two histories contradict each other, and the
     // contract (§7.3) offers no way to join them.

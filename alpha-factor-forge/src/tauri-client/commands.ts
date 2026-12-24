@@ -34,6 +34,15 @@ export interface DownloadResult {
   conflict: boolean;
 }
 
+/** P14 (Rust `file_commands.rs`). */
+export interface WorkspaceBackup {
+  /** The new folder. */
+  path: string;
+  bytes: number;
+  /** Paths in the workspace folder that were left out. */
+  notIncluded: string[];
+}
+
 // ---- shared shapes (mirror Rust DTOs / SQLite schema) ----
 /** Rows of one table that depend on a dataset. */
 export interface DatasetUse {
@@ -225,6 +234,8 @@ export const db = {
 export const files = {
   saveReport: (suggestedFilename: string, contents: string) =>
     invoke<string>('save_report', { suggestedFilename, contents }),
+  /** Backs the whole workspace up and checks the backup. Takes seconds. */
+  backupWorkspace: () => invoke<WorkspaceBackup>('backup_workspace'),
 };
 
 // ---- Secrets (Phase C) ----
