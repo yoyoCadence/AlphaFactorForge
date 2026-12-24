@@ -4,7 +4,7 @@ Date: 2026-12-24
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `7c8e3bd`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #336
 
 ## Why
 
@@ -54,4 +54,5 @@ S4: a driver for historical bars, compared with `backtest-execution-v1`.
 
 ## Resolution
 
-<pending>
+Delivered by [#336](https://github.com/yoyoCadence/AlphaFactorForge/pull/336): head `cf0f33e4b1e7e8515196f41de54d744571fafd44`, merge `61e97a9f1175b87c6435fc02e1d0553a8e1a82e0`, workflow 51524662225.
+All jobs passed on that head; Codex did not review it: over its usage limit.

@@ -1,11 +1,9 @@
 # Execution kernel (`execution-kernel-v1`)
 
-Status: slices S1 (numbers, costs, buying and selling), S2 (orders, stops, checkpoints) and S3 (dividends, splits) of
-P18. Design:
-[`plans/execution-kernel-v1.md`](plans/execution-kernel-v1.md). Code: `src-tauri/src/discovery_core/execution_kernel/`.
+Status: complete (P18, slices S1 to S4). Design: [`plans/execution-kernel-v1.md`](plans/execution-kernel-v1.md). Code:
+`src-tauri/src/discovery_core/execution_kernel/`.
 
-**Nothing uses it yet.** Every existing run keeps [`backtest-execution-v1`](backtest-execution-contract.md). A driver for
-historical bars follows in S4.
+**Nothing uses it yet.** Every existing run keeps [`backtest-execution-v1`](backtest-execution-contract.md).
 
 ## Boundary
 
@@ -135,6 +133,28 @@ that size. If the fill is more expensive, the purchase shrinks and the rest ends
   account with its terms, so equal chains mean equal histories.
 - `checkpoint` gives the state as JSON and `restore` reads it. Going on from there gives the same bytes as never having
   stopped. A checkpoint that does not fit together is refused (`invalid_state`).
+
+## Historical bars
+
+`run_history` sends historical bars and the signals of a strategy through the kernel. It decides only which event comes
+next. The result holds the account, every event with what came of it, and the worth at each close.
+
+- Long only. A signal at the close of a bar becomes an order for the next opening. The last bar's signals have none.
+- Both signals at once sell the position and buy again at the same opening, as `backtest-execution-v1` does. That needs
+  `sameInstantFill`; without it the purchase waits for a new signal.
+- What is left at the end is sold at the last close, by an order that waits since the last opening.
+- Dividends and splits must lie between the first and the last opening, in their order. Dividends are paid when due. A
+  time inside a bar is refused, because nobody can say which trades came first.
+- `sameInstantFill` is needed when one bar opens at the moment the last one closes, as in crypto. The caller has to ask
+  for it, because nobody can trade at that very moment.
+- Purchases below one lot or the venue's minimum are counted in `unaffordable`.
+
+Compared with `backtest-execution-v1` (long, `nextOpen`), every trade has the same times, prices, reason and result per unit
+of money. Two things differ:
+
+- **Size.** The kernel sets it from the last close, because the opening is not known yet. If the market opens lower, some
+  cash stays; if it opens higher, both engines buy the same.
+- **Rounding** to lots, price steps and money steps.
 
 ## Refusals
 
