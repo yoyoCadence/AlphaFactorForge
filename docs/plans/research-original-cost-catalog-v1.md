@@ -36,6 +36,8 @@ This contract supplies the missing "supported original" for slice C.
 
 ## 3. The catalog entry: two readings (maintainer decision)
 
+Decision (2026-12-27): **R1**.
+
 A cost profile has to say what the run's costs mean. Two readings fit the record:
 
 **R1. Model profile (recommended).** The profile fixes the cost model and no numbers: a
@@ -118,5 +120,6 @@ The implementation adds, on real workspaces from the original producers:
 
 ## 7. Questions for the maintainer
 
-1. R1 or R2? (Recommended: R1.)
+1. R1 or R2? **Decided 2026-12-27: R1** (the maintainer: "選 R1"). The research cost numbers the
+   maintainer confirmed the same day are in `docs/research-costs-v1.md` (#345).
 2. Is the entry id `crypto-spot-commission-slippage-v1` acceptable?
