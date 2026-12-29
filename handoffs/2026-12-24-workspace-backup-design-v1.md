@@ -58,3 +58,11 @@ All of it was tested on the built headless service with made-up data.
 
 Delivered by [#340](https://github.com/yoyoCadence/AlphaFactorForge/pull/340): head `eca25ce09560d081c5db50e12af8f49d1b11a222`, merge `926834e71348620288ea11fcd47c11f13e6bf1db`, workflow 51573522265.
 All jobs passed on that head; Codex did not review it: over its usage limit.
+
+2026-12-29:
+
+- Item 1 (D1): the maintainer accepted it. Done in S4, see [the handoff](2026-12-29-copy-before-upgrade-v1.md).
+- Items 3 and 5: another session recorded answers of the maintainer from 2026-12-27 in
+  [#326](https://github.com/yoyoCadence/AlphaFactorForge/pull/326) (R1) and
+  [#345](https://github.com/yoyoCadence/AlphaFactorForge/pull/345) (costs and listing dates). Both are open.
+- Items 2, 4 and 6 are open.

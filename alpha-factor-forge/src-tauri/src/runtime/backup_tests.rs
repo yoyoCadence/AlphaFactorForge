@@ -115,6 +115,11 @@ fn a_backup_of_an_open_workspace_is_complete_and_holds_no_secret() {
         fs::write(f.dir.join(name), "do-not-copy").unwrap();
     }
     fs::create_dir_all(f.dir.join("webview/cache")).unwrap();
+    // The copy from before an upgrade is of no use beside the current database.
+    fs::create_dir(f.dir.join("backups")).unwrap();
+    for name in ["0010_b.20260201-000000.sqlite3", "mine.sqlite3"] {
+        fs::write(f.dir.join("backups").join(name), "do-not-copy").unwrap();
+    }
     fs::write(f.dir.join("webview/cache/1"), "do-not-copy").unwrap();
     let orphan = ArtifactStore::in_data_dir(&f.dir)
         .put("x", b"orphan")
@@ -130,6 +135,7 @@ fn a_backup_of_an_open_workspace_is_complete_and_holds_no_secret() {
         made.not_included,
         [
             format!("artifacts/{}", orphan.relative_path),
+            "backups/mine.sqlite3".into(),
             "notes.txt".into(),
             "webview/".into()
         ]
@@ -594,6 +600,49 @@ fn an_older_database_without_a_ledger_can_be_backed_up() {
     let there = out.join("there");
     assert!(restore(&out.join("old"), &there).unwrap().trials.is_none());
     assert!(!registry_dir(&there).unwrap().exists());
+}
+
+/// The way back to the build from before an upgrade, as the README describes it.
+/// The trials counted since then stay counted.
+#[test]
+fn the_copy_from_before_an_upgrade_can_be_put_back() {
+    let dir = TestDir::new("backup-back");
+    let database = dir.join(db::DB_FILE_NAME);
+    drop(open(&dir));
+    let conn = Connection::open(&database).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE strategy_def DROP COLUMN hidden;
+         CREATE INDEX idx_candles_dataset_ts ON candles(dataset_id, timestamp);
+         DELETE FROM schema_migrations WHERE version LIKE '0011%';
+         INSERT INTO app_settings (key, value_json) VALUES ('before', '1');",
+    )
+    .unwrap();
+    let before = dump(&conn);
+    drop(conn);
+
+    drop(open(&dir)); // the upgrade
+    count_a_trial(&dir, "after-the-upgrade");
+    let counted = trials(&dir);
+    let work = Connection::open(&database).unwrap();
+    work.execute_batch("DELETE FROM app_settings WHERE key = 'before'")
+        .unwrap();
+    drop(work);
+
+    let copies: Vec<PathBuf> = fs::read_dir(dir.join(copies::COPIES_DIR))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(copies.len(), 1, "{copies:?}");
+    for suffix in ["", "-wal", "-shm"] {
+        let file = dir.join(format!("{}{suffix}", db::DB_FILE_NAME));
+        if file.exists() {
+            fs::remove_file(file).unwrap();
+        }
+    }
+    fs::copy(&copies[0], &database).unwrap();
+
+    assert_eq!(dump(&open_read_only(&database).unwrap()), before);
+    assert_eq!(trials(&dir), counted, "no trial is forgotten");
 }
 
 #[test]
