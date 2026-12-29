@@ -49,7 +49,7 @@ fn workspace_advice(error: &HostError) -> &'static str {
     match error {
         HostError::CannotOpen(AppError::SchemaTooNew(_))
         | HostError::CannotConnect(ConnectError::Schema(AppError::SchemaTooNew(_))) => {
-            "這個工作區的資料庫是由較新版本的 AlphaFactorForge 建立的。請改用該版本或更新的版本開啟；本版本不會修改它。"
+            "這個工作區的資料庫是由較新版本的 AlphaFactorForge 建立的。請改用該版本或更新的版本開啟；本版本不會修改它。\n若要回到本版本：升級前的副本（如果有）在工作區的 backups 資料夾，換回的步驟寫在 README。"
         }
         HostError::CannotConnect(ConnectError::Schema(_)) => {
             "工作區目前由較舊版本的背景 service 持有，資料庫尚未升級到本版本。請先停止該 service，再重新開啟。"
@@ -67,7 +67,10 @@ fn workspace_advice(error: &HostError) -> &'static str {
             "工作區正被另一個程式使用，而且無法連線到它。請關閉另一個 AlphaFactorForge 或背景 service 後再試。"
         }
         HostError::CannotOpen(AppError::Db(_)) => {
-            "無法開啟或升級工作區資料庫。資料庫可能已損毀、被其他程式鎖定，或磁碟空間不足。"
+            "無法開啟或升級工作區資料庫。資料庫可能已損毀、被其他程式鎖定，或磁碟空間不足。\n升級前的副本（如果有）在工作區的 backups 資料夾。"
+        }
+        HostError::CannotOpen(AppError::NoCopyBeforeUpgrade(_)) => {
+            "資料庫需要升級，但升級前必須先存一份副本，而副本沒有存成，所以沒有升級，資料也沒有變動。\n請清出磁碟空間，或檢查工作區資料夾的權限，再重新開啟。"
         }
         HostError::CannotOpen(AppError::Io(_)) => {
             "無法讀寫工作區資料夾。請檢查資料夾權限與磁碟空間。"
@@ -194,6 +197,25 @@ mod tests {
         let message = workspace_failure_message(&dir(), &io);
         assert!(message.starts_with("無法讀寫工作區資料夾"), "{message}");
         assert!(message.contains("access denied"));
+    }
+
+    /// P14 S4: where the copy from before an upgrade helps, the message names it.
+    #[test]
+    fn a_failed_upgrade_tells_what_to_do() {
+        let message =
+            |error: AppError| workspace_failure_message(&dir(), &HostError::CannotOpen(error));
+        let refused = message(AppError::NoCopyBeforeUpgrade("disk is full".into()));
+        assert!(refused.starts_with("資料庫需要升級"), "{refused}");
+        assert!(refused.contains("請清出磁碟空間"), "{refused}");
+        assert!(refused.contains("disk is full"), "{refused}");
+
+        for error in [
+            AppError::Db(rusqlite::Error::InvalidQuery),
+            AppError::SchemaTooNew("0012_future".into()),
+        ] {
+            let text = message(error);
+            assert!(text.contains("backups 資料夾"), "{text}");
+        }
     }
 
     /// P14: only where `restore` helps does the message name it. A ledger that
