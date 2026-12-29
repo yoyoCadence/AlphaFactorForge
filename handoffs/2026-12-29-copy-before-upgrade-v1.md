@@ -44,6 +44,9 @@ Status: implemented and verified locally; delivery pending
   again after that.
 - 2 million candles (215 MB): the first start takes about 4 seconds longer, once.
 
+- The pull request also updates `zbus` from 5.18.0 to 5.19.1: an advisory of 2026-12-26 failed the audit job of every pull
+  request. Linux desktop only, see [the audit](../docs/security-audit-cargo.md).
+
 ## Risks
 
 - `backups/` can hold two extra copies of the database for good. Deleting them by hand is safe.
