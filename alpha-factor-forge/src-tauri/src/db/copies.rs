@@ -8,7 +8,7 @@
 //! Only the database needs a copy: a migration changes nothing else, stored
 //! documents are never deleted and the trial ledger only grows.
 
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -39,7 +39,11 @@ pub(super) fn before_upgrade(conn: &Connection, workspace: &Path, version: &str)
         }
         write_copy(conn, &unfinished)?;
         require_intact(&open_read_only(&unfinished)?)?;
-        Ok(rename_patiently(&unfinished, &dir.join(&made))?)
+        rename_patiently(&unfinished, &dir.join(&made))?;
+        // The copy must not lose its name in a power cut that the upgrade survives.
+        sync_names(&dir);
+        sync_names(workspace);
+        Ok(())
     };
     if let Err(error) = copy() {
         let _ = fs::remove_file(&unfinished);
@@ -129,6 +133,14 @@ pub(crate) fn require_intact(conn: &Connection) -> AppResult<()> {
         )));
     }
     Ok(())
+}
+
+/// Write the names in `dir` to the disk. Like SQLite, this ignores a file system
+/// that cannot do it, and Windows, which has no such call for a folder.
+fn sync_names(dir: &Path) {
+    if cfg!(unix) {
+        let _ = File::open(dir).and_then(|dir| dir.sync_all());
+    }
 }
 
 /// A virus scanner may still hold a new file open, and Windows then refuses to

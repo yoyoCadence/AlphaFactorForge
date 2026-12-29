@@ -174,7 +174,9 @@ fn an_interrupted_copy_is_replaced() {
     let dir = TestDir::new("copies");
     drop(left_by_an_older_build(&dir, LAST - 1));
     fs::create_dir(dir.join(COPIES_DIR)).unwrap();
-    fs::write(dir.join(COPIES_DIR).join(UNFINISHED), "half a copy").unwrap();
+    for left in [UNFINISHED, "upgrade.partial-journal"] {
+        fs::write(dir.join(COPIES_DIR).join(left), "half a copy").unwrap();
+    }
 
     upgrade(&dir).unwrap();
 

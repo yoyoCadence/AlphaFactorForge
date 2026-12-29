@@ -39,6 +39,9 @@ Status: implemented and verified locally; delivery pending
 - With the real programs, the build from before migration 0011 and this one: the old one creates a workspace, the new one
   upgrades it, the old one refuses it, and after the steps of the README the old one opens it with its data.
 - On a full disk: no upgrade, database intact, no half copy left. After making room, the upgrade works.
+- Codex found that the new name of the copy was not written to the disk before the upgrade began. Fixed. A trace of the
+  system calls shows the order: copy, rename, folder entries, and only then the upgrade. The 35 tests of these modules ran
+  again after that.
 - 2 million candles (215 MB): the first start takes about 4 seconds longer, once.
 
 ## Risks
@@ -47,6 +50,8 @@ Status: implemented and verified locally; delivery pending
 - A copy is no backup: it lies on the same disk. The README says so.
 - The check of the copy finds damaged structure and missing values. The bundled SQLite 3.55.0 does not report broken
   `CHECK` rules, which other versions do; this also holds for `verify-backup`. Normal use cannot break such a rule.
+- On Windows the folder entry cannot be forced to the disk, so a power cut within the first moments of an upgrade could in
+  theory still lose the name of the copy.
 - Not tried on Windows or in the packaged app. The first start after an update shows no progress while it copies.
 
 ## Required Action / Decision
