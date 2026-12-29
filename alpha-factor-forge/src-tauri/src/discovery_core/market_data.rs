@@ -117,7 +117,9 @@ pub fn is_representable_timestamp(timestamp: f64) -> bool {
     if timestamp < i64::MIN as f64 || timestamp > i64::MAX as f64 {
         return false;
     }
-    Utc.timestamp_millis_opt(timestamp as i64).single().is_some()
+    Utc.timestamp_millis_opt(timestamp as i64)
+        .single()
+        .is_some()
 }
 
 fn is_positive_price(value: f64) -> bool {
@@ -225,9 +227,7 @@ mod tests {
     /// exactly why representability cannot be a shared parity row.
     #[test]
     fn representability_predicate_is_asserted_independently_of_the_range() {
-        assert!(is_representable_timestamp(
-            MIN_MARKET_TIMESTAMP_MS as f64
-        ));
+        assert!(is_representable_timestamp(MIN_MARKET_TIMESTAMP_MS as f64));
         assert!(is_representable_timestamp(
             MAX_MARKET_TIMESTAMP_MS_EXCLUSIVE as f64
         ));

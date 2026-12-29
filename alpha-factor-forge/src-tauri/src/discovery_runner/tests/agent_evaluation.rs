@@ -608,3 +608,62 @@ fn the_record_allowlist_is_exactly_the_runner_record() {
     }
     assert!(cli::check_record_keys(1, &json!([])).is_err());
 }
+
+/// RAW-SPLIT-GUARD-001: the steps of QUICKUSDT, 74.2 to 0.0742, at a chosen bar.
+fn redenominated(count: usize, at: usize) -> Vec<Candle> {
+    let mut candles = alternating_candles(count, 1_600_000_000_000);
+    for candle in &mut candles[at..] {
+        for price in [
+            &mut candle.open,
+            &mut candle.high,
+            &mut candle.low,
+            &mut candle.close,
+        ] {
+            *price /= 1000.0;
+        }
+    }
+    candles
+}
+
+#[test]
+fn a_run_refuses_a_price_jump_before_test_and_does_not_mention_one_in_test() {
+    let (_guard, dir, _, _) = workspace_with_dataset();
+    let (strategy_id, _) = saved_strategy(&dir);
+    // Of 240 bars, Test cannot start before bar 192.
+    assert_eq!(cli::agent_visible_bars(240), 192);
+    let with = |dataset_id: i64| json!({ "strategyId": strategy_id, "datasetId": dataset_id });
+
+    for at in [1, 150, 191] {
+        let (dataset_id, dataset_hash) = imported_dataset(&dir, &redenominated(240, at));
+        let request = format!("jump-{at}");
+        let (output, _) = call(&dir, "evaluation.run", with(dataset_id), Some(&request));
+        assert_eq!(output.exit_code, EXIT_REFUSED, "{}", output.document);
+        let error = &output.document["error"];
+        assert_eq!(error["code"], "Validation", "{error}");
+        let message = error["message"].as_str().unwrap();
+        let time = 1_600_000_000_000 + at as i64 * 86_400_000;
+        let day = chrono::DateTime::from_timestamp_millis(time).unwrap();
+        for part in [
+            format!("dataset {dataset_id}: the price jumps from "),
+            format!("at {}", day.format("%Y-%m-%d %H:%M UTC")),
+            "RAW-SPLIT-GUARD-001".into(),
+        ] {
+            assert!(message.contains(&part), "{part}: {message}");
+        }
+        let conn = database(&dir);
+        for table in ["discovery_runs", "research_attempts", "validation_records"] {
+            assert_eq!(count(&conn, table), 0, "{table}");
+        }
+        drop(conn);
+        let workspace =
+            open_workspace(&dir.join(crate::db::DB_FILE_NAME), HolderKind::Service).unwrap();
+        let ledger = workspace.discovery.trial_ledger().expect("bound registry");
+        assert_eq!(ledger.effective_dataset_trials(&dataset_hash).unwrap(), 0);
+    }
+
+    // The first bar that can belong to Test: the run says nothing about it.
+    let (dataset_id, _) = imported_dataset(&dir, &redenominated(240, 192));
+    let answer = evaluate(&dir, with(dataset_id), "jump-in-test");
+    assert_eq!(answer["result"]["status"], "completed");
+    assert!(!answer.to_string().contains("RAW-SPLIT-GUARD-001"));
+}

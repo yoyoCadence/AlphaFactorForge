@@ -133,7 +133,7 @@ familyId   = "trial-family-v1:" + sha256(familyKey)
 - `hypothesis`／`variant`／`diagnostic`／`legacy`：一律有效。v1 不提供「此 diagnostic 不影響選擇」的豁免，
   因為 v1 沒有能證明選擇時未讀取該結果的機制；要豁免需先有該機制並提升版本。
 - `benchmark`：只有 [`benchmark-suite-contract.md`](benchmark-suite-contract.md) 的四個確定性基準
-  （`buyHold`／`smaCross`／`rsiReversion`／`bollingerReversion`，參數等於契約凍結值）與 `random-entry-v1`
+  （`buyHold`／`smaCross`／`rsiReversion`／`bollingerReversion`，參數等於契約凍結值）與 `random-entry-v1`、`random-entry-v2`
   （依其契約的 seed 與配對規則）不計入；其他任何「基準」都拒絕登記為 `benchmark`，須改登記為 `variant`。
   判定所需的身分寫在事件本身（§4.3 `benchmarkId`、`benchmarkParamsHash`），因此匯入時可重新驗證白名單，
   不依賴登記端的說法。
@@ -675,9 +675,9 @@ P12b-1 再拆成兩半：**P12b-1a**（本節，registry 核心）與 **P12b-1b*
    `reproduction` 缺任一識別欄位即 `reproduction_mismatch`。`snapshotId` 恰在批次有 `instrumentId` 時出現。
    一批只能有一個 `requestId`（或全為 legacy），`workspaceId`／`requestId` 不得含 `:`。
 4. **benchmark 凍結身分與憑據**：`{benchmark, contract, params}`，`params` 只含策略參數；每次執行不同的成本不屬於身分。
-   `benchmark-suite-v1` 或 `random-entry-v1` 版本改變時，測試會失敗，強制重審白名單。非計數豁免另需由 Rust 後端
+   `benchmark-suite-v1`、`random-entry-v1` 或 `random-entry-v2` 版本改變時，測試會失敗，強制重審白名單。非計數豁免另需由 Rust 後端
    `run_and_attest_*_benchmark` 實際執行後建立的程序內憑據，且憑據須與整個事件輸入、workspace 與 instrument 相符；隨機進場事件的
-   `hypothesisHash` 承諾候選 closed trades，`seedsHash` 承諾明示 seed。未附憑據者保守計數。程序內憑據未寫入
+   `hypothesisHash` 承諾候選 closed trades（v2 另含部位大小），`seedsHash` 承諾明示 seed。未附憑據者保守計數。程序內憑據未寫入
    `trial-event-v1` payload；P12b-1b 匯入不得直接信任來源事件的 `effective = false`，必須補上可驗證的執行來源或
    拒絕／隔離。P12b-2 仍須把憑據與同一個 workspace snapshot、候選結果和執行指紋接起來。
 5. **不支援的磁碟**：UNC／映射的遠端磁碟（Windows `GetVolumePathNameW`／`GetDriveTypeW`），或位於
@@ -887,3 +887,15 @@ dataset、候選 index 存在且其 strategy hash 相符時才填入；否則為
 （完整替換與兩次轉移接受、隔離前的匯出被拒）、`r23_the_stored_binding_is_versioned_and_never_defaults_its_evidence`、
 `r23_a_persisted_upgrade_refuses_a_restored_registry_and_keeps_the_last_good_binding`、`r23_a_pre_evidence_binding_is_upgraded_on_the_next_adoption`。
 七個突變（快照比較恆真、忽略分歧來源、取消隔離優先、忽略升級、接受任何版本、允許無證據寫入、接受未排序集合）都被測試抓到。
+
+---
+
+## 24. 實作紀錄：備份與還原（2026-12-24，P14）
+
+- `alpha-factor-forge-service backup` 把帳本的完整匯出（v5，`export_witnessed_json_lines`）放進工作區備份；
+  `restore` 以聯集匯入目前使用者的帳本（§8.3），本機沒有帳本時先建一本新的，再由 §7.3 決定工作區能否改綁。
+  匯入成功而綁定檢查不通過時，還原失敗，工作區不會出現。設計見 [workspace-backup-v1](plans/workspace-backup-v1.md)。
+- 帳本遺失時的 `registry_missing` 訊息會指出這個命令。沒有備份時仍然無法開啟（§19）；是否改照 §7.3 只停止資格判定，
+  由維護者決定（該設計的 D2）。
+- 同一個工作區的兩份副本可以在兩台電腦上各自使用再合併：事件鍵含每次請求的隨機代號，不會互相矛盾。只有在兩邊用**同一個自訂的
+  requestId** 跑不同內容時，合併才會記為衝突並隔離該家族。

@@ -566,7 +566,9 @@ impl TrialLedger {
 
     fn check_observation_transaction(&self, tx: &Transaction<'_>) -> Result<(), LedgerError> {
         if tx.is_autocommit() {
-            return Err(invalid_binding("observation requires an active transaction"));
+            return Err(invalid_binding(
+                "observation requires an active transaction",
+            ));
         }
         let registry_id: Option<String> = tx
             .query_row(
@@ -588,44 +590,46 @@ impl TrialLedger {
         tx: &Transaction<'_>,
         saved: Option<&LedgerBinding>,
     ) -> Result<BindingCheck, LedgerError> {
-        Ok(match self.event_prefix(tx, saved.map(LedgerBinding::prefix))? {
-            PrefixOutcome::Blocked(check) => check,
-            PrefixOutcome::Proven { seq, chain_head } => {
-                let evidence = observed_evidence(tx)?;
-                let alpha = super::alpha::observed_identities(tx)?;
-                let unknown = super::alpha::unknown_origins(tx)?;
-                let confirmation = v5::observe(tx, &self.registry_id)?;
-                let lost = saved
-                    .and_then(|saved| saved.evidence.as_ref())
-                    .is_some_and(|saved| !evidence.covers(saved))
-                    || saved
-                        .and_then(|saved| saved.alpha.as_ref())
-                        .is_some_and(|saved| !alpha.covers(saved))
-                    || saved
-                        .and_then(|saved| saved.alpha_unknown_origins.as_ref())
-                        .is_some_and(|saved| !saved.is_subset(&unknown));
-                let current = LedgerBinding {
-                    registry_id: self.registry_id.clone(),
-                    seq,
-                    chain_head,
-                    evidence: Some(evidence),
-                    alpha: Some(Box::new(alpha)),
-                    alpha_unknown_origins: Some(unknown),
-                    confirmation: Some(Box::new(confirmation)),
-                };
-                let observed = v5::snapshot(&current)?;
-                let lost = lost
-                    || match saved.filter(|s| s.confirmation.is_some()) {
-                        Some(saved) => !observed.covers_confirmation(&v5::snapshot(saved)?),
-                        None => false,
+        Ok(
+            match self.event_prefix(tx, saved.map(LedgerBinding::prefix))? {
+                PrefixOutcome::Blocked(check) => check,
+                PrefixOutcome::Proven { seq, chain_head } => {
+                    let evidence = observed_evidence(tx)?;
+                    let alpha = super::alpha::observed_identities(tx)?;
+                    let unknown = super::alpha::unknown_origins(tx)?;
+                    let confirmation = v5::observe(tx, &self.registry_id)?;
+                    let lost = saved
+                        .and_then(|saved| saved.evidence.as_ref())
+                        .is_some_and(|saved| !evidence.covers(saved))
+                        || saved
+                            .and_then(|saved| saved.alpha.as_ref())
+                            .is_some_and(|saved| !alpha.covers(saved))
+                        || saved
+                            .and_then(|saved| saved.alpha_unknown_origins.as_ref())
+                            .is_some_and(|saved| !saved.is_subset(&unknown));
+                    let current = LedgerBinding {
+                        registry_id: self.registry_id.clone(),
+                        seq,
+                        chain_head,
+                        evidence: Some(evidence),
+                        alpha: Some(Box::new(alpha)),
+                        alpha_unknown_origins: Some(unknown),
+                        confirmation: Some(Box::new(confirmation)),
                     };
-                if lost {
-                    BindingCheck::RegistryEvidenceRolledBack
-                } else {
-                    BindingCheck::Current(current)
+                    let observed = v5::snapshot(&current)?;
+                    let lost = lost
+                        || match saved.filter(|s| s.confirmation.is_some()) {
+                            Some(saved) => !observed.covers_confirmation(&v5::snapshot(saved)?),
+                            None => false,
+                        };
+                    if lost {
+                        BindingCheck::RegistryEvidenceRolledBack
+                    } else {
+                        BindingCheck::Current(current)
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     /// The §7 event-prefix decision inside the caller's read transaction,

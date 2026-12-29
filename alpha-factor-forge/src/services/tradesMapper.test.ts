@@ -11,6 +11,7 @@ const longTrade: ClosedTrade = {
   pnl: 20,
   pnlPct: 0.2,
   bars: 4,
+  reason: 'take-profit',
 };
 
 describe('tradesMapper', () => {
@@ -23,7 +24,7 @@ describe('tradesMapper', () => {
       exit_price: 12,
       pnl: 20,
       pnl_pct: 0.2,
-      reason: null,
+      reason: 'take-profit',
     });
   });
 

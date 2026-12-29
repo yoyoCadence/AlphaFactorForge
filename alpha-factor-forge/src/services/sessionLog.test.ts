@@ -17,6 +17,7 @@ function run(holdout: boolean) {
     result: result(0.5),
     holdoutResult: holdout ? { inSample: result(0.4), outSample: result(-0.1) } : null,
     baseline: { startEquity: 1, buyHold: [] },
+    priceJumps: [],
   });
 }
 

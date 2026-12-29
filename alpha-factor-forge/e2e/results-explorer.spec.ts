@@ -30,7 +30,7 @@ test('ranks seeded validation records, opens the snapshot, and loads trades', as
   const detail = page.getByTestId('results-explorer-record-detail');
   await expect(detail).toBeVisible();
   await expect(detail).toContainText('策略指紋');
-  await expect(detail).toContainText('gate=gate-v1');
+  await expect(detail).toContainText('gate=gate-v2');
   await expect(detail).toContainText('score=score-v1');
   const gateRows = page.locator('tr[data-testid^="results-explorer-gate-"]');
   await expect(gateRows).toHaveCount(8);
@@ -123,6 +123,8 @@ test('shows a manually saved backtest with its trades, and says when nothing is 
   expect(expectedTrades).toBeGreaterThan(0);
   await load.click();
   await expect(detail.locator('table[data-testid^="results-explorer-trade-rows-"] tbody tr')).toHaveCount(expectedTrades);
+  // Why the first trade ended, stored with it.
+  await expect(detail.locator('table[data-testid^="results-explorer-trade-rows-"] tbody tr').first().locator('td').last()).toHaveText('訊號');
 });
 
 // ---- 2026-09-17 acceptance review regressions ----

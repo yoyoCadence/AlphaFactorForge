@@ -2,6 +2,9 @@
 // an equity curve. Deterministic. Returns the column set persisted in
 // backtest_summary. (Scoring/Gate live in core/scoring — Phase B.)
 
+/** Why the engine closed a position. `eod` is the end of the tested range. */
+export type ExitReason = 'signal' | 'stop-loss' | 'take-profit' | 'reverse' | 'eod';
+
 export interface ClosedTrade {
   entryTime: number;
   exitTime: number;
@@ -11,6 +14,7 @@ export interface ClosedTrade {
   pnl: number; // absolute, after cost
   pnlPct: number; // return on the position, after cost
   bars: number; // holding period in bars
+  reason: ExitReason;
 }
 
 export interface EquityPoint {

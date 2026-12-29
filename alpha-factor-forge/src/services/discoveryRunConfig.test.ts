@@ -19,6 +19,7 @@ import {
 } from './discoveryConfig';
 import { enumerateCandidates } from './candidateEnumeration';
 import { DEFAULT_GATE_CONFIG } from './gate';
+import { NEW_RUN_JUDGE_PINS } from './judgeVersions';
 import { DEFAULT_SCORE_CONFIG } from './score';
 import { DEFAULT_RANDOM_ENTRY_RUNS } from './randomEntry';
 import { MAX_U32 } from './discoverySeed';
@@ -70,7 +71,7 @@ describe('buildDiscoveryConfig', () => {
 
   it('copies the pinned contract versions instead of restating them', () => {
     const { envelope } = buildDiscoveryConfig(input());
-    expect(envelope.contracts).toEqual(DISCOVERY_CONTRACT_VERSIONS);
+    expect(envelope.contracts).toEqual({ ...DISCOVERY_CONTRACT_VERSIONS, randomEntry: 'random-entry-v2', gate: 'gate-v2' });
     // A copy, not the live object: mutating the envelope must not corrupt the
     // module-level constant for every later run.
     (envelope.contracts as Record<string, string>).metrics = 'metrics-v1';
@@ -254,15 +255,16 @@ describe('rejection before any invoke', () => {
 
   // NUMERIC-SWEEP-001 D2: only a sweep whose grid changes pins v3.
   it('pins the decimal enumeration for a drifting fractional sweep only', () => {
+    const pinned = { ...DISCOVERY_CONTRACT_VERSIONS, ...NEW_RUN_JUDGE_PINS };
     const contracts = (axes: DiscoveryAxis[]) => {
       const { envelope, resolved } = buildDiscoveryConfig(input({ options: { axes } }));
       expect(resolved.contracts).toEqual(envelope.contracts);
       return envelope.contracts;
     };
     expect(contracts([{ key: 'slPct', min: 0, max: 1.9, step: 0.1 }]))
-      .toEqual({ ...DISCOVERY_CONTRACT_VERSIONS, enumeration: 'discovery-enumeration-v3' });
+      .toEqual({ ...pinned, enumeration: 'discovery-enumeration-v3' });
     for (const axes of [[], [AXIS], [{ key: 'slPct', min: 1, max: 2, step: 0.25 }]] as DiscoveryAxis[][]) {
-      expect(contracts(axes)).toEqual(DISCOVERY_CONTRACT_VERSIONS);
+      expect(contracts(axes)).toEqual(pinned);
     }
   });
 

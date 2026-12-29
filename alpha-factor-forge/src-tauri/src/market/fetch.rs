@@ -61,7 +61,14 @@ pub fn fetch(data_dir: &Path, options: &FetchOptions) -> AppResult<IngestReport>
     let as_of_ms = Utc::now().timestamp_millis();
     plan(options, as_of_ms)?; // before the workspace is touched
     let workspace = runtime::open_workspace(&data_dir.join(DB_FILE_NAME), HolderKind::Service)?;
-    retrieve(&workspace.db, data_dir, &UreqFetcher::for_binance(), options, as_of_ms, &|| Ok(()))
+    retrieve(
+        &workspace.db,
+        data_dir,
+        &UreqFetcher::for_binance(),
+        options,
+        as_of_ms,
+        &|| Ok(()),
+    )
 }
 
 /// The retrieval, for a caller that already owns the workspace. `may_import`
@@ -76,10 +83,18 @@ pub fn retrieve(
 ) -> AppResult<IngestReport> {
     let request = plan(options, as_of_ms)?;
     {
-        let conn = db.lock().map_err(|_| AppError::Other("db lock poisoned".into()))?;
+        let conn = db
+            .lock()
+            .map_err(|_| AppError::Other("db lock poisoned".into()))?;
         register_known_instrument(&conn, &options.instrument_id)?;
     }
-    ingest::ingest(db, &ArtifactStore::in_data_dir(data_dir), fetcher, &request, may_import)
+    ingest::ingest(
+        db,
+        &ArtifactStore::in_data_dir(data_dir),
+        fetcher,
+        &request,
+        may_import,
+    )
 }
 
 fn plan(options: &FetchOptions, as_of_ms: i64) -> AppResult<IngestRequest> {
@@ -139,8 +154,14 @@ mod tests {
 
     #[test]
     fn dates_are_utc_days_and_a_bad_one_is_refused() {
-        assert_eq!(parse_date("2024-07-15").unwrap(), NaiveDate::from_ymd_opt(2024, 7, 15).unwrap());
-        assert_eq!(start_of_day_ms(parse_date("2024-07-15").unwrap()).unwrap(), 1_721_001_600_000);
+        assert_eq!(
+            parse_date("2024-07-15").unwrap(),
+            NaiveDate::from_ymd_opt(2024, 7, 15).unwrap()
+        );
+        assert_eq!(
+            start_of_day_ms(parse_date("2024-07-15").unwrap()).unwrap(),
+            1_721_001_600_000
+        );
         for bad in ["2024-7-15", "15/07/2024", "2024-02-30", "today", ""] {
             assert!(parse_date(bad).is_err(), "{bad:?}");
         }
@@ -159,7 +180,10 @@ mod tests {
         };
         // The path does not exist; the range is refused before it matters.
         let error = fetch(Path::new("C:/nonexistent-workspace-p07"), &options).unwrap_err();
-        assert!(error.to_string().contains("--to must be after --from"), "{error}");
+        assert!(
+            error.to_string().contains("--to must be after --from"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -174,6 +198,9 @@ mod tests {
             cost_profile_version: None,
         };
         let error = fetch(Path::new("C:/nonexistent-workspace-p07"), &options).unwrap_err();
-        assert!(error.to_string().contains("--from is in the future"), "{error}");
+        assert!(
+            error.to_string().contains("--from is in the future"),
+            "{error}"
+        );
     }
 }

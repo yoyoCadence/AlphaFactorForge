@@ -25,8 +25,16 @@ use crate::{AppState, HostSnapshot};
 /// persistent ledger (`runtime_events`) before the window sees it. The
 /// envelope path (`runtime_commands`) does the same, so a reconnecting
 /// reader gets one cursor regardless of which entry point started the run.
-fn ledgered_sink(app: AppHandle, db: crate::runtime::SharedDb, epoch: i64) -> Arc<dyn DiscoveryEventSink> {
-    Arc::new(LedgerSink::new(db, epoch, Arc::new(TauriDiscoveryEventSink::new(app))))
+fn ledgered_sink(
+    app: AppHandle,
+    db: crate::runtime::SharedDb,
+    epoch: i64,
+) -> Arc<dyn DiscoveryEventSink> {
+    Arc::new(LedgerSink::new(
+        db,
+        epoch,
+        Arc::new(TauriDiscoveryEventSink::new(app)),
+    ))
 }
 
 fn join_error(error: impl std::fmt::Display) -> AppError {
@@ -57,14 +65,21 @@ pub async fn start_discovery(
 ) -> AppResult<i64> {
     let _admitted = state.admission.admit()?;
     match state.snapshot()? {
-        HostSnapshot::Embedded { db, discovery, epoch, .. } => {
+        HostSnapshot::Embedded {
+            db,
+            discovery,
+            epoch,
+            ..
+        } => {
             let sink = ledgered_sink(app, db.clone(), epoch);
             tauri::async_runtime::spawn_blocking(move || discovery.start(db, sink, config))
                 .await
                 .map_err(join_error)?
         }
         HostSnapshot::Connected(proxy) => {
-            tauri::async_runtime::spawn_blocking(move || proxy.start(config)).await.map_err(join_error)?
+            tauri::async_runtime::spawn_blocking(move || proxy.start(config))
+                .await
+                .map_err(join_error)?
         }
     }
 }
@@ -79,7 +94,9 @@ pub async fn pause_discovery(state: State<'_, AppState>, run_id: i64) -> AppResu
                 .map_err(join_error)?
         }
         HostSnapshot::Connected(proxy) => {
-            tauri::async_runtime::spawn_blocking(move || proxy.pause(run_id)).await.map_err(join_error)?
+            tauri::async_runtime::spawn_blocking(move || proxy.pause(run_id))
+                .await
+                .map_err(join_error)?
         }
     }
 }
@@ -92,14 +109,21 @@ pub async fn resume_discovery(
 ) -> AppResult<()> {
     let _admitted = state.admission.admit()?;
     match state.snapshot()? {
-        HostSnapshot::Embedded { db, discovery, epoch, .. } => {
+        HostSnapshot::Embedded {
+            db,
+            discovery,
+            epoch,
+            ..
+        } => {
             let sink = ledgered_sink(app, db.clone(), epoch);
             tauri::async_runtime::spawn_blocking(move || discovery.resume(db, sink, run_id))
                 .await
                 .map_err(join_error)?
         }
         HostSnapshot::Connected(proxy) => {
-            tauri::async_runtime::spawn_blocking(move || proxy.resume(run_id)).await.map_err(join_error)?
+            tauri::async_runtime::spawn_blocking(move || proxy.resume(run_id))
+                .await
+                .map_err(join_error)?
         }
     }
 }
@@ -112,14 +136,21 @@ pub async fn cancel_discovery(
 ) -> AppResult<()> {
     let _admitted = state.admission.admit()?;
     match state.snapshot()? {
-        HostSnapshot::Embedded { db, discovery, epoch, .. } => {
+        HostSnapshot::Embedded {
+            db,
+            discovery,
+            epoch,
+            ..
+        } => {
             let sink = ledgered_sink(app, db.clone(), epoch);
             tauri::async_runtime::spawn_blocking(move || discovery.cancel(&db, sink, run_id))
                 .await
                 .map_err(join_error)?
         }
         HostSnapshot::Connected(proxy) => {
-            tauri::async_runtime::spawn_blocking(move || proxy.cancel(run_id)).await.map_err(join_error)?
+            tauri::async_runtime::spawn_blocking(move || proxy.cancel(run_id))
+                .await
+                .map_err(join_error)?
         }
     }
 }

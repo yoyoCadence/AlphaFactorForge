@@ -28,8 +28,8 @@ pub(super) use historical_observation::{
 
 use super::{
     batch_id_for, benchmark_params_hash, canonical_text, event_id_for, family_parts, genesis, head,
-    next_chain, prepare_batch, protocol_json, sha256_hex, verify_chain, LedgerError, LedgerIntegrity,
-    TrialBatchInput, TrialEventInput, TrialKind, TrialLedger, TrialOrigin,
+    next_chain, prepare_batch, protocol_json, sha256_hex, verify_chain, LedgerError,
+    LedgerIntegrity, TrialBatchInput, TrialEventInput, TrialKind, TrialLedger, TrialOrigin,
     REPRODUCTION_IDENTITY, TRIAL_FAMILY_VERSION,
 };
 
@@ -226,7 +226,9 @@ fn append_record(
 ) -> Result<(), LedgerError> {
     let line = record_line(record)?;
     if limit.is_some_and(|limit| body.len() + line.len() + 1 > limit) {
-        return Err(integrity("trial projection limit exceeded; never truncated"));
+        return Err(integrity(
+            "trial projection limit exceeded; never truncated",
+        ));
     }
     body.push_str(&line);
     body.push('\n');
@@ -241,7 +243,8 @@ impl TrialLedger {
         let tx = conn.transaction()?;
         if super::alpha::has_evidence(&tx)? {
             return Err(LedgerError::StateInvalid(
-                "alpha evidence requires complete alpha-aware export; trial-only v3 is refused".into(),
+                "alpha evidence requires complete alpha-aware export; trial-only v3 is refused"
+                    .into(),
             ));
         }
         super::confirmation::require_legacy_exportable(&tx)?;
@@ -462,7 +465,9 @@ impl TrialLedger {
         };
         let mut output = canonical_text(&serde_json::to_value(header)?)?.into_bytes();
         if limit.is_some_and(|limit| output.len() + 1 + body.len() > limit) {
-            return Err(integrity("trial projection limit exceeded; never truncated"));
+            return Err(integrity(
+                "trial projection limit exceeded; never truncated",
+            ));
         }
         output.push(b'\n');
         output.extend_from_slice(body.as_bytes());
@@ -504,10 +509,18 @@ impl ValidatedExport {
         let mut origins = self.genesis.clone();
         origins.insert(self.header.registry_id.clone());
         origins.extend(self.checkpoints.keys().map(|(origin, _)| origin.clone()));
-        origins.extend(self.events.iter().map(|(_, _, origin, _, _, _)| origin.clone()));
+        origins.extend(
+            self.events
+                .iter()
+                .map(|(_, _, origin, _, _, _)| origin.clone()),
+        );
         origins.extend(self.batches.values().map(|(_, origin, _)| origin.clone()));
         origins.extend(self.receipts.keys().map(|(_, origin)| origin.clone()));
-        origins.extend(self.registry_conflicts.iter().map(|(origin, _)| origin.clone()));
+        origins.extend(
+            self.registry_conflicts
+                .iter()
+                .map(|(origin, _)| origin.clone()),
+        );
         origins
     }
 
@@ -1107,7 +1120,10 @@ impl TrialLedger {
         tx: &rusqlite::Transaction<'_>,
         source: ValidatedExport,
     ) -> Result<ImportSummary, LedgerError> {
-        if !matches!(verify_chain(tx, &self.registry_id)?, LedgerIntegrity::Intact { .. }) {
+        if !matches!(
+            verify_chain(tx, &self.registry_id)?,
+            LedgerIntegrity::Intact { .. }
+        ) {
             return Err(LedgerError::StateInvalid(
                 "cannot import into a registry with a broken event chain".into(),
             ));
@@ -1773,11 +1789,14 @@ mod tests {
         copy.events[0].strategy_hash = Some("strategy-original".into());
         copy.events[0].reproduction_of = Some(first.event_ids[0].clone());
         source.register_batch(&copy).unwrap();
-        let bytes = rewrite_export(&source.export_trial_projection_for_test().unwrap(), |payload| {
-            if payload["kind"] == "reproduction" {
-                payload["seedsHash"] = json!("different-seed");
-            }
-        });
+        let bytes = rewrite_export(
+            &source.export_trial_projection_for_test().unwrap(),
+            |payload| {
+                if payload["kind"] == "reproduction" {
+                    payload["seedsHash"] = json!("different-seed");
+                }
+            },
+        );
         assert_eq!(
             target.import_json_lines(&bytes).err().unwrap().code(),
             "import_integrity_failed"
@@ -1826,9 +1845,12 @@ mod tests {
         claim.events[0].benchmark_id = Some("smaCross".into());
         claim.events[0].benchmark_params_hash = benchmark_params_hash("smaCross");
         source.register_batch(&claim).unwrap(); // unverified, so effective
-        let bytes = rewrite_export(&source.export_trial_projection_for_test().unwrap(), |payload| {
-            payload["benchmarkId"] = json!("momentum");
-        });
+        let bytes = rewrite_export(
+            &source.export_trial_projection_for_test().unwrap(),
+            |payload| {
+                payload["benchmarkId"] = json!("momentum");
+            },
+        );
         assert_eq!(
             target.import_json_lines(&bytes).err().unwrap().code(),
             "import_integrity_failed"
@@ -1843,9 +1865,12 @@ mod tests {
         let source = a.open();
         let target = b.open();
         source.register_batch(&batch("r1")).unwrap();
-        let bytes = rewrite_export(&source.export_trial_projection_for_test().unwrap(), |payload| {
-            payload["seedsHash"] = Value::Null;
-        });
+        let bytes = rewrite_export(
+            &source.export_trial_projection_for_test().unwrap(),
+            |payload| {
+                payload["seedsHash"] = Value::Null;
+            },
+        );
         assert_eq!(
             target.import_json_lines(&bytes).err().unwrap().code(),
             "import_integrity_failed"
@@ -1896,13 +1921,23 @@ mod tests {
         let mut changed = batch("same");
         changed.events[0].strategy_hash = Some("different-strategy".into());
         conflicting.register_batch(&changed).unwrap();
-        source.import_json_lines(&conflicting.export_trial_projection_for_test().unwrap()).unwrap();
-        assert_eq!(source.read_admission_count(&registered.batch_id).unwrap(),
-            Admission::Blocked(AdmissionBlocked::FamilyQuarantined));
-        replacement.import_json_lines(&source.export_trial_projection_for_test().unwrap()).unwrap();
-        assert_eq!(replacement.read_admission_count(&registered.batch_id).unwrap(),
+        source
+            .import_json_lines(&conflicting.export_trial_projection_for_test().unwrap())
+            .unwrap();
+        assert_eq!(
+            source.read_admission_count(&registered.batch_id).unwrap(),
+            Admission::Blocked(AdmissionBlocked::FamilyQuarantined)
+        );
+        replacement
+            .import_json_lines(&source.export_trial_projection_for_test().unwrap())
+            .unwrap();
+        assert_eq!(
+            replacement
+                .read_admission_count(&registered.batch_id)
+                .unwrap(),
             Admission::Blocked(AdmissionBlocked::FamilyQuarantined),
-            "a supported export/import must not release permanent quarantine");
+            "a supported export/import must not release permanent quarantine"
+        );
     }
 
     #[test]
@@ -1973,11 +2008,12 @@ mod tests {
             .import_json_lines(&first.export_trial_projection_for_test().unwrap())
             .unwrap();
         other.register_batch(&batch("other")).unwrap();
-        let original: Vec<Value> = std::str::from_utf8(&other.export_trial_projection_for_test().unwrap())
-            .unwrap()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect();
+        let original: Vec<Value> =
+            std::str::from_utf8(&other.export_trial_projection_for_test().unwrap())
+                .unwrap()
+                .lines()
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
         let mut header = original[0].clone();
         header["registryId"] = json!(first.registry_id());
         let mut chain = genesis(first.registry_id());
@@ -2020,11 +2056,17 @@ mod tests {
             BindingCheck::Current(saved) => saved,
             other => panic!("{other:?}"),
         };
-        target.import_json_lines(&first.export_trial_projection_for_test().unwrap()).unwrap();
+        target
+            .import_json_lines(&first.export_trial_projection_for_test().unwrap())
+            .unwrap();
         other.register_batch(&batch("other")).unwrap();
         // Model a valid fork of the same registry, as in the existing A30 fixture.
-        let rows: Vec<Value> = std::str::from_utf8(&other.export_trial_projection_for_test().unwrap())
-            .unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+        let rows: Vec<Value> =
+            std::str::from_utf8(&other.export_trial_projection_for_test().unwrap())
+                .unwrap()
+                .lines()
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
         let mut header = rows[0].clone();
         header["registryId"] = json!(first.registry_id());
         let mut chain = genesis(first.registry_id());
@@ -2042,8 +2084,13 @@ mod tests {
         let fork = format!("{}\n{body}", canonical_text(&header).unwrap());
         assert!(target.import_json_lines(fork.as_bytes()).unwrap().conflicts > 0);
         let saved: LedgerBinding = saved;
-        assert!(!matches!(target.check_binding(Some(&saved)).unwrap(), BindingCheck::Current(_)),
-            "a recorded source divergence must invalidate its existing replacement authority");
+        assert!(
+            !matches!(
+                target.check_binding(Some(&saved)).unwrap(),
+                BindingCheck::Current(_)
+            ),
+            "a recorded source divergence must invalidate its existing replacement authority"
+        );
     }
 
     #[test]
@@ -2058,9 +2105,16 @@ mod tests {
             other => panic!("{other:?}"),
         };
         assert_eq!(saved.seq, 0);
-        replacement.import_json_lines(&source.export_trial_projection_for_test().unwrap()).unwrap();
-        assert!(matches!(replacement.check_binding(Some(&saved)).unwrap(), BindingCheck::Current(_)),
-            "a validated complete empty export proves the source genesis prefix");
+        replacement
+            .import_json_lines(&source.export_trial_projection_for_test().unwrap())
+            .unwrap();
+        assert!(
+            matches!(
+                replacement.check_binding(Some(&saved)).unwrap(),
+                BindingCheck::Current(_)
+            ),
+            "a validated complete empty export proves the source genesis prefix"
+        );
     }
 
     #[test]
@@ -2216,7 +2270,11 @@ mod tests {
         let export = source.export_trial_projection_for_test().unwrap();
         first_hop.import_json_lines(&export).unwrap();
         let again = first_hop.import_json_lines(&export).unwrap();
-        assert_eq!((again.added_events, again.conflicts), (0, 0), "a repeat is a no-op");
+        assert_eq!(
+            (again.added_events, again.conflicts),
+            (0, 0),
+            "a repeat is a no-op"
+        );
         let hop = first_hop.export_trial_projection_for_test().unwrap();
         second_hop.import_json_lines(&hop).unwrap();
         second_hop.import_json_lines(&hop).unwrap();
@@ -2237,7 +2295,11 @@ mod tests {
                 "family_quarantined"
             );
             assert_eq!(event_rows(ledger), 2, "the quarantined trials stay counted");
-            assert_eq!(rows(ledger, "family_conflicts"), 1, "evidence is unioned once");
+            assert_eq!(
+                rows(ledger, "family_conflicts"),
+                1,
+                "evidence is unioned once"
+            );
         }
         let evidence = |bytes: Vec<u8>| -> Vec<String> {
             String::from_utf8(bytes)
@@ -2249,7 +2311,10 @@ mod tests {
         };
         let original = evidence(source.export_trial_projection_for_test().unwrap());
         assert_eq!(original.len(), 1);
-        assert_eq!(evidence(second_hop.export_trial_projection_for_test().unwrap()), original);
+        assert_eq!(
+            evidence(second_hop.export_trial_projection_for_test().unwrap()),
+            original
+        );
 
         // An already-present event of the quarantined family is not a gap: a
         // newer export still extends the source's replacement checkpoints.
@@ -2276,7 +2341,11 @@ mod tests {
         header["version"] = json!("trial-ledger-export-v1");
         let v1 = format!("{}\n{body}", canonical_text(&header).unwrap());
         assert_eq!(
-            target.import_json_lines(v1.as_bytes()).err().unwrap().code(),
+            target
+                .import_json_lines(v1.as_bytes())
+                .err()
+                .unwrap()
+                .code(),
             "import_integrity_failed",
             "a v1 file cannot say whether its source quarantined a family"
         );
@@ -2285,17 +2354,37 @@ mod tests {
         let conflict = json!({"type": "familyConflict", "familyId": family,
             "kind": "import_conflict", "detailJson": "[\"seen elsewhere\"]"});
         for (label, records) in [
-            ("non-canonical detail", vec![json!({"type": "familyConflict",
-                "familyId": family, "kind": "import_conflict", "detailJson": "[ ]"})]),
-            ("malformed family", vec![json!({"type": "familyConflict",
-                "familyId": "trial-family-v1:xyz", "kind": "k", "detailJson": "[]"})]),
-            ("duplicate conflict", vec![conflict.clone(), conflict.clone()]),
-            ("malformed origin", vec![json!({"type": "registryConflict",
-                "originRegistryId": "not-hex", "detailJson": "{}"})]),
-            ("self genesis", vec![json!({"type": "originGenesis",
-                "originRegistryId": source.registry_id()})]),
-            ("section order", vec![conflict.clone(),
-                json!({"type": "originGenesis", "originRegistryId": "0".repeat(32)})]),
+            (
+                "non-canonical detail",
+                vec![json!({"type": "familyConflict",
+                "familyId": family, "kind": "import_conflict", "detailJson": "[ ]"})],
+            ),
+            (
+                "malformed family",
+                vec![json!({"type": "familyConflict",
+                "familyId": "trial-family-v1:xyz", "kind": "k", "detailJson": "[]"})],
+            ),
+            (
+                "duplicate conflict",
+                vec![conflict.clone(), conflict.clone()],
+            ),
+            (
+                "malformed origin",
+                vec![json!({"type": "registryConflict",
+                "originRegistryId": "not-hex", "detailJson": "{}"})],
+            ),
+            (
+                "self genesis",
+                vec![json!({"type": "originGenesis",
+                "originRegistryId": source.registry_id()})],
+            ),
+            (
+                "section order",
+                vec![
+                    conflict.clone(),
+                    json!({"type": "originGenesis", "originRegistryId": "0".repeat(32)}),
+                ],
+            ),
         ] {
             assert_eq!(
                 target
@@ -2332,7 +2421,10 @@ mod tests {
         assert!(accepts(&target, &saved), "accepted before the divergence");
 
         other.register_batch(&batch("other")).unwrap();
-        let fork = fork_as(first.registry_id(), &other.export_trial_projection_for_test().unwrap());
+        let fork = fork_as(
+            first.registry_id(),
+            &other.export_trial_projection_for_test().unwrap(),
+        );
         assert!(target.import_json_lines(&fork).unwrap().conflicts > 0);
         assert!(!accepts(&target, &saved));
         target.import_json_lines(&normal).unwrap();
@@ -2375,7 +2467,10 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(carried, 0, "the conflicted origin's checkpoints are not carried");
+        assert_eq!(
+            carried, 0,
+            "the conflicted origin's checkpoints are not carried"
+        );
     }
 
     #[test]
@@ -2437,9 +2532,12 @@ mod tests {
         copy.events[0].reproduction_of = Some(first.event_ids[0].clone());
         source.register_batch(&copy).unwrap();
         // Both events rewritten to one pre-§20 value: still equal, still not proof.
-        let bytes = rewrite_export(&source.export_trial_projection_for_test().unwrap(), |payload| {
-            payload["splitHash"] = json!("0".repeat(64));
-        });
+        let bytes = rewrite_export(
+            &source.export_trial_projection_for_test().unwrap(),
+            |payload| {
+                payload["splitHash"] = json!("0".repeat(64));
+            },
+        );
         assert_eq!(
             target.import_json_lines(&bytes).err().unwrap().code(),
             "import_integrity_failed"
@@ -2460,7 +2558,10 @@ mod tests {
         assert!(accepts(&target, &empty));
         let other = c.open();
         other.register_batch(&batch("other")).unwrap();
-        let fork = fork_as(origin.registry_id(), &other.export_trial_projection_for_test().unwrap());
+        let fork = fork_as(
+            origin.registry_id(),
+            &other.export_trial_projection_for_test().unwrap(),
+        );
         assert!(target.import_json_lines(&fork).unwrap().conflicts > 0);
         assert!(!accepts(&target, &empty));
     }
@@ -2535,21 +2636,36 @@ mod tests {
         }
 
         // Step 1: a prefix the registry cannot prove.
-        let ahead = AdmissionSnapshot { seq: 99, ..earlier.clone() };
+        let ahead = AdmissionSnapshot {
+            seq: 99,
+            ..earlier.clone()
+        };
         assert_eq!(
             fence(&ahead),
             AdmissionFence::Blocked(FenceBlocked::Prefix(BindingCheck::RegistryRolledBack))
         );
-        let other_chain = AdmissionSnapshot { chain_head: "0".repeat(64), ..earlier.clone() };
+        let other_chain = AdmissionSnapshot {
+            chain_head: "0".repeat(64),
+            ..earlier.clone()
+        };
         assert_eq!(
             fence(&other_chain),
             AdmissionFence::Blocked(FenceBlocked::Prefix(BindingCheck::RegistryDiverged))
         );
         // Step 2: counts that cannot move once the prefix holds.
         for inconsistent in [
-            AdmissionSnapshot { family_effective_trials: 17, ..earlier.clone() },
-            AdmissionSnapshot { batch_effective_trials: 2, ..earlier.clone() },
-            AdmissionSnapshot { tests_per_trial: 3, ..earlier.clone() },
+            AdmissionSnapshot {
+                family_effective_trials: 17,
+                ..earlier.clone()
+            },
+            AdmissionSnapshot {
+                batch_effective_trials: 2,
+                ..earlier.clone()
+            },
+            AdmissionSnapshot {
+                tests_per_trial: 3,
+                ..earlier.clone()
+            },
             AdmissionSnapshot {
                 family_id: super::super::family_id_for("crypto:binance:ETHUSDT").unwrap(),
                 ..earlier.clone()
@@ -2573,7 +2689,10 @@ mod tests {
                 .code(),
             "batch_not_found"
         );
-        let malformed = AdmissionSnapshot { registry_id: "short".into(), ..earlier };
+        let malformed = AdmissionSnapshot {
+            registry_id: "short".into(),
+            ..earlier
+        };
         assert_eq!(
             ledger
                 .fence_admission(&decided.batch_id, &malformed)
@@ -2609,9 +2728,17 @@ mod tests {
         let result = target
             .import_json_lines(&source.export_trial_projection_for_test().unwrap())
             .unwrap();
-        assert_eq!((result.added_events, result.conflicts), (1, 0), "no quarantine");
+        assert_eq!(
+            (result.added_events, result.conflicts),
+            (1, 0),
+            "no quarantine"
+        );
         assert_eq!(event_rows(&target), 2);
-        assert_eq!(tests_of(&target, &local.batch_id), 3, "the union keeps the larger count");
+        assert_eq!(
+            tests_of(&target, &local.batch_id),
+            3,
+            "the union keeps the larger count"
+        );
 
         // The raised count travels as evidence to the next registry...
         let export = target.export_trial_projection_for_test().unwrap();
@@ -2629,7 +2756,11 @@ mod tests {
         assert_eq!(tests_of(&next, &local.batch_id), 3);
         assert_eq!(rows(&next, "family_protocol_upgrades"), 1);
         next.import_json_lines(&export).unwrap();
-        assert_eq!(rows(&next, "family_protocol_upgrades"), 1, "repeat import is a no-op");
+        assert_eq!(
+            rows(&next, "family_protocol_upgrades"),
+            1,
+            "repeat import is a no-op"
+        );
     }
 
     #[test]
@@ -2649,7 +2780,11 @@ mod tests {
         header["version"] = json!("trial-ledger-export-v2");
         let v2 = format!("{}\n{body}", canonical_text(&header).unwrap());
         assert_eq!(
-            target.import_json_lines(v2.as_bytes()).err().unwrap().code(),
+            target
+                .import_json_lines(v2.as_bytes())
+                .err()
+                .unwrap()
+                .code(),
             "import_integrity_failed",
             "a v2 file cannot carry a raised test count"
         );
@@ -2657,7 +2792,11 @@ mod tests {
         for (label, tests, family) in [
             ("equal to the pin", json!(2), None),
             ("below the pin", json!(1), None),
-            ("unknown family", json!(3), Some(format!("trial-family-v1:{}", "0".repeat(64)))),
+            (
+                "unknown family",
+                json!(3),
+                Some(format!("trial-family-v1:{}", "0".repeat(64))),
+            ),
         ] {
             let forged = rewrite_records(&export, |row| {
                 if row["type"] == "protocolUpgrade" {
@@ -2708,7 +2847,10 @@ mod tests {
             AdmissionFence::Grew(count) if count.tests_per_trial() == 3
                 && count.family_effective_trials() == 1
         ));
-        let fallen = AdmissionSnapshot { tests_per_trial: 4, ..earlier };
+        let fallen = AdmissionSnapshot {
+            tests_per_trial: 4,
+            ..earlier
+        };
         assert_eq!(
             alone.fence_admission(&decided.batch_id, &fallen).unwrap(),
             AdmissionFence::Blocked(FenceBlocked::Inconsistent),
@@ -2733,7 +2875,9 @@ mod tests {
             AdmissionFence::Unchanged(count) if count.registry_id() == restored.registry_id()
         ));
         assert_eq!(
-            unrelated.fence_admission(&decided.batch_id, &earlier).unwrap(),
+            unrelated
+                .fence_admission(&decided.batch_id, &earlier)
+                .unwrap(),
             AdmissionFence::Blocked(FenceBlocked::Prefix(BindingCheck::RegistryReplaced)),
             "a registry without evidence of the prefix cannot vouch for it"
         );
@@ -2748,9 +2892,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             origin.fence_admission(&decided.batch_id, &earlier).unwrap(),
-            AdmissionFence::Blocked(FenceBlocked::Admission(
-                AdmissionBlocked::FamilyQuarantined
-            ))
+            AdmissionFence::Blocked(FenceBlocked::Admission(AdmissionBlocked::FamilyQuarantined))
         );
     }
 

@@ -31,6 +31,7 @@ import type {
   CampaignSummary,
   MarketInstrument,
   MarketSnapshotOption,
+  LibraryStrategy,
   PreparedSavedStrategy,
 } from './commands';
 import {
@@ -252,7 +253,7 @@ export function makeMockClient() {
   const candleFailureDatasetId = mockCandleFailureDatasetId();
   const datasets: Dataset[] = [];
   const candlesByDs = new Map<number, Candle[]>();
-  const strategies: StrategyDef[] = [];
+  const strategies: LibraryStrategy[] = [];
   const summaries: BacktestSummary[] = [];
   // There is no trades reader yet, but the E2E seam still mirrors SQLite's
   // replace-on-summary-key persistence instead of silently dropping the rows.
@@ -440,12 +441,14 @@ export function makeMockClient() {
       if (existing) {
         // SQLite's manual-save UPSERT changes only name/source/updated_at.
         // Definition metadata and validation-owned lifecycle retain their row.
+        // It also lists a hidden strategy again.
         existing.name = def.name;
         existing.source = def.source;
+        existing.hidden = false;
         return existing.id!;
       }
       const id = nextId++;
-      strategies.push({ ...def, id });
+      strategies.push({ ...def, id, hidden: false });
       return id;
     },
     prepareSavedStrategy: async (strategyId: number): Promise<PreparedSavedStrategy> => {
@@ -466,6 +469,11 @@ export function makeMockClient() {
       };
     },
     getStrategies: async () => strategies.slice(),
+    setStrategyHidden: async (strategyId: number, hidden: boolean) => {
+      const row = strategies.find((strategy) => strategy.id === strategyId);
+      if (!row) throw new Error(`strategy ${strategyId} not found`);
+      row.hidden = hidden;
+    },
     saveBacktestResult: async (summary: BacktestSummary, trades: TradeRow[]) => {
       const existingIndex = summaries.findIndex(
         (row) => row.strategy_id === summary.strategy_id
@@ -567,6 +575,12 @@ export function makeMockClient() {
       a.remove();
       globalThis.setTimeout(() => URL.revokeObjectURL(url), 0);
       return `browser-download:${suggestedFilename}`;
+    },
+    // P14: takes `backupStep` ms; `backupFail=1` ends the way a full disk does.
+    backupWorkspace: async () => {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, Number(mockSearchParam('backupStep') ?? 0)));
+      if (mockSearchParam('backupFail') === '1') throw new Error('mock: no space left on device');
+      return { path: 'C:\\mock\\Downloads\\AlphaFactorForge-backup-20261224-120000', bytes: 12_340_000, notIncluded: ['notes.txt'] };
     },
   };
 

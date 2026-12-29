@@ -104,7 +104,11 @@ pub struct CommandError {
 
 impl CommandError {
     pub(crate) fn new(code: ErrorCode, message: impl Into<String>, retryable: bool) -> Self {
-        Self { code, message: message.into(), retryable }
+        Self {
+            code,
+            message: message.into(),
+            retryable,
+        }
     }
 
     /// A transient host-side failure (a task that could not be joined, a
@@ -121,13 +125,18 @@ impl From<AppError> for CommandError {
     fn from(error: AppError) -> Self {
         match error {
             AppError::NotOwner(message) => CommandError::new(ErrorCode::NotOwner, message, false),
-            AppError::StaleOwner(message) => CommandError::new(ErrorCode::StaleOwner, message, false),
+            AppError::StaleOwner(message) => {
+                CommandError::new(ErrorCode::StaleOwner, message, false)
+            }
             other => {
                 let message = other.to_string();
                 let lower = message.to_ascii_lowercase();
                 if lower.contains("not found") || lower.contains("no such") {
                     CommandError::new(ErrorCode::NotFound, message, false)
-                } else if lower.contains("already") || lower.contains("lock poisoned") || lower.contains("busy") {
+                } else if lower.contains("already")
+                    || lower.contains("lock poisoned")
+                    || lower.contains("busy")
+                {
                     CommandError::new(ErrorCode::Busy, message, true)
                 } else {
                     CommandError::new(ErrorCode::Validation, message, false)
@@ -162,7 +171,10 @@ impl EventEnvelope {
         let payload = serde_json::from_str(&stored.payload_json).map_err(|error| {
             CommandError::new(
                 ErrorCode::Validation,
-                format!("ledger event {} holds unreadable JSON: {error}", stored.event_id),
+                format!(
+                    "ledger event {} holds unreadable JSON: {error}",
+                    stored.event_id
+                ),
                 false,
             )
         })?;
@@ -170,7 +182,10 @@ impl EventEnvelope {
             protocol_version: EVENT_PROTOCOL_VERSION,
             event_id: stored.event_id,
             epoch: stored.epoch,
-            entity: EventEntity { kind: stored.entity_kind, id: stored.entity_id },
+            entity: EventEntity {
+                kind: stored.entity_kind,
+                id: stored.entity_id,
+            },
             event_version: stored.event_version,
             channel: stored.channel,
             committed_at: stored.committed_at,
@@ -227,7 +242,10 @@ impl Command {
     }
 
     pub fn parse(name: &str) -> Option<Command> {
-        Command::ALL.iter().copied().find(|command| command.name() == name)
+        Command::ALL
+            .iter()
+            .copied()
+            .find(|command| command.name() == name)
     }
 
     /// Mutating commands are idempotent by request id; reads are not ledgered.
@@ -270,12 +288,21 @@ pub struct RequestClaim<'a> {
 impl InFlightRequests {
     /// Block until `request_id` is free, then claim it.
     pub fn claim(&self, request_id: &str) -> RequestClaim<'_> {
-        let mut held = self.held.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut held = self
+            .held
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         while held.contains(request_id) {
-            held = self.released.wait(held).unwrap_or_else(|poisoned| poisoned.into_inner());
+            held = self
+                .released
+                .wait(held)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
         }
         held.insert(request_id.to_owned());
-        RequestClaim { registry: self, request_id: request_id.to_owned() }
+        RequestClaim {
+            registry: self,
+            request_id: request_id.to_owned(),
+        }
     }
 }
 
@@ -313,13 +340,25 @@ impl Dispatcher {
     ) -> Self {
         let ledger = Arc::new(LedgerSink::new(db.clone(), epoch, host_sink));
         let sink: Arc<dyn DiscoveryEventSink> = ledger.clone();
-        Self { db, discovery, ledger, sink, epoch, workspace_id, in_flight }
+        Self {
+            db,
+            discovery,
+            ledger,
+            sink,
+            epoch,
+            workspace_id,
+            in_flight,
+        }
     }
 
     /// Parse, check, and run one envelope. Never panics on caller input.
     pub fn dispatch(&self, raw: Value) -> Result<Value, CommandError> {
         let envelope: CommandEnvelope = serde_json::from_value(raw).map_err(|error| {
-            CommandError::new(ErrorCode::Validation, format!("malformed command envelope: {error}"), false)
+            CommandError::new(
+                ErrorCode::Validation,
+                format!("malformed command envelope: {error}"),
+                false,
+            )
         })?;
         if envelope.protocol_version != COMMAND_PROTOCOL_VERSION {
             return Err(CommandError::new(
@@ -334,15 +373,26 @@ impl Dispatcher {
         if envelope.workspace_id != self.workspace_id {
             return Err(CommandError::new(
                 ErrorCode::WorkspaceMismatch,
-                format!("envelope names workspace {}, this host owns {}", envelope.workspace_id, self.workspace_id),
+                format!(
+                    "envelope names workspace {}, this host owns {}",
+                    envelope.workspace_id, self.workspace_id
+                ),
                 false,
             ));
         }
         if envelope.request_id.trim().is_empty() || envelope.request_id.len() > 128 {
-            return Err(CommandError::new(ErrorCode::Validation, "requestId must be 1–128 characters", false));
+            return Err(CommandError::new(
+                ErrorCode::Validation,
+                "requestId must be 1–128 characters",
+                false,
+            ));
         }
         let command = Command::parse(&envelope.command).ok_or_else(|| {
-            CommandError::new(ErrorCode::Validation, format!("unknown command {:?}", envelope.command), false)
+            CommandError::new(
+                ErrorCode::Validation,
+                format!("unknown command {:?}", envelope.command),
+                false,
+            )
         })?;
 
         if !command.mutates() {
@@ -373,7 +423,9 @@ impl Dispatcher {
         test_hooks::after_reservation();
         match reservation {
             Reservation::Fresh => self.execute_and_record(command, &envelope),
-            Reservation::Replay(stored) if stored.status == "pending" => self.settle_pending(command, &envelope, stored),
+            Reservation::Replay(stored) if stored.status == "pending" => {
+                self.settle_pending(command, &envelope, stored)
+            }
             Reservation::Replay(stored) => replay(stored),
             Reservation::Conflict(stored) => Err(CommandError::new(
                 ErrorCode::DuplicateRequest,
@@ -414,7 +466,11 @@ impl Dispatcher {
         }
     }
 
-    fn execute_and_record(&self, command: Command, envelope: &CommandEnvelope) -> Result<Value, CommandError> {
+    fn execute_and_record(
+        &self,
+        command: Command,
+        envelope: &CommandEnvelope,
+    ) -> Result<Value, CommandError> {
         // R3: an error that is about to be RECORDED is this request's final
         // answer. Retrying the same id can only replay it, so it must not be
         // labelled retryable; the caller starts a new request.
@@ -462,40 +518,73 @@ impl Dispatcher {
             .lock()
             .map_err(|_| AppError::Other("db lock poisoned".into()))
             .and_then(|conn| match outcome {
-                Ok(result) => runtime_ledger::complete_request(&conn, Some(self.epoch), request_id, Ok(result)),
+                Ok(result) => runtime_ledger::complete_request(
+                    &conn,
+                    Some(self.epoch),
+                    request_id,
+                    Ok(result),
+                ),
                 Err(error) => {
                     let error_json = serde_json::to_value(error)?;
-                    runtime_ledger::complete_request(&conn, Some(self.epoch), request_id, Err(&error_json))
+                    runtime_ledger::complete_request(
+                        &conn,
+                        Some(self.epoch),
+                        request_id,
+                        Err(&error_json),
+                    )
                 }
             });
         match recorded {
             Ok(()) => true,
             Err(error) => {
-                eprintln!("command {request_id} completed but its receipt was not recorded: {error}");
+                eprintln!(
+                    "command {request_id} completed but its receipt was not recorded: {error}"
+                );
                 false
             }
         }
     }
 
-    fn execute(&self, command: Command, payload: &Value, request_id: Option<&str>) -> Result<Value, CommandError> {
+    fn execute(
+        &self,
+        command: Command,
+        payload: &Value,
+        request_id: Option<&str>,
+    ) -> Result<Value, CommandError> {
         match command {
             Command::DiscoveryStart => {
-                let run_id = self.discovery.start_for_request(self.db.clone(), self.sink.clone(), payload.clone(), request_id)?;
+                let run_id = self.discovery.start_for_request(
+                    self.db.clone(),
+                    self.sink.clone(),
+                    payload.clone(),
+                    request_id,
+                )?;
                 Ok(json!({ "runId": run_id }))
             }
             Command::DiscoveryPause => {
                 let run_id = run_id_of(payload)?;
-                self.discovery.pause_for_request(&self.db, run_id, request_id)?;
+                self.discovery
+                    .pause_for_request(&self.db, run_id, request_id)?;
                 Ok(json!({ "runId": run_id }))
             }
             Command::DiscoveryResume => {
                 let run_id = run_id_of(payload)?;
-                self.discovery.resume_for_request(self.db.clone(), self.sink.clone(), run_id, request_id)?;
+                self.discovery.resume_for_request(
+                    self.db.clone(),
+                    self.sink.clone(),
+                    run_id,
+                    request_id,
+                )?;
                 Ok(json!({ "runId": run_id }))
             }
             Command::DiscoveryCancel => {
                 let run_id = run_id_of(payload)?;
-                self.discovery.cancel_for_request(&self.db, self.sink.clone(), run_id, request_id)?;
+                self.discovery.cancel_for_request(
+                    &self.db,
+                    self.sink.clone(),
+                    run_id,
+                    request_id,
+                )?;
                 Ok(json!({ "runId": run_id }))
             }
             Command::DiscoveryProgress => {
@@ -504,27 +593,43 @@ impl Dispatcher {
                 // this version", which is the safe side for gap detection.
                 let (version, snapshot) = {
                     let conn = self.lock_db()?;
-                    (ownership::state_version(&conn)?, self.discovery.progress_on(&conn, run_id)?)
+                    (
+                        ownership::state_version(&conn)?,
+                        self.discovery.progress_on(&conn, run_id)?,
+                    )
                 };
                 Ok(json!({ "run": snapshot, "stateVersion": version }))
             }
             Command::DiscoveryActive => {
                 let (version, snapshot) = {
                     let conn = self.lock_db()?;
-                    (ownership::state_version(&conn)?, self.discovery.active_progress_on(&conn)?)
+                    (
+                        ownership::state_version(&conn)?,
+                        self.discovery.active_progress_on(&conn)?,
+                    )
                 };
                 Ok(json!({ "run": snapshot, "stateVersion": version }))
             }
             Command::EventsRead => {
-                let after = payload.get("afterEventId").and_then(Value::as_i64).unwrap_or(0);
-                let limit = payload.get("limit").and_then(Value::as_u64).map(|n| n as usize);
+                let after = payload
+                    .get("afterEventId")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                let limit = payload
+                    .get("limit")
+                    .and_then(Value::as_u64)
+                    .map(|n| n as usize);
                 self.events_page(after, limit)
             }
             Command::CampaignFreeze => {
                 let payload: CampaignFreezePayload = typed_payload(payload)?;
                 let campaign_id = {
                     let conn = self.lock_db()?;
-                    crate::db::campaign::freeze_and_store_campaign(&conn, Some(self.epoch), &payload.declaration)?
+                    crate::db::campaign::freeze_and_store_campaign(
+                        &conn,
+                        Some(self.epoch),
+                        &payload.declaration,
+                    )?
                 };
                 Ok(json!({ "campaignId": campaign_id }))
             }
@@ -556,9 +661,15 @@ impl Dispatcher {
     /// the loopback API's long-poll (P04a), so both hand out the same shape.
     pub fn events_page(&self, after: i64, limit: Option<usize>) -> Result<Value, CommandError> {
         if after < 0 {
-            return Err(CommandError::new(ErrorCode::Validation, "afterEventId must be >= 0", false));
+            return Err(CommandError::new(
+                ErrorCode::Validation,
+                "afterEventId must be >= 0",
+                false,
+            ));
         }
-        let limit = limit.map(|n| n.clamp(1, MAX_EVENT_PAGE)).unwrap_or(MAX_EVENT_PAGE);
+        let limit = limit
+            .map(|n| n.clamp(1, MAX_EVENT_PAGE))
+            .unwrap_or(MAX_EVENT_PAGE);
         // Events first, version AFTER: if the state moved past the last
         // ledgered event, `stateVersion` says so and the reader must
         // re-snapshot (R2).
@@ -571,7 +682,10 @@ impl Dispatcher {
                 runtime_ledger::read_ledger_gap(&conn)?,
             )
         };
-        let envelopes = events.into_iter().map(EventEnvelope::from_stored).collect::<Result<Vec<_>, _>>()?;
+        let envelopes = events
+            .into_iter()
+            .map(EventEnvelope::from_stored)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(json!({
             "events": envelopes,
             "lastEventId": last,
@@ -592,10 +706,16 @@ impl Dispatcher {
 /// behind. Never inferred from the run's CURRENT status, which keeps moving
 /// after the command answered (a worker can fail a run that a `start` was
 /// rightly told had been accepted).
-fn outcome_from_row(row: &discovery::RequestOutcomeRow) -> Result<Result<Value, CommandError>, CommandError> {
+fn outcome_from_row(
+    row: &discovery::RequestOutcomeRow,
+) -> Result<Result<Value, CommandError>, CommandError> {
     let parsed: Option<Value> = match &row.outcome_json {
         Some(json) => Some(serde_json::from_str(json).map_err(|error| {
-            CommandError::new(ErrorCode::Validation, format!("stored outcome unreadable: {error}"), false)
+            CommandError::new(
+                ErrorCode::Validation,
+                format!("stored outcome unreadable: {error}"),
+                false,
+            )
         })?),
         None => None,
     };
@@ -637,7 +757,9 @@ fn pending_error(request_id: &str, why: &str) -> CommandError {
 fn final_error(mut error: CommandError) -> CommandError {
     if error.retryable {
         error.retryable = false;
-        error.message.push_str("; this requestId is now final — send a new requestId to try again");
+        error
+            .message
+            .push_str("; this requestId is now final — send a new requestId to try again");
     }
     error
 }
@@ -648,17 +770,28 @@ fn replay(stored: runtime_ledger::StoredRequest) -> Result<Value, CommandError> 
         "succeeded" => {
             let json = stored.result_json.unwrap_or_else(|| "null".into());
             serde_json::from_str(&json).map_err(|error| {
-                CommandError::new(ErrorCode::Validation, format!("stored result unreadable: {error}"), false)
+                CommandError::new(
+                    ErrorCode::Validation,
+                    format!("stored result unreadable: {error}"),
+                    false,
+                )
             })
         }
         "failed" => {
             let json = stored.error_json.unwrap_or_else(|| "{}".into());
             let error: CommandError = serde_json::from_str(&json).map_err(|error| {
-                CommandError::new(ErrorCode::Validation, format!("stored error unreadable: {error}"), false)
+                CommandError::new(
+                    ErrorCode::Validation,
+                    format!("stored error unreadable: {error}"),
+                    false,
+                )
             })?;
             Err(error)
         }
-        other => Err(pending_error(&stored.request_id, &format!("unexpected receipt status {other:?}"))),
+        other => Err(pending_error(
+            &stored.request_id,
+            &format!("unexpected receipt status {other:?}"),
+        )),
     }
 }
 
@@ -683,7 +816,11 @@ struct CampaignStartPayload {
 /// `Validation` error, never ignored.
 fn typed_payload<T: serde::de::DeserializeOwned>(payload: &Value) -> Result<T, CommandError> {
     serde_json::from_value(payload.clone()).map_err(|error| {
-        CommandError::new(ErrorCode::Validation, format!("invalid payload: {error}"), false)
+        CommandError::new(
+            ErrorCode::Validation,
+            format!("invalid payload: {error}"),
+            false,
+        )
     })
 }
 
@@ -692,7 +829,13 @@ fn run_id_of(payload: &Value) -> Result<i64, CommandError> {
         .get("runId")
         .and_then(Value::as_i64)
         .filter(|id| *id > 0)
-        .ok_or_else(|| CommandError::new(ErrorCode::Validation, "payload.runId must be a positive integer", false))
+        .ok_or_else(|| {
+            CommandError::new(
+                ErrorCode::Validation,
+                "payload.runId must be a positive integer",
+                false,
+            )
+        })
 }
 
 /// SHA-256 of the payload's canonical JSON, so "same request" means the same
@@ -711,11 +854,24 @@ fn canonical_json(value: &Value) -> String {
             keys.sort();
             let parts: Vec<String> = keys
                 .into_iter()
-                .map(|key| format!("{}:{}", serde_json::to_string(key).unwrap_or_default(), canonical_json(&map[key])))
+                .map(|key| {
+                    format!(
+                        "{}:{}",
+                        serde_json::to_string(key).unwrap_or_default(),
+                        canonical_json(&map[key])
+                    )
+                })
                 .collect();
             format!("{{{}}}", parts.join(","))
         }
-        Value::Array(items) => format!("[{}]", items.iter().map(canonical_json).collect::<Vec<_>>().join(",")),
+        Value::Array(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(canonical_json)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
         other => other.to_string(),
     }
 }
@@ -740,7 +896,12 @@ pub struct LedgerSink {
 
 impl LedgerSink {
     pub fn new(db: SharedDb, epoch: i64, inner: Arc<dyn DiscoveryEventSink>) -> Self {
-        Self { db, epoch, inner, degraded: AtomicBool::new(false) }
+        Self {
+            db,
+            epoch,
+            inner,
+            degraded: AtomicBool::new(false),
+        }
     }
 
     /// True once an append has failed on this sink.
@@ -750,8 +911,12 @@ impl LedgerSink {
 
     fn append(&self, event: &DiscoveryEvent) -> Result<i64, String> {
         let (channel, run_id, payload) = match event {
-            DiscoveryEvent::Progress(p) => (DISCOVERY_PROGRESS_EVENT, p.run_id, serde_json::to_string(p)),
-            DiscoveryEvent::Result(r) => (DISCOVERY_RESULT_EVENT, r.run_id, serde_json::to_string(r)),
+            DiscoveryEvent::Progress(p) => {
+                (DISCOVERY_PROGRESS_EVENT, p.run_id, serde_json::to_string(p))
+            }
+            DiscoveryEvent::Result(r) => {
+                (DISCOVERY_RESULT_EVENT, r.run_id, serde_json::to_string(r))
+            }
             DiscoveryEvent::Done(d) => (DISCOVERY_DONE_EVENT, d.run_id, serde_json::to_string(d)),
         };
         let payload = payload.map_err(|error| error.to_string())?;
@@ -817,7 +982,9 @@ mod tests {
     fn dispatcher() -> (Dispatcher, String, Arc<CountingSink>) {
         let mut conn = rusqlite::Connection::open_in_memory().unwrap();
         crate::db::apply_migrations(&conn).unwrap();
-        let epoch = acquire(&mut conn, HolderKind::DesktopEmbedded, 1).unwrap().epoch;
+        let epoch = acquire(&mut conn, HolderKind::DesktopEmbedded, 1)
+            .unwrap()
+            .epoch;
         let workspace = runtime_ledger::workspace_id(&conn).unwrap();
         let db: SharedDb = Arc::new(Mutex::new(conn));
         let host = Arc::new(CountingSink(Mutex::new(Vec::new())));
@@ -849,10 +1016,17 @@ mod tests {
         let wrong_version = dispatcher.dispatch(json!({
             "protocolVersion": "research-command-v2", "workspaceId": ws, "requestId": "r", "command": "discovery.active"
         }));
-        assert_eq!(wrong_version.unwrap_err().code, ErrorCode::UnsupportedProtocol);
+        assert_eq!(
+            wrong_version.unwrap_err().code,
+            ErrorCode::UnsupportedProtocol
+        );
 
-        let wrong_workspace = dispatcher.dispatch(envelope("someone-else", "r", "discovery.active", json!({})));
-        assert_eq!(wrong_workspace.unwrap_err().code, ErrorCode::WorkspaceMismatch);
+        let wrong_workspace =
+            dispatcher.dispatch(envelope("someone-else", "r", "discovery.active", json!({})));
+        assert_eq!(
+            wrong_workspace.unwrap_err().code,
+            ErrorCode::WorkspaceMismatch
+        );
 
         let unknown = dispatcher.dispatch(envelope(&ws, "r", "shell.exec", json!({ "cmd": "rm" })));
         let error = unknown.unwrap_err();
@@ -865,32 +1039,46 @@ mod tests {
         }));
         assert_eq!(extra_field.unwrap_err().code, ErrorCode::Validation);
 
-        let empty_request = dispatcher.dispatch(envelope(&ws, "   ", "discovery.active", json!({})));
+        let empty_request =
+            dispatcher.dispatch(envelope(&ws, "   ", "discovery.active", json!({})));
         assert_eq!(empty_request.unwrap_err().code, ErrorCode::Validation);
 
         // Nothing above touched the request ledger.
         let conn = dispatcher.db.lock().unwrap();
-        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM command_requests", [], |r| r.get(0)).unwrap();
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM command_requests", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(rows, 0);
     }
 
     #[test]
     fn reads_are_served_without_a_ledger_row() {
         let (dispatcher, ws, _) = dispatcher();
-        let active = dispatcher.dispatch(envelope(&ws, "r1", "discovery.active", json!({}))).unwrap();
+        let active = dispatcher
+            .dispatch(envelope(&ws, "r1", "discovery.active", json!({})))
+            .unwrap();
         assert_eq!(active["run"], Value::Null, "no run yet");
-        assert_eq!(active["stateVersion"], 0, "nothing has been written to a run yet");
-        let ownership = dispatcher.dispatch(envelope(&ws, "r2", "ownership.read", json!({}))).unwrap();
+        assert_eq!(
+            active["stateVersion"], 0,
+            "nothing has been written to a run yet"
+        );
+        let ownership = dispatcher
+            .dispatch(envelope(&ws, "r2", "ownership.read", json!({})))
+            .unwrap();
         assert_eq!(ownership["workspaceId"], ws);
         assert_eq!(ownership["ownership"]["epoch"], 1);
-        let events = dispatcher.dispatch(envelope(&ws, "r3", "events.read", json!({}))).unwrap();
+        let events = dispatcher
+            .dispatch(envelope(&ws, "r3", "events.read", json!({})))
+            .unwrap();
         assert_eq!(events["events"].as_array().unwrap().len(), 0);
         assert_eq!(events["lastEventId"], 0);
         assert_eq!(events["stateVersion"], 0);
         assert_eq!(events["ledgerGap"], Value::Null);
         assert_eq!(events["ledgerDegraded"], false);
         let conn = dispatcher.db.lock().unwrap();
-        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM command_requests", [], |r| r.get(0)).unwrap();
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM command_requests", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(rows, 0, "reads are not idempotency-tracked");
     }
 
@@ -898,25 +1086,62 @@ mod tests {
     fn a_repeated_mutating_request_replays_its_first_outcome_and_a_reused_id_is_refused() {
         let (dispatcher, ws, _) = dispatcher();
         // A cancel of a run that does not exist: a real, recorded failure.
-        let first = dispatcher.dispatch(envelope(&ws, "req-cancel", "discovery.cancel", json!({ "runId": 99 })));
+        let first = dispatcher.dispatch(envelope(
+            &ws,
+            "req-cancel",
+            "discovery.cancel",
+            json!({ "runId": 99 }),
+        ));
         let first_error = first.unwrap_err();
         assert_eq!(first_error.code, ErrorCode::NotFound, "{first_error:?}");
-        assert!(!first_error.retryable, "a recorded failure is final for its request id (R3)");
+        assert!(
+            !first_error.retryable,
+            "a recorded failure is final for its request id (R3)"
+        );
 
-        let again = dispatcher.dispatch(envelope(&ws, "req-cancel", "discovery.cancel", json!({ "runId": 99 })));
-        assert_eq!(again.unwrap_err(), first_error, "the stored outcome, verbatim");
+        let again = dispatcher.dispatch(envelope(
+            &ws,
+            "req-cancel",
+            "discovery.cancel",
+            json!({ "runId": 99 }),
+        ));
+        assert_eq!(
+            again.unwrap_err(),
+            first_error,
+            "the stored outcome, verbatim"
+        );
 
-        let reused = dispatcher.dispatch(envelope(&ws, "req-cancel", "discovery.cancel", json!({ "runId": 100 })));
+        let reused = dispatcher.dispatch(envelope(
+            &ws,
+            "req-cancel",
+            "discovery.cancel",
+            json!({ "runId": 100 }),
+        ));
         assert_eq!(reused.unwrap_err().code, ErrorCode::DuplicateRequest);
-        let reused_command = dispatcher.dispatch(envelope(&ws, "req-cancel", "discovery.pause", json!({ "runId": 99 })));
-        assert_eq!(reused_command.unwrap_err().code, ErrorCode::DuplicateRequest);
+        let reused_command = dispatcher.dispatch(envelope(
+            &ws,
+            "req-cancel",
+            "discovery.pause",
+            json!({ "runId": 99 }),
+        ));
+        assert_eq!(
+            reused_command.unwrap_err().code,
+            ErrorCode::DuplicateRequest
+        );
 
         let conn = dispatcher.db.lock().unwrap();
-        let stored = runtime_ledger::read_request(&conn, "req-cancel").unwrap().unwrap();
+        let stored = runtime_ledger::read_request(&conn, "req-cancel")
+            .unwrap()
+            .unwrap();
         assert_eq!(stored.status, "failed");
         assert_eq!(stored.command, "discovery.cancel");
-        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM command_requests", [], |r| r.get(0)).unwrap();
-        assert_eq!(rows, 1, "one row for one request id, however often it is sent");
+        let rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM command_requests", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            rows, 1,
+            "one row for one request id, however often it is sent"
+        );
     }
 
     #[test]
@@ -937,14 +1162,24 @@ mod tests {
         // No effect row and no attempt in flight: the first attempt died before
         // it changed anything, so this IS the first execution — it runs (and
         // here fails, because run 1 does not exist) and is recorded as final.
-        let retry = dispatcher.dispatch(envelope(&ws, "req-lost", "discovery.pause", json!({ "runId": 1 })));
+        let retry = dispatcher.dispatch(envelope(
+            &ws,
+            "req-lost",
+            "discovery.pause",
+            json!({ "runId": 1 }),
+        ));
         let error = retry.unwrap_err();
         assert_eq!(error.code, ErrorCode::Validation, "{error:?}");
         assert!(!error.retryable, "recorded, therefore final");
         let conn = dispatcher.db.lock().unwrap();
-        assert_eq!(runtime_ledger::read_request(&conn, "req-lost").unwrap().unwrap().status, "failed");
+        assert_eq!(
+            runtime_ledger::read_request(&conn, "req-lost")
+                .unwrap()
+                .unwrap()
+                .status,
+            "failed"
+        );
         drop(conn);
-
     }
 
     /// H1: a duplicate envelope does not run beside its first attempt — it
@@ -957,22 +1192,49 @@ mod tests {
         let (done_tx, done_rx) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {
             scope.spawn(|| {
-                let result = dispatcher.dispatch(envelope(&ws, "req-held", "discovery.cancel", json!({ "runId": 99 })));
+                let result = dispatcher.dispatch(envelope(
+                    &ws,
+                    "req-held",
+                    "discovery.cancel",
+                    json!({ "runId": 99 }),
+                ));
                 let _ = done_tx.send(result);
             });
             assert!(
-                done_rx.recv_timeout(std::time::Duration::from_millis(200)).is_err(),
+                done_rx
+                    .recv_timeout(std::time::Duration::from_millis(200))
+                    .is_err(),
                 "the duplicate must wait while the claim is held"
             );
             // Meanwhile "the first attempt" records its outcome as a receipt.
             {
                 let conn = dispatcher.db.lock().unwrap();
-                runtime_ledger::reserve_request(&conn, Some(dispatcher.epoch), "req-held", &ws, "discovery.cancel", &payload_hash(&json!({ "runId": 99 }))).unwrap();
-                runtime_ledger::complete_request(&conn, Some(dispatcher.epoch), "req-held", Ok(&json!({ "runId": 99 }))).unwrap();
+                runtime_ledger::reserve_request(
+                    &conn,
+                    Some(dispatcher.epoch),
+                    "req-held",
+                    &ws,
+                    "discovery.cancel",
+                    &payload_hash(&json!({ "runId": 99 })),
+                )
+                .unwrap();
+                runtime_ledger::complete_request(
+                    &conn,
+                    Some(dispatcher.epoch),
+                    "req-held",
+                    Ok(&json!({ "runId": 99 })),
+                )
+                .unwrap();
             }
             drop(claim);
-            let result = done_rx.recv_timeout(std::time::Duration::from_secs(5)).expect("released");
-            assert_eq!(result.unwrap(), json!({ "runId": 99 }), "replayed the first attempt's receipt, executed nothing");
+            let result = done_rx
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .expect("released");
+            assert_eq!(
+                result.unwrap(),
+                json!({ "runId": 99 }),
+                "replayed the first attempt's receipt, executed nothing"
+            );
         });
     }
 
@@ -995,7 +1257,14 @@ mod tests {
         }
         assert_eq!(host.0.lock().unwrap().len(), 3, "forwarded to the host");
 
-        let page = dispatcher.dispatch(envelope(&ws, "r", "events.read", json!({ "afterEventId": 1, "limit": 1 }))).unwrap();
+        let page = dispatcher
+            .dispatch(envelope(
+                &ws,
+                "r",
+                "events.read",
+                json!({ "afterEventId": 1, "limit": 1 }),
+            ))
+            .unwrap();
         let events = page["events"].as_array().unwrap();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0]["protocolVersion"], EVENT_PROTOCOL_VERSION);
@@ -1008,9 +1277,21 @@ mod tests {
         assert_eq!(events[0]["payload"]["sequence"], 2);
         assert_eq!(page["lastEventId"], 3);
 
-        let rest = dispatcher.dispatch(envelope(&ws, "r", "events.read", json!({ "afterEventId": 2 }))).unwrap();
+        let rest = dispatcher
+            .dispatch(envelope(
+                &ws,
+                "r",
+                "events.read",
+                json!({ "afterEventId": 2 }),
+            ))
+            .unwrap();
         assert_eq!(rest["events"].as_array().unwrap().len(), 1);
-        let bad = dispatcher.dispatch(envelope(&ws, "r", "events.read", json!({ "afterEventId": -1 })));
+        let bad = dispatcher.dispatch(envelope(
+            &ws,
+            "r",
+            "events.read",
+            json!({ "afterEventId": -1 }),
+        ));
         assert_eq!(bad.unwrap_err().code, ErrorCode::Validation);
     }
 
@@ -1021,42 +1302,72 @@ mod tests {
             let mut conn = dispatcher.db.lock().unwrap();
             acquire(&mut conn, HolderKind::Service, 2).unwrap();
         }
-        let refused = dispatcher.dispatch(envelope(&ws, "req", "discovery.cancel", json!({ "runId": 1 })));
+        let refused = dispatcher.dispatch(envelope(
+            &ws,
+            "req",
+            "discovery.cancel",
+            json!({ "runId": 1 }),
+        ));
         assert_eq!(refused.unwrap_err().code, ErrorCode::StaleOwner);
         let conn = dispatcher.db.lock().unwrap();
-        assert!(runtime_ledger::read_request(&conn, "req").unwrap().is_none(), "nothing reserved");
+        assert!(
+            runtime_ledger::read_request(&conn, "req")
+                .unwrap()
+                .is_none(),
+            "nothing reserved"
+        );
         drop(conn);
 
         // The sink still forwards (the host decides what to show) but the
         // ledger refuses the stale epoch, so nothing is appended.
         dispatcher
             .sink
-            .emit(&DiscoveryEvent::Done(crate::discovery_runner::DiscoveryDoneEvent {
-                event_version: DISCOVERY_EVENT_VERSION,
-                sequence: 9,
-                run_id: 1,
-                status: crate::db::discovery::RunStatus::Cancelled,
-                best_strategy_id: None,
-                error_message: None,
-            }))
+            .emit(&DiscoveryEvent::Done(
+                crate::discovery_runner::DiscoveryDoneEvent {
+                    event_version: DISCOVERY_EVENT_VERSION,
+                    sequence: 9,
+                    run_id: 1,
+                    status: crate::db::discovery::RunStatus::Cancelled,
+                    best_strategy_id: None,
+                    error_message: None,
+                },
+            ))
             .unwrap();
         assert_eq!(host.0.lock().unwrap().as_slice(), ["done"]);
         let conn = dispatcher.db.lock().unwrap();
-        assert_eq!(runtime_ledger::read_events_after(&conn, 0, 10).unwrap().len(), 0);
+        assert_eq!(
+            runtime_ledger::read_events_after(&conn, 0, 10)
+                .unwrap()
+                .len(),
+            0
+        );
     }
 
     #[test]
     fn payload_hash_is_order_independent_for_objects_and_order_sensitive_for_arrays() {
-        assert_eq!(payload_hash(&json!({ "a": 1, "b": [1, 2] })), payload_hash(&json!({ "b": [1, 2], "a": 1 })));
-        assert_ne!(payload_hash(&json!({ "b": [2, 1] })), payload_hash(&json!({ "b": [1, 2] })));
-        assert_ne!(payload_hash(&json!({ "a": 1 })), payload_hash(&json!({ "a": 1.0 })));
+        assert_eq!(
+            payload_hash(&json!({ "a": 1, "b": [1, 2] })),
+            payload_hash(&json!({ "b": [1, 2], "a": 1 }))
+        );
+        assert_ne!(
+            payload_hash(&json!({ "b": [2, 1] })),
+            payload_hash(&json!({ "b": [1, 2] }))
+        );
+        assert_ne!(
+            payload_hash(&json!({ "a": 1 })),
+            payload_hash(&json!({ "a": 1.0 }))
+        );
     }
 
     #[test]
     fn every_whitelisted_name_parses_back_to_itself() {
         for command in Command::ALL {
             assert_eq!(Command::parse(command.name()), Some(*command));
-            assert!(command.name().contains('.'), "{}: <domain>.<verb>", command.name());
+            assert!(
+                command.name().contains('.'),
+                "{}: <domain>.<verb>",
+                command.name()
+            );
         }
         assert_eq!(Command::parse("discovery.Start"), None);
         assert_eq!(Command::parse(""), None);

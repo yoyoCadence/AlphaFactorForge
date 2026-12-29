@@ -26,16 +26,16 @@
 // same for its not-yet-wired readers).
 #![allow(dead_code)]
 
-#[path = "trial_ledger_binding.rs"]
-mod binding;
 #[path = "trial_ledger_alpha.rs"]
 mod alpha;
+#[path = "trial_ledger_binding.rs"]
+mod binding;
 #[path = "trial_ledger_confirmation.rs"]
 mod confirmation;
-#[path = "trial_ledger_transfer.rs"]
-mod transfer;
 #[path = "trial_ledger_preflight.rs"]
 mod preflight;
+#[path = "trial_ledger_transfer.rs"]
+mod transfer;
 // P13c-4b-2c-5b-1 private research capture; no command or runtime re-export.
 #[path = "trial_ledger_capture.rs"]
 mod capture;
@@ -59,11 +59,11 @@ pub use binding::{
 };
 // Public for the P12b-2 command surface; no runtime caller exists yet.
 #[allow(unused_imports)]
-pub use transfer::ImportSummary;
-#[allow(unused_imports)]
 pub use alpha::{AlphaFamilyState, AlphaStorageOutcome, AlphaStorageStatus, AlphaTransferSummary};
 #[allow(unused_imports)]
-pub use confirmation::{ConfirmationLookup,ConfirmationWriteSummary,WitnessedTransferSummary};
+pub use confirmation::{ConfirmationLookup, ConfirmationWriteSummary, WitnessedTransferSummary};
+#[allow(unused_imports)]
+pub use transfer::ImportSummary;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -78,6 +78,7 @@ use serde_json::{json, Value};
 use super::{canonical_json, sha256_hex};
 use alpha_factor_forge::discovery_core::benchmarks::{
     run_deterministic_benchmarks, RunBenchmarksArgs, BENCHMARK_CONTRACT_VERSION,
+    DETERMINISTIC_BENCHMARK_IDS,
 };
 use alpha_factor_forge::discovery_core::market_foundation::{
     format_instrument_id, parse_instrument_id,
@@ -85,6 +86,9 @@ use alpha_factor_forge::discovery_core::market_foundation::{
 use alpha_factor_forge::discovery_core::precision::{PrecisionPlan, PRECISION_MAX_COUNT};
 use alpha_factor_forge::discovery_core::random_entry::{
     run_random_entry_benchmark, RandomEntryArgs, RANDOM_ENTRY_CONTRACT_VERSION,
+};
+use alpha_factor_forge::discovery_core::random_entry_v2::{
+    run_random_entry_v2, RandomEntryV2Args, RANDOM_ENTRY_V2_CONTRACT_VERSION,
 };
 
 pub const TRIAL_LEDGER_VERSION: &str = "trial-ledger-v1";
@@ -157,7 +161,10 @@ pub enum LedgerError {
     UnsupportedVolume(String),
     #[error("registry_schema_newer: {0}")]
     SchemaTooNew(String),
-    #[error("registry_missing: {0}")]
+    #[error(
+        "registry_missing: there is no trial ledger at {0}, and this workspace cannot be \
+         opened without it; `alpha-factor-forge-service restore` brings both back from a backup"
+    )]
     RegistryMissing(String),
     #[error("invalid_trial_batch: {0}")]
     InvalidBatch(String),
@@ -185,7 +192,9 @@ pub enum LedgerError {
     TrialHistoryUnknown,
     #[error("alpha_history_unknown: legacy trial-only provenance cannot authorize confirmation")]
     AlphaHistoryUnknown,
-    #[error("confirmation_history_unknown: legacy transport cannot establish confirmation provenance")]
+    #[error(
+        "confirmation_history_unknown: legacy transport cannot establish confirmation provenance"
+    )]
     ConfirmationHistoryUnknown,
 }
 
@@ -449,8 +458,8 @@ pub enum LedgerIntegrity {
 
 /// Frozen benchmark identity (spec §4.2). Costs vary per run and are not
 /// part of it; the strategy parameters of `benchmark-suite-v1` §6 and the
-/// `random-entry-v1` contract are. A contract version change must revisit
-/// this table (pinned by a test).
+/// `random-entry-v1` and `random-entry-v2` contracts are. A contract version
+/// change must revisit this table (pinned by a test).
 fn frozen_benchmark_params(id: &str) -> Option<Value> {
     let (contract, params) = match id {
         "buyHold" => (BENCHMARK_CONTRACT_VERSION, json!({})),
@@ -469,6 +478,9 @@ fn frozen_benchmark_params(id: &str) -> Option<Value> {
                    "entrySig": "bbLowerTouch", "exitSig": "bbUpperTouch"}),
         ),
         _ if id == RANDOM_ENTRY_CONTRACT_VERSION => (RANDOM_ENTRY_CONTRACT_VERSION, json!({})),
+        _ if id == RANDOM_ENTRY_V2_CONTRACT_VERSION => {
+            (RANDOM_ENTRY_V2_CONTRACT_VERSION, json!({}))
+        }
         _ => return None,
     };
     Some(json!({"benchmark": id, "contract": contract, "params": params}))
@@ -518,7 +530,7 @@ pub fn run_and_attest_deterministic_benchmark(
     args: &RunBenchmarksArgs<'_>,
     context: BenchmarkContext,
 ) -> Result<TrialEventInput, LedgerError> {
-    if id == RANDOM_ENTRY_CONTRACT_VERSION || benchmark_params_hash(id).is_none() {
+    if !DETERMINISTIC_BENCHMARK_IDS.contains(&id) {
         return invalid(format!(
             "benchmarkId {id:?} is not a deterministic benchmark"
         ));
@@ -562,11 +574,54 @@ pub fn run_and_attest_random_entry_benchmark(
 ) -> Result<TrialEventInput, LedgerError> {
     run_random_entry_benchmark(args)
         .map_err(|error| LedgerError::InvalidBatch(format!("benchmark execution: {error}")))?;
-    let pairing = canonical_text(&json!({
+    let pairing = json!({
         "candidateTrades": args.candidate.trades,
         "contract": RANDOM_ENTRY_CONTRACT_VERSION,
-    }))?;
-    let seed = canonical_text(&json!({"rootSeed": args.seed, "seeds": [args.seed]}))?;
+    });
+    random_entry_event(
+        RANDOM_ENTRY_CONTRACT_VERSION,
+        &pairing,
+        args.seed,
+        candidate_strategy_hash,
+        context,
+    )
+}
+
+/// The same for `random-entry-v2`, which also places by position size. A
+/// candidate without trades has no benchmark run, and so no event.
+pub fn run_and_attest_random_entry_v2_benchmark(
+    args: &RandomEntryV2Args<'_>,
+    candidate_strategy_hash: String,
+    context: BenchmarkContext,
+) -> Result<TrialEventInput, LedgerError> {
+    let run = run_random_entry_v2(args)
+        .map_err(|error| LedgerError::InvalidBatch(format!("benchmark execution: {error}")))?;
+    if run.is_none() {
+        return invalid("a candidate without trades has no Random Entry benchmark");
+    }
+    let pairing = json!({
+        "candidateTrades": args.candidate.trades,
+        "contract": RANDOM_ENTRY_V2_CONTRACT_VERSION,
+        "sizePct": args.size_pct,
+    });
+    random_entry_event(
+        RANDOM_ENTRY_V2_CONTRACT_VERSION,
+        &pairing,
+        args.seed,
+        candidate_strategy_hash,
+        context,
+    )
+}
+
+fn random_entry_event(
+    contract: &str,
+    pairing: &Value,
+    seed: i64,
+    candidate_strategy_hash: String,
+    context: BenchmarkContext,
+) -> Result<TrialEventInput, LedgerError> {
+    let pairing = canonical_text(pairing)?;
+    let seed = canonical_text(&json!({"rootSeed": seed, "seeds": [seed]}))?;
     let event = TrialEventInput {
         kind: TrialKind::Benchmark,
         origin: context.origin,
@@ -577,8 +632,8 @@ pub fn run_and_attest_random_entry_benchmark(
         split_hash: Some(context.split_hash),
         seeds_hash: Some(sha256_hex(seed.as_bytes())),
         engine_fingerprint_hash: Some(context.engine_fingerprint_hash),
-        benchmark_id: Some(RANDOM_ENTRY_CONTRACT_VERSION.into()),
-        benchmark_params_hash: benchmark_params_hash(RANDOM_ENTRY_CONTRACT_VERSION),
+        benchmark_id: Some(contract.into()),
+        benchmark_params_hash: benchmark_params_hash(contract),
         reproduction_of: None,
         benchmark_evidence: None,
     };
@@ -644,7 +699,10 @@ fn batch_id_for(family_id: Option<&str>, members: &Value) -> Result<String, Ledg
 /// The caller builds the document from the windows it actually evaluates.
 pub fn split_hash_for(identity: &Value) -> Result<String, LedgerError> {
     let text = canonical_text(&json!({"version": TRIAL_SPLIT_VERSION, "identity": identity}))?;
-    Ok(format!("{TRIAL_SPLIT_VERSION}:{}", sha256_hex(text.as_bytes())))
+    Ok(format!(
+        "{TRIAL_SPLIT_VERSION}:{}",
+        sha256_hex(text.as_bytes())
+    ))
 }
 
 /// Only a versioned split identity proves which bars were evaluated, so only
@@ -894,7 +952,11 @@ fn prepare_batch(input: &TrialBatchInput) -> Result<PreparedBatch, LedgerError> 
                 // Equality with the referenced event is checked later, so
                 // this also keeps unversioned (pre-§20) events from being
                 // reproduced for free. Import re-runs this check (§8.2).
-                if !event.split_hash.as_deref().is_some_and(is_versioned_split_hash) {
+                if !event
+                    .split_hash
+                    .as_deref()
+                    .is_some_and(is_versioned_split_hash)
+                {
                     return Err(LedgerError::ReproductionMismatch(format!(
                         "splitHash is not a {TRIAL_SPLIT_VERSION} identity; register it as a variant"
                     )));
@@ -1208,11 +1270,14 @@ impl TrialLedger {
     /// stored foreign ID. A missing event blocks execution after a restore.
     pub fn contains_event(&self, event_id: &str) -> Result<bool, LedgerError> {
         let conn = self.lock()?;
-        Ok(conn.query_row(
-            "SELECT 1 FROM trial_events WHERE event_id = ?1",
-            [event_id],
-            |_| Ok(()),
-        ).optional()?.is_some())
+        Ok(conn
+            .query_row(
+                "SELECT 1 FROM trial_events WHERE event_id = ?1",
+                [event_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
     }
 
     /// Event IDs registered by this workspace, including the harmless
@@ -1222,7 +1287,8 @@ impl TrialLedger {
         let mut stmt = conn.prepare(
             "SELECT event_id FROM trial_events WHERE json_extract(payload_json, '$.workspaceId') = ?1 ORDER BY seq",
         )?;
-        let ids = stmt.query_map([workspace_id], |row| row.get(0))?
+        let ids = stmt
+            .query_map([workspace_id], |row| row.get(0))?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(ids)
     }
@@ -1595,7 +1661,10 @@ fn is_quarantined(tx: &Transaction<'_>, family_id: &str) -> Result<bool, LedgerE
 
 /// The family's current tests per trial (§22): the largest of its first pin
 /// and every upgrade, or `None` before its first effective trial.
-fn effective_tests_per_trial(conn: &Connection, family_id: &str) -> Result<Option<u64>, LedgerError> {
+fn effective_tests_per_trial(
+    conn: &Connection,
+    family_id: &str,
+) -> Result<Option<u64>, LedgerError> {
     let Some(pinned) = conn
         .query_row(
             "SELECT protocol_json FROM trial_families WHERE family_id = ?1",
@@ -1616,7 +1685,9 @@ fn effective_tests_per_trial(conn: &Connection, family_id: &str) -> Result<Optio
         [family_id],
         |row| row.get(0),
     )?;
-    Ok(Some(upgraded.map_or(pinned, |value| pinned.max(value as u64))))
+    Ok(Some(
+        upgraded.map_or(pinned, |value| pinned.max(value as u64)),
+    ))
 }
 
 fn count_family_effective(
@@ -1765,7 +1836,6 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use alpha_factor_forge::discovery_core::benchmarks::DETERMINISTIC_BENCHMARK_IDS;
     use alpha_factor_forge::discovery_core::precision::{
         evaluate_precision_plan, PrecisionReason, PrecisionStatus,
     };
@@ -1915,12 +1985,10 @@ mod tests {
         .unwrap()
     }
 
-    fn attested_random_entry_event(request: &str, index: u64) -> TrialEventInput {
+    fn random_entry_candidate(
+    ) -> alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate {
         use alpha_factor_forge::discovery_core::metrics::{ClosedTrade, TradeSide};
-        use alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate;
-
-        let candles = benchmark_candles();
-        let candidate = RandomEntryCandidate {
+        alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate {
             trades: vec![ClosedTrade {
                 entry_time: 1,
                 exit_time: 3,
@@ -1930,9 +1998,40 @@ mod tests {
                 pnl: 2.0,
                 pnl_pct: 2.0 / 101.0,
                 bars: 2,
+                reason: None,
             }],
             net_return: 0.02,
-        };
+        }
+    }
+
+    fn attest_random_entry_v2(
+        candidate: &alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate,
+        size_pct: f64,
+        request: &str,
+    ) -> Result<TrialEventInput, LedgerError> {
+        run_and_attest_random_entry_v2_benchmark(
+            &RandomEntryV2Args {
+                candles: &benchmark_candles(),
+                costs: alpha_factor_forge::discovery_core::benchmarks::BenchmarkCosts {
+                    fee_pct: 0.0,
+                    slip_pct: 0.0,
+                },
+                size_pct,
+                candidate,
+                seed: 42,
+                runs: Some(2),
+                start_equity: None,
+                from: None,
+                to: None,
+            },
+            "candidate-strategy".into(),
+            benchmark_context(request, 0),
+        )
+    }
+
+    fn attested_random_entry_event(request: &str, index: u64) -> TrialEventInput {
+        let candles = benchmark_candles();
+        let candidate = random_entry_candidate();
         run_and_attest_random_entry_benchmark(
             &RandomEntryArgs {
                 candles: &candles,
@@ -2233,6 +2332,37 @@ mod tests {
             "benchmark events are still recorded"
         );
 
+        // `random-entry-v2`: exempt with evidence, and only for the candidate,
+        // size and contract that ran.
+        let candidate = random_entry_candidate();
+        let full = attest_random_entry_v2(&candidate, 100.0, "v2").unwrap();
+        let half = attest_random_entry_v2(&candidate, 50.0, "v2").unwrap();
+        assert_eq!(full.benchmark_id.as_deref(), Some("random-entry-v2"));
+        assert_ne!(full.hypothesis_hash, half.hypothesis_hash);
+        let mut mixed = batch("v2", 1);
+        mixed.events[0] = full.clone();
+        mixed.events[0].benchmark_id = Some(RANDOM_ENTRY_CONTRACT_VERSION.into());
+        mixed.events[0].benchmark_params_hash =
+            benchmark_params_hash(RANDOM_ENTRY_CONTRACT_VERSION);
+        assert_eq!(
+            ledger.register_batch(&mixed).err().unwrap().code(),
+            "invalid_trial_batch"
+        );
+        let mut attested = batch("v2", 1);
+        attested.events[0] = full;
+        assert_eq!(
+            ledger.register_batch(&attested).unwrap().admission,
+            Admission::Blocked(AdmissionBlocked::NoEffectiveTrials)
+        );
+        let idle = alpha_factor_forge::discovery_core::random_entry::RandomEntryCandidate {
+            trades: vec![],
+            net_return: 0.0,
+        };
+        assert!(attest_random_entry_v2(&idle, 100.0, "v2")
+            .unwrap_err()
+            .to_string()
+            .contains("without trades"));
+
         let mut missing_seed = batch("r3", 1);
         missing_seed.events[0] = benchmark_event("r3", 0, RANDOM_ENTRY_CONTRACT_VERSION);
         missing_seed.events[0].seeds_hash = None;
@@ -2452,7 +2582,15 @@ mod tests {
         };
         assert_eq!(
             applied,
-            vec!["0001_trial_ledger", "0002_origin_genesis", "0003_family_protocol_upgrades", "0004_alpha_reservations", "0005_alpha_history_provenance", "0006_confirmation_history", "0007_confirmation_source_witness"]
+            vec![
+                "0001_trial_ledger",
+                "0002_origin_genesis",
+                "0003_family_protocol_upgrades",
+                "0004_alpha_reservations",
+                "0005_alpha_history_provenance",
+                "0006_confirmation_history",
+                "0007_confirmation_source_witness"
+            ]
         );
     }
 
@@ -2523,14 +2661,26 @@ mod tests {
             let mut stmt = conn
                 .prepare("SELECT tests_per_trial, protocol_json FROM family_protocol_upgrades")
                 .unwrap();
-            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+            let rows = stmt
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .unwrap();
             rows.collect::<Result<_, _>>().unwrap()
         };
-        assert_eq!(rows, vec![(3, protocol_json(3).unwrap())], "one upgrade, recorded once");
+        assert_eq!(
+            rows,
+            vec![(3, protocol_json(3).unwrap())],
+            "one upgrade, recorded once"
+        );
         let pin: String = conn
-            .query_row("SELECT protocol_json FROM trial_families", [], |row| row.get(0))
+            .query_row("SELECT protocol_json FROM trial_families", [], |row| {
+                row.get(0)
+            })
             .unwrap();
-        assert_eq!(pin, protocol_json(2).unwrap(), "the first pin itself never changes");
+        assert_eq!(
+            pin,
+            protocol_json(2).unwrap(),
+            "the first pin itself never changes"
+        );
         for sql in [
             "UPDATE family_protocol_upgrades SET tests_per_trial = 2",
             "DELETE FROM family_protocol_upgrades",
@@ -2929,12 +3079,12 @@ mod tests {
         // A contract bump must revisit `frozen_benchmark_params`.
         assert_eq!(BENCHMARK_CONTRACT_VERSION, "benchmark-suite-v1");
         assert_eq!(RANDOM_ENTRY_CONTRACT_VERSION, "random-entry-v1");
+        assert_eq!(RANDOM_ENTRY_V2_CONTRACT_VERSION, "random-entry-v2");
         let mut hashes = BTreeSet::new();
-        for id in DETERMINISTIC_BENCHMARK_IDS
-            .iter()
-            .copied()
-            .chain([RANDOM_ENTRY_CONTRACT_VERSION])
-        {
+        for id in DETERMINISTIC_BENCHMARK_IDS.iter().copied().chain([
+            RANDOM_ENTRY_CONTRACT_VERSION,
+            RANDOM_ENTRY_V2_CONTRACT_VERSION,
+        ]) {
             let hash = benchmark_params_hash(id).unwrap_or_else(|| panic!("{id} missing"));
             assert!(hashes.insert(hash), "{id} hash is unique");
         }

@@ -185,6 +185,7 @@ describe('RUNNER-CONFIG parity fixture', () => {
     expect(fixture.configCases.map((parityCase) => parityCase.id)).toEqual([
       'config-default-single-base',
       'config-multi-base-overrides',
+      'config-gate-v2',
     ]);
     expect(fixture.enumerationCases.map((parityCase) => parityCase.id)).toEqual([
       'enumerate-single-axis',
@@ -208,6 +209,10 @@ describe('RUNNER-CONFIG parity fixture', () => {
       'config-missing-envelope-key',
       'config-envelope-version-mismatch',
       'config-contract-version-mismatch',
+      'config-gate-version-unknown',
+      'config-random-entry-version-unknown',
+      'config-gate-v2-with-random-entry-v1',
+      'config-gate-v1-with-random-entry-v2',
       'config-preset-version-mismatch',
       'config-dataset-legacy-hash',
       'config-dataset-empty-digest',
@@ -276,7 +281,7 @@ describe('RUNNER-CONFIG parity fixture', () => {
       fixture.configErrorCases,
       fixture.enumerationErrorCases,
     ].reduce((sum, group) => sum + group.length, 0);
-    expect(heldErrors).toBe(73);
+    expect(heldErrors).toBe(77);
   });
 
   it('locks the seed preimage bytes and derived u32 values', () => {

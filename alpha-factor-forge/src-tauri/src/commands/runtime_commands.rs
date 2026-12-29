@@ -14,7 +14,9 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
 use crate::desktop::discovery_events::TauriDiscoveryEventSink;
-use crate::runtime::commands::{CommandError, Dispatcher, COMMAND_PROTOCOL_VERSION, EVENT_PROTOCOL_VERSION};
+use crate::runtime::commands::{
+    CommandError, Dispatcher, COMMAND_PROTOCOL_VERSION, EVENT_PROTOCOL_VERSION,
+};
 use crate::runtime::host;
 use crate::{AppState, HostSnapshot};
 
@@ -36,10 +38,17 @@ pub struct WorkspaceInfo {
 #[tauri::command]
 pub fn get_workspace_info(state: State<'_, AppState>) -> Result<WorkspaceInfo, CommandError> {
     let info = match state.snapshot()? {
-        HostSnapshot::Embedded { epoch, instance_id, workspace_id, .. } => WorkspaceInfo {
+        HostSnapshot::Embedded {
+            epoch,
+            instance_id,
+            workspace_id,
+            ..
+        } => WorkspaceInfo {
             workspace_id,
             epoch,
-            holder_kind: crate::db::ownership::HolderKind::DesktopEmbedded.as_str().to_string(),
+            holder_kind: crate::db::ownership::HolderKind::DesktopEmbedded
+                .as_str()
+                .to_string(),
             instance_id,
             host_mode: host::DESKTOP_EMBEDDED,
             command_protocol_version: COMMAND_PROTOCOL_VERSION,
@@ -71,7 +80,13 @@ pub async fn dispatch_research_command(
 ) -> Result<Value, CommandError> {
     let _admitted = state.admission.admit()?;
     match state.snapshot()? {
-        HostSnapshot::Embedded { db, discovery, epoch, workspace_id, .. } => {
+        HostSnapshot::Embedded {
+            db,
+            discovery,
+            epoch,
+            workspace_id,
+            ..
+        } => {
             let dispatcher = Dispatcher::new(
                 db,
                 discovery,
@@ -84,9 +99,11 @@ pub async fn dispatch_research_command(
                 .await
                 .map_err(|error| CommandError::busy(format!("command task failed: {error}")))?
         }
-        HostSnapshot::Connected(proxy) => tauri::async_runtime::spawn_blocking(move || proxy.dispatch(envelope))
-            .await
-            .map_err(|error| CommandError::busy(format!("command task failed: {error}")))?,
+        HostSnapshot::Connected(proxy) => {
+            tauri::async_runtime::spawn_blocking(move || proxy.dispatch(envelope))
+                .await
+                .map_err(|error| CommandError::busy(format!("command task failed: {error}")))?
+        }
     }
 }
 
@@ -136,17 +153,28 @@ pub fn get_host_status(state: State<'_, AppState>) -> Result<HostStatus, Command
 /// The hand-over drains and waits, so it runs off the WebView thread; the
 /// blocking closure reaches the managed state through its own app handle.
 #[tauri::command]
-pub async fn enter_background_mode(app: AppHandle, state: State<'_, AppState>) -> Result<HostStatus, CommandError> {
+pub async fn enter_background_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<HostStatus, CommandError> {
     // The hand-over would wait for it, for a minute, and then give up.
     if state.downloads.progress().is_some() {
-        return Err(CommandError::busy("candles are being downloaded; wait for that or cancel it first"));
+        return Err(CommandError::busy(
+            "candles are being downloaded; wait for that or cancel it first",
+        ));
     }
     let switched = tauri::async_runtime::spawn_blocking({
         let app = app.clone();
         move || {
             let state = app.state::<AppState>();
             let sink = Arc::new(TauriDiscoveryEventSink::new(app.clone()));
-            host::hand_over_to_service(&state.host, &state.admission, state.launcher.as_ref(), sink, &state.data_dir)
+            host::hand_over_to_service(
+                &state.host,
+                &state.admission,
+                state.launcher.as_ref(),
+                sink,
+                &state.data_dir,
+            )
         }
     })
     .await
@@ -159,7 +187,10 @@ pub async fn enter_background_mode(app: AppHandle, state: State<'_, AppState>) -
 /// The reverse: stop the service (it drains to a checkpoint), take the
 /// workspace back, and be embedded again.
 #[tauri::command]
-pub async fn exit_background_mode(app: AppHandle, state: State<'_, AppState>) -> Result<HostStatus, CommandError> {
+pub async fn exit_background_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<HostStatus, CommandError> {
     let switched = tauri::async_runtime::spawn_blocking({
         let app = app.clone();
         move || {

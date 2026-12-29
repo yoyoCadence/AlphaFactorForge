@@ -25,23 +25,25 @@
 // The app and the agent commands call it through `download` (PARITY-002).
 #![allow(dead_code)]
 
-pub mod http;
 pub mod crypto_listing;
 pub mod download;
 pub mod fetch;
+pub mod http;
 pub mod ingest;
 pub mod provenance;
 pub mod registry;
-pub mod sources;
 pub mod snapshot;
-pub mod tiingo_ingest;
+pub mod sources;
 pub mod tiingo_credentials;
+pub mod tiingo_ingest;
 pub mod tw_etf_ingest;
 
 use serde_json::Value;
 
-use alpha_factor_forge::discovery_core::market_foundation::{Severity, ACTION_CODES, COVERAGE_CODES};
 use crate::error::{AppError, AppResult};
+use alpha_factor_forge::discovery_core::market_foundation::{
+    Severity, ACTION_CODES, COVERAGE_CODES,
+};
 
 /// Canonical JSON and hashing come from `research` rather than a second
 /// codec: one encoding for every content hash in the workspace (the P05
@@ -187,10 +189,30 @@ mod tests {
             "confirm_costs",
         );
         assert!(snapshot_level.validate().is_ok());
-        let bad_code = QualityEvent::new("crypto:binance:BTCUSDT", "1h", "looks_wrong", Severity::Info, "refetch_range");
-        assert!(bad_code.validate().unwrap_err().to_string().contains("not in the contract"));
-        let bad_action = QualityEvent::new("crypto:binance:BTCUSDT", "1h", "missing_bar", Severity::Blocking, "call_support");
-        assert!(bad_action.validate().unwrap_err().to_string().contains("action"));
+        let bad_code = QualityEvent::new(
+            "crypto:binance:BTCUSDT",
+            "1h",
+            "looks_wrong",
+            Severity::Info,
+            "refetch_range",
+        );
+        assert!(bad_code
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("not in the contract"));
+        let bad_action = QualityEvent::new(
+            "crypto:binance:BTCUSDT",
+            "1h",
+            "missing_bar",
+            Severity::Blocking,
+            "call_support",
+        );
+        assert!(bad_action
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("action"));
         assert!(is_blocked(&[ok]));
         assert!(!is_blocked(&[snapshot_level]));
     }

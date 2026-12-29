@@ -4,7 +4,7 @@ Date: 2026-12-23
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `2e7245f`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #323
 
 ## Why
 
@@ -47,4 +47,5 @@ the refusal.
 
 ## Resolution
 
-<pending>
+Delivered by [#323](https://github.com/yoyoCadence/AlphaFactorForge/pull/323): head `d777345235749bbfe42cf6794e897e325522e8a8`, merge `735123ba9a7e7283f2a7458c05a2cc8dcb1d9680`, workflow 51256305438.
+All jobs passed on that head; the Codex review had no findings.

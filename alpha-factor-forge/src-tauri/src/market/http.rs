@@ -55,12 +55,22 @@ pub enum FetchError {
     /// The resource does not exist. For an archive unit that means "not
     /// published (yet)", which the ingest treats as information, not failure.
     NotFound(String),
-    Status { url: String, status: u16 },
-    TooLarge { url: String, limit: u64 },
+    Status {
+        url: String,
+        status: u16,
+    },
+    TooLarge {
+        url: String,
+        limit: u64,
+    },
     /// Refused before any request, or refused what came back: not HTTPS, a
     /// host the caller did not allow, or a redirect.
     Refused(String),
-    Transport { url: String, attempts: u32, message: String },
+    Transport {
+        url: String,
+        attempts: u32,
+        message: String,
+    },
 }
 
 impl fmt::Display for FetchError {
@@ -72,7 +82,11 @@ impl fmt::Display for FetchError {
                 write!(f, "{url} is larger than the {limit} byte limit")
             }
             FetchError::Refused(reason) => write!(f, "refused: {reason}"),
-            FetchError::Transport { url, attempts, message } => {
+            FetchError::Transport {
+                url,
+                attempts,
+                message,
+            } => {
                 write!(f, "{url} failed after {attempts} attempt(s): {message}")
             }
         }
@@ -109,7 +123,11 @@ pub fn check_url<'a>(url: &'a str, allowed_hosts: &[String]) -> Result<&'a str, 
     // different endpoint than the contract names.
     let host = match authority.split_once(':') {
         Some((host, "443")) => host,
-        Some(_) => return Err(FetchError::Refused(format!("{url} names a non-default port"))),
+        Some(_) => {
+            return Err(FetchError::Refused(format!(
+                "{url} names a non-default port"
+            )))
+        }
         None => authority,
     };
     if !allowed_hosts.iter().any(|allowed| allowed == host) {
@@ -147,24 +165,37 @@ impl UreqFetcher {
             .user_agent(USER_AGENT)
             .build()
             .new_agent();
-        Self { agent, limits, allowed_hosts, tiingo_token: None }
+        Self {
+            agent,
+            limits,
+            allowed_hosts,
+            tiingo_token: None,
+        }
     }
 
     /// The default limits, for the two Binance hosts.
     pub fn for_binance() -> Self {
         Self::new(
             FetchLimits::default(),
-            vec![BINANCE_ARCHIVE_HOST.to_string(), BINANCE_REST_HOST.to_string()],
+            vec![
+                BINANCE_ARCHIVE_HOST.to_string(),
+                BINANCE_REST_HOST.to_string(),
+            ],
         )
     }
 
     pub fn for_tiingo(token: super::tiingo_credentials::TiingoToken) -> Self {
-        let mut fetcher = Self::new(FetchLimits {
-            timeout: Duration::from_secs(30), max_bytes: 8 * 1024 * 1024,
-            // An entitlement or quota failure must be visible, not multiplied
-            // across the five-symbol batch. Operator may retry later.
-            attempts: 1, backoff: Duration::ZERO,
-        }, vec!["api.tiingo.com".into()]);
+        let mut fetcher = Self::new(
+            FetchLimits {
+                timeout: Duration::from_secs(30),
+                max_bytes: 8 * 1024 * 1024,
+                // An entitlement or quota failure must be visible, not multiplied
+                // across the five-symbol batch. Operator may retry later.
+                attempts: 1,
+                backoff: Duration::ZERO,
+            },
+            vec!["api.tiingo.com".into()],
+        );
         fetcher.tiingo_token = Some(token);
         fetcher
     }
@@ -188,7 +219,9 @@ impl UreqFetcher {
         let request = self.agent.get(url);
         let request = if let Some(token) = &self.tiingo_token {
             request.header("Authorization", token.header())
-        } else { request };
+        } else {
+            request
+        };
         match request.call() {
             Ok(mut response) => response
                 .body_mut()
@@ -196,19 +229,25 @@ impl UreqFetcher {
                 .limit(self.limits.max_bytes)
                 .read_to_vec()
                 .map_err(|error| match error {
-                    ureq::Error::BodyExceedsLimit(limit) => {
-                        FetchError::TooLarge { url: url.to_string(), limit }
-                    }
+                    ureq::Error::BodyExceedsLimit(limit) => FetchError::TooLarge {
+                        url: url.to_string(),
+                        limit,
+                    },
                     other => FetchError::Transport {
                         url: url.to_string(),
                         attempts: 1,
-                        message: if self.tiingo_token.is_some() { "authenticated response read failed".into() } else { other.to_string() },
+                        message: if self.tiingo_token.is_some() {
+                            "authenticated response read failed".into()
+                        } else {
+                            other.to_string()
+                        },
                     },
                 }),
             Err(ureq::Error::StatusCode(404)) => Err(FetchError::NotFound(url.to_string())),
-            Err(ureq::Error::StatusCode(status)) => {
-                Err(FetchError::Status { url: url.to_string(), status })
-            }
+            Err(ureq::Error::StatusCode(status)) => Err(FetchError::Status {
+                url: url.to_string(),
+                status,
+            }),
             Err(ureq::Error::TooManyRedirects) => Err(FetchError::Refused(format!(
                 "{url} redirected; a redirect can change the source"
             ))),
@@ -216,7 +255,11 @@ impl UreqFetcher {
             Err(other) => Err(FetchError::Transport {
                 url: url.to_string(),
                 attempts: 1,
-                message: if self.tiingo_token.is_some() { "authenticated transport failed".into() } else { other.to_string() },
+                message: if self.tiingo_token.is_some() {
+                    "authenticated transport failed".into()
+                } else {
+                    other.to_string()
+                },
             }),
         }
     }
@@ -224,7 +267,11 @@ impl UreqFetcher {
 
 /// Identifies this workspace to the source. A public archive is still
 /// someone else's service.
-const USER_AGENT: &str = concat!("AlphaFactorForge/", env!("CARGO_PKG_VERSION"), " (research workstation)");
+const USER_AGENT: &str = concat!(
+    "AlphaFactorForge/",
+    env!("CARGO_PKG_VERSION"),
+    " (research workstation)"
+);
 
 impl HttpFetcher for UreqFetcher {
     fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
@@ -241,9 +288,11 @@ impl HttpFetcher for UreqFetcher {
                     };
                     if !retryable || attempt == self.limits.attempts.max(1) {
                         return Err(match error {
-                            FetchError::Transport { url, message, .. } => {
-                                FetchError::Transport { url, attempts: attempt, message }
-                            }
+                            FetchError::Transport { url, message, .. } => FetchError::Transport {
+                                url,
+                                attempts: attempt,
+                                message,
+                            },
                             other => other,
                         });
                     }
@@ -283,12 +332,18 @@ pub mod testing {
         }
 
         pub fn with(self, url: &str, bytes: &[u8]) -> Self {
-            self.responses.lock().unwrap().insert(url.to_string(), Ok(bytes.to_vec()));
+            self.responses
+                .lock()
+                .unwrap()
+                .insert(url.to_string(), Ok(bytes.to_vec()));
             self
         }
 
         pub fn failing(self, url: &str, error: FetchError) -> Self {
-            self.responses.lock().unwrap().insert(url.to_string(), Err(error));
+            self.responses
+                .lock()
+                .unwrap()
+                .insert(url.to_string(), Err(error));
             self
         }
 
@@ -316,7 +371,10 @@ mod tests {
     use super::*;
 
     fn hosts() -> Vec<String> {
-        vec![BINANCE_ARCHIVE_HOST.to_string(), BINANCE_REST_HOST.to_string()]
+        vec![
+            BINANCE_ARCHIVE_HOST.to_string(),
+            BINANCE_REST_HOST.to_string(),
+        ]
     }
 
     #[test]
@@ -329,16 +387,28 @@ mod tests {
             Ok("data.binance.vision")
         );
         assert_eq!(
-            check_url("https://api.binance.com/api/v3/klines?symbol=BTCUSDT", &hosts()),
+            check_url(
+                "https://api.binance.com/api/v3/klines?symbol=BTCUSDT",
+                &hosts()
+            ),
             Ok("api.binance.com")
         );
-        assert_eq!(check_url("https://data.binance.vision:443/x", &hosts()), Ok("data.binance.vision"));
+        assert_eq!(
+            check_url("https://data.binance.vision:443/x", &hosts()),
+            Ok("data.binance.vision")
+        );
 
         for (url, expected) in [
             ("http://data.binance.vision/x", "not an https URL"),
-            ("https://evil.example/data/spot/x.zip", "not one of the hosts"),
+            (
+                "https://evil.example/data/spot/x.zip",
+                "not one of the hosts",
+            ),
             ("https://data.binance.vision:8443/x", "non-default port"),
-            ("https://user:pass@data.binance.vision/x", "carries credentials"),
+            (
+                "https://user:pass@data.binance.vision/x",
+                "carries credentials",
+            ),
             ("https:///x", "has no host"),
             ("data.binance.vision/x", "not an https URL"),
         ] {
@@ -359,14 +429,20 @@ mod tests {
     fn the_fake_fetcher_answers_only_what_was_authored() {
         use super::testing::FakeFetcher;
         let fetcher = FakeFetcher::new().with("https://data.binance.vision/a", b"bytes");
-        assert_eq!(fetcher.get("https://data.binance.vision/a").unwrap(), b"bytes");
+        assert_eq!(
+            fetcher.get("https://data.binance.vision/a").unwrap(),
+            b"bytes"
+        );
         assert!(matches!(
             fetcher.get("https://data.binance.vision/b"),
             Err(FetchError::NotFound(_))
         ));
         assert_eq!(
             fetcher.requested(),
-            vec!["https://data.binance.vision/a", "https://data.binance.vision/b"]
+            vec![
+                "https://data.binance.vision/a",
+                "https://data.binance.vision/b"
+            ]
         );
     }
 }

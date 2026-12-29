@@ -85,6 +85,7 @@ const CSV_COLUMNS: { header: string; get: (t: ClosedTrade) => string | number }[
   { header: 'pnl', get: (t) => t.pnl },
   { header: 'pnl_pct', get: (t) => t.pnlPct },
   { header: 'bars', get: (t) => t.bars },
+  { header: 'reason', get: (t) => t.reason },
 ];
 
 /** Quote a CSV cell iff it contains a comma, quote, or newline (RFC-4180-ish). */

@@ -295,7 +295,11 @@ fn resolved_configs_match_the_reference_structure() {
     let fixture = fixture();
     assert_eq!(
         ids(&fixture, "configCases"),
-        vec!["config-default-single-base", "config-multi-base-overrides"]
+        vec![
+            "config-default-single-base",
+            "config-multi-base-overrides",
+            "config-gate-v2"
+        ]
     );
 
     for case in cases(&fixture, "configCases") {
@@ -321,6 +325,10 @@ fn every_typescript_held_config_rejection_is_reproduced() {
             "config-missing-envelope-key",
             "config-envelope-version-mismatch",
             "config-contract-version-mismatch",
+            "config-gate-version-unknown",
+            "config-random-entry-version-unknown",
+            "config-gate-v2-with-random-entry-v1",
+            "config-gate-v1-with-random-entry-v2",
             "config-preset-version-mismatch",
             "config-dataset-legacy-hash",
             "config-dataset-empty-digest",
@@ -407,7 +415,7 @@ fn every_typescript_held_config_rejection_is_reproduced() {
     .iter()
     .map(|group| cases(&fixture, group).len())
     .sum();
-    assert_eq!(held, 73, "held-error inventory total changed");
+    assert_eq!(held, 77, "held-error inventory total changed");
 }
 
 #[test]

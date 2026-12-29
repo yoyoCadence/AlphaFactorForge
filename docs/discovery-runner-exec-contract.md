@@ -135,11 +135,13 @@ Failure follows the same late-result rule. A terminal `failed` state must retain
 the actionable failure message and mark unfinished pairs consistently before a
 terminal event is emitted.
 
-The existing `random-entry-v1` contract fails closed when a candidate has zero
-closed Validation trades. EXEC preserves that contract: it fails the run with
-evidence rather than inventing a holding-period distribution. Treating this
-case as an ordinary Gate rejection would require an explicit versioned change
-to the benchmark and validation-record contracts, not a runner-only shortcut.
+A candidate with zero closed Validation trades is an ordinary Gate rejection in
+a run pinned to `gate-v2` (every new run): its record holds `randomEntry: null`,
+it has no Score, and the run continues. A run pinned to `gate-v1` keeps the
+behaviour it was recorded with: `random-entry-v1` refuses such a candidate, and
+that fails the run with evidence. The pins are part of the config, so a resumed
+run is judged as it was started
+([`discovery-config-contract.md`](discovery-config-contract.md) §1).
 
 ### Startup recovery
 

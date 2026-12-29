@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import type { ClosedTrade } from '../core/metrics';
 import { divergingHeat } from '../charts/chartPaint';
 import { signedPercent } from '../charts/equityCurve';
-import { fmtNum, fmtPct, fmtTime } from '../services/resultsExplorer';
+import { exitReasonText, fmtNum, fmtPct, fmtTime } from '../services/resultsExplorer';
 import type { MonthlyGridRow } from '../services/monthlyGrid';
 import { useTheme } from '../theme/ThemeProvider';
 import { makeStyles } from './panelStyles';
@@ -81,7 +81,7 @@ export function RunTrades({ trades, open, onOpenChange }: {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: t.font.mono, fontSize: 11 }}>
             <thead>
               <tr>
-                {['#', '方向', '進場（UTC）', '出場（UTC）', '進場價', '出場價', '損益', '損益%', '持有 K 棒'].map((label) => (
+                {['#', '方向', '進場（UTC）', '出場（UTC）', '進場價', '出場價', '損益', '損益%', '持有 K 棒', '出場原因'].map((label) => (
                   <th key={label} style={{ ...S.tableHead, padding: '3px 8px', whiteSpace: 'nowrap', position: 'sticky', top: 0, background: t.chart.bg }}>{label}</th>
                 ))}
               </tr>
@@ -100,6 +100,7 @@ export function RunTrades({ trades, open, onOpenChange }: {
                     <td style={cell}>{fmtNum(trade.pnl, 2)}</td>
                     <td style={{ ...cell, fontWeight: 600 }}>{fmtPct(trade.pnlPct)}</td>
                     <td style={cell}>{trade.bars}</td>
+                    <td style={cell}>{exitReasonText(trade.reason)}</td>
                   </tr>
                 );
               })}

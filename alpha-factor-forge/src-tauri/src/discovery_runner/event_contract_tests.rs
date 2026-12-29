@@ -136,8 +136,9 @@ fn result_event_serializes_to_the_authored_sample() {
             validation: 61,
         },
         strategy_id: 31,
-        strategy_hash: "strategy-v2:4f1c2d3e5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
-            .to_string(),
+        strategy_hash:
+            "strategy-v2:4f1c2d3e5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+                .to_string(),
         dataset_id: 5,
         validation_record_id: 44,
         gate_passed: true,
@@ -164,8 +165,9 @@ fn gate_failed_result_emits_an_explicit_null_score() {
             validation: 63,
         },
         strategy_id: 32,
-        strategy_hash: "strategy-v2:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
-            .to_string(),
+        strategy_hash:
+            "strategy-v2:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+                .to_string(),
         dataset_id: 5,
         validation_record_id: 45,
         gate_passed: false,

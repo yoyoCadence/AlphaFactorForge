@@ -12,9 +12,13 @@ export default defineConfig({
   build: {
     target: 'es2020',
     outDir: 'dist',
+    // Never put a font into the CSS as a data: URL: the app's CSP blocks those.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
   },
   // Vitest runs only the src unit tests; the Playwright e2e/ suite is separate.
   test: {
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // Style sheets are empty in tests otherwise; fonts.test.ts reads this one.
+    css: { include: [/fonts\.css/] },
   },
 });

@@ -51,6 +51,15 @@ pub struct StrategyDef {
     pub parent_strategy_id: Option<i64>,
 }
 
+/// A strategy with its place in the library. `hidden` only keeps it out of the
+/// list a person picks from; everything that refers to the row still works.
+#[derive(Debug, Serialize)]
+pub struct LibraryStrategy {
+    #[serde(flatten)]
+    pub strategy: StrategyDef,
+    pub hidden: bool,
+}
+
 /// One row of `backtest_summary`. Mirrors the SQLite column set (snake_case).
 /// The identity quad `(strategy_id, dataset_id, segment)` is the unique key.
 /// Phase A persists `net_return..consecutive_losses` (from core/metrics, which
@@ -483,8 +492,8 @@ pub fn get_or_insert_verified_runner_strategy(
 
 fn insert_strategy(conn: &Connection, s: &StrategyDef) -> AppResult<i64> {
     // A hash conflict represents the same strategy definition/execution model,
-    // so refresh only mutable presentation/provenance fields. `lifecycle` is
-    // deliberately preserved because validation owns that review state; a
+    // so refresh only mutable presentation/provenance fields, and list the
+    // strategy again if it was hidden. `lifecycle` is deliberately preserved because validation owns that review state; a
     // routine re-save must never demote a validated/rejected row to candidate.
     conn.execute(
         "INSERT INTO strategy_def
@@ -494,6 +503,7 @@ fn insert_strategy(conn: &Connection, s: &StrategyDef) -> AppResult<i64> {
          ON CONFLICT(strategy_hash) DO UPDATE SET
              name       = excluded.name,
              source     = excluded.source,
+             hidden     = 0,
              updated_at = datetime('now')",
         params![
             s.name,
@@ -570,15 +580,40 @@ pub fn prepare_saved_strategy(
 }
 
 pub fn list_strategies(conn: &Connection) -> AppResult<Vec<StrategyDef>> {
+    let rows = list_library(conn)?;
+    Ok(rows.into_iter().map(|row| row.strategy).collect())
+}
+
+/// Every strategy, the hidden ones included and marked.
+pub fn list_library(conn: &Connection) -> AppResult<Vec<LibraryStrategy>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, type, dsl_json, original_definition_json, param_schema_json,
-                source, ai_prompt_hash, strategy_hash, lifecycle, parent_strategy_id
+                source, ai_prompt_hash, strategy_hash, lifecycle, parent_strategy_id, hidden
          FROM strategy_def ORDER BY updated_at DESC",
     )?;
     let rows = stmt
-        .query_map([], strategy_from_row)?
+        .query_map([], |r| {
+            Ok(LibraryStrategy {
+                strategy: strategy_from_row(r)?,
+                hidden: r.get(11)?,
+            })
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
+}
+
+/// Hide a strategy from the library list, or list it again. Nothing else about
+/// it changes, its place in the list included. A later save by a person lists it
+/// again; a discovery run that finds it does not.
+pub fn set_strategy_hidden(conn: &Connection, strategy_id: i64, hidden: bool) -> AppResult<()> {
+    let changed = conn.execute(
+        "UPDATE strategy_def SET hidden = ?2 WHERE id = ?1",
+        params![strategy_id, hidden],
+    )?;
+    if changed == 0 {
+        return Err(AppError::Other(format!("strategy {strategy_id} not found")));
+    }
+    Ok(())
 }
 
 // ---------- backtest_summary ----------
@@ -771,7 +806,10 @@ pub fn validate_result_bundle(summary: &BacktestSummary, trades: &[TradeRow]) ->
     }
 
     // Ratios that are counts over counts.
-    for (name, value) in [("win_rate", summary.win_rate), ("exposure", summary.exposure)] {
+    for (name, value) in [
+        ("win_rate", summary.win_rate),
+        ("exposure", summary.exposure),
+    ] {
         if let Some(value) = value {
             if !(0.0..=1.0).contains(&value) {
                 return fail(format!("{name} must be within [0, 1], got {value}"));
@@ -1104,7 +1142,7 @@ pub fn validate_validation_bundle(
     } else if env_score.map(|value| !value.is_null()).unwrap_or(true) {
         return fail("a failing gate requires a null record_json score");
     }
-    // PR #65 second review: the benchmark must be a REAL bench-record-v1
+    // PR #65 second review: the benchmark must be a REAL benchmark record
     // object — JSON null / non-objects / wrong versions must never
     // impersonate the required benchmark evidence.
     let benchmark: serde_json::Value = serde_json::from_str(
@@ -1407,6 +1445,72 @@ mod tests {
         let listed = list_strategies(&conn).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].kind, "blocks");
+    }
+
+    #[test]
+    fn hiding_a_strategy_changes_only_the_library_list() {
+        let conn = mem_db();
+        let (id, _) = saved_parent_rows(&conn);
+        let row = |conn: &Connection| -> Vec<rusqlite::types::Value> {
+            conn.query_row("SELECT * FROM strategy_def WHERE id = ?1", [id], |r| {
+                (0..13).map(|i| r.get(i)).collect()
+            })
+            .unwrap()
+        };
+        let before = row(&conn);
+        let listed = |conn: &Connection| list_library(conn).unwrap()[0].hidden;
+
+        set_strategy_hidden(&conn, id, true).unwrap();
+        set_strategy_hidden(&conn, id, true).unwrap();
+        assert!(listed(&conn));
+        assert_eq!(row(&conn), before, "nothing else changes, dates included");
+        assert_eq!(get_strategy_by_id(&conn, id).unwrap().id, Some(id));
+        // A resumed run looks its candidates up here.
+        assert_eq!(list_strategies(&conn).unwrap().len(), 1);
+        let missing = set_strategy_hidden(&conn, 999, true).unwrap_err();
+        assert!(missing.to_string().contains("999 not found"));
+
+        set_strategy_hidden(&conn, id, false).unwrap();
+        assert!(!listed(&conn));
+    }
+
+    #[test]
+    fn a_hidden_strategy_returns_when_a_person_saves_it_but_not_from_discovery() {
+        let conn = mem_db();
+        let strategy = verified_blocks_strategy();
+        let id = insert_verified_strategy(&conn, &strategy).unwrap();
+        set_strategy_hidden(&conn, id, true).unwrap();
+
+        let found = get_or_insert_verified_runner_strategy(&conn, None, &strategy).unwrap();
+        assert_eq!(found, id);
+        assert!(list_library(&conn).unwrap()[0].hidden);
+        assert_eq!(insert_verified_strategy(&conn, &strategy).unwrap(), id);
+        assert!(!list_library(&conn).unwrap()[0].hidden);
+    }
+
+    #[test]
+    fn candles_are_read_through_the_index_of_their_unique_key() {
+        let conn = mem_db();
+        let indexes: Vec<String> = conn
+            .prepare("SELECT name FROM pragma_index_list('candles')")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(indexes, ["sqlite_autoindex_candles_1"]);
+        let plan: String = conn
+            .query_row(
+                "EXPLAIN QUERY PLAN SELECT close FROM candles
+                 WHERE dataset_id = 1 AND timestamp >= 2 ORDER BY timestamp",
+                [],
+                |r| r.get(3),
+            )
+            .unwrap();
+        assert_eq!(
+            plan,
+            "SEARCH candles USING INDEX sqlite_autoindex_candles_1 (dataset_id=? AND timestamp>?)"
+        );
     }
 
     #[test]
@@ -1785,7 +1889,8 @@ mod tests {
         runner_candidate.name = "generated candidate name".into();
         runner_candidate.source = "traditional".into();
         runner_candidate.lifecycle = "candidate".into();
-        let returned_id = get_or_insert_verified_runner_strategy(&conn, None, &runner_candidate).unwrap();
+        let returned_id =
+            get_or_insert_verified_runner_strategy(&conn, None, &runner_candidate).unwrap();
 
         assert_eq!(returned_id, existing_id);
         let count: i64 = conn
@@ -2050,6 +2155,94 @@ mod tests {
         (train, validation, record)
     }
 
+    /// Gate v2 S3: the versions of a judge belong together, and Random Entry
+    /// evidence is missing exactly when there were no trades.
+    #[test]
+    fn a_record_of_either_judge_is_accepted_and_no_mixture() {
+        use crate::db::validation_record::parse_new_record;
+        type Edit = fn(&mut serde_json::Value);
+        let (_, _, record) = passing_bundle(1, 1);
+        let v2: serde_json::Value = serde_json::from_str(&record.record_json).unwrap();
+        let mut v3 = v2.clone();
+        v3["version"] = "validation-record-v3".into();
+        v3["contracts"]["gate"] = "gate-v2".into();
+        v3["contracts"]["randomEntry"] = "random-entry-v2".into();
+        v3["gate"]["version"] = "gate-v2".into();
+        v3["benchmark"]["version"] = "bench-record-v2".into();
+        let check = |base: &serde_json::Value, edit: Edit| {
+            let mut record = base.clone();
+            edit(&mut record);
+            let version = record["version"].as_str().unwrap().to_string();
+            parse_new_record(&version, &record.to_string()).map(|_| ())
+        };
+        assert_eq!(check(&v2, |_| {}), Ok(()));
+        assert_eq!(check(&v3, |_| {}), Ok(()));
+
+        let versions = "contract versions are inconsistent";
+        let evidence = "Random Entry evidence must exist exactly when there were trades";
+        let refused: [(&serde_json::Value, Edit, &str); 11] = [
+            (&v3, |r| r["contracts"]["gate"] = "gate-v1".into(), versions),
+            (
+                &v3,
+                |r| r["contracts"]["randomEntry"] = "random-entry-v1".into(),
+                versions,
+            ),
+            (
+                &v3,
+                |r| {
+                    r["contracts"]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("randomEntry");
+                },
+                versions,
+            ),
+            (
+                &v3,
+                |r| r["contracts"]["randomEntry"] = serde_json::Value::Null,
+                "invalid validation-record-v3 DTO",
+            ),
+            (
+                &v3,
+                |r| r["gate"]["version"] = "gate-v1".into(),
+                "Gate contract version mismatch",
+            ),
+            (
+                &v3,
+                |r| r["benchmark"]["version"] = "bench-record-v1".into(),
+                "benchmark record version",
+            ),
+            (
+                &v3,
+                |r| r["benchmark"]["randomEntry"] = serde_json::Value::Null,
+                evidence,
+            ),
+            (
+                &v3,
+                |r| r["validationMetrics"]["values"]["tradeCount"] = 0.0.into(),
+                evidence,
+            ),
+            (&v2, |r| r["contracts"]["gate"] = "gate-v2".into(), versions),
+            (
+                &v2,
+                |r| r["contracts"]["randomEntry"] = "random-entry-v1".into(),
+                versions,
+            ),
+            (
+                &v2,
+                |r| {
+                    r["benchmark"]["randomEntry"] = serde_json::Value::Null;
+                    r["validationMetrics"]["values"]["tradeCount"] = 0.0.into();
+                },
+                evidence,
+            ),
+        ];
+        for (index, (base, edit, reason)) in refused.into_iter().enumerate() {
+            let error = check(base, edit).expect_err(&format!("case {index}"));
+            assert!(error.contains(reason), "case {index}: {error}");
+        }
+    }
+
     fn failing_bundle(
         strategy_id: i64,
         dataset_id: i64,
@@ -2109,7 +2302,9 @@ mod tests {
             .expect("0010 adds the frozen campaign declarations");
         conn.prepare("SELECT discovery_run_id, status, report_json FROM campaign_run_admissions")
             .expect("0010 adds the campaign admission decisions");
-        assert_eq!(count(&conn, "schema_migrations"), 10);
+        conn.prepare("SELECT hidden FROM strategy_def")
+            .expect("0011 lets a strategy be hidden");
+        assert_eq!(count(&conn, "schema_migrations"), 11);
     }
 
     #[test]
@@ -2131,18 +2326,42 @@ mod tests {
             [],
         )
         .unwrap();
-        let _ = saved_parent_rows(&conn);
+        // Written as SQL: today's writers know columns that 0001 does not have.
+        conn.execute_batch(
+            "INSERT INTO datasets (exchange, symbol, interval, start_time, end_time, candle_count, source, dataset_hash)
+             VALUES ('test', 'BTCUSDT', '1h', 1, 10, 10, 'test', 'old-dataset');
+             INSERT INTO strategy_def (name, type, original_definition_json, source, strategy_hash)
+             VALUES ('old', 'blocks', '{}', 'manual', 'old-strategy');",
+        )
+        .unwrap();
 
         crate::db::apply_migrations(&conn).expect("upgrade to 0002");
 
         assert_eq!(count(&conn, "strategy_def"), 1, "existing data survives");
         assert_eq!(count(&conn, "datasets"), 1);
         assert_eq!(count(&conn, "validation_records"), 0, "new table exists");
-        assert_eq!(count(&conn, "schema_migrations"), 10);
-        assert_eq!(count(&conn, "hypotheses"), 0, "0007 research history exists");
-        assert_eq!(count(&conn, "workspace_ownership"), 1, "0004 seeds the unowned row");
-        assert_eq!(count(&conn, "runtime_state"), 1, "0006 seeds the state version");
-        assert_eq!(count(&conn, "command_requests"), 0, "0005 request ledger exists");
+        assert!(!list_library(&conn).unwrap()[0].hidden);
+        assert_eq!(count(&conn, "schema_migrations"), 11);
+        assert_eq!(
+            count(&conn, "hypotheses"),
+            0,
+            "0007 research history exists"
+        );
+        assert_eq!(
+            count(&conn, "workspace_ownership"),
+            1,
+            "0004 seeds the unowned row"
+        );
+        assert_eq!(
+            count(&conn, "runtime_state"),
+            1,
+            "0006 seeds the state version"
+        );
+        assert_eq!(
+            count(&conn, "command_requests"),
+            0,
+            "0005 request ledger exists"
+        );
         // The 0001 -> 0003 path must also land 0003's structure, not just 0002.
         conn.prepare("SELECT discovery_run_id FROM validation_records")
             .expect("0003 run linkage column");
@@ -2351,7 +2570,10 @@ mod tests {
         );
         assert!(read.gate_passed);
         assert_eq!(read.score, expected_score);
-        assert_eq!(read.discovery_run_id, None, "a manual save is linked to no run");
+        assert_eq!(
+            read.discovery_run_id, None,
+            "a manual save is linked to no run"
+        );
 
         // Append-only: a re-run appends a SECOND record while the summaries
         // upsert (latest view) and the trades replace.
@@ -2448,20 +2670,32 @@ mod tests {
             ("unknown segment", "segment must be one of", |s, _| {
                 s.segment = "bogus".into();
             }),
-            ("inverted summary range", "summary range is inverted", |s, t| {
-                s.start_time = 100;
-                s.end_time = 1;
-                t.clear();
-                s.trade_count = Some(0);
-            }),
-            ("non-finite metric", "must be finite when present", |s, _| {
-                s.sharpe = Some(f64::NAN);
-            }),
-            ("infinite profit factor", "must be finite when present", |s, _| {
-                // The mapper narrows a legitimately infinite factor to NULL, so a
-                // value here means that narrowing was bypassed.
-                s.profit_factor = Some(f64::INFINITY);
-            }),
+            (
+                "inverted summary range",
+                "summary range is inverted",
+                |s, t| {
+                    s.start_time = 100;
+                    s.end_time = 1;
+                    t.clear();
+                    s.trade_count = Some(0);
+                },
+            ),
+            (
+                "non-finite metric",
+                "must be finite when present",
+                |s, _| {
+                    s.sharpe = Some(f64::NAN);
+                },
+            ),
+            (
+                "infinite profit factor",
+                "must be finite when present",
+                |s, _| {
+                    // The mapper narrows a legitimately infinite factor to NULL, so a
+                    // value here means that narrowing was bypassed.
+                    s.profit_factor = Some(f64::INFINITY);
+                },
+            ),
             ("win rate above one", "must be within [0, 1]", |s, _| {
                 s.win_rate = Some(1.5);
             }),
@@ -2491,12 +2725,20 @@ mod tests {
                 t[0].entry_time = 5;
                 t[0].exit_time = 4;
             }),
-            ("trade before the summary", "falls outside the summary range", |_, t| {
-                t[0].entry_time = 0;
-            }),
-            ("trade after the summary", "falls outside the summary range", |_, t| {
-                t[0].exit_time = 11;
-            }),
+            (
+                "trade before the summary",
+                "falls outside the summary range",
+                |_, t| {
+                    t[0].entry_time = 0;
+                },
+            ),
+            (
+                "trade after the summary",
+                "falls outside the summary range",
+                |_, t| {
+                    t[0].exit_time = 11;
+                },
+            ),
             ("zero entry price", "must be finite and > 0", |_, t| {
                 t[0].entry_price = 0.0;
             }),
@@ -2509,9 +2751,13 @@ mod tests {
             ("non-finite pnl", "pnl must be finite", |_, t| {
                 t[0].pnl = f64::NAN;
             }),
-            ("non-finite pnl percent", "pnl_pct must be finite", |_, t| {
-                t[0].pnl_pct = f64::INFINITY;
-            }),
+            (
+                "non-finite pnl percent",
+                "pnl_pct must be finite",
+                |_, t| {
+                    t[0].pnl_pct = f64::INFINITY;
+                },
+            ),
         ];
 
         for (label, fragment, mutate) in cases {
@@ -2567,7 +2813,10 @@ mod tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .unwrap();
-        assert_eq!(after, before, "the stored result is byte-for-byte unchanged");
+        assert_eq!(
+            after, before,
+            "the stored result is byte-for-byte unchanged"
+        );
         assert_eq!(count(&conn, "backtest_summary"), 1, "no extra summary row");
         assert_eq!(count(&conn, "trades"), 1, "no orphaned trade rows");
     }

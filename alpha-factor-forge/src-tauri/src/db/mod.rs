@@ -10,6 +10,7 @@
 // carrying the migrations), so neither moves.
 
 pub mod campaign;
+pub(crate) mod copies;
 pub mod dataset_delete;
 pub mod discovery;
 #[cfg(test)]
@@ -77,13 +78,18 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0010_campaign_admission",
         include_str!("../../migrations/0010_campaign_admission.sql"),
     ),
+    (
+        "0011_strategy_hidden",
+        include_str!("../../migrations/0011_strategy_hidden.sql"),
+    ),
 ];
 
 /// Open (creating if needed) the workspace database at `db_path` and run
 /// pending migrations. The parent directory is created; `journal_mode=WAL`
 /// is set BEFORE the migrations (the CI smoke lane relies on the schema
 /// therefore landing in the WAL sidecar), then `foreign_keys=ON` and the
-/// busy timeout.
+/// busy timeout. A database that a migration would change is copied first
+/// (`copies::before_upgrade`); a new or current one is not.
 pub fn open_at(db_path: &Path) -> AppResult<Connection> {
     if let Some(dir) = db_path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -94,6 +100,12 @@ pub fn open_at(db_path: &Path) -> AppResult<Connection> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
 
+    let applied = applied_versions(&conn)?;
+    require_known(&applied)?;
+    if let Some(last) = applied.last().filter(|_| applied.len() < MIGRATIONS.len()) {
+        let workspace = db_path.parent().unwrap_or(Path::new("."));
+        copies::before_upgrade(&conn, workspace, last)?;
+    }
     apply_migrations(&conn)?;
     Ok(conn)
 }
@@ -118,18 +130,7 @@ pub fn open_migrated(db_path: &Path) -> AppResult<Connection> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
     let applied = applied_versions(&conn)?;
-    let unknown: Vec<&str> = applied
-        .iter()
-        .map(String::as_str)
-        .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
-        .collect();
-    if !unknown.is_empty() {
-        return Err(crate::error::AppError::SchemaTooNew(format!(
-            "this build knows migrations up to {}, but the database already has {}",
-            MIGRATIONS.last().map(|(v, _)| *v).unwrap_or("none"),
-            unknown.join(", ")
-        )));
-    }
+    require_known(&applied)?;
     let pending: Vec<&str> = MIGRATIONS
         .iter()
         .map(|(version, _)| *version)
@@ -155,8 +156,27 @@ pub(crate) fn applied_versions(conn: &Connection) -> AppResult<Vec<String>> {
         return Ok(Vec::new());
     }
     let mut stmt = conn.prepare("SELECT version FROM schema_migrations ORDER BY version")?;
-    let versions = stmt.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let versions = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
     Ok(versions)
+}
+
+/// Refuse a database that a NEWER build has migrated.
+pub(crate) fn require_known(applied: &[String]) -> AppResult<()> {
+    let unknown: Vec<&str> = applied
+        .iter()
+        .map(String::as_str)
+        .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
+        .collect();
+    if !unknown.is_empty() {
+        return Err(crate::error::AppError::SchemaTooNew(format!(
+            "this build knows migrations up to {}, but the database already has {}",
+            MIGRATIONS.last().map(|(v, _)| *v).unwrap_or("none"),
+            unknown.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 /// Apply ONE migration and record its version in the SAME transaction.
@@ -198,18 +218,7 @@ pub fn apply_migrations(conn: &Connection) -> AppResult<()> {
     )?;
 
     let applied = applied_versions(conn)?;
-    let unknown: Vec<&str> = applied
-        .iter()
-        .map(String::as_str)
-        .filter(|version| !MIGRATIONS.iter().any(|(known, _)| known == version))
-        .collect();
-    if !unknown.is_empty() {
-        return Err(crate::error::AppError::SchemaTooNew(format!(
-            "this build knows migrations up to {}, but the database already has {}",
-            MIGRATIONS.last().map(|(v, _)| *v).unwrap_or("none"),
-            unknown.join(", ")
-        )));
-    }
+    require_known(&applied)?;
 
     for (version, sql) in MIGRATIONS {
         if !applied.iter().any(|done| done == version) {

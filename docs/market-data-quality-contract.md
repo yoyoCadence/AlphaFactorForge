@@ -147,3 +147,34 @@ admission is a classification rather than a computation.
   the time that annualisation sees, and the dataset section warns about them.
 - Summary/trade bundle invariants — `PERSIST-INVARIANT-001`.
 - Any schema, migration, or dependency change.
+
+## 8. Price jumps (`RAW-SPLIT-GUARD-001`, 2026-12-24)
+
+A split, a redenominated token or another coin under the same symbol changes the
+price between two bars without any trading. Every backtest counts that as profit
+or loss. The bars are still true prices, so this is **not** an admission rule:
+such data can be imported and stored.
+
+**Rule.** The open of a bar and the close before it differ by a factor of **1.6
+or more**, and the two bars start **at most 30 days** apart. Code:
+`src/core/market-data/priceJump.ts` and its mirror
+`discovery_core/price_jump.rs`, with shared cases in
+`fixtures/rs-core/price-jump-v1.json`.
+
+| Where | What happens |
+| --- | --- |
+| Import preview, dataset section, backtest result | a warning with the time and both prices |
+| `discovery.start`, `campaign.start`, `evaluation.run` | a new run is refused before anything is written |
+
+A run looks only at the bars before any possible Test bar. The refusal therefore
+says nothing about Test, and a jump inside Test is not reported there. A run that
+exists already can be resumed.
+
+**Why 1.6.** 71,887 daily steps of 65 random Binance markets: the largest real one
+was 1.28. Three others were 100 to 159,000 times, all from redenominated tokens.
+Funds can fall 30% overnight in a crash, so the limit stays well above that.
+
+**Not found:** splits smaller than 8:5, such as 3:2, unless the market moves the
+same way on that day; a change after more than 30 days without bars; a step inside
+one bar. The ETF importers know the exact splits and list them in their report,
+but the workspace does not store them.

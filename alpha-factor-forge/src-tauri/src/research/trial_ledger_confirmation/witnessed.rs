@@ -105,8 +105,11 @@ pub(super) fn trial_history_known_in(
     if unknown {
         return Ok(false);
     }
-    Ok(Context::read(tx, registry, inventory)?.graph.witness_coverage
-        .iter().all(|v| v.unincorporated_origins.is_empty()))
+    Ok(Context::read(tx, registry, inventory)?
+        .graph
+        .witness_coverage
+        .iter()
+        .all(|v| v.unincorporated_origins.is_empty()))
 }
 
 pub(in crate::research::trial_ledger) fn load_witnessed_in(

@@ -6,11 +6,14 @@ import {
   buildCandles, guessColumns, IMPORT_FIELD_LABEL, IMPORT_FIELDS, isCompleteMap, readImportText, symbolFromFileName,
   type ColumnMap, type ImportTable,
 } from '../services/candleImport';
+import { findPriceJumps } from '../core/market-data/priceJump';
+import { toCoreCandles } from '../services/candleAdapter';
 import { inspectSpacing, resolveInterval, spacingWarnings } from '../services/candleSpacing';
+import { priceJumpWarnings } from '../services/priceJumpWarnings';
 import type { ImportCandlesInput } from '../tauri-client/dbClient';
 import { fmtTime } from '../services/resultsExplorer';
 import { makeStyles } from './panelStyles';
-import { SpacingWarnings } from './SpacingWarnings';
+import { DataWarnings } from './DataWarnings';
 import { useTheme } from '../theme/ThemeProvider';
 
 /** A text this long is slow to read and near the longest one a browser holds. */
@@ -41,7 +44,8 @@ function understand(table: ImportTable, map: ColumnMap) {
   const candles = buildCandles(table, map);
   const spacing = inspectSpacing(candles.map((candle) => candle.timestamp));
   const interval = resolveInterval(spacing, table.interval);
-  return { candles, interval, warnings: spacingWarnings(spacing, interval) };
+  const jumps = findPriceJumps(toCoreCandles(candles));
+  return { candles, interval, warnings: [...priceJumpWarnings(jumps), ...spacingWarnings(spacing, interval)] };
 }
 
 export function ImportPanel({ busy, available, onImport, onError }: ImportPanelProps): React.ReactElement {
@@ -152,7 +156,7 @@ export function ImportPanel({ busy, available, onImport, onError }: ImportPanelP
       {ready?.value && (
         <div data-testid="import-preview" style={{ fontSize: 11, color: t.color.muted, marginTop: 4 }}>
           {table?.value?.format.toUpperCase()} · {ready.value.candles.length.toLocaleString('en-US')} 根 · 週期 {ready.value.interval} · {fmtTime(ready.value.candles[0].timestamp)} → {fmtTime(ready.value.candles[ready.value.candles.length - 1].timestamp)} UTC
-          <SpacingWarnings warnings={ready.value.warnings} />
+          <DataWarnings warnings={ready.value.warnings} />
         </div>
       )}
       {/* While text is being typed or pasted, a half-finished one is no error. */}

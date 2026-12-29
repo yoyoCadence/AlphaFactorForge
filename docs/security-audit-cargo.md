@@ -39,11 +39,21 @@ bars, save three strategies, evaluate each.
 - Both versions give the same answers from each other's workspace, and each can go on evaluating in the
   workspace the other one wrote. Going back to an older build is therefore possible.
 
+## Found later
+
+| Date | Crate | Update | Used by | Does it matter here? |
+| --- | --- | --- | --- | --- |
+| 2026-12-29 | `zbus` (RUSTSEC-2026-0724) | 5.18.0 → 5.19.1 | `tauri-plugin-single-instance`, on Linux only | Hardly. A program on the same desktop could cut the app off from D-Bus, which it uses only to notice a second start. |
+
+`zbus` brings one new crate, `zcheapstr`, by the same author. `cargo update` also moved ten unrelated crates to older
+`windows-sys`, `getrandom` and `proc-macro-crate` versions; those lines were put back, so Windows builds do not change.
+
 ## Warnings that stay
 
 - `chrono` is unmaintained. It is a direct dependency. No known defect; replace it when it next gets in the way.
 - `glib` 0.18 (unsound iterator), `proc-macro-error`, `unic-*`, `zbus_names`, `zvariant` and `zvariant_derive`
-  come with Tauri's Linux build or its build tools. They change only when Tauri changes them.
+  come with Tauri's Linux build or its build tools. They change only when Tauri changes them. So do `tao` (a crash on
+  Linux without a display) and `field-offset` (a withdrawn release).
 
 Warnings do not fail the scan.
 
@@ -55,7 +65,8 @@ vulnerability fails it, as `npm audit --omit=dev` does for npm. When that happen
 1. Try `cargo update -p <crate> --precise <first patched version>`, then run the Rust tests. A change of
    `serde_json` can change how numbers are read, and the parity fixtures show it.
 2. If there is no compatible fix, add the ID to `audit.toml` with a reason, and a board item.
-3. Do not run a bare `cargo update`: it changes every crate at once.
+3. Do not run a bare `cargo update`: it changes every crate at once. Step 1 can move unrelated crates too: read the diff
+   of `Cargo.lock` and put such lines back.
 
 To run it locally, in `src-tauri`:
 

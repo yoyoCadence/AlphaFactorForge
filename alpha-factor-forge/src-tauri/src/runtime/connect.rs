@@ -71,9 +71,16 @@ pub enum ConnectError {
 impl fmt::Display for ConnectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ConnectError::NotPublished => f.write_str("the workspace is owned by another host that publishes no control endpoint"),
-            ConnectError::Unreachable(reason) => write!(f, "the published control endpoint does not answer: {reason}"),
-            ConnectError::IdentityMismatch(reason) => write!(f, "the published control endpoint is stale: {reason}"),
+            ConnectError::NotPublished => f.write_str(
+                "the workspace is owned by another host that publishes no control endpoint",
+            ),
+            ConnectError::Unreachable(reason) => write!(
+                f,
+                "the published control endpoint does not answer: {reason}"
+            ),
+            ConnectError::IdentityMismatch(reason) => {
+                write!(f, "the published control endpoint is stale: {reason}")
+            }
             ConnectError::Schema(error) => write!(f, "cannot use the owner's database: {error}"),
             ConnectError::Other(reason) => f.write_str(reason),
         }
@@ -114,7 +121,10 @@ pub struct ConnectedHost {
 /// the manifest names (and, on a reconnect, the workspace we were connected
 /// to), speaking this build's protocol, over a database this build can use
 /// without migrating. Shared by the first connect and every rediscovery.
-pub fn verify_endpoint(data_dir: &Path, expected_workspace: Option<&str>) -> Result<ServiceProxy, ConnectError> {
+pub fn verify_endpoint(
+    data_dir: &Path,
+    expected_workspace: Option<&str>,
+) -> Result<ServiceProxy, ConnectError> {
     let (manifest, token) = control_api::read_endpoint_files(data_dir)
         .map_err(|error| ConnectError::Other(format!("cannot read the control endpoint: {error}")))?
         .ok_or(ConnectError::NotPublished)?;
@@ -135,7 +145,11 @@ pub fn verify_endpoint(data_dir: &Path, expected_workspace: Option<&str>) -> Res
     if info["instanceId"] != manifest.instance_id || info["workspaceId"] != manifest.workspace_id {
         return Err(ConnectError::IdentityMismatch(format!(
             "port {} answers for {} / {}, manifest names {} / {}",
-            manifest.port, info["workspaceId"], info["instanceId"], manifest.workspace_id, manifest.instance_id
+            manifest.port,
+            info["workspaceId"],
+            info["instanceId"],
+            manifest.workspace_id,
+            manifest.instance_id
         )));
     }
     if info["commandProtocolVersion"] != COMMAND_PROTOCOL_VERSION {
@@ -166,14 +180,18 @@ pub fn connect(data_dir: &Path) -> Result<ConnectedHost, ConnectError> {
 impl ConnectedHost {
     /// The current proxy (the service last verified).
     pub fn proxy(&self) -> ServiceProxy {
-        self.proxy.lock().unwrap_or_else(|error| error.into_inner()).clone()
+        self.proxy
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone()
     }
 
     /// Start forwarding ledger rows after `after` to `sink`. The cursor a
     /// host passes is the ledger's current end at connect time: history
     /// before it belongs to the snapshot the window takes itself.
     pub fn follow_events(&self, sink: Arc<dyn LedgerEventSink>, after: i64) -> std::io::Result<()> {
-        let forwarder = EventForwarder::spawn(self.proxy.clone(), self.data_dir.clone(), sink, after)?;
+        let forwarder =
+            EventForwarder::spawn(self.proxy.clone(), self.data_dir.clone(), sink, after)?;
         if let Ok(mut slot) = self.forwarder.lock() {
             if let Some(previous) = slot.replace(forwarder) {
                 previous.stop();
@@ -184,7 +202,10 @@ impl ConnectedHost {
 
     /// True while a forwarder is attached.
     pub fn is_following(&self) -> bool {
-        self.forwarder.lock().map(|slot| slot.is_some()).unwrap_or(false)
+        self.forwarder
+            .lock()
+            .map(|slot| slot.is_some())
+            .unwrap_or(false)
     }
 
     /// The ledger's current end, for `follow_events`.
@@ -210,7 +231,10 @@ impl ServiceProxy {
 
     /// The ledger's current end.
     pub fn ledger_end(&self) -> AppResult<i64> {
-        let page = self.client.events(i64::MAX, Some(1), Duration::ZERO).map_err(unreachable)?;
+        let page = self
+            .client
+            .events(i64::MAX, Some(1), Duration::ZERO)
+            .map_err(unreachable)?;
         Ok(page["lastEventId"].as_i64().unwrap_or(0))
     }
 
@@ -218,21 +242,26 @@ impl ServiceProxy {
 
     pub fn start(&self, config: Value) -> AppResult<i64> {
         let result = self.call("discovery.start", config)?;
-        result["runId"]
-            .as_i64()
-            .ok_or_else(|| AppError::Other(format!("discovery.start answered without a runId: {result}")))
+        result["runId"].as_i64().ok_or_else(|| {
+            AppError::Other(format!(
+                "discovery.start answered without a runId: {result}"
+            ))
+        })
     }
 
     pub fn pause(&self, run_id: i64) -> AppResult<()> {
-        self.call("discovery.pause", json!({ "runId": run_id })).map(|_| ())
+        self.call("discovery.pause", json!({ "runId": run_id }))
+            .map(|_| ())
     }
 
     pub fn resume(&self, run_id: i64) -> AppResult<()> {
-        self.call("discovery.resume", json!({ "runId": run_id })).map(|_| ())
+        self.call("discovery.resume", json!({ "runId": run_id }))
+            .map(|_| ())
     }
 
     pub fn cancel(&self, run_id: i64) -> AppResult<()> {
-        self.call("discovery.cancel", json!({ "runId": run_id })).map(|_| ())
+        self.call("discovery.cancel", json!({ "runId": run_id }))
+            .map(|_| ())
     }
 
     // ---- proxied campaign commands (P12d-2d) ----
@@ -242,17 +271,26 @@ impl ServiceProxy {
         result["campaignId"]
             .as_str()
             .map(str::to_string)
-            .ok_or_else(|| AppError::Other(format!("campaign.freeze answered without a campaignId: {result}")))
+            .ok_or_else(|| {
+                AppError::Other(format!(
+                    "campaign.freeze answered without a campaignId: {result}"
+                ))
+            })
     }
 
-    pub fn campaign_start(&self, config: Value, campaign_id: &str, instrument_id: &str) -> AppResult<i64> {
+    pub fn campaign_start(
+        &self,
+        config: Value,
+        campaign_id: &str,
+        instrument_id: &str,
+    ) -> AppResult<i64> {
         let result = self.call(
             "campaign.start",
             json!({ "config": config, "campaignId": campaign_id, "instrumentId": instrument_id }),
         )?;
-        result["runId"]
-            .as_i64()
-            .ok_or_else(|| AppError::Other(format!("campaign.start answered without a runId: {result}")))
+        result["runId"].as_i64().ok_or_else(|| {
+            AppError::Other(format!("campaign.start answered without a runId: {result}"))
+        })
     }
 
     /// The `discovery-progress-v1` snapshot, as JSON. The state version the
@@ -260,12 +298,14 @@ impl ServiceProxy {
     /// the mode-agnostic one, and the bridge's forwarder is what compares
     /// versions (contract §3) and tells the window to re-read.
     pub fn progress(&self, run_id: i64) -> AppResult<Value> {
-        self.call("discovery.progress", json!({ "runId": run_id })).map(|result| result["run"].clone())
+        self.call("discovery.progress", json!({ "runId": run_id }))
+            .map(|result| result["run"].clone())
     }
 
     /// The one non-terminal run's snapshot, or `null`.
     pub fn active(&self) -> AppResult<Value> {
-        self.call("discovery.active", json!({})).map(|result| result["run"].clone())
+        self.call("discovery.active", json!({}))
+            .map(|result| result["run"].clone())
     }
 
     /// A caller-built envelope, passed through untouched (its `requestId`
@@ -273,7 +313,9 @@ impl ServiceProxy {
     pub fn dispatch(&self, envelope: Value) -> Result<Value, CommandError> {
         match self.client.dispatch(&envelope) {
             Ok(outcome) => outcome,
-            Err(error) => Err(CommandError::busy(format!("background service unreachable: {error}"))),
+            Err(error) => Err(CommandError::busy(format!(
+                "background service unreachable: {error}"
+            ))),
         }
     }
 
@@ -292,7 +334,10 @@ impl ServiceProxy {
         });
         match self.client.dispatch(&envelope) {
             Ok(Ok(result)) => Ok(result),
-            Ok(Err(error)) => Err(AppError::Other(format!("{:?}: {}", error.code, error.message))),
+            Ok(Err(error)) => Err(AppError::Other(format!(
+                "{:?}: {}",
+                error.code, error.message
+            ))),
             Err(error) => Err(unreachable(error)),
         }
     }
@@ -324,7 +369,10 @@ impl EventForwarder {
                 .name("ledger-forwarder".into())
                 .spawn(move || forward_loop(proxy, data_dir, sink, after, stop))?
         };
-        Ok(Self { stop, thread: Some(thread) })
+        Ok(Self {
+            stop,
+            thread: Some(thread),
+        })
     }
 
     /// Ask the loop to end and wait for it (at most one poll's wait).
@@ -366,7 +414,12 @@ fn forward_loop(
     after: i64,
     stop: Arc<AtomicBool>,
 ) {
-    let snapshot_proxy = || proxy.lock().unwrap_or_else(|error| error.into_inner()).clone();
+    let snapshot_proxy = || {
+        proxy
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone()
+    };
     let mut current = snapshot_proxy();
     let workspace_id = current.manifest.workspace_id.clone();
     let mut cursor = after;
@@ -384,7 +437,9 @@ fn forward_loop(
                 let mut resnapshot: Option<String> = None;
                 let mut forwarded = 0usize;
                 for event in page["events"].as_array().into_iter().flatten() {
-                    let Some(event_id) = event["eventId"].as_i64() else { continue };
+                    let Some(event_id) = event["eventId"].as_i64() else {
+                        continue;
+                    };
                     if event_id <= cursor {
                         continue;
                     }
@@ -394,20 +449,26 @@ fn forward_loop(
                         // window's, not the ledger's) but it is not lost
                         // silently either: the window is told to re-read.
                         eprintln!("ledger forwarder: emit of event {event_id} failed: {error}");
-                        resnapshot.get_or_insert_with(|| format!("event {event_id} could not be delivered: {error}"));
+                        resnapshot.get_or_insert_with(|| {
+                            format!("event {event_id} could not be delivered: {error}")
+                        });
                     }
                     cursor = event_id;
                     forwarded += 1;
                 }
                 if gap.is_some() && gap != known_gap {
                     let (epoch, at) = gap.unwrap_or_default();
-                    resnapshot.get_or_insert_with(|| format!("the ledger has a gap (epoch {epoch}, state version {at})"));
+                    resnapshot.get_or_insert_with(|| {
+                        format!("the ledger has a gap (epoch {epoch}, state version {at})")
+                    });
                 }
                 if forwarded == 0 && known_version.is_some_and(|known| version > known) {
                     resnapshot.get_or_insert_with(|| format!("the workspace changed (state version {version}) without a ledger event"));
                 }
                 if known_version.is_none() {
-                    resnapshot.get_or_insert_with(|| "initial ledger page: window snapshot coverage is unknown".into());
+                    resnapshot.get_or_insert_with(|| {
+                        "initial ledger page: window snapshot coverage is unknown".into()
+                    });
                 }
                 known_version = Some(known_version.map_or(version, |known| known.max(version)));
                 if gap.is_some() {
@@ -434,7 +495,10 @@ fn forward_loop(
                         sink.connection_restored();
                         // A restarted service ran startup recovery (which
                         // writes no ledger row): the window re-reads.
-                        sink.resnapshot_needed("reconnected to the workspace's service", known_version.unwrap_or(0));
+                        sink.resnapshot_needed(
+                            "reconnected to the workspace's service",
+                            known_version.unwrap_or(0),
+                        );
                         continue;
                     }
                     Err(reason) => eprintln!("ledger forwarder: still disconnected: {reason}"),

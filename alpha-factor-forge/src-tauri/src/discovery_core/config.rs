@@ -18,8 +18,8 @@ use super::dsl::{validate_strategy_dsl, STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSI
 use super::embargo::EMBARGO_CONTRACT_VERSION;
 use super::gate::{resolve_gate_config, GateConfig, GateConfigOverrides};
 use super::identity::{DATASET_HASH_VERSION, STRATEGY_HASH_VERSION};
+use super::judge::{JudgeVersions, JUDGES, JUDGE_V1, JUDGE_V2};
 use super::metrics::METRICS_CONTRACT_VERSION;
-use super::random_entry::RANDOM_ENTRY_CONTRACT_VERSION;
 use super::score::{ScoreCaps, ScoreConfig, ScoreWeights, SCORE_FORMULA_VERSION};
 use super::seed::DISCOVERY_SEED_VERSION;
 use super::split::SPLIT_CONTRACT_VERSION;
@@ -215,7 +215,10 @@ const SIGNAL_MEANINGS: [(&str, &str); 12] = [
     ("rsiOversold", "RSI(rsiPeriod) crosses back above rsiBuy"),
     ("rsiOverbought", "RSI(rsiPeriod) crosses back below rsiSell"),
     ("macdCrossUp", "the MACD line crosses above its signal line"),
-    ("macdCrossDown", "the MACD line crosses below its signal line"),
+    (
+        "macdCrossDown",
+        "the MACD line crosses below its signal line",
+    ),
     ("bbLowerTouch", "close is below the lower Bollinger band"),
     ("bbUpperTouch", "close is above the upper Bollinger band"),
 ];
@@ -358,6 +361,16 @@ pub fn discovery_contract_versions() -> DiscoveryContractVersions {
     discovery_contract_versions_for(DISCOVERY_CONFIG_VERSION)
 }
 
+/// The pins of a new config. Entries with alternatives keep the oldest one in
+/// `discovery_contract_versions_for`; a new run is judged by the newest Gate.
+pub fn new_run_contract_versions(envelope_version: &str) -> DiscoveryContractVersions {
+    DiscoveryContractVersions {
+        random_entry: JUDGE_V2.random_entry.into(),
+        gate: JUDGE_V2.gate.into(),
+        ..discovery_contract_versions_for(envelope_version)
+    }
+}
+
 pub fn discovery_contract_versions_for(envelope_version: &str) -> DiscoveryContractVersions {
     let dsl = envelope_version != DISCOVERY_CONFIG_VERSION;
     let walk_forward = envelope_version == DISCOVERY_CONFIG_VERSION_V3;
@@ -369,8 +382,8 @@ pub fn discovery_contract_versions_for(envelope_version: &str) -> DiscoveryContr
         backtest: EXECUTION_CONTRACT_VERSION.into(),
         metrics: METRICS_CONTRACT_VERSION.into(),
         benchmarks: BENCHMARK_CONTRACT_VERSION.into(),
-        random_entry: RANDOM_ENTRY_CONTRACT_VERSION.into(),
-        gate: super::gate::GATE_CONTRACT_VERSION.into(),
+        random_entry: JUDGE_V1.random_entry.into(),
+        gate: JUDGE_V1.gate.into(),
         score: SCORE_FORMULA_VERSION.into(),
         seed: DISCOVERY_SEED_VERSION.into(),
         enumeration: if dsl {
@@ -505,6 +518,16 @@ pub struct ResolvedDiscoveryConfig {
     pub concurrency: ResolvedConcurrency,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub walk_forward: Option<WalkForwardInput>,
+}
+
+impl ResolvedDiscoveryConfig {
+    /// The versions this run judges its candidates with.
+    pub fn judge(&self) -> &'static JudgeVersions {
+        JUDGES
+            .iter()
+            .find(|judge| judge.gate == self.contracts.gate)
+            .expect("the parser accepts known Gate versions only")
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -1131,9 +1154,17 @@ pub fn parse_discovery_config(
 ) -> Result<ResolvedDiscoveryConfig, ConfigError> {
     let path = "discoveryConfig";
     let object = require_object(value, path)?;
-    let v3 = object.get("envelopeVersion").and_then(Value::as_str)
-        == Some(DISCOVERY_CONFIG_VERSION_V3);
-    require_exact_keys(object, path, if v3 { &ENVELOPE_KEYS_V3 } else { &ENVELOPE_KEYS })?;
+    let v3 =
+        object.get("envelopeVersion").and_then(Value::as_str) == Some(DISCOVERY_CONFIG_VERSION_V3);
+    require_exact_keys(
+        object,
+        path,
+        if v3 {
+            &ENVELOPE_KEYS_V3
+        } else {
+            &ENVELOPE_KEYS
+        },
+    )?;
 
     let envelope_version = require_string(object, path, "envelopeVersion")?;
     if envelope_version != DISCOVERY_CONFIG_VERSION
@@ -1182,6 +1213,20 @@ pub fn parse_discovery_config(
             enumeration = recorded.to_owned();
             continue;
         }
+        // Gate v2: either version here, and the pair is checked after the loop.
+        if *key == "gate" || *key == "randomEntry" {
+            let allowed = JUDGES.each_ref().map(|judge| match *key {
+                "gate" => judge.gate,
+                _ => judge.random_entry,
+            });
+            if !allowed.contains(&recorded) {
+                return fail(format!(
+                    "{contracts_path}.{key} must be one of {} (recorded \"{recorded}\")",
+                    allowed.join(", ")
+                ));
+            }
+            continue;
+        }
         if recorded != *expected {
             return fail(format!(
                 "{contracts_path}.{key} must be \"{expected}\" (recorded \"{recorded}\")"
@@ -1192,6 +1237,20 @@ pub fn parse_discovery_config(
         contracts.strategy_dsl = dsl_pin.clone();
     }
     contracts.enumeration = enumeration;
+    let gate = require_string(contracts_object, &contracts_path, "gate")?;
+    let random_entry = require_string(contracts_object, &contracts_path, "randomEntry")?;
+    let judge = JUDGES
+        .iter()
+        .find(|judge| judge.gate == gate)
+        .expect("the loop above checked the Gate version");
+    if random_entry != judge.random_entry {
+        return fail(format!(
+            "{contracts_path}.gate \"{gate}\" needs contracts.randomEntry \"{}\" (recorded \"{random_entry}\")",
+            judge.random_entry
+        ));
+    }
+    contracts.gate = judge.gate.into();
+    contracts.random_entry = judge.random_entry.into();
 
     let dataset_path = format!("{path}.dataset");
     let dataset_object =
@@ -1347,7 +1406,9 @@ pub fn parse_discovery_config(
         let wf_path = format!("{path}.walkForward");
         let wf = require_object(object.get("walkForward").unwrap_or(&Value::Null), &wf_path)?;
         require_exact_keys(
-            wf, &wf_path, &["minimumTrainBars", "foldValidationBars", "foldCount"],
+            wf,
+            &wf_path,
+            &["minimumTrainBars", "foldValidationBars", "foldCount"],
         )?;
         let minimum_train_bars = require_integer_in_range(
             require_number(wf, &wf_path, "minimumTrainBars")?,
@@ -1367,7 +1428,11 @@ pub fn parse_discovery_config(
             2,
             WALK_FORWARD_MAX_FOLDS as i64,
         )? as u64;
-        Some(WalkForwardInput { minimum_train_bars, fold_validation_bars, fold_count })
+        Some(WalkForwardInput {
+            minimum_train_bars,
+            fold_validation_bars,
+            fold_count,
+        })
     } else {
         None
     };
@@ -1411,6 +1476,9 @@ mod tests {
         assert_eq!(versions.split, "validation-split-v1");
         assert_eq!(versions.enumeration, DISCOVERY_ENUMERATION_VERSION);
         assert_eq!(contract_entries(&versions).len(), 12);
+        let new_run = new_run_contract_versions(DISCOVERY_CONFIG_VERSION);
+        assert_eq!(new_run.gate, "gate-v2");
+        assert_eq!(new_run.random_entry, "random-entry-v2");
     }
 
     /// NUMERIC-SWEEP-001. The expected decimal is written from integers, so
@@ -1596,17 +1664,27 @@ mod tests {
         let mut config = dsl_config();
         config["envelopeVersion"] = serde_json::json!(DISCOVERY_CONFIG_VERSION_V3);
         config["contracts"]["walkForward"] = serde_json::json!(WALK_FORWARD_VERSION);
-        config["contracts"]["walkForwardEvidence"] = serde_json::json!(WALK_FORWARD_EVIDENCE_VERSION);
+        config["contracts"]["walkForwardEvidence"] =
+            serde_json::json!(WALK_FORWARD_EVIDENCE_VERSION);
         config["walkForward"] = serde_json::json!({
             "minimumTrainBars": 20, "foldValidationBars": 8, "foldCount": 3
         });
         let parsed = parse_discovery_config(&config, 8.0).unwrap();
         assert_eq!(parsed.walk_forward.unwrap().fold_count, 3);
-        assert_eq!(parsed.contracts.walk_forward.as_deref(), Some(WALK_FORWARD_VERSION));
+        assert_eq!(
+            parsed.contracts.walk_forward.as_deref(),
+            Some(WALK_FORWARD_VERSION)
+        );
         config["walkForward"]["foldCount"] = serde_json::json!(1);
-        assert!(parse_discovery_config(&config, 8.0).unwrap_err().0.contains("foldCount"));
+        assert!(parse_discovery_config(&config, 8.0)
+            .unwrap_err()
+            .0
+            .contains("foldCount"));
         config["walkForward"]["foldCount"] = serde_json::json!(3);
         config["contracts"]["walkForwardEvidence"] = serde_json::json!("walk-forward-evidence-v0");
-        assert!(parse_discovery_config(&config, 8.0).unwrap_err().0.contains("walkForwardEvidence"));
+        assert!(parse_discovery_config(&config, 8.0)
+            .unwrap_err()
+            .0
+            .contains("walkForwardEvidence"));
     }
 }

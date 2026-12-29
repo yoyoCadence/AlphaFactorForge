@@ -287,8 +287,21 @@ cd alpha-factor-forge/src-tauri
 cargo run --bin alpha-factor-forge-service -- run      # 持有工作區並服務，直到 stop
 cargo run --bin alpha-factor-forge-service -- status   # 顯示已發布的端點與是否回應
 cargo run --bin alpha-factor-forge-service -- stop     # drain 進行中的 run 到 checkpoint 後退出
+# 備份整個工作區到新資料夾；桌面版在「資料集」卡片裡也有同樣的按鈕（程式開著也可以；不要只複製資料庫檔，那會漏掉最近的資料）
+cargo run --bin alpha-factor-forge-service -- backup --out <新資料夾>
+cargo run --bin alpha-factor-forge-service -- verify-backup --from <備份資料夾>
+# 還原到新的或空的資料夾，不覆蓋任何東西；不加 --data-dir 就是預設工作區的位置（例如換新電腦時）
+cargo run --bin alpha-factor-forge-service -- restore --from <備份資料夾> [--data-dir <新資料夾>]
 # 隔離工作區：加 --data-dir <目錄>；exit code：2 另一宿主持有、3 資料庫較新、4 無 service
 ```
+
+新版程式第一次開啟舊的工作區時會升級資料庫，之後舊版就打不開它。所以升級前會先在工作區的 `backups/` 存一份副本；存不成就不升級。副本的檔名是升級前的資料庫版本加上時間，只留最近兩份。要換回舊版：
+
+1. 關閉桌面程式與背景 service。
+2. 把工作區的 `alphafactorforge.sqlite3`、`alphafactorforge.sqlite3-wal`、`alphafactorforge.sqlite3-shm` **全部**移到別處。後兩個不一定存在，但漏掉它們可能弄壞換回的資料庫。
+3. 把副本複製到工作區，改名為 `alphafactorforge.sqlite3`，再開啟舊版程式。
+
+升級之後才新增的策略與結果不在副本裡；試驗次數在另外的帳本，不會減少。副本不能代替備份：它和原來的資料庫在同一顆硬碟上，也不含研究文件。
 
 ---
 

@@ -10,6 +10,10 @@ See [ETF semantics](etf-semantics-v1.md). Legacy fixtures and metric contracts
 are unchanged; `etf_parity_tests.rs` and `etfSemanticsFixture.test.ts` consume
 the same matrix, including invalid inputs and financial conservation examples.
 
+P18 adds `execution-kernel-v1` (2026-12-23), which exists only in Rust. An
+independent Python script authors its expected results; see
+[Execution kernel](execution-kernel-v1.md).
+
 ## Contract and ownership
 
 - `alpha-factor-forge/src/core/indicators/index.ts` is the indicator semantic
@@ -166,6 +170,23 @@ ports. Shared parity helpers keep trade/equity/metric comparison and
 METRIC-001 status handling identical between the backtest and benchmark test
 suites. Runner orchestration, SQLite, threads, events, UI, and hidden Test
 execution remain excluded.
+
+### `random-entry-v2` and `gate-v2`
+
+`src/parity/randomEntryV2Fixture.ts` + `npm run fixtures:random-entry-v2` own
+`fixtures/rs-core/random-entry-v2.json`. A series is stored as closing prices
+and a candidate as the side and holding time of its trades, because nothing
+else can influence this benchmark.
+
+- 5 placement cases compare the planned bars exactly.
+- 9 distribution cases cover long, short at a quarter of the money, both sides
+  with and without idle time, a trade opened on the last bar, ties, a price of
+  zero, and the ends of the seed and run ranges. Returns use the shared
+  tolerance; percentiles compare exactly.
+- 8 errors, a candidate without trades (no evidence), and the complete
+  `gate-v2` verdict for it.
+- Both languages also check that placed trades earn exactly what their own
+  engine pays for the same trades.
 
 ## RS-CORE-005: Gate and Score
 

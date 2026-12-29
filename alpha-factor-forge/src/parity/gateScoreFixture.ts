@@ -149,6 +149,7 @@ function placeholderTrade(index: number): ClosedTrade {
     pnl: 1,
     pnlPct: 0.01,
     bars: 1,
+    reason: 'signal',
   };
 }
 
@@ -904,7 +905,7 @@ export function buildGateScoreParityFixture(sourceHashes: FixtureSourceHashes) {
     return {
       id: definition.id,
       input: definition.input,
-      expected: canonicalizeExpected(encodeGateVerdict(verdict)),
+      expected: canonicalizeExpected(encodeGateVerdict(verdict, GATE_CONTRACT_VERSION)),
     };
   });
 

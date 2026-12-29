@@ -22,10 +22,12 @@ import { FloatingPanel } from './FloatingPanel';
 import { METRIC_ROWS, MetricsTable } from './MetricsTable';
 import { KpiTiles } from './KpiTiles';
 import { useRemembered } from './RememberedState';
+import { priceJumpWarnings } from '../services/priceJumpWarnings';
 import { fmtPct } from '../services/resultsExplorer';
 import { MonthlyReturns, RunTrades } from './RunDetails';
 import { monthlyGrid } from '../services/monthlyGrid';
 import { RESULTS_ID } from './RunBar';
+import { DataWarnings } from './DataWarnings';
 import { RiskFlags } from './RiskFlags';
 import { TradeStress, useTradeStress } from './TradeStress';
 import { assessOverfitRisk, type SweepEvidence } from '../services/overfitRisk';
@@ -215,6 +217,11 @@ export function ResultsSection({
         )}
         {artifact && (
           <>
+            {artifact.priceJumps.length > 0 && (
+              <div data-testid="result-data-warnings" style={{ marginBottom: 12, fontSize: 12 }}>
+                <DataWarnings warnings={priceJumpWarnings(artifact.priceJumps)} />
+              </div>
+            )}
             {equityCurve && (
               <div style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>

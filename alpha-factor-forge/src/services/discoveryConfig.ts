@@ -13,7 +13,8 @@
 import { DATASET_HASH_VERSION, STRATEGY_HASH_VERSION } from '../core/hashing';
 import { STRATEGY_DSL_VERSION, STRATEGY_DSL_VERSIONS, type StrategyDSL, type StrategyDslVersion } from '../core/strategy-dsl/schema';
 import { validateDSL } from '../core/strategy-dsl/validator';
-import { DEFAULT_GATE_CONFIG, GATE_CONTRACT_VERSION, type GateConfig } from './gate';
+import { DEFAULT_GATE_CONFIG, type GateConfig } from './gate';
+import { JUDGE_V1, JUDGES, type JudgeVersions } from './judgeVersions';
 import { DEFAULT_SCORE_CONFIG, SCORE_FORMULA_VERSION, type ScoreConfig } from './score';
 import { MAX_RANDOM_ENTRY_RUNS } from './randomEntry';
 import { DISCOVERY_SEED_VERSION, MAX_U32 } from './discoverySeed';
@@ -41,7 +42,10 @@ export type DiscoveryEnumerationVersion =
   | typeof DISCOVERY_ENUMERATION_VERSION_V3;
 
 /** Every contract this input envelope is pinned to. A run whose recorded
- *  versions differ from the build's is rejected rather than reinterpreted. */
+ *  versions differ from the build's is rejected rather than reinterpreted.
+ *  Entries with alternatives keep the oldest one here: `enumeration`,
+ *  `strategyDsl`, and the pair `randomEntry` + `gate`. New configs replace
+ *  that pair with `NEW_RUN_JUDGE_PINS`. */
 export const DISCOVERY_CONTRACT_VERSIONS = {
   strategyHash: STRATEGY_HASH_VERSION,
   datasetHash: DATASET_HASH_VERSION,
@@ -50,15 +54,18 @@ export const DISCOVERY_CONTRACT_VERSIONS = {
   backtest: 'backtest-execution-v1',
   metrics: 'metrics-v2',
   benchmarks: 'benchmark-suite-v1',
-  randomEntry: 'random-entry-v1',
-  gate: GATE_CONTRACT_VERSION,
+  randomEntry: JUDGE_V1.randomEntry,
+  gate: JUDGE_V1.gate,
   score: SCORE_FORMULA_VERSION,
   seed: DISCOVERY_SEED_VERSION,
   enumeration: DISCOVERY_ENUMERATION_VERSION,
 } as const;
-export type DiscoveryContractVersions = Omit<typeof DISCOVERY_CONTRACT_VERSIONS, 'enumeration'> & {
+type AlternativePins = {
   enumeration: DiscoveryEnumerationVersion;
+  randomEntry: JudgeVersions['randomEntry'];
+  gate: JudgeVersions['gate'];
 };
+export type DiscoveryContractVersions = Omit<typeof DISCOVERY_CONTRACT_VERSIONS, keyof AlternativePins> & AlternativePins;
 
 export const DISCOVERY_CONTRACT_VERSIONS_V2 = {
   ...DISCOVERY_CONTRACT_VERSIONS,
@@ -67,8 +74,7 @@ export const DISCOVERY_CONTRACT_VERSIONS_V2 = {
 } as const;
 /** `strategyDsl` pins either DSL version (DSL-WARMUP-NOT-001); the constant
  *  above keeps pinning v1 so existing configs stay byte-for-byte unchanged. */
-export type DiscoveryContractVersionsV2 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V2, 'strategyDsl' | 'enumeration'> & {
-  enumeration: DiscoveryEnumerationVersion;
+export type DiscoveryContractVersionsV2 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V2, 'strategyDsl' | keyof AlternativePins> & AlternativePins & {
   strategyDsl: StrategyDslVersion;
 };
 export const DISCOVERY_CONTRACT_VERSIONS_V3 = {
@@ -76,8 +82,7 @@ export const DISCOVERY_CONTRACT_VERSIONS_V3 = {
   walkForward: 'research-walk-forward-v1',
   walkForwardEvidence: 'walk-forward-evidence-v1',
 } as const;
-export type DiscoveryContractVersionsV3 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V3, 'strategyDsl' | 'enumeration'> & {
-  enumeration: DiscoveryEnumerationVersion;
+export type DiscoveryContractVersionsV3 = Omit<typeof DISCOVERY_CONTRACT_VERSIONS_V3, 'strategyDsl' | keyof AlternativePins> & AlternativePins & {
   strategyDsl: StrategyDslVersion;
 };
 
@@ -844,12 +849,25 @@ export function parseDiscoveryConfig(
       enumeration = recorded as DiscoveryEnumerationVersion;
       continue;
     }
+    // Gate v2: either version here, and the pair is checked after the loop.
+    if (key === 'gate' || key === 'randomEntry') {
+      const allowed: readonly string[] = JUDGES.map((judge) => judge[key]);
+      if (!allowed.includes(recorded)) {
+        fail(`${path}.contracts.${key} must be one of ${allowed.join(', ')} (recorded "${recorded}")`);
+      }
+      continue;
+    }
     const expected = expectedContracts[key as keyof typeof expectedContracts];
     if (recorded !== expected) {
       fail(
         `${path}.contracts.${key} must be "${expected}" (recorded "${recorded}")`,
       );
     }
+  }
+
+  const judge = JUDGES.find(({ gate }) => gate === contractsObject.gate)!;
+  if (contractsObject.randomEntry !== judge.randomEntry) {
+    fail(`${path}.contracts.gate "${judge.gate}" needs contracts.randomEntry "${judge.randomEntry}" (recorded "${String(contractsObject.randomEntry)}")`);
   }
 
   const datasetObject = requireObject(object.dataset, `${path}.dataset`);
@@ -970,7 +988,7 @@ export function parseDiscoveryConfig(
 
   const resolvedConfig = {
     envelopeVersion,
-    contracts: { ...expectedContracts, enumeration, ...(dslPin === null ? {} : { strategyDsl: dslPin }) },
+    contracts: { ...expectedContracts, enumeration, randomEntry: judge.randomEntry, gate: judge.gate, ...(dslPin === null ? {} : { strategyDsl: dslPin }) },
     dataset: { id: datasetId, contentHash },
     bases,
     embargo: { holdingAllowanceBars },

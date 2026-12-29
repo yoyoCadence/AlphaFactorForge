@@ -29,6 +29,9 @@
     "targets": "all",
     "icon": [
       "icons/icon.png"
-    ]
+    ],
+    "resources": {
+      "../src/assets/fonts/LICENSES.txt": "licenses/fonts.txt"
+    }
   }
 }

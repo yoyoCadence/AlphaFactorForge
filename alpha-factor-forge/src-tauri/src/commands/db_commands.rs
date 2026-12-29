@@ -5,8 +5,8 @@ use tauri::State;
 
 use crate::db::dataset_delete::{delete_unused_dataset, DatasetUse};
 use crate::db::repositories::{
-    self, BacktestResultDetail, BacktestSummary, Candle, Dataset, PreparedSavedStrategy,
-    StrategyDef, TradeRow, ValidationRecordRow,
+    self, BacktestResultDetail, BacktestSummary, Candle, Dataset, LibraryStrategy,
+    PreparedSavedStrategy, StrategyDef, TradeRow, ValidationRecordRow,
 };
 use crate::error::{AppError, AppResult};
 use crate::AppState;
@@ -107,8 +107,21 @@ pub async fn save_strategy(state: State<'_, AppState>, strategy: StrategyDef) ->
 }
 
 #[tauri::command]
-pub async fn get_strategies(state: State<'_, AppState>) -> AppResult<Vec<StrategyDef>> {
-    database_task(state.db()?, |conn| repositories::list_strategies(conn)).await
+pub async fn get_strategies(state: State<'_, AppState>) -> AppResult<Vec<LibraryStrategy>> {
+    database_task(state.db()?, |conn| repositories::list_library(conn)).await
+}
+
+#[tauri::command]
+pub async fn set_strategy_hidden(
+    state: State<'_, AppState>,
+    strategy_id: i64,
+    hidden: bool,
+) -> AppResult<()> {
+    let _admitted = state.admission.admit()?;
+    database_task(state.db()?, move |conn| {
+        repositories::set_strategy_hidden(conn, strategy_id, hidden)
+    })
+    .await
 }
 
 /// Prepare a verified definition under its declared numeric policy. A string

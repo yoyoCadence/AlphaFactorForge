@@ -45,6 +45,7 @@ import {
   type DeriveSeedArgs,
 } from '../services/discoverySeed';
 import { DEFAULT_GATE_CONFIG } from '../services/gate';
+import { NEW_RUN_JUDGE_PINS } from '../services/judgeVersions';
 import { DEFAULT_SCORE_CONFIG } from '../services/score';
 import { defaultStrategy } from '../services/strategy';
 import { FIXTURE_SOURCE_HASH_ENCODING } from './indicatorFixture';
@@ -399,6 +400,7 @@ export async function buildRunnerConfigParityFixture(
     [
       ['config-default-single-base', 8, SINGLE_AXIS_CONFIG],
       ['config-multi-base-overrides', 4, MULTI_BASE_CONFIG],
+      ['config-gate-v2', 8, { ...SINGLE_AXIS_CONFIG, contracts: { ...(SINGLE_AXIS_CONFIG.contracts as JsonObject), ...NEW_RUN_JUDGE_PINS } }],
     ] as [string, number, JsonObject][]
   ).map(([id, logicalCores, input]) => ({
     id,
@@ -415,7 +417,11 @@ export async function buildRunnerConfigParityFixture(
     ['config-unknown-key-utf8-order', broken((config) => { config['\u{1F600}'] = 1; config['＀'] = 1; }), 'discoveryConfig has unknown key "＀"'],
     ['config-missing-envelope-key', broken((config) => { delete config.rootSeed; }), 'discoveryConfig is missing key "rootSeed"'],
     ['config-envelope-version-mismatch', broken((config) => { config.envelopeVersion = 'discovery-config-v4'; }), 'envelopeVersion must be one of discovery-config-v1, discovery-config-v2, discovery-config-v3'],
-    ['config-contract-version-mismatch', broken((config) => { (config.contracts as JsonObject).gate = 'gate-v2'; }), 'contracts.gate must be "gate-v1"'],
+    ['config-contract-version-mismatch', broken((config) => { (config.contracts as JsonObject).metrics = 'metrics-v1'; }), 'contracts.metrics must be "metrics-v2"'],
+    ['config-gate-version-unknown', broken((config) => { (config.contracts as JsonObject).gate = 'gate-v3'; }), 'contracts.gate must be one of gate-v1, gate-v2 (recorded "gate-v3")'],
+    ['config-random-entry-version-unknown', broken((config) => { (config.contracts as JsonObject).randomEntry = 'random-entry-v3'; }), 'contracts.randomEntry must be one of random-entry-v1, random-entry-v2 (recorded "random-entry-v3")'],
+    ['config-gate-v2-with-random-entry-v1', broken((config) => { (config.contracts as JsonObject).gate = 'gate-v2'; }), 'contracts.gate "gate-v2" needs contracts.randomEntry "random-entry-v2" (recorded "random-entry-v1")'],
+    ['config-gate-v1-with-random-entry-v2', broken((config) => { (config.contracts as JsonObject).randomEntry = 'random-entry-v2'; }), 'contracts.gate "gate-v1" needs contracts.randomEntry "random-entry-v1" (recorded "random-entry-v2")'],
     ['config-preset-version-mismatch', broken((config) => { firstBase(config).presetVersion = 'preset-v9'; }), 'presetVersion must be "discovery-preset-v1"'],
     ['config-dataset-legacy-hash', broken((config) => { (config.dataset as JsonObject).contentHash = 'legacy-unversioned'; }), 'contentHash must be a durable dataset-content-v2 identity'],
     ['config-dataset-empty-digest', broken((config) => { (config.dataset as JsonObject).contentHash = 'dataset-content-v2:'; }), 'contentHash must be a durable dataset-content-v2 identity'],

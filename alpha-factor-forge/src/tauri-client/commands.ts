@@ -34,6 +34,15 @@ export interface DownloadResult {
   conflict: boolean;
 }
 
+/** P14 (Rust `file_commands.rs`). */
+export interface WorkspaceBackup {
+  /** The new folder. */
+  path: string;
+  bytes: number;
+  /** Paths in the workspace folder that were left out. */
+  notIncluded: string[];
+}
+
 // ---- shared shapes (mirror Rust DTOs / SQLite schema) ----
 /** Rows of one table that depend on a dataset. */
 export interface DatasetUse {
@@ -73,6 +82,11 @@ export interface StrategyDef {
   strategy_hash: string;
   lifecycle: 'candidate' | 'validated' | 'rejected';
   parent_strategy_id?: number | null;
+}
+
+/** A saved strategy. `hidden` keeps it out of the library list, nothing else. */
+export interface LibraryStrategy extends StrategyDef {
+  hidden: boolean;
 }
 
 /** A verified editor view. Original row text/hash remain in getStrategies. */
@@ -176,7 +190,11 @@ export const db = {
   getUiState: () => invoke<string | null>('get_ui_state'),
   saveUiState: (stateJson: string) => invoke<void>('save_ui_state', { stateJson }),
   saveStrategy: (strategy: StrategyDef) => invoke<number>('save_strategy', { strategy }),
-  getStrategies: () => invoke<StrategyDef[]>('get_strategies'),
+  /** Every strategy, the hidden ones included. */
+  getStrategies: () => invoke<LibraryStrategy[]>('get_strategies'),
+  /** Hide a strategy from the library list, or list it again. Its results stay. */
+  setStrategyHidden: (strategyId: number, hidden: boolean) =>
+    invoke<void>('set_strategy_hidden', { strategyId, hidden }),
   prepareSavedStrategy: (strategyId: number) =>
     invoke<PreparedSavedStrategy>('prepare_saved_strategy', { strategyId }),
   saveBacktestResult: (summary: BacktestSummary, trades: TradeRow[]) =>
@@ -216,6 +234,8 @@ export const db = {
 export const files = {
   saveReport: (suggestedFilename: string, contents: string) =>
     invoke<string>('save_report', { suggestedFilename, contents }),
+  /** Backs the whole workspace up and checks the backup. Takes seconds. */
+  backupWorkspace: () => invoke<WorkspaceBackup>('backup_workspace'),
 };
 
 // ---- Secrets (Phase C) ----

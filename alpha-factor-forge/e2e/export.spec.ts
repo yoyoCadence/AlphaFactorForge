@@ -35,7 +35,7 @@ test('exports the latest backtest as JSON and trades CSV', async ({ page }) => {
   const csvPath = await csvDownload.path();
   expect(csvPath).toBeTruthy();
   const csv = readFileSync(csvPath!, 'utf8');
-  expect(csv.split('\n')[0]).toBe('entry_time,entry_time_iso,exit_time,exit_time_iso,side,entry_price,exit_price,pnl,pnl_pct,bars');
+  expect(csv.split('\n')[0]).toBe('entry_time,entry_time_iso,exit_time,exit_time_iso,side,entry_price,exit_price,pnl,pnl_pct,bars,reason');
   await expect(page.getByTestId('export-status')).toContainText('CSV');
   await expect(page.getByTestId('export-status')).toContainText('下載完成');
 

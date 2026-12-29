@@ -77,6 +77,8 @@ npm run tauri -- dev
 | 6. 匯入與回測 | app 內匯入 CSV，再執行／保存單策略回測 | dataset、摘要與交易可讀回 | 🟡 需本機 |
 | 7. UI 回歸 | `npm run e2e`（先安裝 Playwright Chromium） | mock seam 操作通過 | ✅ Node／瀏覽器環境 |
 
+> 字型隨程式出貨（`src/assets/fonts`，授權見其中的 `LICENSES.txt`）。`fonts.test.ts` 若指出介面用到字型沒有的中文字，執行 `npm run fonts` 重新產生（需連 npm registry，下載約 115 MB）。
+
 > 本機與 CI 已有原生 build／啟動驗證；每次工作的實際證據與剩餘 operator checklist 見 tasks.md。單元、mock E2E、原生 smoke 與 campaign 驗收各有範圍，不能互相代替。
 
 ---

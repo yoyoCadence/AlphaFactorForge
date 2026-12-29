@@ -1,16 +1,16 @@
 //! Strict runtime contract for immutable validation audit records.
 //!
 //! `validation-record-v1` remains readable database history, but it predates
-//! an explicit metrics formula pin. New writes must use v2 and pass this full
-//! DTO before any transaction opens.
+//! an explicit metrics formula pin. New writes must use v2 (a candidate judged
+//! by `gate-v1`) or v3 and pass this full DTO before any transaction opens.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use alpha_factor_forge::discovery_core::{
     backtest::EXECUTION_CONTRACT_VERSION,
     benchmarks::{BENCHMARK_CONTRACT_VERSION, DETERMINISTIC_BENCHMARK_IDS},
-    gate::GATE_CONTRACT_VERSION,
     identity::{DATASET_HASH_VERSION, STRATEGY_HASH_VERSION},
+    judge::{JudgeVersions, JUDGES, JUDGE_V1},
     metrics::METRICS_CONTRACT_VERSION,
     score::SCORE_FORMULA_VERSION,
     seed::is_durable_identity,
@@ -20,9 +20,7 @@ use serde_json::Value;
 
 use super::repositories::BacktestSummary;
 
-pub const VALIDATION_RECORD_VERSION: &str = "validation-record-v2";
 pub const LEGACY_VALIDATION_RECORD_VERSION: &str = "validation-record-v1";
-pub const BENCHMARK_RECORD_VERSION: &str = "bench-record-v1";
 const TESTED_COMBINATIONS_BASIS: &str = "lineage-final-unique";
 const JS_MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
@@ -53,7 +51,7 @@ where
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct ValidationRecordV2 {
+pub(super) struct ValidationRecordDto {
     version: String,
     contracts: RecordContracts,
     pub strategy_id: i64,
@@ -78,7 +76,15 @@ struct RecordContracts {
     benchmark: String,
     metrics: String,
     gate: String,
+    /// Recorded since v3, where it is required.
+    #[serde(default, rename = "randomEntry", deserialize_with = "present_string")]
+    random_entry: Option<String>,
     score: RequiredNullable<String>,
+}
+
+/// `null` is not the same as an absent key.
+fn present_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Deserialize)]
@@ -158,7 +164,8 @@ pub(super) struct BenchmarkRecordDto {
     start_equity: RequiredNullable<f64>,
     costs: BenchmarkCostsDto,
     benchmarks: Vec<BenchmarkEntryDto>,
-    random_entry: RandomEntryDto,
+    /// Null exactly when the candidate closed no trades, since bench-record-v2.
+    random_entry: RequiredNullable<RandomEntryDto>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -684,9 +691,14 @@ fn validate_strategy(
 }
 
 impl BenchmarkRecordDto {
-    fn validate(&self, split: &SplitPlanDto) -> Result<(), String> {
+    fn validate(
+        &self,
+        split: &SplitPlanDto,
+        judge: &JudgeVersions,
+        no_trades: bool,
+    ) -> Result<(), String> {
         require(
-            self.version == BENCHMARK_RECORD_VERSION,
+            self.version == judge.benchmark_record,
             "unsupported benchmark record version".into(),
         )?;
         require(
@@ -733,7 +745,14 @@ impl BenchmarkRecordDto {
                 .metrics
                 .validate(&format!("benchmark.{expected_id}.metrics"))?;
         }
-        let random = &self.random_entry;
+        let missing_allowed = *judge != JUDGE_V1 && no_trades;
+        require(
+            self.random_entry.0.is_none() == missing_allowed,
+            "Random Entry evidence must exist exactly when there were trades".into(),
+        )?;
+        let Some(random) = &self.random_entry.0 else {
+            return Ok(());
+        };
         require(
             random.runs >= 1 && random.net_returns.len() == random.runs as usize,
             "Random Entry distribution length must equal runs".into(),
@@ -751,9 +770,9 @@ impl BenchmarkRecordDto {
 }
 
 impl GateDto {
-    fn validate(&self) -> Result<(), String> {
+    fn validate(&self, judge: &JudgeVersions) -> Result<(), String> {
         require(
-            self.version == GATE_CONTRACT_VERSION,
+            self.version == judge.gate,
             "Gate contract version mismatch".into(),
         )?;
         let cfg = &self.config;
@@ -1023,10 +1042,10 @@ impl ScoreDto {
     }
 }
 
-impl ValidationRecordV2 {
-    fn validate(&self) -> Result<(), String> {
+impl ValidationRecordDto {
+    fn validate(&self, judge: &JudgeVersions) -> Result<(), String> {
         require(
-            self.version == VALIDATION_RECORD_VERSION,
+            self.version == judge.validation_record,
             "record envelope version mismatch".into(),
         )?;
         require(
@@ -1046,7 +1065,9 @@ impl ValidationRecordV2 {
             contracts.execution == EXECUTION_CONTRACT_VERSION
                 && contracts.benchmark == BENCHMARK_CONTRACT_VERSION
                 && contracts.metrics == METRICS_CONTRACT_VERSION
-                && contracts.gate == GATE_CONTRACT_VERSION,
+                && contracts.gate == judge.gate
+                && contracts.random_entry.as_deref()
+                    == (*judge != JUDGE_V1).then_some(judge.random_entry),
             "record contract versions are inconsistent".into(),
         )?;
         require(
@@ -1058,8 +1079,10 @@ impl ValidationRecordV2 {
         validate_split(&self.split_plan, &self.embargo)?;
         self.train_metrics.validate("trainMetrics")?;
         self.validation_metrics.validate("validationMetrics")?;
-        self.benchmark.validate(&self.split_plan)?;
-        self.gate.validate()?;
+        let no_trades = self.validation_metrics.values.trade_count.0 == Some(0.0);
+        self.benchmark
+            .validate(&self.split_plan, judge, no_trades)?;
+        self.gate.validate(judge)?;
         require(
             self.gate_passed == self.gate.pass,
             "record gatePassed must equal Gate verdict".into(),
@@ -1084,20 +1107,23 @@ impl ValidationRecordV2 {
 pub(super) fn parse_new_record(
     record_version: &str,
     record_json: &str,
-) -> Result<ValidationRecordV2, String> {
-    match record_version {
-        VALIDATION_RECORD_VERSION => {
+) -> Result<ValidationRecordDto, String> {
+    let judge = JUDGES
+        .iter()
+        .find(|judge| judge.validation_record == record_version);
+    match (judge, record_version) {
+        (Some(judge), _) => {
             let value: Value = serde_json::from_str(record_json)
                 .map_err(|error| format!("record_json must be valid JSON: {error}"))?;
-            let record: ValidationRecordV2 = serde_json::from_value(value)
-                .map_err(|error| format!("invalid validation-record-v2 DTO: {error}"))?;
-            record.validate()?;
+            let record: ValidationRecordDto = serde_json::from_value(value)
+                .map_err(|error| format!("invalid {record_version} DTO: {error}"))?;
+            record.validate(judge)?;
             Ok(record)
         }
-        LEGACY_VALIDATION_RECORD_VERSION => Err(
+        (None, LEGACY_VALIDATION_RECORD_VERSION) => Err(
             "validation-record-v1 is legacy read-only evidence with an unknown metrics formula"
                 .into(),
         ),
-        other => Err(format!("unsupported validation record version {other}")),
+        (None, other) => Err(format!("unsupported validation record version {other}")),
     }
 }

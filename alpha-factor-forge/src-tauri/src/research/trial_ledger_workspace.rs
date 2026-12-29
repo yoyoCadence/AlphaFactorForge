@@ -539,15 +539,40 @@ mod tests {
         assert_ne!(moved, split, "the bar count moves every derived window");
 
         for (label, change) in [
-            ("config hash", Box::new(|a: &mut LegacyAttempt| a.input["configHash"] = serde_json::json!("different"))
-                as Box<dyn Fn(&mut LegacyAttempt)>),
-            ("dataset id", Box::new(|a: &mut LegacyAttempt| a.dataset_id += 1)),
-            ("dataset hash", Box::new(|a: &mut LegacyAttempt| a.dataset_hash.push('x'))),
-            ("candidate index", Box::new(|a: &mut LegacyAttempt| a.candidate_index = None)),
-            ("unknown candidate", Box::new(|a: &mut LegacyAttempt| a.candidate_index = Some(1_000_000))),
-            ("strategy", Box::new(|a: &mut LegacyAttempt| a.strategy_hash.push('x'))),
-            ("run config", Box::new(|a: &mut LegacyAttempt| a.run_config = None)),
-            ("negative bars", Box::new(|a: &mut LegacyAttempt| a.candle_count = -1)),
+            (
+                "config hash",
+                Box::new(|a: &mut LegacyAttempt| {
+                    a.input["configHash"] = serde_json::json!("different")
+                }) as Box<dyn Fn(&mut LegacyAttempt)>,
+            ),
+            (
+                "dataset id",
+                Box::new(|a: &mut LegacyAttempt| a.dataset_id += 1),
+            ),
+            (
+                "dataset hash",
+                Box::new(|a: &mut LegacyAttempt| a.dataset_hash.push('x')),
+            ),
+            (
+                "candidate index",
+                Box::new(|a: &mut LegacyAttempt| a.candidate_index = None),
+            ),
+            (
+                "unknown candidate",
+                Box::new(|a: &mut LegacyAttempt| a.candidate_index = Some(1_000_000)),
+            ),
+            (
+                "strategy",
+                Box::new(|a: &mut LegacyAttempt| a.strategy_hash.push('x')),
+            ),
+            (
+                "run config",
+                Box::new(|a: &mut LegacyAttempt| a.run_config = None),
+            ),
+            (
+                "negative bars",
+                Box::new(|a: &mut LegacyAttempt| a.candle_count = -1),
+            ),
         ] {
             let mut changed = attempt.clone();
             change(&mut changed);
@@ -558,22 +583,41 @@ mod tests {
     #[test]
     fn review_reopen_persists_newly_observed_registry_head() {
         let root = std::env::temp_dir().join(format!(
-            "aff-ledger-workspace-review-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst)));
+            "aff-ledger-workspace-review-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(&root).unwrap();
         let registry = registry_dir(&root).unwrap();
         let mut conn = crate::db::open_at(&root.join(crate::db::DB_FILE_NAME)).unwrap();
         let id = crate::db::runtime_ledger::workspace_id(&conn).unwrap();
         let first = adopt(&mut conn, &root, &id, None).unwrap();
         assert_eq!(read_workspace_binding(&conn).unwrap().unwrap().seq, 0);
-        first.ledger.register_batch(&TrialBatchInput {
-            workspace_id: "another-workspace".into(), instrument_id: None, tests_per_trial: 1,
-            events: vec![TrialEventInput {
-                kind: TrialKind::Legacy, origin: TrialOrigin::Legacy { attempt_key: "other-attempt".into() },
-                hypothesis_hash: None, strategy_hash: Some("strategy".into()), dataset_hash: Some("dataset".into()),
-                snapshot_id: None, split_hash: None, seeds_hash: None, engine_fingerprint_hash: Some("engine".into()),
-                benchmark_id: None, benchmark_params_hash: None, reproduction_of: None, benchmark_evidence: None,
-            }],
-        }).unwrap();
+        first
+            .ledger
+            .register_batch(&TrialBatchInput {
+                workspace_id: "another-workspace".into(),
+                instrument_id: None,
+                tests_per_trial: 1,
+                events: vec![TrialEventInput {
+                    kind: TrialKind::Legacy,
+                    origin: TrialOrigin::Legacy {
+                        attempt_key: "other-attempt".into(),
+                    },
+                    hypothesis_hash: None,
+                    strategy_hash: Some("strategy".into()),
+                    dataset_hash: Some("dataset".into()),
+                    snapshot_id: None,
+                    split_hash: None,
+                    seeds_hash: None,
+                    engine_fingerprint_hash: Some("engine".into()),
+                    benchmark_id: None,
+                    benchmark_params_hash: None,
+                    reproduction_of: None,
+                    benchmark_evidence: None,
+                }],
+            })
+            .unwrap();
         drop(first);
         let reopened = adopt(&mut conn, &root, &id, None).unwrap();
         assert_eq!(require_current(&reopened.ledger, &conn).unwrap().seq, 1);
@@ -582,7 +626,10 @@ mod tests {
         drop(conn);
         std::fs::remove_dir_all(registry).unwrap();
         std::fs::remove_dir_all(root).unwrap();
-        assert_eq!(persisted.seq, 1, "opening must preserve its newly observed rollback watermark");
+        assert_eq!(
+            persisted.seq, 1,
+            "opening must preserve its newly observed rollback watermark"
+        );
     }
 
     /// An isolated workspace and its test registry, removed on drop.
@@ -652,7 +699,10 @@ mod tests {
         let backup = scratch.root.join("registry-before.sqlite3");
         std::fs::copy(scratch.registry_file(), &backup).unwrap();
         let bound = adopt(&mut conn, &scratch.root, &id, None).unwrap();
-        bound.ledger.register_batch(&foreign_batch("other-attempt")).unwrap();
+        bound
+            .ledger
+            .register_batch(&foreign_batch("other-attempt"))
+            .unwrap();
         drop(bound);
         drop(adopt(&mut conn, &scratch.root, &id, None).unwrap());
         assert_eq!(read_workspace_binding(&conn).unwrap().unwrap().seq, 1);
@@ -666,7 +716,10 @@ mod tests {
         let error = adopt(&mut conn, &scratch.root, &id, None)
             .err()
             .expect("the older copy still covers seq 0 but not the observed seq 1");
-        assert!(error.to_string().contains("registry_rolled_back"), "{error}");
+        assert!(
+            error.to_string().contains("registry_rolled_back"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -675,7 +728,10 @@ mod tests {
         let mut conn = crate::db::open_at(&scratch.root.join(crate::db::DB_FILE_NAME)).unwrap();
         let id = crate::db::runtime_ledger::workspace_id(&conn).unwrap();
         let bound = adopt(&mut conn, &scratch.root, &id, None).unwrap();
-        bound.ledger.register_batch(&foreign_batch("other-attempt")).unwrap();
+        bound
+            .ledger
+            .register_batch(&foreign_batch("other-attempt"))
+            .unwrap();
         drop(bound);
         drop(adopt(&mut conn, &scratch.root, &id, None).unwrap());
         let old = read_workspace_binding(&conn).unwrap().unwrap();
@@ -695,7 +751,10 @@ mod tests {
 
         drop(adopt(&mut conn, &scratch.root, &id, None).unwrap());
         let persisted = read_workspace_binding(&conn).unwrap().unwrap();
-        assert_eq!(persisted.registry_id, new_id, "rebound to the accepted registry");
+        assert_eq!(
+            persisted.registry_id, new_id,
+            "rebound to the accepted registry"
+        );
         assert_eq!(persisted.seq, 1);
         // The watermark is now the new registry's own chain.
         drop(adopt(&mut conn, &scratch.root, &id, None).unwrap());
@@ -1063,7 +1122,10 @@ mod tests {
         let mut legacy: Value = serde_json::from_str(&raw).unwrap();
         legacy["version"] = serde_json::json!("trial-ledger-binding-v2");
         legacy.as_object_mut().unwrap().remove("alpha");
-        legacy.as_object_mut().unwrap().remove("alphaUnknownOrigins");
+        legacy
+            .as_object_mut()
+            .unwrap()
+            .remove("alphaUnknownOrigins");
         legacy.as_object_mut().unwrap().remove("confirmation");
         conn.execute(
             "UPDATE app_settings SET value_json = ?1 WHERE key = 'trial_ledger_binding'",
@@ -1116,21 +1178,39 @@ mod tests {
         bound.ledger.import_json_lines(&archive).unwrap();
         drop(bound);
         drop(adopt(&mut conn, &scratch.root, &id, None).unwrap());
-        let saved: String = conn.query_row(
-            "SELECT value_json FROM app_settings WHERE key = 'trial_ledger_binding'",
-            [], |row| row.get(0),
-        ).unwrap();
-        assert_eq!(read_workspace_binding(&conn).unwrap().unwrap()
-            .alpha_unknown_origins.unwrap().len(), 1);
+        let saved: String = conn
+            .query_row(
+                "SELECT value_json FROM app_settings WHERE key = 'trial_ledger_binding'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            read_workspace_binding(&conn)
+                .unwrap()
+                .unwrap()
+                .alpha_unknown_origins
+                .unwrap()
+                .len(),
+            1
+        );
         drop(conn);
         restore(&scratch, &backup);
         let mut reopened = crate::db::open_at(&path).unwrap();
-        let error = adopt(&mut reopened, &scratch.root, &id, None).err().unwrap();
-        assert!(error.to_string().contains("registry_evidence_rolled_back"), "{error}");
-        let after: String = reopened.query_row(
-            "SELECT value_json FROM app_settings WHERE key = 'trial_ledger_binding'",
-            [], |row| row.get(0),
-        ).unwrap();
+        let error = adopt(&mut reopened, &scratch.root, &id, None)
+            .err()
+            .unwrap();
+        assert!(
+            error.to_string().contains("registry_evidence_rolled_back"),
+            "{error}"
+        );
+        let after: String = reopened
+            .query_row(
+                "SELECT value_json FROM app_settings WHERE key = 'trial_ledger_binding'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(after, saved);
     }
 }

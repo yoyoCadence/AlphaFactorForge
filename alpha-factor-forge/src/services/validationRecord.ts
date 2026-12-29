@@ -1,7 +1,8 @@
 // PERSIST-001: the immutable validation-record composer (PR #64 handoff
 // Resolution, revised Option C).
 //
-// Builds the self-contained `validation-record-v2` decision audit snapshot and
+// Builds the self-contained decision audit snapshot (`validation-record-v3`, or
+// v2 for a candidate judged by `gate-v1`) and
 // the full save bundle (Train + Validation summary rows + trade rows + record
 // row) that the atomic `save_validation_record` command persists in ONE
 // transaction. Pure — no IO/UI; unwired until the runner/Results Explorer
@@ -26,8 +27,8 @@ import {
   type DeterministicBenchmarkId,
 } from './benchmarks';
 import type { RandomEntryBenchmark } from './randomEntry';
+import { JUDGE_V1, JUDGE_V2, JUDGES, type JudgeVersions } from './judgeVersions';
 import {
-  GATE_CONTRACT_VERSION,
   type GateVerdict,
   type GateCriterionId,
   type GateConfig,
@@ -46,13 +47,10 @@ import { metricsToBacktestSummary } from './metricsMapper';
 import { tradesToRows } from './tradesMapper';
 import type { BacktestSummary, TradeRow, ValidationRecordRow } from '../tauri-client/commands';
 
-export const VALIDATION_RECORD_VERSION = 'validation-record-v2';
-export const BENCHMARK_RECORD_VERSION = 'bench-record-v1';
 export const METRICS_CONTRACT_VERSION = 'metrics-v2';
 // Contract versions recorded for reproducibility. They name the adopted docs:
 export const BENCHMARK_CONTRACT_VERSION = 'benchmark-suite-v1'; // docs/benchmark-suite-contract.md
 export const EXECUTION_CONTRACT_VERSION = 'backtest-execution-v1'; // docs/backtest-execution-contract.md
-export { GATE_CONTRACT_VERSION };
 
 const STRATEGY_IDENTITY = /^strategy-v2:[0-9a-f]{64}$/;
 const DATASET_IDENTITY = /^dataset-content-v2:[0-9a-f]{64}$/;
@@ -79,7 +77,7 @@ export interface BenchmarkRecordEntry {
 }
 
 export interface BenchmarkRecord {
-  version: typeof BENCHMARK_RECORD_VERSION;
+  version: JudgeVersions['benchmarkRecord'];
   benchmarkContract: typeof BENCHMARK_CONTRACT_VERSION;
   interval: string;
   /** Inclusive bar range of the validation segment (split-plan contract). */
@@ -88,17 +86,20 @@ export interface BenchmarkRecord {
   /** Candidate-inherited costs (legacy percent units). */
   costs: BenchmarkCosts;
   benchmarks: BenchmarkRecordEntry[];
-  /** Full Random Entry evidence, including the netReturns distribution. */
-  randomEntry: RandomEntryBenchmark;
+  /** Full Random Entry evidence, including the netReturns distribution. Null
+   *  exactly when the candidate closed no Validation trades (v2 only). */
+  randomEntry: RandomEntryBenchmark | null;
 }
 
 export interface BuildBenchmarkRecordArgs {
+  /** The versions the candidate is judged with; they also version the record. */
+  judge: JudgeVersions;
   interval: string;
   validationRange: { from: number; to: number };
   startEquity?: number;
   costs: BenchmarkCosts;
   benchmarks: BenchmarkRun[];
-  randomEntry: RandomEntryBenchmark;
+  randomEntry: RandomEntryBenchmark | null;
 }
 
 /** Snapshot the §6 benchmark outputs: metrics only, all four ids required. */
@@ -108,10 +109,13 @@ export function buildBenchmarkRecord(args: BuildBenchmarkRecordArgs): BenchmarkR
   if (missing.length > 0) {
     throw new RangeError(`missing deterministic benchmark(s): ${missing.join(', ')}`);
   }
+  if (args.randomEntry === null && args.judge !== JUDGE_V2) {
+    throw new RangeError(`${args.judge.benchmarkRecord} needs Random Entry evidence`);
+  }
   // deepSnapshot everywhere: the snapshot must share NO references with the
   // caller's inputs (strategy rule arrays included) — PR #65 review.
   return {
-    version: BENCHMARK_RECORD_VERSION,
+    version: args.judge.benchmarkRecord,
     benchmarkContract: BENCHMARK_CONTRACT_VERSION,
     interval: args.interval,
     validationRange: { ...args.validationRange },
@@ -142,7 +146,7 @@ export interface EncodedGateCriterion {
 }
 
 export interface EncodedGateVerdict {
-  version: typeof GATE_CONTRACT_VERSION;
+  version: JudgeVersions['gate'];
   pass: boolean;
   criteria: EncodedGateCriterion[];
   config: GateConfig;
@@ -150,9 +154,9 @@ export interface EncodedGateVerdict {
 
 /** JSON-safe GateVerdict: criterion values may be non-finite (e.g. an
  *  infinite metric fed a criterion), so they get the METRIC-001 statuses. */
-export function encodeGateVerdict(verdict: GateVerdict): EncodedGateVerdict {
+export function encodeGateVerdict(verdict: GateVerdict, version: JudgeVersions['gate']): EncodedGateVerdict {
   return {
-    version: GATE_CONTRACT_VERSION,
+    version,
     pass: verdict.pass,
     criteria: verdict.criteria.map((c) => {
       const status = c.value == null ? null : nonFiniteStatus(c.value);
@@ -179,12 +183,14 @@ export type AssessmentOutcome =
 // ---------- the immutable record (Resolution D4) ----------
 
 export interface ValidationRecord {
-  version: typeof VALIDATION_RECORD_VERSION;
+  version: JudgeVersions['validationRecord'];
   contracts: {
     execution: typeof EXECUTION_CONTRACT_VERSION;
     benchmark: typeof BENCHMARK_CONTRACT_VERSION;
     metrics: typeof METRICS_CONTRACT_VERSION;
-    gate: typeof GATE_CONTRACT_VERSION;
+    gate: JudgeVersions['gate'];
+    /** Recorded since v3; a v2 record always used `random-entry-v1`. */
+    randomEntry?: typeof JUDGE_V2.randomEntry;
     score: typeof SCORE_FORMULA_VERSION | null;
   };
   strategyId: number;
@@ -256,6 +262,10 @@ export function buildValidationRecord(args: BuildValidationRecordArgs): Validati
   ) {
     throw new RangeError('benchmark validationRange must match splitPlan.validation');
   }
+  const judge = JUDGES.find((candidate) => candidate.benchmarkRecord === args.benchmark.version)!;
+  if ((args.benchmark.randomEntry === null) !== (args.validationRun.validation.trades.length === 0)) {
+    throw new RangeError('Random Entry evidence must exist exactly when the candidate closed trades');
+  }
   if (outcome.passed) {
     if (!Number.isFinite(outcome.score.score)) {
       throw new RangeError('a passing outcome requires a finite score');
@@ -268,12 +278,13 @@ export function buildValidationRecord(args: BuildValidationRecordArgs): Validati
   // Every nested part is deep-snapshotted so later caller-side mutation can
   // never rewrite this "immutable" record (PR #65 review).
   const record: ValidationRecord = {
-    version: VALIDATION_RECORD_VERSION,
+    version: judge.validationRecord,
     contracts: {
       execution: EXECUTION_CONTRACT_VERSION,
       benchmark: BENCHMARK_CONTRACT_VERSION,
       metrics: METRICS_CONTRACT_VERSION,
-      gate: GATE_CONTRACT_VERSION,
+      gate: judge.gate,
+      ...(judge === JUDGE_V2 ? { randomEntry: judge.randomEntry } : {}),
       score: outcome.passed ? SCORE_FORMULA_VERSION : null,
     },
     strategyId: args.strategyId,
@@ -285,7 +296,7 @@ export function buildValidationRecord(args: BuildValidationRecordArgs): Validati
     trainMetrics: encodeMetrics(args.validationRun.train.metrics),
     validationMetrics: encodeMetrics(args.validationRun.validation.metrics),
     benchmark: deepSnapshot(args.benchmark),
-    gate: encodeGateVerdict(outcome.gate),
+    gate: encodeGateVerdict(outcome.gate, judge.gate),
     gatePassed: outcome.passed,
     score: outcome.passed ? deepSnapshot(outcome.score) : null,
     testedCombinations: { n: args.testedCombinations, basis: 'lineage-final-unique' },
@@ -437,8 +448,9 @@ export function assertValidBundle(bundle: ValidationBundle): void {
   } catch {
     return fail('record_json must be valid JSON');
   }
-  if (record.record_version !== VALIDATION_RECORD_VERSION) {
-    fail('new writes only accept validation-record-v2; v1 is legacy read-only evidence');
+  const judge = JUDGES.find(({ validationRecord }) => validationRecord === record.record_version);
+  if (judge === undefined) {
+    return fail('new writes only accept validation-record-v2 and validation-record-v3; v1 is legacy read-only evidence');
   }
   if (env.version !== record.record_version) {
     fail('record_version must match the record_json envelope version');
@@ -449,7 +461,7 @@ export function assertValidBundle(bundle: ValidationBundle): void {
   if (env.gatePassed !== record.gate_passed) {
     fail('record_json gatePassed must match the record row');
   }
-  assertV2EnvelopeBasics(env, fail);
+  assertEnvelopeBasics(env, judge, fail);
   const envScore = env.score as { score?: unknown } | null;
   if (record.gate_passed) {
     if (envScore == null || envScore.score !== record.score) {
@@ -461,20 +473,21 @@ export function assertValidBundle(bundle: ValidationBundle): void {
   } else if (envScore !== null) {
     fail('a failing gate requires a null record_json score');
   }
-  // PR #65 second review: the benchmark must be a REAL bench-record-v1 object
+  // PR #65 second review: the benchmark must be a REAL benchmark record object
   // — JSON null / non-objects / wrong versions can never impersonate the
   // required benchmark evidence, on either side.
   const summaryBenchmark: unknown = JSON.parse(validationSummary.benchmark_result_json!);
-  if (!isBenchRecordShape(summaryBenchmark)) {
-    fail('validation summary benchmark must be a bench-record-v1 object');
+  if (!isBenchRecordShape(summaryBenchmark, judge, validationSummary.trade_count === 0)) {
+    fail(`validation summary benchmark must be a ${judge.benchmarkRecord} object`);
   }
   if (!jsonStructuralEqual(env.benchmark, summaryBenchmark)) {
     fail('validation summary benchmark must equal the record snapshot');
   }
 }
 
-function assertV2EnvelopeBasics(
+function assertEnvelopeBasics(
   env: Record<string, unknown>,
+  judge: JudgeVersions,
   fail: (message: string) => never,
 ): void {
   const exactKeys = (value: unknown, required: string[], label: string): Record<string, unknown> => {
@@ -484,7 +497,7 @@ function assertV2EnvelopeBasics(
     const object = value as Record<string, unknown>;
     const keys = Object.keys(object).sort();
     if (JSON.stringify(keys) !== JSON.stringify([...required].sort())) {
-      return fail(`${label} fields do not match validation-record-v2`);
+      return fail(`${label} fields do not match ${judge.validationRecord}`);
     }
     return object;
   };
@@ -495,14 +508,15 @@ function assertV2EnvelopeBasics(
   ], 'record_json');
   const contracts = exactKeys(
     top.contracts,
-    ['execution', 'benchmark', 'metrics', 'gate', 'score'],
+    ['execution', 'benchmark', 'metrics', 'gate', 'score', ...(judge === JUDGE_V1 ? [] : ['randomEntry'])],
     'record_json.contracts',
   );
   if (
     contracts.execution !== EXECUTION_CONTRACT_VERSION ||
     contracts.benchmark !== BENCHMARK_CONTRACT_VERSION ||
     contracts.metrics !== METRICS_CONTRACT_VERSION ||
-    contracts.gate !== GATE_CONTRACT_VERSION
+    contracts.gate !== judge.gate ||
+    (judge !== JUDGE_V1 && contracts.randomEntry !== judge.randomEntry)
   ) {
     fail('record_json contract versions are inconsistent');
   }
@@ -521,7 +535,7 @@ function assertV2EnvelopeBasics(
     exactKeys(top[name], ['values', 'nonFinite'], `record_json.${name}`);
   }
   const gate = exactKeys(top.gate, ['version', 'pass', 'criteria', 'config'], 'record_json.gate');
-  if (gate.version !== GATE_CONTRACT_VERSION || !Array.isArray(gate.criteria)) {
+  if (gate.version !== judge.gate || !Array.isArray(gate.criteria)) {
     fail('record_json Gate evidence is invalid');
   }
   const gateIds = gate.criteria.map((criterion) => (
@@ -547,12 +561,13 @@ function recordScoreContractMismatch(contract: unknown, score: unknown, gatePass
     : gatePassed !== false || contract !== null || score !== null;
 }
 
-/** Minimal bench-record-v1 shape lock: a non-null object with the exact
- *  version, a benchmarks array, and a randomEntry object ({} never passes). */
-function isBenchRecordShape(value: unknown): boolean {
+/** Minimal benchmark record shape lock: a non-null object with the exact
+ *  version, a benchmarks array, and a randomEntry object ({} never passes).
+ *  `bench-record-v2` holds null instead, exactly when there were no trades. */
+function isBenchRecordShape(value: unknown, judge: JudgeVersions, noTrades: boolean): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const o = value as Record<string, unknown>;
-  if (o.version !== BENCHMARK_RECORD_VERSION || o.benchmarkContract !== BENCHMARK_CONTRACT_VERSION) {
+  if (o.version !== judge.benchmarkRecord || o.benchmarkContract !== BENCHMARK_CONTRACT_VERSION) {
     return false;
   }
   if (!Array.isArray(o.benchmarks) || o.benchmarks.length !== DETERMINISTIC_BENCHMARK_IDS.length) {
@@ -564,6 +579,7 @@ function isBenchRecordShape(value: unknown): boolean {
       : null
   ));
   if (JSON.stringify(ids) !== JSON.stringify(DETERMINISTIC_BENCHMARK_IDS)) return false;
+  if (judge === JUDGE_V2 && noTrades) return o.randomEntry === null;
   if (o.randomEntry === null || typeof o.randomEntry !== 'object' || Array.isArray(o.randomEntry)) {
     return false;
   }

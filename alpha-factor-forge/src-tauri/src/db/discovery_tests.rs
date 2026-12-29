@@ -33,16 +33,40 @@ fn every_run_mutation_is_fenced_and_the_current_epoch_still_succeeds() {
     use crate::error::AppError;
 
     fn snapshot(conn: &Connection) -> Vec<Vec<Vec<rusqlite::types::Value>>> {
-        ["discovery_runs", "discovery_jobs", "strategy_def", "backtest_summary",
-         "trades", "validation_records", "workspace_ownership"].iter().map(|table| {
-            let mut stmt = conn.prepare(&format!("SELECT * FROM {table} ORDER BY rowid")).unwrap();
+        [
+            "discovery_runs",
+            "discovery_jobs",
+            "strategy_def",
+            "backtest_summary",
+            "trades",
+            "validation_records",
+            "workspace_ownership",
+        ]
+        .iter()
+        .map(|table| {
+            let mut stmt = conn
+                .prepare(&format!("SELECT * FROM {table} ORDER BY rowid"))
+                .unwrap();
             let columns = stmt.column_count();
             stmt.query_map([], |row| (0..columns).map(|i| row.get(i)).collect())
-                .unwrap().collect::<Result<Vec<_>, _>>().unwrap()
-        }).collect()
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+        })
+        .collect()
     }
 
-    for operation in ["create", "start", "claim", "progress", "transition", "complete", "recover", "cancel", "fail"] {
+    for operation in [
+        "create",
+        "start",
+        "claim",
+        "progress",
+        "transition",
+        "complete",
+        "recover",
+        "cancel",
+        "fail",
+    ] {
         let mut conn = mem_db();
         let (dataset_id, strategies) = parents(&conn, 1);
         let run_id = if operation == "start" {
@@ -51,7 +75,14 @@ fn every_run_mutation_is_fenced_and_the_current_epoch_still_succeeds() {
             started_run(&mut conn, dataset_id, &strategies)
         };
         if operation == "complete" {
-            commit(&mut conn, run_id, 0, &bundle(strategies[0], dataset_id, true, 50.0), None).unwrap();
+            commit(
+                &mut conn,
+                run_id,
+                0,
+                &bundle(strategies[0], dataset_id, true, 50.0),
+                None,
+            )
+            .unwrap();
         }
         if operation == "recover" {
             claim_candidate_jobs(&conn, None, run_id, 0).unwrap();
@@ -62,12 +93,24 @@ fn every_run_mutation_is_fenced_and_the_current_epoch_still_succeeds() {
         let apply = |conn: &mut Connection, epoch| -> crate::error::AppResult<()> {
             match operation {
                 "create" => create_discovery_run(conn, epoch, "new run", "{}").map(|_| ()),
-                "start" => start_discovery_run(conn, epoch, run_id, &[CandidateJobSpec {
-                    candidate_index: 0, strategy_id: strategies[0], dataset_id,
-                }]),
+                "start" => start_discovery_run(
+                    conn,
+                    epoch,
+                    run_id,
+                    &[CandidateJobSpec {
+                        candidate_index: 0,
+                        strategy_id: strategies[0],
+                        dataset_id,
+                    }],
+                ),
                 "claim" => claim_candidate_jobs(conn, epoch, run_id, 0).map(|_| ()),
-                "progress" => update_discovery_progress(conn, epoch, run_id, RunStatus::Running,
-                    &format!("{{\"version\":\"{DISCOVERY_PROGRESS_VERSION}\"}}")),
+                "progress" => update_discovery_progress(
+                    conn,
+                    epoch,
+                    run_id,
+                    RunStatus::Running,
+                    &format!("{{\"version\":\"{DISCOVERY_PROGRESS_VERSION}\"}}"),
+                ),
                 "transition" => transition_run(conn, epoch, run_id, RunStatus::Paused),
                 "complete" => complete_discovery_run(conn, epoch, run_id).map(|_| ()),
                 "recover" => recover_orphaned_runs(conn, epoch).map(|_| ()),
@@ -77,10 +120,22 @@ fn every_run_mutation_is_fenced_and_the_current_epoch_still_succeeds() {
             }
         };
         let stale = apply(&mut conn, Some(old.epoch));
-        assert!(matches!(stale, Err(AppError::StaleOwner(_))), "{operation}: {stale:?}");
-        assert_eq!(snapshot(&conn), before, "{operation} changed rows under the old epoch");
-        apply(&mut conn, Some(current.epoch)).unwrap_or_else(|error| panic!("{operation}: {error}"));
-        assert_ne!(snapshot(&conn), before, "{operation} must be a real successful mutation");
+        assert!(
+            matches!(stale, Err(AppError::StaleOwner(_))),
+            "{operation}: {stale:?}"
+        );
+        assert_eq!(
+            snapshot(&conn),
+            before,
+            "{operation} changed rows under the old epoch"
+        );
+        apply(&mut conn, Some(current.epoch))
+            .unwrap_or_else(|error| panic!("{operation}: {error}"));
+        assert_ne!(
+            snapshot(&conn),
+            before,
+            "{operation} must be a real successful mutation"
+        );
     }
 }
 
@@ -402,10 +457,14 @@ fn progress_updates_require_the_version_and_expected_active_status() {
         Some(running)
     );
 
-    assert!(
-        update_discovery_progress(&conn, None, run_id, RunStatus::Running, r#"{"version":"wrong"}"#)
-            .is_err()
-    );
+    assert!(update_discovery_progress(
+        &conn,
+        None,
+        run_id,
+        RunStatus::Running,
+        r#"{"version":"wrong"}"#
+    )
+    .is_err());
     transition_run(&conn, None, run_id, RunStatus::Paused).unwrap();
     let stale = r#"{"version":"discovery-progress-v1","completedCandidates":1}"#;
     assert!(
@@ -646,7 +705,8 @@ fn duplicate_candidate_segment_jobs_are_impossible() {
     cancel_discovery_run(&conn, None, run_id).unwrap();
     let other = create_discovery_run(&conn, None, "other", "{}").unwrap();
     start_discovery_run(
-        &mut conn, None,
+        &mut conn,
+        None,
         other,
         &[CandidateJobSpec {
             candidate_index: 0,
@@ -706,12 +766,18 @@ fn a_candidate_from_a_previous_epoch_is_refused_before_any_write() {
     };
 
     let stale = commit_candidate_assessment(&mut conn, &assessment(Some(old.epoch)));
-    assert!(matches!(stale, Err(crate::error::AppError::StaleOwner(_))), "got {stale:?}");
+    assert!(
+        matches!(stale, Err(crate::error::AppError::StaleOwner(_))),
+        "got {stale:?}"
+    );
     assert_eq!(count(&conn, "backtest_summary"), 0, "no summary written");
     assert_eq!(count(&conn, "trades"), 0, "no trade written");
     assert_eq!(count(&conn, "validation_records"), 0, "no record written");
     assert!(
-        list_discovery_jobs(&conn, run_id).unwrap().iter().all(|j| j.status == JobStatus::Queued),
+        list_discovery_jobs(&conn, run_id)
+            .unwrap()
+            .iter()
+            .all(|j| j.status == JobStatus::Queued),
         "jobs untouched"
     );
     assert_eq!(lifecycle(&conn, strategies[0]), "candidate", "no promotion");
@@ -796,7 +862,10 @@ fn a_production_commit_without_an_attempt_rolls_back_every_write() {
     )
     .expect_err("a missing research attempt must fail the production commit");
 
-    assert!(error.to_string().contains("no unfinished research attempt"), "{error}");
+    assert!(
+        error.to_string().contains("no unfinished research attempt"),
+        "{error}"
+    );
     assert_eq!(count(&conn, "backtest_summary"), 0);
     assert_eq!(count(&conn, "trades"), 0);
     assert_eq!(count(&conn, "validation_records"), 0);
@@ -1047,7 +1116,8 @@ fn lifecycle_follows_the_gate_and_never_demotes_a_validated_strategy() {
     cancel_discovery_run(&conn, None, run_id).unwrap();
     let second = create_discovery_run(&conn, None, "second", "{}").unwrap();
     start_discovery_run(
-        &mut conn, None,
+        &mut conn,
+        None,
         second,
         &[CandidateJobSpec {
             candidate_index: 0,
@@ -1083,7 +1153,8 @@ fn a_rejected_strategy_is_promoted_when_it_later_passes() {
     cancel_discovery_run(&conn, None, first).unwrap();
     let second = create_discovery_run(&conn, None, "second", "{}").unwrap();
     start_discovery_run(
-        &mut conn, None,
+        &mut conn,
+        None,
         second,
         &[CandidateJobSpec {
             candidate_index: 0,
@@ -1233,7 +1304,10 @@ fn completion_records_no_winner_when_nothing_passes() {
         None,
     )
     .unwrap();
-    assert_eq!(complete_discovery_run(&mut conn, None, run_id).unwrap(), None);
+    assert_eq!(
+        complete_discovery_run(&mut conn, None, run_id).unwrap(),
+        None
+    );
     assert_eq!(
         get_discovery_run(&conn, run_id).unwrap().best_strategy_id,
         None
@@ -1761,7 +1835,10 @@ fn failing_a_run_persists_its_reason_even_with_no_unfinished_jobs() {
     .unwrap();
 
     // Zero jobs updated — the old job-only evidence would have vanished here.
-    assert_eq!(fail_discovery_run(&conn, None, run_id, "disk full").unwrap(), 0);
+    assert_eq!(
+        fail_discovery_run(&conn, None, run_id, "disk full").unwrap(),
+        0
+    );
     let run = get_discovery_run(&conn, run_id).unwrap();
     assert_eq!(run.status, RunStatus::Failed);
     assert_eq!(

@@ -25,6 +25,9 @@ pub enum AppError {
     /// this build knows; only the lease holder may apply them.
     #[error("schema behind this build: {0}")]
     SchemaPending(String),
+    /// P14: an upgrade needs a copy of the database first, and there is none.
+    #[error("the database was not upgraded, because no copy of it could be made first: {0}")]
+    NoCopyBeforeUpgrade(String),
     #[error("{0}")]
     Other(String),
 }

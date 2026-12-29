@@ -31,7 +31,17 @@ New advisories after SEC-002 brought `npm audit` back to 6 findings (3 high, 3 m
 
 ## CI guard — 2026-10-04 (FU-3c)
 
-The `typecheck` job now runs `npm audit --omit=dev` after the typecheck. It guards **production dependencies only**: any advisory npm reports for them fails the job, and a registry outage fails it too (rerun; do not skip). devDependencies are not covered by CI and stay triaged by hand under this document — including the ban on `npm audit fix`. A scratch project confirmed the behaviour: a vulnerable production dependency exits 1, a vulnerable devDependency alone exits 0. Periodic full-audit tracking is a separate Backlog item (`SEC-NPM-AUDIT-SCHEDULE-001`).
+The `typecheck` job now runs `npm audit --omit=dev` after the typecheck. It guards **production dependencies only**: any advisory npm reports for them fails the job, and a registry outage fails it too (rerun; do not skip). devDependencies are not covered by CI and stay triaged by hand under this document — including the ban on `npm audit fix`. A scratch project confirmed the behaviour: a vulnerable production dependency exits 1, a vulnerable devDependency alone exits 0. Periodic full-audit tracking is `SEC-NPM-AUDIT-SCHEDULE-001`, below.
+
+## Weekly report — 2026-12-23 (SEC-NPM-AUDIT-SCHEDULE-001)
+
+`.github/workflows/npm-audit.yml` runs the full `npm audit` every Monday and on demand. It blocks no pull request.
+
+- **Findings** go into one issue, "npm audit: known vulnerabilities in the dependencies": each package with its installed version, whether it ships with the app, the fix that npm names, and the advisories. When the findings change, the issue is edited and gets a comment. When none are left, it is closed.
+- **Who acts:** whoever maintains the repository, or an agent asked to. Triage the issue under this document: explicit versions, a reviewed lockfile, no `npm audit fix`, and the acceptance gates at the end.
+- **A red run** means that the audit or the report itself failed, for example because the registry was down. Run it again.
+- The job installs nothing, so no package code runs beside its permission to write issues.
+- GitHub stops scheduled workflows of a public repository after 60 days without activity in it. Turn it on again under Actions.
 
 ## Remediation status — 2026-12-22 (SEC-NPM-DEV-001, complete)
 

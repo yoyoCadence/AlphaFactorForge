@@ -13,10 +13,10 @@ use serde_json::Value;
 use super::market_foundation::{
     audit_coverage, detect_time_unit, expected_bar_starts, interval_ms, parse_instrument_id,
     series_conflicts, source_origin, sources_share_origin, validate_calendar, CoverageRequest,
-    ExpectedRangeRequest, SeriesIdentity,
-    SessionCalendar, Suspension, ACTION_CODES, CALENDAR_RULE_IDS, COVERAGE_CODES,
-    EXPECTED_RANGE_ISSUE_IDS, INSTRUMENT_ID_RULE_IDS, INTERVAL_MS, MARKET_FOUNDATION_VERSION,
-    MAX_EXPECTED_BARS, SERIES_CONFLICT_CODES, TIME_UNIT_IDS, TIME_UNIT_ISSUE_IDS,
+    ExpectedRangeRequest, SeriesIdentity, SessionCalendar, Suspension, ACTION_CODES,
+    CALENDAR_RULE_IDS, COVERAGE_CODES, EXPECTED_RANGE_ISSUE_IDS, INSTRUMENT_ID_RULE_IDS,
+    INTERVAL_MS, MARKET_FOUNDATION_VERSION, MAX_EXPECTED_BARS, SERIES_CONFLICT_CODES,
+    TIME_UNIT_IDS, TIME_UNIT_ISSUE_IDS,
 };
 
 fn fixture() -> Value {
@@ -121,7 +121,10 @@ fn the_envelope_constants_and_every_inventory_match_the_fixture() {
         TIME_UNIT_ISSUE_IDS.to_vec()
     );
     assert_eq!(
-        strings(&inventories["expectedRangeIssueIds"], "expectedRangeIssueIds"),
+        strings(
+            &inventories["expectedRangeIssueIds"],
+            "expectedRangeIssueIds"
+        ),
         EXPECTED_RANGE_ISSUE_IDS.to_vec()
     );
     assert_eq!(
@@ -369,7 +372,9 @@ fn two_endpoints_of_one_publisher_are_told_from_two_publishers() {
         );
         assert_eq!(
             sources_share_origin(a, b),
-            case["expected"]["shareOrigin"].as_bool().expect("shareOrigin"),
+            case["expected"]["shareOrigin"]
+                .as_bool()
+                .expect("shareOrigin"),
             "{id}: shared"
         );
     }

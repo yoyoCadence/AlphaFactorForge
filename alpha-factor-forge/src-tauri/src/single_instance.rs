@@ -136,7 +136,9 @@ mod tests {
         assert!(plugin < setup);
         assert!(setup < recovery);
         assert!(
-            !source.contains("db::initialize(") && !source.contains(".recover_orphans(") && !source.contains("open_workspace("),
+            !source.contains("db::initialize(")
+                && !source.contains(".recover_orphans(")
+                && !source.contains("open_workspace("),
             "main must not bypass the shared runtime with its own open/recover calls"
         );
     }

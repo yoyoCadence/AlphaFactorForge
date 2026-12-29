@@ -23,12 +23,12 @@ describe('MonthlyReturns', () => {
 describe('RunTrades', () => {
   const trade: ClosedTrade = {
     entryTime: Date.UTC(2024, 0, 2, 3), exitTime: Date.UTC(2024, 0, 2, 9), side: 'SHORT',
-    entryPrice: 0.00001234, exitPrice: 0.00001111, pnl: 12.345, pnlPct: 0.0987, bars: 6,
+    entryPrice: 0.00001234, exitPrice: 0.00001111, pnl: 12.345, pnlPct: 0.0987, bars: 6, reason: 'stop-loss',
   };
 
   it('shows a trade in UTC with a price precise enough to read', () => {
     const html = renderToStaticMarkup(<RunTrades open onOpenChange={() => {}} trades={[trade]} />);
-    for (const text of ['1 筆', 'SHORT', '2024-01-02 03:00', '2024-01-02 09:00', '0.00001234', '0.00001111', '9.87%']) expect(html).toContain(text);
+    for (const text of ['1 筆', 'SHORT', '2024-01-02 03:00', '2024-01-02 09:00', '0.00001234', '0.00001111', '9.87%', '停損']) expect(html).toContain(text);
   });
 
   it('says when there is no trade, and caps a long list', () => {

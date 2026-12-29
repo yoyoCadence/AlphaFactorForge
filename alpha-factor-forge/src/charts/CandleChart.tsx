@@ -140,11 +140,22 @@ export function CandleChart({ candles, strat, show, trades, splitIndex = null, u
   );
   layoutRef.current = layout;
 
+  // Unlike page text, a canvas keeps what it was painted with: paint again when
+  // the font of the axes has been read.
+  const [axisFontReady, setAxisFontReady] = useState(() => document.fonts.check(AXIS_FONT));
+  useEffect(() => {
+    if (axisFontReady) return;
+    let mounted = true;
+    const done = () => { if (mounted) setAxisFontReady(true); };
+    document.fonts.load(AXIS_FONT).then(done, done);
+    return () => { mounted = false; };
+  }, [axisFontReady]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !layout) return;
     draw(canvas, width, height, candles, series, show, layout, timeTicks(times, layout, barMs, layout.plotW), marks, splitIndex, upto, C);
-  }, [candles, series, show, width, height, layout, times, barMs, marks, splitIndex, upto, C]);
+  }, [candles, series, show, width, height, layout, times, barMs, marks, splitIndex, upto, C, axisFontReady]);
 
   const setHover = (point: HoverPoint | null) => {
     setHoverAt(point);

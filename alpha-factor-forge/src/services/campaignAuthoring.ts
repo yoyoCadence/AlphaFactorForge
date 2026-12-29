@@ -10,6 +10,7 @@ import {
   DISCOVERY_CONTRACT_VERSIONS_V3,
   parseDiscoveryConfig,
 } from './discoveryConfig';
+import { NEW_RUN_JUDGE_PINS } from './judgeVersions';
 
 export const CAMPAIGN_CONTRACTS = {
   datasetIdentity: 'dataset-content-v2',
@@ -101,7 +102,7 @@ export function buildCampaignRunConfig(
   const envelope = {
     ...base.envelope,
     envelopeVersion: DISCOVERY_CONFIG_VERSION_V3,
-    contracts: { ...DISCOVERY_CONTRACT_VERSIONS_V3 },
+    contracts: { ...DISCOVERY_CONTRACT_VERSIONS_V3, ...NEW_RUN_JUDGE_PINS },
     walkForward: {
       minimumTrainBars: policy.minimumTrainBars,
       foldValidationBars: policy.foldValidationBars,

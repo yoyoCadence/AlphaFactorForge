@@ -5,7 +5,7 @@
 // strategy, one manual `full` result, and one `test`-segment row the explorer
 // must hide. The validation bundles are produced by the REAL composer chain
 // (split → segmented backtests → §6 benchmarks → Random Entry → Gate → Score →
-// `validation-record-v2`), so the seeded `record_json` is exactly what the
+// `validation-record-v3`), so the seeded `record_json` is exactly what the
 // backend would have stored, not a convenient shape. The same builder feeds
 // the explorer's vitest, which is what keeps its parser honest.
 //
@@ -21,7 +21,8 @@ import { buildStrategyDef } from '../services/strategyRecord';
 import { deriveEmbargoBars } from '../services/embargo';
 import { runValidationBacktests } from '../services/validationRun';
 import { runDeterministicBenchmarks } from '../services/benchmarks';
-import { runRandomEntryBenchmark } from '../services/randomEntry';
+import { runRandomEntryV2 } from '../services/randomEntryV2';
+import { JUDGE_V2 } from '../services/judgeVersions';
 import { evaluateGate, type GateConfig } from '../services/gate';
 import { scoreCandidate } from '../services/score';
 import {
@@ -86,10 +87,10 @@ export function composeValidationBundle(args: ComposeArgs): ValidationBundle {
   const costs = { feePct: strat.feePct, slipPct: strat.slipPct };
   const { from, to } = validationRun.plan.validation;
   const benchmarks = runDeterministicBenchmarks({ candles, interval, costs, from, to });
-  const randomEntry = runRandomEntryBenchmark({
+  const randomEntry = runRandomEntryV2({
     candles,
-    interval,
     costs,
+    sizePct: strat.sizePct,
     from,
     to,
     candidateResult: validationRun.validation,
@@ -108,7 +109,7 @@ export function composeValidationBundle(args: ComposeArgs): ValidationBundle {
     embargo,
     splitPlan: validationRun.plan,
     validationRun,
-    benchmark: buildBenchmarkRecord({ interval, validationRange: { from, to }, costs, benchmarks, randomEntry }),
+    benchmark: buildBenchmarkRecord({ judge: JUDGE_V2, interval, validationRange: { from, to }, costs, benchmarks, randomEntry }),
     outcome,
     testedCombinations: 1,
   });
