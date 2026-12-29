@@ -10,6 +10,7 @@
 // carrying the migrations), so neither moves.
 
 pub mod campaign;
+pub(crate) mod copies;
 pub mod dataset_delete;
 pub mod discovery;
 #[cfg(test)]
@@ -87,7 +88,8 @@ const MIGRATIONS: &[(&str, &str)] = &[
 /// pending migrations. The parent directory is created; `journal_mode=WAL`
 /// is set BEFORE the migrations (the CI smoke lane relies on the schema
 /// therefore landing in the WAL sidecar), then `foreign_keys=ON` and the
-/// busy timeout.
+/// busy timeout. A database that a migration would change is copied first
+/// (`copies::before_upgrade`); a new or current one is not.
 pub fn open_at(db_path: &Path) -> AppResult<Connection> {
     if let Some(dir) = db_path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -98,6 +100,12 @@ pub fn open_at(db_path: &Path) -> AppResult<Connection> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
 
+    let applied = applied_versions(&conn)?;
+    require_known(&applied)?;
+    if let Some(last) = applied.last().filter(|_| applied.len() < MIGRATIONS.len()) {
+        let workspace = db_path.parent().unwrap_or(Path::new("."));
+        copies::before_upgrade(&conn, workspace, last)?;
+    }
     apply_migrations(&conn)?;
     Ok(conn)
 }

@@ -50,7 +50,7 @@ orphan recovery、runner 寫入**。recovery 權限跟隨 lease，不跟隨程�
    migration。
 2. 開啟 SQLite；設定 `busy_timeout = 5000`（毫秒，預設）。P02 起 `db::open_at` 已設定
    （`db::BUSY_TIMEOUT`）。
-3. 執行 migration（只有 holder）。
+3. 執行 migration（只有 holder）；會改變既有資料庫時，先留一份副本（§5 第 2 點）。
 4. 寫入 ownership row：`epoch = 前一 epoch + 1`、`holder_kind`、`holder_instance_id`
    （隨機 128-bit）、`pid`、`heartbeat_at`。
 5. 執行 orphan recovery（沿用 `recover_orphans`）。
@@ -202,7 +202,8 @@ P12d-2d（2026-09-30）新增兩個 mutating、依 `requestId` 冪等的命令�
 
 1. 使用者 DB 位置不變（`<app_data_dir>/alphafactorforge.sqlite3`）；新 artifacts
    存在其相鄰、非 OneDrive 的本機資料目錄。
-2. 新表以 0004+ migration 加入；升級前先做一致備份，失敗回滾；**舊 binary 遇到較新
+2. 新表以 0004+ migration 加入；升級前先做一致備份，失敗回滾（備份由
+   `db/copies.rs` 執行，2026-12-29 起，見 [`plans/workspace-backup-v1.md`](plans/workspace-backup-v1.md) §9）；**舊 binary 遇到較新
    `schema_migrations` 必須拒絕寫入**（今天沒有這個檢查，P03 加入）。
 3. 舊 summaries／trades 保留為「最新結果投影」；新研究結果以 attempt ID 保存完整
    不可變 artifacts（P05）。不宣稱能恢復過去已被覆寫的交易明細。

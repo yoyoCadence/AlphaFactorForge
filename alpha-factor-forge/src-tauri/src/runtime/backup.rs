@@ -16,16 +16,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::{control_api, host, lease};
+use crate::db::copies::{self, open_read_only, rename_patiently, require_intact};
 use crate::db::{self, runtime_ledger};
 use crate::error::{AppError, AppResult};
 use crate::research::artifacts::{ArtifactRef, ArtifactStore, ARTIFACTS_DIR_NAME};
@@ -139,20 +139,6 @@ pub fn create(data_dir: &Path, out: &Path) -> AppResult<Manifest> {
     result
 }
 
-/// A virus scanner may still hold a new file open, and Windows then refuses to
-/// rename the folder for a moment.
-fn rename_patiently(from: &Path, to: &Path) -> io::Result<()> {
-    for _ in 0..50 {
-        match fs::rename(from, to) {
-            Err(error) if cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied => {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            done => return done,
-        }
-    }
-    fs::rename(from, to)
-}
-
 /// `<out>.partial`, once `out` is known to be a usable name: new, and outside
 /// the folders it is a copy of.
 fn staging_dir(data_dir: &Path, out: &Path) -> AppResult<PathBuf> {
@@ -187,7 +173,7 @@ fn staging_dir(data_dir: &Path, out: &Path) -> AppResult<PathBuf> {
 
 fn write_all(data_dir: &Path, source: &Path, staging: &Path) -> AppResult<()> {
     let database = staging.join(DATABASE);
-    snapshot(source, &database)?;
+    copies::write_copy(&open_read_only(source)?, &database)?;
     // Everything below describes the snapshot, not the database that may have
     // moved on.
     let conn = open_read_only(&database)?;
@@ -231,24 +217,6 @@ fn write_all(data_dir: &Path, source: &Path, staging: &Path) -> AppResult<()> {
         not_included: left_out(data_dir, &referenced)?,
     };
     write_new(&staging.join(MANIFEST), &seal(manifest)?)
-}
-
-/// One consistent state of the database, however busy it is.
-fn snapshot(source: &Path, target: &Path) -> AppResult<()> {
-    let name = target
-        .to_str()
-        .ok_or_else(|| fail(format!("{} is not valid Unicode", target.display())))?;
-    open_read_only(source)?.execute("VACUUM INTO ?1", [name])?;
-    // SQLite does not wait for the disk here.
-    let file = OpenOptions::new().write(true).open(target);
-    file.and_then(|file| file.sync_all()).map_err(at(target))
-}
-
-fn open_read_only(path: &Path) -> AppResult<Connection> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(path, flags)?;
-    conn.busy_timeout(db::BUSY_TIMEOUT)?;
-    Ok(conn)
 }
 
 fn has_table(conn: &Connection, name: &str) -> AppResult<bool> {
@@ -326,6 +294,10 @@ fn left_out(data_dir: &Path, referenced: &BTreeMap<String, ArtifactRef>) -> AppR
             let stored = files_under(&entry.path())?.into_iter();
             let stored = stored.map(|path| format!("{ARTIFACTS_DIR_NAME}/{path}"));
             found.extend(stored.filter(|path| !referenced.contains_key(path)));
+        } else if is_dir && name == copies::COPIES_DIR {
+            let others = files_under(&entry.path())?.into_iter();
+            let others = others.filter(|path| !copies::is_copy_before_upgrade(path));
+            found.extend(others.map(|path| format!("{name}/{path}")));
         } else if is_dir {
             found.push(format!("{name}/"));
         } else if !known.contains(&name.as_str()) && !of_the_database.contains(&name) {
@@ -457,10 +429,7 @@ pub fn verify(dir: &Path) -> AppResult<Manifest> {
 
     let conn = open_read_only(&dir.join(DATABASE))?;
     db::require_known(&db::applied_versions(&conn)?)?;
-    let integrity: String = conn.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
-    if integrity != "ok" {
-        return Err(fail(format!("the database itself is damaged: {integrity}")));
-    }
+    require_intact(&conn)?;
     for (path, reference) in referenced_documents(&conn)? {
         if !manifest
             .files
