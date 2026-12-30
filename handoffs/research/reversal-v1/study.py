@@ -99,6 +99,18 @@ def factor_table(s, pool, horizons=(5, 20, 60)):
         rows.append(dict(market=s.market, seg=s.seg, h=h, factor="(pool)", events=len(base), mean=float(base.mean()), median=float(np.median(base)), win=float((base > 0).mean())))
     return pd.DataFrame(rows)
 
+def event_excess(s, pool, h=20):
+    """Supplement (A1.3): every event minus the same-day mean of the other names in the pool, clustered by month."""
+    R, _ = s.trades(s.valid, None, (0.0, 0.0), H=h); ok = np.isfinite(R) & pool; mon = s.dates.astype("datetime64[M]").astype(int); rows = []
+    for k, f in s.F.items():
+        if k in X.MARKET: continue
+        a = ok & f; b = ok & ~f; nb = b.sum(1); base = np.where(b, R, 0.0).sum(1) / np.maximum(nb, 1); t, i = np.where(a & (nb >= 3)[:, None])
+        if len(t) < 20: rows.append(dict(factor=k, events=len(t))); continue
+        x = R[t, i] - base[t]; g = pd.Series(x - x.mean()).groupby(mon[t]).sum(); se = np.sqrt((g ** 2).sum()) / len(x)
+        rows.append(dict(factor=k, events=len(x), months=len(g), excess=x.mean(), excess_median=float(np.median(x)), t=x.mean() / se, p=p_two(x.mean() / se)))
+    d = pd.DataFrame(rows).assign(market=s.market, seg=s.seg); d["fdr10"] = bh(d.p) if "p" in d else False
+    return d
+
 def slope(y, w, lag):
     a, t, b = alpha(y, w, lag); A = np.column_stack([np.ones(len(w)), w]); inv = np.linalg.inv(A.T @ A); co = inv @ A.T @ y; e = y - A @ co; u = A * e[:, None]; S = u.T @ u
     for k in range(1, lag + 1): g = u[k:].T @ u[:-k]; S += (1 - k / (lag + 1)) * (g + g.T)
@@ -139,4 +151,5 @@ if __name__ == "__main__":
     pd.concat([a, b]).to_csv(f"{OUT}/factors_{market}_{seg}.csv", index=False, float_format="%.6g")
     fama_macbeth(s, s.down, [k for k in s.F if k not in X.MARKET and k not in ("rsv_le1", "fib_touch", "placebo_touch", "mom_neg", "ma20_up", "fib618_year")]).to_csv(f"{OUT}/joint_{market}_{seg}.csv", index=False, float_format="%.6g")
     interactions(s, s.down).to_csv(f"{OUT}/interactions_{market}_{seg}.csv", index=False, float_format="%.6g")
+    event_excess(s, s.down).to_csv(f"{OUT}/events_{market}_{seg}.csv", index=False, float_format="%.6g")
     print("written", market, seg)

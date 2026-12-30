@@ -21,6 +21,10 @@ def signal(s, name):
         if k != "none": q = q & s.F[k]
     return q, x
 
+def grid_always():                                  # amendment A1.1: no signal on the name itself
+    one = ["|".join(("always", st, f, "none", x)) for st, f, x in itertools.product(STATES, FILTERS, E.EXITS)]
+    two = ["|".join(("always", st, *sorted((m, f)), x)) for st, m, f, x in itertools.product(STATES, ("mkt_panic", "mkt_fall"), FILTERS[1:], E.EXITS) if not f.startswith("mkt")]
+    return one + two
 def grid(): return ["|".join((t, st, f, "none", x)) for t, st, f, x in itertools.product(TRIGGERS, STATES, FILTERS, E.EXITS)]
 
 def drawdown(eq): return float((eq / np.maximum.accumulate(eq) - 1).min())
@@ -93,7 +97,8 @@ def train(panels, market):
             if f != q[2] and q[2] != "none": second.append("|".join((q[0], q[1], *sorted((q[2], f)), q[4])))
     second = sorted(set(second)); d2, r2 = run(s, second) if second else (d.head(0), r[:0]); d2["stage"] = 2; d2["score"] = d2.alpha_t
     dm, rm = run(s, list(MUSE)); dm["stage"] = 0
-    a = pd.concat([d, d2, dm], ignore_index=True); R = np.vstack([r, r2]) if len(r2) else r; ok = np.append(d.trades, d2.trades) >= 30
+    da, ra = run(s, grid_always()); da["stage"] = 3; da["score"] = da.alpha_t; r2 = np.vstack([r2, ra]) if len(r2) else ra
+    a = pd.concat([d, d2, da, dm], ignore_index=True); R = np.vstack([r, r2]); ok = np.concatenate([d.trades, d2.trades, da.trades]) >= 30
     pv, tb = reality(R[ok], s.mret.astype(np.float32)); srs = (R[ok].mean(1) / np.where(R[ok].std(1) > 0, R[ok].std(1), np.inf))
     os.makedirs(OUT, exist_ok=True); a.to_csv(f"{OUT}/trials_{market}_train.csv.gz", index=False, float_format="%.5g")
     e2 = d2[eligible(d2, 100)].copy(); e2["trigger"] = e2.name.str.split("|").str[0]
@@ -102,6 +107,7 @@ def train(panels, market):
     for n, t in zip(e2.name, e2.alpha_t):
         q = n.split("|"); up.append(t - max(par["|".join((q[0], q[1], f, "none", q[4]))] for f in (q[2], q[3])) >= 0.5)
     pick = pd.concat([top, e2[up]] if len(e2) else [top]).sort_values("score", ascending=False).groupby("trigger").head(6).head(40)
+    pick = pd.concat([pick, da[eligible(da, 100)].sort_values("score", ascending=False).head(5).assign(trigger="always")])
     meta = dict(market=market, tried=len(a) - len(MUSE), with_30_trades=int(ok.sum()), eligible_stage1=len(e), stage2=len(second), stage2_kept=int(np.sum(up)), reality_check_p=pv, best_alpha_t_like=tb,
                 sharpe_daily_mean=float(srs.mean()), sharpe_daily_sd=float(srs.std()), share_positive_alpha=float((d.alpha_t > 0).mean()), picked=pick.name.tolist())
     np.save(f"{panels}/sr_{market}.npy", srs); json.dump(meta, open(f"{OUT}/train_{market}.json", "w"), indent=1)
