@@ -3,7 +3,7 @@
 Date: 2026-12-30
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
-Baseline: `main` @ `<baseline>`
+Baseline: `main` @ `a576747`
 Status: implemented and verified locally; delivery pending
 
 ## Summary
