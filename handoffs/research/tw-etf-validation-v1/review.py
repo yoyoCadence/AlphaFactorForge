@@ -118,7 +118,7 @@ def choose(n=40000):
     from statistics import NormalDist as N
     g = np.random.default_rng(23); crit = lambda a: N().inv_cdf(1 - a); tr, F = 4, 15; Y = tr + F
     print("chance to pass AND to end with a rule that has skill (false alarms where nobody has skill)\nK candidates, correlation of their gains, who has skill | A: fixed, 19 years, level/K | B: fixed, 19 years, largest gain of all with its true correlation | C: chosen every year, 15 years, whole level | D: as C, level/K | C and chosen in 3 of the last 6 folds | C passes, but the final rule has no skill | the same after `3 of the last 6`")
-    for level in (.05, .025):
+    for level in (.025, .0125):
         print(f"level {100 * level:g}%")
         for K in (5, 20, 60):
             for rho, share in ((0.0, "one"), (0.7, "one"), (0.7, "half")):
@@ -149,8 +149,8 @@ def benchmarks(r):                                          # positions of smaCr
         if c[t] <= m - 2 * sd: P[2, t + 1] = 1
         elif c[t] >= m + 2 * sd: P[2, t + 1] = 0
     return P
-def gate(hold, count=2, runs=1500):
-    h = int(hold); w0 = 260; n = 15 * D; cut = folds(n, 15); names = ["30 events", "10 folds with entries", "main 2.5%", "55% of the folds", "55% of the folds with entries", "no fold over half", "average trade", "drawdown 35%", "month 40%", "trade 25%", "random entry 95%", "Sharpe of buy and hold", "Sharpe of all four", "return of buy and hold"]
+def gate(hold, level=.0125, count=2, runs=1500):
+    h = int(hold); w0 = 260; n = 15 * D; cut = folds(n, 15); names = ["30 events", "8 folds with entries", f"main {100 * float(level):g}%", "55% of the folds", "55% of the folds with entries", "no fold over half", "average trade", "drawdown 35%", "month 40%", "trade 25%", "random entry 95%", "Sharpe of buy and hold", "Sharpe of all four", "return of buy and hold"]
     print(f"0050 and 0056, 2009 to 2023, entries of {h} sessions\n" + " | ".join(names) + " || events, main, folds with entries, half, average, drawdown, month, trade | + random entry | + Sharpe of all four: `timing skill` | + return of buy and hold: `can replace it`")
     for f in ((2, 3) if h == 60 else (2, 6)):
         for ir in (0.0, .5, .7, 1.0):
@@ -167,7 +167,7 @@ def gate(hold, count=2, runs=1500):
                 has = np.array([up[u:v].any() for u, v in zip(cut[:-1], cut[1:])]); tr = np.concatenate([(x[s[:, None] + np.arange(h), j]).sum(1) - COST for j, s in enumerate(T)]); end = np.concatenate(T) + h; pnl = np.expm1(tr); month = np.bincount(end // 20, pnl); tot = pnl.sum(); sh = lambda v: v.mean() / v.std() if v.std() > 0 else 0.0
                 B = np.stack([benchmarks(r[:, j]) for j in range(count)], 2)[:, w0:]; tech = [sh((q * x - np.maximum(np.diff(q, axis=0, prepend=0 * q[:1]), 0) * COST).mean(1)) for q in B]
                 rnd = np.mean([entry_v2(T[j], h, x[:, j], 300, i) for j in range(count)])
-                v = [m >= 30, has.sum() >= 10, bootstrap(d, R3(n), 999, i) <= .025, (G > 0).sum() >= 9, (G[has] > 0).mean() >= .55, G.sum() > 0 and G.max() <= .5 * G.sum(), pnl.mean() > 0, (1 - own_e / np.maximum.accumulate(np.r_[1, own_e])[1:]).max() <= .35, tot > 0 and month.max() <= .4 * tot, tot > 0 and pnl.max() <= .25 * tot, rnd >= .95, sh(own) >= sh(bh), sh(own) >= max([sh(bh)] + tech), own.sum() > bh.sum()]
+                v = [m >= 30, has.sum() >= 8, bootstrap(d, R3(n), 1999, i) <= float(level), (G > 0).sum() >= 9, (G[has] > 0).mean() >= .55, G.sum() > 0 and G.max() <= .5 * G.sum(), pnl.mean() > 0, (1 - own_e / np.maximum.accumulate(np.r_[1, own_e])[1:]).max() <= .35, tot > 0 and month.max() <= .4 * tot, tot > 0 and pnl.max() <= .25 * tot, rnd >= .95, sh(own) >= sh(bh), sh(own) >= max([sh(bh)] + tech), own.sum() > bh.sum()]
                 core = v[0] and v[1] and v[2] and v[4] and all(v[5:10]); out.append(v + [core, core and v[10], core and v[12], core and v[12] and v[13]])
             print(f"{f} a year, ratio {ir:.1f}: " + " | ".join(pc(q) for q in np.array(out).T[:14]) + " || " + " | ".join(pc(q) for q in np.array(out).T[14:]), flush=True)
 

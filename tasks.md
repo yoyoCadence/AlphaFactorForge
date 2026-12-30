@@ -19,8 +19,7 @@ State of `main` on 2026-12-30. Keep this section short: replace what is no longe
 - **Phases.** P00 to P12, P16 and P18 are done, P09 without its test on a real Tiingo account. Of P14, backup and restore are
   done. In work is P13, the evidence for confirming a strategy, now at P13c-4b-4a. No strategy can be confirmed before P13 is
   done. The table of all phases is in the Backlog.
-- **Waits for the maintainer.** How to validate TW ETF strategies: eight decisions in the
-  [proposal](docs/plans/tw-etf-validation-v1.md). A FinMind token for the Taiwan out-of-sample run. A lost
+- **Waits for the maintainer.** A FinMind token for the Taiwan out-of-sample run. A lost
   trial ledger without a backup, and what else is open in P14 ([handoff](handoffs/2026-12-24-workspace-backup-design-v1.md)).
 - **Tests.** Rust: 1,049 backend, 346 library, 7 with the real program. TypeScript: 1,741 unit, 167 in the browser. Every pull
   request runs 14 jobs, described in [ci.yml](.github/workflows/ci.yml).
@@ -228,7 +227,7 @@ State of `main` on 2026-12-30. Keep this section short: replace what is no longe
 - **Reversal research** (2026-12-30, the maintainer's request) — [handoff](handoffs/2026-12-30-reversal-factor-research-v1.md), [report](handoffs/research/reversal-v1/REPORT.md).
   - [x] **RESEARCH-REVERSAL-001** — RSV, moving-average deduction, Fibonacci levels, waves and other rules on US stocks and crypto, delisted names included. Nothing passed out of sample.
   - [ ] **RESEARCH-REVERSAL-TW-001** — the one out-of-sample run for Taiwan. The four strategies are frozen. It needs daily prices of all listed companies for 2020-10 to 2026-11, delisted ones included. On 2026-12-30 `www.twse.com.tw` was opened for the cloud and then refused automated requests (HTTP 307, a security page); this is respected, not worked around. FinMind has the same data, delisted companies included, but its limit without an account is counted per address and used up at once in the cloud. Waits for the maintainer's free FinMind token, saved as a network secret for `api.finmindtrade.com`. The change of source needs an amendment before any result is seen.
-  - [ ] **ETF-VALIDATION-001** — validate low-frequency ETF strategies with folds and pooled funds instead of the last fifth and 30 trades. [Proposal](docs/plans/tw-etf-validation-v1.md), third draft: no code; in review, then its decisions D1 to D8. After that only slice V1, on synthetic data.
+  - [ ] **ETF-VALIDATION-001** — validate low-frequency ETF strategies on yearly folds and pooled funds instead of the last fifth and 30 trades. [Settled](docs/plans/tw-etf-validation-v1.md) on 2026-12-30, decisions D1 to D8 in §10. In work: slice V1 (pure functions and the acceptance of the bootstrap, synthetic data only). V2 to V5 wait for a hypothesis.
   - [ ] **GATE-RANDOM-VOL-001** — `randomEntryPercentile` of `gate-v2` lets through more rules without skill than its 5%: 11 to 16% if they enter after wild days ([numbers](handoffs/research/tw-etf-validation-v1/results.txt), `review.py shift`; simulated, not measured on stored campaigns). The other criteria still apply. A fix changes the Gate, so it needs a new version and the maintainer's decision.
   - [ ] **GATE-PEER-CONTROL-001** — compare a candidate with other instruments on the same day. The random benchmark of Gate v2 moves a candidate's own trades to other times, so it tests timing and not selection. Needs the multi-asset backtest first.
 
