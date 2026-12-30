@@ -1,0 +1,421 @@
+market,seg,factor,pool,split,value,days,edge,t
+CRYPTO,train,rsv_le10,all,year,2018,23,-0.03184,-4.4237
+CRYPTO,train,rsv_le10,all,year,2019,47,0.013186,0.99377
+CRYPTO,train,rsv_le10,all,year,2020,46,-0.0081114,-0.99525
+CRYPTO,train,rsv_le10,all,regime,market above its 200-day mean,71,0.0085212,0.74814
+CRYPTO,train,rsv_le10,all,regime,market below,45,-0.024238,-3.5052
+CRYPTO,train,rsv_le10,all,regime,panic days,77,0.00048052,0.067185
+CRYPTO,train,rsv_le10,all,regime,other days,39,-0.013402,-1.0623
+CRYPTO,train,rsv_le10,down,year,2018,18,,
+CRYPTO,train,rsv_le10,down,year,2019,25,0.010349,1.8586
+CRYPTO,train,rsv_le10,down,year,2020,27,-0.024732,-3.7431
+CRYPTO,train,rsv_le10,down,regime,market above its 200-day mean,40,-0.0094597,-0.86359
+CRYPTO,train,rsv_le10,down,regime,market below,30,-0.027714,-2.1469
+CRYPTO,train,rsv_le10,down,regime,panic days,54,-0.018294,-1.8058
+CRYPTO,train,rsv_le10,down,regime,other days,16,,
+CRYPTO,train,rsi2_le5,all,year,2018,31,-0.01631,-2.5341
+CRYPTO,train,rsi2_le5,all,year,2019,45,-0.0070978,-0.5171
+CRYPTO,train,rsi2_le5,all,year,2020,55,0.0030542,0.26865
+CRYPTO,train,rsi2_le5,all,regime,market above its 200-day mean,70,0.0090379,1.0112
+CRYPTO,train,rsi2_le5,all,regime,market below,61,-0.021142,-3.6968
+CRYPTO,train,rsi2_le5,all,regime,panic days,96,-0.006536,-0.95628
+CRYPTO,train,rsi2_le5,all,regime,other days,35,-0.0008452,-0.054117
+CRYPTO,train,rsi2_le5,down,year,2018,20,-0.020053,-1.5742
+CRYPTO,train,rsi2_le5,down,year,2019,22,-0.025635,-1.715
+CRYPTO,train,rsi2_le5,down,year,2020,33,-0.0018385,-0.17846
+CRYPTO,train,rsi2_le5,down,regime,market above its 200-day mean,37,0.00077657,0.07888
+CRYPTO,train,rsi2_le5,down,regime,market below,38,-0.027748,-2.9058
+CRYPTO,train,rsi2_le5,down,regime,panic days,61,-0.015131,-2.1622
+CRYPTO,train,rsi2_le5,down,regime,other days,14,,
+CRYPTO,train,ded20,all,year,2018,20,-0.0041579,-0.63133
+CRYPTO,train,ded20,all,year,2019,42,-0.011906,-0.91184
+CRYPTO,train,ded20,all,year,2020,78,0.0075521,0.52024
+CRYPTO,train,ded20,all,regime,market above its 200-day mean,86,0.0037497,0.26599
+CRYPTO,train,ded20,all,regime,market below,54,-0.0058632,-0.87039
+CRYPTO,train,ded20,all,regime,panic days,14,,
+CRYPTO,train,ded20,all,regime,other days,126,0.0022457,0.21262
+CRYPTO,train,ded20,down,year,2018,9,,
+CRYPTO,train,ded20,down,year,2019,19,,
+CRYPTO,train,ded20,down,year,2020,25,0.015885,1.5389
+CRYPTO,train,ded20,down,regime,market above its 200-day mean,24,0.0057506,0.92608
+CRYPTO,train,ded20,down,regime,market below,29,-0.0014179,-0.12638
+CRYPTO,train,ded20,down,regime,panic days,5,,
+CRYPTO,train,ded20,down,regime,other days,48,0.00028385,0.027128
+CRYPTO,train,ma20_turn,all,year,2018,12,,
+CRYPTO,train,ma20_turn,all,year,2019,41,-0.0065866,-0.84762
+CRYPTO,train,ma20_turn,all,year,2020,75,0.012072,0.65972
+CRYPTO,train,ma20_turn,all,regime,market above its 200-day mean,89,0.0087195,0.54585
+CRYPTO,train,ma20_turn,all,regime,market below,39,-0.011046,-1.3587
+CRYPTO,train,ma20_turn,all,regime,panic days,14,,
+CRYPTO,train,ma20_turn,all,regime,other days,114,-0.0019039,-0.16146
+CRYPTO,train,ma20_turn,down,year,2018,7,,
+CRYPTO,train,ma20_turn,down,year,2019,17,,
+CRYPTO,train,ma20_turn,down,year,2020,21,0.030143,1.001
+CRYPTO,train,ma20_turn,down,regime,market above its 200-day mean,21,0.0051735,0.43005
+CRYPTO,train,ma20_turn,down,regime,market below,24,0.0010035,0.048436
+CRYPTO,train,ma20_turn,down,regime,panic days,7,,
+CRYPTO,train,ma20_turn,down,regime,other days,38,0.0065443,0.3702
+CRYPTO,train,fib_deep,all,year,2018,22,-0.0086618,-1.0884
+CRYPTO,train,fib_deep,all,year,2019,105,-0.003888,-0.65882
+CRYPTO,train,fib_deep,all,year,2020,127,-0.015242,-1.5213
+CRYPTO,train,fib_deep,all,regime,market above its 200-day mean,171,-0.0098668,-1.2427
+CRYPTO,train,fib_deep,all,regime,market below,83,-0.010208,-1.4562
+CRYPTO,train,fib_deep,all,regime,panic days,129,0.0012183,0.27984
+CRYPTO,train,fib_deep,all,regime,other days,125,-0.021533,-2.39
+CRYPTO,train,fib_deep,down,year,2018,6,,
+CRYPTO,train,fib_deep,down,year,2019,25,0.00085766,0.059253
+CRYPTO,train,fib_deep,down,year,2020,76,0.017918,1.8269
+CRYPTO,train,fib_deep,down,regime,market above its 200-day mean,71,0.011705,1.2205
+CRYPTO,train,fib_deep,down,regime,market below,36,0.017215,0.87343
+CRYPTO,train,fib_deep,down,regime,panic days,50,0.02033,1.6032
+CRYPTO,train,fib_deep,down,regime,other days,57,0.0076198,0.75207
+CRYPTO,train,zz_up,all,year,2018,5,,
+CRYPTO,train,zz_up,all,year,2019,11,,
+CRYPTO,train,zz_up,all,year,2020,20,0.026101,0.99335
+CRYPTO,train,zz_up,all,regime,market above its 200-day mean,24,0.002313,0.47997
+CRYPTO,train,zz_up,all,regime,market below,12,,
+CRYPTO,train,zz_up,all,regime,panic days,1,,
+CRYPTO,train,zz_up,all,regime,other days,35,0.015272,1.0632
+CRYPTO,train,zz_up,down,year,2018,3,,
+CRYPTO,train,zz_up,down,year,2019,4,,
+CRYPTO,train,zz_up,down,year,2020,6,,
+CRYPTO,train,zz_up,down,regime,market above its 200-day mean,6,,
+CRYPTO,train,zz_up,down,regime,market below,7,,
+CRYPTO,train,zz_up,down,regime,panic days,0,,
+CRYPTO,train,zz_up,down,regime,other days,13,,
+CRYPTO,train,div_rsi,all,year,2018,16,,
+CRYPTO,train,div_rsi,all,year,2019,33,-0.0044499,-0.44524
+CRYPTO,train,div_rsi,all,year,2020,45,-0.0090961,-1.8485
+CRYPTO,train,div_rsi,all,regime,market above its 200-day mean,53,-0.01428,-2.8019
+CRYPTO,train,div_rsi,all,regime,market below,41,0.012657,1.8239
+CRYPTO,train,div_rsi,all,regime,panic days,41,0.011579,1.3408
+CRYPTO,train,div_rsi,all,regime,other days,53,-0.013446,-2.4158
+CRYPTO,train,div_rsi,down,year,2018,10,,
+CRYPTO,train,div_rsi,down,year,2019,16,,
+CRYPTO,train,div_rsi,down,year,2020,15,,
+CRYPTO,train,div_rsi,down,regime,market above its 200-day mean,17,,
+CRYPTO,train,div_rsi,down,regime,market below,24,0.0039659,0.31325
+CRYPTO,train,div_rsi,down,regime,panic days,24,0.0094775,1.0345
+CRYPTO,train,div_rsi,down,regime,other days,17,,
+CRYPTO,train,vol_cap,all,year,2018,14,,
+CRYPTO,train,vol_cap,all,year,2019,49,0.011412,0.70658
+CRYPTO,train,vol_cap,all,year,2020,111,-0.037581,-1.7663
+CRYPTO,train,vol_cap,all,regime,market above its 200-day mean,122,-0.038492,-2.1522
+CRYPTO,train,vol_cap,all,regime,market below,52,0.021286,1.3552
+CRYPTO,train,vol_cap,all,regime,panic days,46,0.01308,0.63744
+CRYPTO,train,vol_cap,all,regime,other days,128,-0.032741,-1.7567
+CRYPTO,train,vol_cap,down,year,2018,14,,
+CRYPTO,train,vol_cap,down,year,2019,24,0.012453,1.2582
+CRYPTO,train,vol_cap,down,year,2020,17,,
+CRYPTO,train,vol_cap,down,regime,market above its 200-day mean,18,,
+CRYPTO,train,vol_cap,down,regime,market below,37,0.0043558,0.41339
+CRYPTO,train,vol_cap,down,regime,panic days,32,0.0038861,0.31704
+CRYPTO,train,vol_cap,down,regime,other days,23,-0.023723,-1.4061
+CRYPTO,train,lowvol,all,year,2018,265,0.0085005,0.93497
+CRYPTO,train,lowvol,all,year,2019,365,0.0054386,0.73618
+CRYPTO,train,lowvol,all,year,2020,365,-0.0061082,-0.56103
+CRYPTO,train,lowvol,all,regime,market above its 200-day mean,473,0.00069808,0.079675
+CRYPTO,train,lowvol,all,regime,market below,522,0.0032146,0.48231
+CRYPTO,train,lowvol,all,regime,panic days,339,0.0047822,0.6061
+CRYPTO,train,lowvol,all,regime,other days,656,0.00059001,0.088189
+CRYPTO,train,lowvol,down,year,2018,154,0.014419,1.1154
+CRYPTO,train,lowvol,down,year,2019,225,-0.0021481,-0.19891
+CRYPTO,train,lowvol,down,year,2020,221,-0.0158,-1.1647
+CRYPTO,train,lowvol,down,regime,market above its 200-day mean,242,-0.0074277,-0.63753
+CRYPTO,train,lowvol,down,regime,market below,358,0.0001199,0.013317
+CRYPTO,train,lowvol,down,regime,panic days,238,0.0083613,0.74153
+CRYPTO,train,lowvol,down,regime,other days,362,-0.010344,-1.1724
+CRYPTO,train,mom_neg,all,year,2018,40,-0.053954,-3.1234
+CRYPTO,train,mom_neg,all,year,2019,158,-0.0051778,-0.39928
+CRYPTO,train,mom_neg,all,year,2020,283,-0.0046594,-0.48919
+CRYPTO,train,mom_neg,all,regime,market above its 200-day mean,302,-0.013309,-1.6335
+CRYPTO,train,mom_neg,all,regime,market below,179,-0.0015392,-0.11211
+CRYPTO,train,mom_neg,all,regime,panic days,135,-0.010074,-0.94997
+CRYPTO,train,mom_neg,all,regime,other days,346,-0.0084821,-1.021
+CRYPTO,train,mom_neg,down,year,2018,2,,
+CRYPTO,train,mom_neg,down,year,2019,53,0.014794,0.75563
+CRYPTO,train,mom_neg,down,year,2020,129,0.010647,1.9091
+CRYPTO,train,mom_neg,down,regime,market above its 200-day mean,132,0.013506,1.3973
+CRYPTO,train,mom_neg,down,regime,market below,52,0.012112,2.4493
+CRYPTO,train,mom_neg,down,regime,panic days,72,0.0065701,0.62409
+CRYPTO,train,mom_neg,down,regime,other days,112,0.017318,2.4318
+CRYPTO,val,rsv_le10,all,year,2021,77,-0.026708,-2.0528
+CRYPTO,val,rsv_le10,all,year,2022,143,-0.0031991,-0.50588
+CRYPTO,val,rsv_le10,all,regime,market above its 200-day mean,41,-0.041037,-2.1587
+CRYPTO,val,rsv_le10,all,regime,market below,179,-0.0046451,-0.85042
+CRYPTO,val,rsv_le10,all,regime,panic days,145,-0.0039396,-0.61096
+CRYPTO,val,rsv_le10,all,regime,other days,75,-0.025903,-2.1704
+CRYPTO,val,rsv_le10,down,year,2021,47,-0.0045513,-0.50291
+CRYPTO,val,rsv_le10,down,year,2022,123,-0.0020057,-0.29087
+CRYPTO,val,rsv_le10,down,regime,market above its 200-day mean,14,,
+CRYPTO,val,rsv_le10,down,regime,market below,156,-0.0019633,-0.33013
+CRYPTO,val,rsv_le10,down,regime,panic days,131,-0.0021506,-0.29656
+CRYPTO,val,rsv_le10,down,regime,other days,39,-0.0045868,-0.58516
+CRYPTO,val,rsi2_le5,all,year,2021,67,0.0041541,0.26106
+CRYPTO,val,rsi2_le5,all,year,2022,95,0.00021866,0.034234
+CRYPTO,val,rsi2_le5,all,regime,market above its 200-day mean,43,0.0038195,0.15493
+CRYPTO,val,rsi2_le5,all,regime,market below,119,0.0011333,0.19415
+CRYPTO,val,rsi2_le5,all,regime,panic days,102,-0.00066594,-0.12116
+CRYPTO,val,rsi2_le5,all,regime,other days,60,0.0061171,0.40319
+CRYPTO,val,rsi2_le5,down,year,2021,39,0.015329,1.1131
+CRYPTO,val,rsi2_le5,down,year,2022,88,-0.0022244,-0.54406
+CRYPTO,val,rsi2_le5,down,regime,market above its 200-day mean,15,,
+CRYPTO,val,rsi2_le5,down,regime,market below,112,0.0013583,0.31251
+CRYPTO,val,rsi2_le5,down,regime,panic days,93,0.0026155,0.40299
+CRYPTO,val,rsi2_le5,down,regime,other days,34,0.0046716,0.69684
+CRYPTO,val,ded20,all,year,2021,103,0.0076459,0.56719
+CRYPTO,val,ded20,all,year,2022,108,-0.0012917,-0.19632
+CRYPTO,val,ded20,all,regime,market above its 200-day mean,70,-0.011499,-0.98017
+CRYPTO,val,ded20,all,regime,market below,141,0.010305,0.96498
+CRYPTO,val,ded20,all,regime,panic days,22,0.080323,1.4247
+CRYPTO,val,ded20,all,regime,other days,189,-0.0059211,-1.1404
+CRYPTO,val,ded20,down,year,2021,34,0.0065008,0.54481
+CRYPTO,val,ded20,down,year,2022,75,-0.0016164,-0.37186
+CRYPTO,val,ded20,down,regime,market above its 200-day mean,6,,
+CRYPTO,val,ded20,down,regime,market below,103,0.00027851,0.059131
+CRYPTO,val,ded20,down,regime,panic days,11,,
+CRYPTO,val,ded20,down,regime,other days,98,-0.00096321,-0.20453
+CRYPTO,val,ma20_turn,all,year,2021,119,-0.0085879,-0.74008
+CRYPTO,val,ma20_turn,all,year,2022,98,0.0059148,1.2881
+CRYPTO,val,ma20_turn,all,regime,market above its 200-day mean,92,-0.019492,-2.3566
+CRYPTO,val,ma20_turn,all,regime,market below,125,0.010807,1.2197
+CRYPTO,val,ma20_turn,all,regime,panic days,42,0.029741,1.8325
+CRYPTO,val,ma20_turn,all,regime,other days,175,-0.0096654,-1.8224
+CRYPTO,val,ma20_turn,down,year,2021,29,-0.014378,-1.2618
+CRYPTO,val,ma20_turn,down,year,2022,63,0.0081871,1.2466
+CRYPTO,val,ma20_turn,down,regime,market above its 200-day mean,5,,
+CRYPTO,val,ma20_turn,down,regime,market below,87,0.00040728,0.05753
+CRYPTO,val,ma20_turn,down,regime,panic days,22,0.0014589,0.18989
+CRYPTO,val,ma20_turn,down,regime,other days,70,0.00095335,0.14776
+CRYPTO,val,fib_deep,all,year,2021,191,-0.011186,-1.2448
+CRYPTO,val,fib_deep,all,year,2022,272,-0.013992,-2.1577
+CRYPTO,val,fib_deep,all,regime,market above its 200-day mean,102,-0.015292,-1.0594
+CRYPTO,val,fib_deep,all,regime,market below,361,-0.01214,-2.2336
+CRYPTO,val,fib_deep,all,regime,panic days,224,-0.008639,-1.478
+CRYPTO,val,fib_deep,all,regime,other days,239,-0.016766,-2.2367
+CRYPTO,val,fib_deep,down,year,2021,116,0.0010855,0.15337
+CRYPTO,val,fib_deep,down,year,2022,210,-0.018873,-2.6073
+CRYPTO,val,fib_deep,down,regime,market above its 200-day mean,38,0.004559,0.39402
+CRYPTO,val,fib_deep,down,regime,market below,288,-0.013926,-2.3238
+CRYPTO,val,fib_deep,down,regime,panic days,198,-0.0080417,-1.2043
+CRYPTO,val,fib_deep,down,regime,other days,128,-0.017541,-2.2322
+CRYPTO,val,zz_up,all,year,2021,44,-0.017417,-1.7168
+CRYPTO,val,zz_up,all,year,2022,43,0.0010376,0.133
+CRYPTO,val,zz_up,all,regime,market above its 200-day mean,29,-0.020456,-1.7099
+CRYPTO,val,zz_up,all,regime,market below,58,-0.0022157,-0.29924
+CRYPTO,val,zz_up,all,regime,panic days,8,,
+CRYPTO,val,zz_up,all,regime,other days,79,-0.0031649,-0.41673
+CRYPTO,val,zz_up,down,year,2021,17,,
+CRYPTO,val,zz_up,down,year,2022,27,-0.0017277,-0.16549
+CRYPTO,val,zz_up,down,regime,market above its 200-day mean,4,,
+CRYPTO,val,zz_up,down,regime,market below,40,-0.0088311,-0.92092
+CRYPTO,val,zz_up,down,regime,panic days,6,,
+CRYPTO,val,zz_up,down,regime,other days,38,0.0071917,0.90178
+CRYPTO,val,div_rsi,all,year,2021,65,-0.0030794,-0.2511
+CRYPTO,val,div_rsi,all,year,2022,96,0.0037494,1.0091
+CRYPTO,val,div_rsi,all,regime,market above its 200-day mean,43,-0.0049578,-0.27596
+CRYPTO,val,div_rsi,all,regime,market below,118,0.0031608,0.90954
+CRYPTO,val,div_rsi,all,regime,panic days,84,0.0058733,1.0281
+CRYPTO,val,div_rsi,all,regime,other days,77,-0.0043321,-0.43002
+CRYPTO,val,div_rsi,down,year,2021,20,-0.015294,-1.9448
+CRYPTO,val,div_rsi,down,year,2022,75,0.0054134,1.0253
+CRYPTO,val,div_rsi,down,regime,market above its 200-day mean,4,,
+CRYPTO,val,div_rsi,down,regime,market below,91,0.00070276,0.12586
+CRYPTO,val,div_rsi,down,regime,panic days,61,0.0036611,0.40536
+CRYPTO,val,div_rsi,down,regime,other days,34,-0.0036237,-1.039
+CRYPTO,val,vol_cap,all,year,2021,99,-0.012591,-0.71204
+CRYPTO,val,vol_cap,all,year,2022,84,-0.036231,-2.7015
+CRYPTO,val,vol_cap,all,regime,market above its 200-day mean,79,-0.0030597,-0.14086
+CRYPTO,val,vol_cap,all,regime,market below,104,-0.038925,-3.5228
+CRYPTO,val,vol_cap,all,regime,panic days,84,-0.025957,-1.6888
+CRYPTO,val,vol_cap,all,regime,other days,99,-0.021308,-1.2315
+CRYPTO,val,vol_cap,down,year,2021,13,,
+CRYPTO,val,vol_cap,down,year,2022,48,-0.038847,-2.7478
+CRYPTO,val,vol_cap,down,regime,market above its 200-day mean,7,,
+CRYPTO,val,vol_cap,down,regime,market below,54,-0.035091,-2.5343
+CRYPTO,val,vol_cap,down,regime,panic days,50,-0.033009,-2.6567
+CRYPTO,val,vol_cap,down,regime,other days,11,,
+CRYPTO,val,lowvol,all,year,2021,365,0.0083692,0.61885
+CRYPTO,val,lowvol,all,year,2022,364,0.016229,3.9705
+CRYPTO,val,lowvol,all,regime,market above its 200-day mean,258,0.0075757,0.41537
+CRYPTO,val,lowvol,all,regime,market below,471,0.014878,3.4652
+CRYPTO,val,lowvol,all,regime,panic days,264,0.0082845,1.1564
+CRYPTO,val,lowvol,all,regime,other days,465,0.01457,1.4468
+CRYPTO,val,lowvol,down,year,2021,190,0.015968,1.63
+CRYPTO,val,lowvol,down,year,2022,364,0.0047782,1.1021
+CRYPTO,val,lowvol,down,regime,market above its 200-day mean,83,0.018947,1.1765
+CRYPTO,val,lowvol,down,regime,market below,471,0.0067952,1.5785
+CRYPTO,val,lowvol,down,regime,panic days,262,0.0034655,0.58535
+CRYPTO,val,lowvol,down,regime,other days,292,0.013237,2.254
+CRYPTO,val,mom_neg,all,year,2021,222,0.0020734,0.15179
+CRYPTO,val,mom_neg,all,year,2022,332,0.010822,1.8529
+CRYPTO,val,mom_neg,all,regime,market above its 200-day mean,134,-0.0025159,-0.17014
+CRYPTO,val,mom_neg,all,regime,market below,420,0.010453,1.5695
+CRYPTO,val,mom_neg,all,regime,panic days,232,0.012946,1.5284
+CRYPTO,val,mom_neg,all,regime,other days,322,0.0032604,0.3986
+CRYPTO,val,mom_neg,down,year,2021,111,-0.004837,-0.47307
+CRYPTO,val,mom_neg,down,year,2022,276,0.0061819,0.99054
+CRYPTO,val,mom_neg,down,regime,market above its 200-day mean,29,-0.0083309,-0.43746
+CRYPTO,val,mom_neg,down,regime,market below,358,0.003941,0.67392
+CRYPTO,val,mom_neg,down,regime,panic days,214,-0.0013075,-0.2062
+CRYPTO,val,mom_neg,down,regime,other days,173,0.0083763,1.2335
+CRYPTO,oos,rsv_le10,all,year,2023,124,-0.0016934,-0.30317
+CRYPTO,oos,rsv_le10,all,year,2024,101,-0.0004828,-0.043293
+CRYPTO,oos,rsv_le10,all,year,2025,147,-0.015995,-2.079
+CRYPTO,oos,rsv_le10,all,year,2026,222,-0.018369,-1.8279
+CRYPTO,oos,rsv_le10,all,regime,market above its 200-day mean,312,-0.0078171,-2.0002
+CRYPTO,oos,rsv_le10,all,regime,market below,282,-0.015067,-1.6393
+CRYPTO,oos,rsv_le10,all,regime,panic days,305,-0.0014934,-0.3207
+CRYPTO,oos,rsv_le10,all,regime,other days,289,-0.021566,-2.5378
+CRYPTO,oos,rsv_le10,down,year,2023,59,-0.0044017,-0.60118
+CRYPTO,oos,rsv_le10,down,year,2024,51,0.035465,2.5694
+CRYPTO,oos,rsv_le10,down,year,2025,106,-0.024627,-2.1885
+CRYPTO,oos,rsv_le10,down,year,2026,148,-0.028879,-1.7934
+CRYPTO,oos,rsv_le10,down,regime,market above its 200-day mean,145,-0.0056101,-0.8216
+CRYPTO,oos,rsv_le10,down,regime,market below,219,-0.020649,-1.5565
+CRYPTO,oos,rsv_le10,down,regime,panic days,207,-0.002946,-0.42843
+CRYPTO,oos,rsv_le10,down,regime,other days,157,-0.030101,-1.8344
+CRYPTO,oos,rsi2_le5,all,year,2023,76,-0.0038792,-0.90581
+CRYPTO,oos,rsi2_le5,all,year,2024,91,0.00061753,0.070423
+CRYPTO,oos,rsi2_le5,all,year,2025,99,-0.0021708,-0.30261
+CRYPTO,oos,rsi2_le5,all,year,2026,154,0.0088426,1.022
+CRYPTO,oos,rsi2_le5,all,regime,market above its 200-day mean,227,0.00054724,0.12485
+CRYPTO,oos,rsi2_le5,all,regime,market below,193,0.0040622,0.53866
+CRYPTO,oos,rsi2_le5,all,regime,panic days,268,0.0048748,1.1572
+CRYPTO,oos,rsi2_le5,all,regime,other days,152,-0.0026199,-0.28256
+CRYPTO,oos,rsi2_le5,down,year,2023,39,-0.011861,-0.92205
+CRYPTO,oos,rsi2_le5,down,year,2024,41,0.021142,1.9794
+CRYPTO,oos,rsi2_le5,down,year,2025,76,0.00050124,0.060728
+CRYPTO,oos,rsi2_le5,down,year,2026,90,0.0034931,0.22989
+CRYPTO,oos,rsi2_le5,down,regime,market above its 200-day mean,102,0.012661,1.2413
+CRYPTO,oos,rsi2_le5,down,regime,market below,144,-0.0037132,-0.34558
+CRYPTO,oos,rsi2_le5,down,regime,panic days,173,0.0069377,1.0068
+CRYPTO,oos,rsi2_le5,down,regime,other days,73,-0.0060756,-0.36904
+CRYPTO,oos,ded20,all,year,2023,114,0.0065544,1.4393
+CRYPTO,oos,ded20,all,year,2024,104,0.0063451,0.77057
+CRYPTO,oos,ded20,all,year,2025,103,0.0074704,1.0616
+CRYPTO,oos,ded20,all,year,2026,114,0.0064645,0.58837
+CRYPTO,oos,ded20,all,regime,market above its 200-day mean,269,0.0039549,0.80011
+CRYPTO,oos,ded20,all,regime,market below,166,0.011142,1.3006
+CRYPTO,oos,ded20,all,regime,panic days,70,0.0076644,0.79866
+CRYPTO,oos,ded20,all,regime,other days,365,0.0065123,1.4731
+CRYPTO,oos,ded20,down,year,2023,27,0.0020884,0.32824
+CRYPTO,oos,ded20,down,year,2024,40,-0.0023585,-0.33437
+CRYPTO,oos,ded20,down,year,2025,45,-0.0017193,-0.27313
+CRYPTO,oos,ded20,down,year,2026,47,0.0162,1.2814
+CRYPTO,oos,ded20,down,regime,market above its 200-day mean,67,-0.0043115,-0.92189
+CRYPTO,oos,ded20,down,regime,market below,92,0.010163,1.5182
+CRYPTO,oos,ded20,down,regime,panic days,17,,
+CRYPTO,oos,ded20,down,regime,other days,142,0.0053567,1.0084
+CRYPTO,oos,ma20_turn,all,year,2023,107,0.00097812,0.17294
+CRYPTO,oos,ma20_turn,all,year,2024,110,-0.0015066,-0.32281
+CRYPTO,oos,ma20_turn,all,year,2025,98,0.0062843,1.0987
+CRYPTO,oos,ma20_turn,all,year,2026,102,0.0058826,1.552
+CRYPTO,oos,ma20_turn,all,regime,market above its 200-day mean,261,0.0016886,0.57212
+CRYPTO,oos,ma20_turn,all,regime,market below,156,0.0045775,0.91335
+CRYPTO,oos,ma20_turn,all,regime,panic days,69,0.0038917,0.62572
+CRYPTO,oos,ma20_turn,all,regime,other days,348,0.0025468,0.99542
+CRYPTO,oos,ma20_turn,down,year,2023,21,-0.0020183,-0.13279
+CRYPTO,oos,ma20_turn,down,year,2024,35,0.0032998,0.48284
+CRYPTO,oos,ma20_turn,down,year,2025,35,-0.0053943,-0.32687
+CRYPTO,oos,ma20_turn,down,year,2026,45,0.0035637,0.55479
+CRYPTO,oos,ma20_turn,down,regime,market above its 200-day mean,51,-0.0070038,-1.5031
+CRYPTO,oos,ma20_turn,down,regime,market below,85,0.0047279,0.68093
+CRYPTO,oos,ma20_turn,down,regime,panic days,19,,
+CRYPTO,oos,ma20_turn,down,regime,other days,117,0.003351,0.58089
+CRYPTO,oos,fib_deep,all,year,2023,225,0.0060816,0.66812
+CRYPTO,oos,fib_deep,all,year,2024,239,0.0088952,1.4431
+CRYPTO,oos,fib_deep,all,year,2025,197,-0.0098885,-2.0629
+CRYPTO,oos,fib_deep,all,year,2026,279,-0.011386,-1.9891
+CRYPTO,oos,fib_deep,all,regime,market above its 200-day mean,574,0.0048893,1.1298
+CRYPTO,oos,fib_deep,all,regime,market below,366,-0.012123,-2.1776
+CRYPTO,oos,fib_deep,all,regime,panic days,406,0.0037892,1.0593
+CRYPTO,oos,fib_deep,all,regime,other days,534,-0.0059341,-1.152
+CRYPTO,oos,fib_deep,down,year,2023,88,-0.0033085,-0.18487
+CRYPTO,oos,fib_deep,down,year,2024,104,0.01174,0.81229
+CRYPTO,oos,fib_deep,down,year,2025,86,0.013755,0.75272
+CRYPTO,oos,fib_deep,down,year,2026,155,-0.014998,-1.9104
+CRYPTO,oos,fib_deep,down,regime,market above its 200-day mean,193,0.028061,3.3711
+CRYPTO,oos,fib_deep,down,regime,market below,240,-0.023449,-2.5761
+CRYPTO,oos,fib_deep,down,regime,panic days,237,0.013625,1.9127
+CRYPTO,oos,fib_deep,down,regime,other days,196,-0.017557,-1.8408
+CRYPTO,oos,zz_up,all,year,2023,31,0.0045779,0.40606
+CRYPTO,oos,zz_up,all,year,2024,35,-0.0097405,-0.7448
+CRYPTO,oos,zz_up,all,year,2025,37,0.001411,0.24415
+CRYPTO,oos,zz_up,all,year,2026,29,0.011337,1.4691
+CRYPTO,oos,zz_up,all,regime,market above its 200-day mean,79,-0.0026418,-0.52403
+CRYPTO,oos,zz_up,all,regime,market below,53,0.0073711,0.70427
+CRYPTO,oos,zz_up,all,regime,panic days,3,,
+CRYPTO,oos,zz_up,all,regime,other days,129,0.0022033,0.41703
+CRYPTO,oos,zz_up,down,year,2023,13,,
+CRYPTO,oos,zz_up,down,year,2024,13,,
+CRYPTO,oos,zz_up,down,year,2025,10,,
+CRYPTO,oos,zz_up,down,year,2026,15,,
+CRYPTO,oos,zz_up,down,regime,market above its 200-day mean,22,-0.016617,-1.9767
+CRYPTO,oos,zz_up,down,regime,market below,29,0.011258,0.95049
+CRYPTO,oos,zz_up,down,regime,panic days,2,,
+CRYPTO,oos,zz_up,down,regime,other days,49,0.00084502,0.10418
+CRYPTO,oos,div_rsi,all,year,2023,70,0.0034426,0.58346
+CRYPTO,oos,div_rsi,all,year,2024,79,0.017789,3.0088
+CRYPTO,oos,div_rsi,all,year,2025,77,0.0059722,0.98468
+CRYPTO,oos,div_rsi,all,year,2026,78,0.0029104,0.51065
+CRYPTO,oos,div_rsi,all,regime,market above its 200-day mean,185,0.0064204,1.6456
+CRYPTO,oos,div_rsi,all,regime,market below,119,0.0096255,1.7936
+CRYPTO,oos,div_rsi,all,regime,panic days,137,0.010725,2.1673
+CRYPTO,oos,div_rsi,all,regime,other days,167,0.005173,1.2986
+CRYPTO,oos,div_rsi,down,year,2023,16,,
+CRYPTO,oos,div_rsi,down,year,2024,28,0.01472,2.1024
+CRYPTO,oos,div_rsi,down,year,2025,39,0.004661,0.55445
+CRYPTO,oos,div_rsi,down,year,2026,37,0.0018919,0.19665
+CRYPTO,oos,div_rsi,down,regime,market above its 200-day mean,47,0.00085244,0.15941
+CRYPTO,oos,div_rsi,down,regime,market below,73,0.0091497,1.5457
+CRYPTO,oos,div_rsi,down,regime,panic days,66,-0.00058525,-0.11711
+CRYPTO,oos,div_rsi,down,regime,other days,54,0.013826,2.311
+CRYPTO,oos,vol_cap,all,year,2023,123,-0.011723,-0.84043
+CRYPTO,oos,vol_cap,all,year,2024,72,0.018436,1.5863
+CRYPTO,oos,vol_cap,all,year,2025,77,-0.010818,-1.1808
+CRYPTO,oos,vol_cap,all,year,2026,133,-0.046499,-1.9243
+CRYPTO,oos,vol_cap,all,regime,market above its 200-day mean,257,-0.011117,-1.4573
+CRYPTO,oos,vol_cap,all,regime,market below,148,-0.028884,-1.2065
+CRYPTO,oos,vol_cap,all,regime,panic days,119,-0.0096587,-1.316
+CRYPTO,oos,vol_cap,all,regime,other days,286,-0.020918,-1.6096
+CRYPTO,oos,vol_cap,down,year,2023,8,,
+CRYPTO,oos,vol_cap,down,year,2024,19,,
+CRYPTO,oos,vol_cap,down,year,2025,35,-0.03959,-2.7692
+CRYPTO,oos,vol_cap,down,year,2026,46,-0.080096,-3.0325
+CRYPTO,oos,vol_cap,down,regime,market above its 200-day mean,42,-0.046811,-6.5123
+CRYPTO,oos,vol_cap,down,regime,market below,66,-0.063669,-2.6657
+CRYPTO,oos,vol_cap,down,regime,panic days,66,-0.030275,-2.8112
+CRYPTO,oos,vol_cap,down,regime,other days,42,-0.099288,-3.9851
+CRYPTO,oos,lowvol,all,year,2023,365,-0.0023591,-0.34033
+CRYPTO,oos,lowvol,all,year,2024,366,0.0016846,0.26294
+CRYPTO,oos,lowvol,all,year,2025,365,0.013069,1.797
+CRYPTO,oos,lowvol,all,year,2026,333,0.021619,4.5787
+CRYPTO,oos,lowvol,all,regime,market above its 200-day mean,939,0.011052,2.9502
+CRYPTO,oos,lowvol,all,regime,market below,490,0.0027481,0.43558
+CRYPTO,oos,lowvol,all,regime,panic days,499,0.0053683,1.0946
+CRYPTO,oos,lowvol,all,regime,other days,930,0.0097267,2.3161
+CRYPTO,oos,lowvol,down,year,2023,199,-0.0076666,-0.78711
+CRYPTO,oos,lowvol,down,year,2024,191,-0.0066586,-0.82013
+CRYPTO,oos,lowvol,down,year,2025,258,0.0083173,0.92064
+CRYPTO,oos,lowvol,down,year,2026,272,0.028737,3.1267
+CRYPTO,oos,lowvol,down,regime,market above its 200-day mean,441,0.0066872,0.99877
+CRYPTO,oos,lowvol,down,regime,market below,479,0.0088016,1.3205
+CRYPTO,oos,lowvol,down,regime,panic days,402,0.0037546,0.63901
+CRYPTO,oos,lowvol,down,regime,other days,518,0.010918,1.6178
+CRYPTO,oos,mom_neg,all,year,2023,323,-0.0081264,-1.2497
+CRYPTO,oos,mom_neg,all,year,2024,264,0.019272,2.2879
+CRYPTO,oos,mom_neg,all,year,2025,302,0.0019405,0.20167
+CRYPTO,oos,mom_neg,all,year,2026,313,0.019038,1.7725
+CRYPTO,oos,mom_neg,all,regime,market above its 200-day mean,734,-0.0028076,-0.65885
+CRYPTO,oos,mom_neg,all,regime,market below,468,0.023651,2.6106
+CRYPTO,oos,mom_neg,all,regime,panic days,426,0.0044323,0.61946
+CRYPTO,oos,mom_neg,all,regime,other days,776,0.0091751,1.7109
+CRYPTO,oos,mom_neg,down,year,2023,158,0.015367,0.85871
+CRYPTO,oos,mom_neg,down,year,2024,137,0.013804,1.1697
+CRYPTO,oos,mom_neg,down,year,2025,205,-0.0074222,-0.56213
+CRYPTO,oos,mom_neg,down,year,2026,191,0.041955,2.7514
+CRYPTO,oos,mom_neg,down,regime,market above its 200-day mean,343,0.0015401,0.14715
+CRYPTO,oos,mom_neg,down,regime,market below,348,0.029548,2.9287
+CRYPTO,oos,mom_neg,down,regime,panic days,330,-0.0043834,-0.52877
+CRYPTO,oos,mom_neg,down,regime,other days,361,0.033954,3.1604
