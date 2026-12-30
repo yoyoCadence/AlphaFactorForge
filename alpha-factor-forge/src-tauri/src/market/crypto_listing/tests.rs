@@ -481,3 +481,36 @@ fn new_snapshot_identity_pins_listing_evidence_and_old_snapshot_stays_frozen() {
         old_instrument
     );
 }
+
+#[test]
+fn the_confirmed_dates_are_registered_once_and_replace_no_known_date() {
+    let (conn, epoch) = memory_db();
+    let register = |id: &str| register_confirmed(&conn, Some(epoch), id, NOW).unwrap();
+    // A download by the app has registered BTC without a date, and nothing for ETH.
+    let bitcoin = supported_draft("crypto:binance:BTCUSDT").unwrap();
+    registry::register_instrument(&conn, &bitcoin).unwrap();
+    for id in ["crypto:binance:BTCUSDT", "crypto:binance:ETHUSDT"] {
+        register(id);
+        let row = registry::latest_instrument(&conn, id).unwrap().unwrap();
+        assert_eq!(row.listed_from, Some(LISTED), "{id}");
+        let evidence: ListingEvidence =
+            serde_json::from_value(row.source_capabilities[EVIDENCE_KEY].clone()).unwrap();
+        assert_eq!(evidence.instrument_id, id);
+        assert_eq!(evidence.validate(NOW).unwrap(), LISTED);
+    }
+    let known = domain_state(&conn);
+    assert_eq!(known.0.len(), 2);
+    register("crypto:binance:BTCUSDT");
+    register("crypto:binance:SOLUSDT");
+    assert_eq!(domain_state(&conn), known);
+    assert_eq!(registry::list_instruments(&conn).unwrap().len(), 2);
+
+    // Somebody else's date and evidence stay as they are.
+    let (conn, epoch) = memory_db();
+    let mut other = supported_draft("crypto:binance:BTCUSDT").unwrap();
+    other.listed_from = Some(LISTED + 1);
+    registry::register_instrument(&conn, &other).unwrap();
+    let known = domain_state(&conn);
+    register_confirmed(&conn, Some(epoch), "crypto:binance:BTCUSDT", NOW).unwrap();
+    assert_eq!(domain_state(&conn), known);
+}

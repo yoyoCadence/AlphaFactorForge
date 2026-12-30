@@ -923,6 +923,20 @@ pub fn check_agent_profile(command: &str, payload: &Value) -> Result<(), Command
             JUDGE_V2.gate, JUDGE_V2.random_entry
         )));
     }
+    let binance = payload["instrumentId"]
+        .as_str()
+        .is_some_and(|id| id.starts_with("crypto:binance:"));
+    let costs = &resolved.benchmark_costs;
+    if command == "campaign.start"
+        && binance
+        && (costs.fee_pct < agent_market::CONFIRMED_FEE_PCT
+            || costs.slip_pct < agent_market::CONFIRMED_SLIP_PCT)
+    {
+        return Err(validation(format!(
+            "agent profile (B5): a campaign on Binance data must assume at least the confirmed costs, feePct {} and slipPct {} (docs/research-costs-v1.md)",
+            agent_market::CONFIRMED_FEE_PCT, agent_market::CONFIRMED_SLIP_PCT
+        )));
+    }
     Ok(())
 }
 
@@ -1080,7 +1094,8 @@ pub(crate) fn call_with(
     if entry.scope == Scope::Host && command != "system.info" {
         let result = if command == agent_market::FETCH {
             // It takes the lock itself, and not while it waits for the network.
-            agent_market::fetch(&workspace.db, data_dir, fetcher, &payload, progress)
+            let epoch = workspace.ownership.epoch;
+            agent_market::fetch(&workspace.db, epoch, data_dir, fetcher, &payload, progress)
         } else {
             let mut conn = workspace
                 .db
@@ -2960,7 +2975,7 @@ pub fn render_markdown() -> String {
     out.push_str("`strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.\n\n");
     out.push_str("No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{\"instrumentId\":\"crypto:binance:BTCUSDT\",\"interval\":\"1h\",\"from\":\"2025-01-01\",\"to\":\"2025-12-31\"}'`. ");
     out.push_str("It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. ");
-    out.push_str("Its snapshot serves no campaign: a maintainer has to confirm the cost model and the listing date first.\n\n");
+    out.push_str("Set `feePct` 0.1 and `slipPct` 0.02 for it: the maintainer confirmed these costs (docs/research-costs-v1.md), and a result with lower ones says too much.\n\n");
     out.push_str("The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). ");
     out.push_str("Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. ");
     out.push_str("The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. ");
@@ -2972,11 +2987,19 @@ pub fn render_markdown() -> String {
     out.push_str("Weight and cap come from the record's own score breakdown. `search` is computed when read: it is never stored in the record, never part of `outcomeDigest`, and never used to rank, gate or promote. ");
     out.push_str("To compare earlier evaluations at today's count, call `evaluation.searchCost` on their validation records instead of re-running them. ");
     out.push_str("A low `scoreAtSearch` does not mean a strategy failed and a high one passes no test: the multiple-testing correction that counts is confirmation's (P13).\n\n");
+    out.push_str("## Run a campaign\n\n");
+    out.push_str("A campaign states the data, the sample lengths and the statistics before any result is seen. Data from `market.fetch` serves one; imported candles do not.\n\n");
+    out.push_str("1. `market.fetch`, for example the year above. Keep `result.snapshotId` and `result.dataset`.\n");
+    out.push_str("2. Fill the example of `campaign.freeze`: `snapshotId`, `datasetHash`, `fromMs` and `toMs` (the dataset's `startTime` and `endTime`), `listedAtMs` (from `market.instrument.list`), and your own reason in `rationale`. `campaign.preview` takes the same declaration, stores nothing and says what does not fit.\n");
+    out.push_str("3. `campaign.freeze`. Its `campaignId` stands for exactly this declaration.\n");
+    out.push_str("4. `campaign.start` with your strategies, that `campaignId` and the dataset's `id` and hash. B5 sets the lowest costs. It waits until the run ends.\n");
+    out.push_str("5. `campaign.admission` says whether the sample and the number of trials were enough (`ELIGIBLE`), and `validation.list` which candidates passed the Gate. Neither confirms a strategy: that is P13's work and not offered here.\n\n");
+    out.push_str("Then repeat the passing strategies with twice the slippage (`slipPct` 0.04). One that only works with low costs is not a finding.\n\n");
     out.push_str("## Boundary rules\n\n");
     out.push_str("- **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, `result.list` filters the `test` and `full` segments out in the database query, `result.get` refuses them, and research history (attempt outcomes and result documents) is read through fixed allowlists that refuse a row whole rather than filter it.\n");
     out.push_str("- **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.\n");
     out.push_str("- **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).\n");
-    out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig` and pin the current Gate (`gate-v2` with `random-entry-v2`); `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.\n");
+    out.push_str("- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig` and pin the current Gate (`gate-v2` with `random-entry-v2`); `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate. A campaign on Binance data must also assume at least the costs that the maintainer confirmed: `feePct` 0.1 and `slipPct` 0.02 (docs/research-costs-v1.md).\n");
     out.push_str("- **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, a strategy that a person saved cannot be hidden, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b). A new run also refuses a dataset whose price changes by a factor of 1.6 or more between two bars before the Test part: a split, a redenominated token, or another coin under the same symbol (docs/market-data-quality-contract.md §8). Import prices adjusted for it, or only the bars on one side.\n");
     out.push_str("- **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.\n");
     out.push_str("- **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.\n");
@@ -3446,5 +3469,50 @@ mod tests {
         assert!(check_agent_profile("discovery.progress", &json!({ "runId": 1 })).is_ok());
         assert!(check_agent_profile("discovery.start", &json!({ "not": "a config" })).is_ok());
         assert!(check_agent_profile("campaign.start", &json!({})).is_ok());
+    }
+
+    #[test]
+    fn a_campaign_on_binance_data_assumes_at_least_the_confirmed_costs() {
+        let check = |command: &str, instrument: &str, fee: f64, slip: f64| {
+            let mut config = agent_examples::campaign_config();
+            config["dataset"]["contentHash"] = json!(format!("dataset-content-v2:{:064x}", 1));
+            for costs in ["/benchmarkCosts", "/bases/0/strategy"] {
+                let costs = config.pointer_mut(costs).unwrap();
+                costs["feePct"] = json!(fee);
+                costs["slipPct"] = json!(slip);
+            }
+            assert!(parse_discovery_config(&config, PROFILE_PARSE_CORES).is_ok());
+            let payload = match command {
+                "campaign.start" => json!({ "instrumentId": instrument, "config": config }),
+                _ => config,
+            };
+            check_agent_profile(command, &payload)
+        };
+        let bitcoin = "crypto:binance:BTCUSDT";
+        for (fee, slip) in [(0.1, 0.02), (0.1, 0.04), (0.2, 0.02)] {
+            assert!(check("campaign.start", bitcoin, fee, slip).is_ok());
+        }
+        for (fee, slip) in [(0.099, 0.02), (0.1, 0.019), (0.0, 0.0), (0.0, 1.0)] {
+            let error = check("campaign.start", bitcoin, fee, slip).unwrap_err();
+            assert!(
+                error.message.contains("feePct 0.1 and slipPct 0.02"),
+                "{}",
+                error.message
+            );
+        }
+        // These costs say nothing about another market, and exploring is free.
+        assert!(check("campaign.start", "tw-etf:twse:0050", 0.0, 0.0).is_ok());
+        assert!(check("discovery.start", bitcoin, 0.0, 0.0).is_ok());
+    }
+
+    #[test]
+    fn the_confirmed_costs_are_those_of_the_maintainers_page() {
+        let page = include_str!("../../../../docs/research-costs-v1.md");
+        for (name, value) in [
+            ("feePct", agent_market::CONFIRMED_FEE_PCT),
+            ("slipPct", agent_market::CONFIRMED_SLIP_PCT),
+        ] {
+            assert!(page.contains(&format!("| `{name}` | {value} |")), "{name}");
+        }
     }
 }

@@ -56,7 +56,7 @@ pub fn strategy() -> Value {
         "exitCode": "",
         "slPct": 0,
         "tpPct": 0,
-        "feePct": 0.05,
+        "feePct": 0.1,
         "slipPct": 0.02,
         "sizePct": 100,
         "fillMode": "nextOpen",
@@ -143,7 +143,7 @@ pub fn discovery_config_schema() -> Value {
                 &["startEquity"],
             ),
             "benchmarkCosts": object(
-                json!({ "feePct": { "type": "number" }, "slipPct": { "type": "number" } }),
+                json!({ "feePct": { "type": "number", "description": "Percent of the traded value. The maintainer confirmed 0.1 for research on Binance spot data; campaign.start takes no less for it (B5)." }, "slipPct": { "type": "number", "description": "The same rule, with 0.02." } }),
                 &["feePct", "slipPct"],
             ),
             "randomEntry": object(json!({ "runs": count(1) }), &["runs"]),
@@ -204,7 +204,7 @@ pub fn declaration() -> Value {
         },
         "instruments": [{
             "instrumentId": INSTRUMENT,
-            "listedAtMs": 1_502_928_000_000_i64,
+            "listedAtMs": 1_502_942_400_000_i64,
             "delistedAtMs": null,
             "snapshotId": SNAPSHOT_ID,
             "datasetHash": DATASET_HASH,
@@ -245,7 +245,7 @@ pub fn declaration_schema() -> Value {
                 "items": object(
                     json!({
                         "instrumentId": { "type": "string", "description": "<market>:<venue>:<symbol>" },
-                        "listedAtMs": time,
+                        "listedAtMs": { "type": "integer", "minimum": 0, "description": "As market.instrument.list shows it after the download." },
                         "delistedAtMs": { "type": ["integer", "null"] },
                         "snapshotId": { "type": "string" },
                         "datasetHash": { "type": "string" },
@@ -562,7 +562,7 @@ mod tests {
                         { "ind": "SMA", "src": "CLOSE", "len": "$slow" },
                     ] },
                 },
-                "slPct": 0, "tpPct": 0, "feePct": 0.05, "slipPct": 0.02, "sizePct": 100,
+                "slPct": 0, "tpPct": 0, "feePct": 0.1, "slipPct": 0.02, "sizePct": 100,
                 "fillMode": "close", "direction": "long",
             },
             "axes": [],

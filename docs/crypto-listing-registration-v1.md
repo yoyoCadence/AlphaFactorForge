@@ -17,6 +17,10 @@ This slice supports the adapter's existing Binance BTCUSDT/ETHUSDT defaults.
 It adds no DB schema, provider credential, UI metadata editor or automatic
 listing-date inference. Existing unknown-listing refusal remains authoritative.
 
+Since 2026-12-30 the agent command `market.fetch` registers the maintainer's two committed settings
+(`listing-btcusdt-settings-v1.json`, `listing-ethusdt-settings-v1.json`) by itself, if the workspace has no
+listing date yet. It never replaces a date. The command below stays for the app's workspace and for other evidence.
+
 ## Settings and evidence
 
 The strict, versioned settings document has `version` =

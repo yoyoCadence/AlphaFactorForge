@@ -26,7 +26,8 @@ pub async fn download_candles(
     let downloads = state.downloads.clone();
     let data_dir = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        downloads.run(&db, &data_dir, &UreqFetcher::for_binance(), &request)
+        // Nobody confirms a cost model in this form.
+        downloads.run(&db, &data_dir, &UreqFetcher::for_binance(), &request, None)
     })
     .await
     .map_err(|error| AppError::Other(format!("download task failed: {error}")))?

@@ -257,7 +257,7 @@ $AFF call validation.list --data-dir ./ws --payload '{"strategyId":1}'
   | `www.twse.com.tw` | TWSE 官方月報價，與 FinMind 逐日對帳（只作比對證據，不補缺值；取得或對帳失敗即不建立資料集） | 台股 ETF 必要 |
 
   不需要時不放寬；`api.tiingo.com` 在 v1 不列入（F9）。網路設定在 AGENT-API-3 開工時才提出變更，屆時由維護者在核准卡片上確認。
-- N1 限制：既有下載流程需要維護者的確認與設定（例如台股 ETF settings 的 `corporate_actions_confirmed`，以及 crypto 下載前必須先完成的 instrument 註冊）。agent 不得自行做這些確認；需要的 settings 由維護者提供並提交，AGENT-API-3 設計時明訂來源與檢查方式。
+- N1 限制：既有下載流程需要維護者的確認與設定（例如台股 ETF settings 的 `corporate_actions_confirmed`，以及 crypto 下載前必須先完成的 instrument 註冊）。agent 不得自行做這些確認；需要的 settings 由維護者提供並提交，AGENT-API-3 設計時明訂來源與檢查方式。2026-12-30：crypto 已完成，`market.fetch` 只使用維護者在 #345 提交的上市日與成本；台股 ETF 待決定（見 `handoffs/2026-12-30-agent-api-3b-campaign-data-v1.md`）。
 - N2 落實：B8 可重現紀錄（不含 SQLite 與原始 K 線）提交到 repo 內一個固定目錄並開 PR；目錄名稱、檔名規則與 JSON 形狀在 AGENT-API-5-design 凍結。
 
 ---

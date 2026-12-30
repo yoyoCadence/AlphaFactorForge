@@ -2,9 +2,11 @@
 //! are the archive's own files, and no test reaches the network.
 use super::agent_cli::{call_from, ok};
 use super::*;
+use crate::market::download::Downloads;
 use crate::market::http::testing::FakeFetcher;
 use crate::market::http::FetchError;
 use crate::runtime::agent_cli::{EXIT_OK, EXIT_REFUSED};
+use crate::runtime::agent_examples::{DATASET_HASH, SNAPSHOT_ID};
 use crate::test_dir::TestDir;
 
 const DAY: &str =
@@ -19,6 +21,9 @@ pub(super) fn published_day() -> FakeFetcher {
         .with(DAY, ZIP)
         .with(&format!("{DAY}.CHECKSUM"), CHECKSUM)
 }
+
+/// Noon in Beijing on 2017-08-17, as the maintainer confirmed it.
+const LISTED: i64 = 1_502_942_400_000;
 
 fn request(from: &str, to: &str) -> Value {
     json!({ "instrumentId": "crypto:binance:BTCUSDT", "interval": "1h", "from": from, "to": to })
@@ -80,16 +85,15 @@ fn an_agent_finds_an_instrument_downloads_it_and_reads_the_candles() {
             &registration["assetType"],
             &registration["listedAtMs"]
         ],
-        [&json!(1), &json!("spot-crypto"), &Value::Null]
+        [&json!(1), &json!("spot-crypto"), &json!(LISTED)]
     );
     let listed = ok(&dir, "market.snapshot.list", json!({}));
     let snapshot = &listed["snapshots"][0];
     assert_eq!(snapshot["snapshotId"], result["snapshotId"]);
     assert_eq!(snapshot["datasetHash"], result["dataset"]["datasetHash"]);
-    // Nobody confirmed a cost model or a listing date.
     assert_eq!(
         [&snapshot["status"], &snapshot["campaignEligible"]],
-        [&json!("degraded"), &json!(false)]
+        [&json!("ok"), &json!(true)]
     );
 
     // The stored day is not asked for again, and gives the same dataset.
@@ -111,6 +115,95 @@ fn an_agent_finds_an_instrument_downloads_it_and_reads_the_candles() {
             .unwrap()
             .len(),
         1
+    );
+}
+
+#[test]
+fn a_campaign_accepts_what_an_agent_downloaded() {
+    use crate::runtime::agent_cli::find;
+    let guard = TestDir::new("agent-market");
+    let dir = guard.to_path_buf();
+    let day = request("2024-07-15", "2024-07-15");
+    let (output, _) = call_from(&published_day(), &dir, "market.fetch", day, None);
+    let fetched = &output.document["result"];
+    let marks = [
+        (
+            DATASET_HASH,
+            fetched["dataset"]["datasetHash"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        ),
+        (
+            SNAPSHOT_ID,
+            fetched["snapshotId"].as_str().unwrap().to_owned(),
+        ),
+    ];
+    // The documented declaration, for the one day of the fixture.
+    let example = find("campaign.preview").unwrap().example_payload;
+    let mut payload = super::agent_examples::fill(&example, &marks);
+    let binding = &mut payload["declaration"]["instruments"][0];
+    assert_eq!(binding["listedAtMs"], LISTED);
+    binding["fromMs"] = fetched["dataset"]["startTime"].clone();
+    binding["toMs"] = fetched["dataset"]["endTime"].clone();
+    binding["samplePolicy"]["minimumTotalBars"] = json!(24);
+    assert_eq!(
+        ok(&dir, "campaign.preview", payload)["instruments"],
+        json!([{
+            "instrumentId": "crypto:binance:BTCUSDT", "resolved": true, "barCount": 24, "error": null,
+        }])
+    );
+}
+
+/// The app's own form confirms no costs, so its snapshot serves no campaign.
+/// It must not stand in for the agent's, whichever came last.
+#[test]
+fn an_agent_gets_its_own_snapshot_next_to_one_of_the_app() {
+    let guard = TestDir::new("agent-market");
+    let dir = guard.to_path_buf();
+    let by_app = || {
+        let db = Mutex::new(crate::db::open_at(&dir.join(crate::db::DB_FILE_NAME)).unwrap());
+        crate::market::registry::ensure_builtin_calendars(&db.lock().unwrap()).unwrap();
+        let day = serde_json::from_value(request("2024-07-15", "2024-07-15")).unwrap();
+        let result = Downloads::default()
+            .run(&db, &dir, &published_day(), &day, None)
+            .unwrap()
+            .unwrap();
+        (result.dataset_id, result.snapshot_id.unwrap())
+    };
+    let by_agent = || {
+        let day = request("2024-07-15", "2024-07-15");
+        let (output, _) = call_from(&published_day(), &dir, "market.fetch", day, None);
+        let result = &output.document["result"];
+        let snapshot = result["snapshotId"].as_str().unwrap().to_owned();
+        (result["dataset"]["datasetId"].as_i64(), snapshot)
+    };
+    let before = by_app();
+    let agents = by_agent();
+    let after = by_app();
+    assert_eq!(by_agent(), agents);
+    assert_eq!([before.0, after.0], [agents.0; 2]);
+
+    let listed = ok(&dir, "market.snapshot.list", json!({}));
+    let eligible: Vec<_> = listed["snapshots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["snapshotId"].as_str().unwrap(),
+                row["campaignEligible"] == true,
+            )
+        })
+        .collect();
+    // The app's second one differs from its first: the listing date is known by then.
+    assert_eq!(
+        eligible,
+        [
+            (after.1.as_str(), false),
+            (agents.1.as_str(), true),
+            (before.1.as_str(), false)
+        ]
     );
 }
 
@@ -140,6 +233,14 @@ fn a_download_says_what_it_did_not_get() {
         json!([{ "firstMs": next_day, "lastMs": next_day + 23 * 3_600_000, "bars": 24 }]),
         "{}",
         output.document
+    );
+    // The first day is complete in itself, so it has a snapshot all the same.
+    let listed = ok(&dir, "market.snapshot.list", json!({}));
+    let snapshot = &listed["snapshots"][0];
+    assert!(snapshot["snapshotId"].is_string(), "{listed}");
+    assert_eq!(
+        output.document["result"]["snapshotId"],
+        snapshot["snapshotId"]
     );
 }
 

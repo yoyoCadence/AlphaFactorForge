@@ -56,7 +56,7 @@ alpha-factor-forge-service call evaluation.run --data-dir ./workspace --payload 
 
 Start both files from the example of their command below. Every example there runs as written: only the values marked `<…>` have to be filled in, from the command that the mark names, and the ids are those of a workspace whose first dataset is your own. `strategy.validate` checks a strategy without saving it, and `dataset.list` shows what is already there.
 
-No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","from":"2025-01-01","to":"2025-12-31"}'`. It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. Its snapshot serves no campaign: a maintainer has to confirm the cost model and the listing date first.
+No candles yet? `market.fetch` downloads them from Binance as a dataset. A year of 1h bars is enough for a first look: `--payload '{"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","from":"2025-01-01","to":"2025-12-31"}'`. It needs `data.binance.vision` to be reachable, and `api.binance.com` for about the last two days. Without them, ask the person for the access or for a file; invented candles say nothing about a strategy. Set `feePct` 0.1 and `slipPct` 0.02 for it: the maintainer confirmed these costs (docs/research-costs-v1.md), and a result with lower ones says too much.
 
 The evaluation is a single-candidate discovery run under the frozen agent profile; contract: [`docs/plans/agent-api-evaluation-v1.md`](plans/agent-api-evaluation-v1.md). Its `outcome` is read from the validation record that this run itself wrote, so a replay by `--request-id` always answers with that run. The record's `outcomeDigest` is `sha256` of the canonical encoding of `record.outcome`: rerunning the same `inputs` on the same data in any workspace must give the same digest. Report `trials.datasetTrialCount` with every score: the score's data-mining penalty counts only one run, so it does not grow as one dataset is evaluated again and again.
 
@@ -66,12 +66,24 @@ A strategy that closes no Validation trades is rejected: the last Gate criterion
 
 A completed, gate-passing evaluation also returns `search` (`agent-search-cost-v1`; design: [`docs/plans/score-agent-001-v1.md`](plans/score-agent-001-v1.md)): `scoreAtSearch` is the same score-v1 score with its data-mining N raised to `max(N, K)`, K being the dataset's current `datasetTrialCount`, so the more you have tried a dataset the more each score there is discounted. Weight and cap come from the record's own score breakdown. `search` is computed when read: it is never stored in the record, never part of `outcomeDigest`, and never used to rank, gate or promote. To compare earlier evaluations at today's count, call `evaluation.searchCost` on their validation records instead of re-running them. A low `scoreAtSearch` does not mean a strategy failed and a high one passes no test: the multiple-testing correction that counts is confirmation's (P13).
 
+## Run a campaign
+
+A campaign states the data, the sample lengths and the statistics before any result is seen. Data from `market.fetch` serves one; imported candles do not.
+
+1. `market.fetch`, for example the year above. Keep `result.snapshotId` and `result.dataset`.
+2. Fill the example of `campaign.freeze`: `snapshotId`, `datasetHash`, `fromMs` and `toMs` (the dataset's `startTime` and `endTime`), `listedAtMs` (from `market.instrument.list`), and your own reason in `rationale`. `campaign.preview` takes the same declaration, stores nothing and says what does not fit.
+3. `campaign.freeze`. Its `campaignId` stands for exactly this declaration.
+4. `campaign.start` with your strategies, that `campaignId` and the dataset's `id` and hash. B5 sets the lowest costs. It waits until the run ends.
+5. `campaign.admission` says whether the sample and the number of trials were enough (`ELIGIBLE`), and `validation.list` which candidates passed the Gate. Neither confirms a strategy: that is P13's work and not offered here.
+
+Then repeat the passing strategies with twice the slippage (`slipPct` 0.04). One that only works with low costs is not a finding.
+
 ## Boundary rules
 
 - **B1**: results never include Test or full-range evidence: `evaluation.run` returns Train/Validation metrics only, `result.list` filters the `test` and `full` segments out in the database query, `result.get` refuses them, and research history (attempt outcomes and result documents) is read through fixed allowlists that refuse a row whole rather than filter it.
 - **B2**: candles are readable only before the earliest bar that can ever be Test (`agentVisibleBars`, the Test start at embargo 0). Split plans expose bar ranges, never Test results.
 - **B4**: every evaluation registers its trial in the trial registry, and `trials.datasetTrialCount` counts the effective trials on that dataset (a replay by request id adds none).
-- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig` and pin the current Gate (`gate-v2` with `random-entry-v2`); `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate.
+- **B5**: a discovery or campaign start must carry the frozen default `gateConfig`/`scoreConfig` and pin the current Gate (`gate-v2` with `random-entry-v2`); `evaluation.run` accepts only `strategyId`, `datasetId`, `rootSeed` and `holdingAllowanceBars`. Agents cannot tune the gate. A campaign on Binance data must also assume at least the costs that the maintainer confirmed: `feePct` 0.1 and `slipPct` 0.02 (docs/research-costs-v1.md).
 - **B6**: agents save only params strategies, as `source` `ai` and `lifecycle` `candidate`; code, blocks and DSL library saves are refused, an identical existing strategy is never renamed or relabelled, a strategy that a person saved cannot be hidden, and `evaluation.run` evaluates params strategies only. DSL bases in `discovery.start`/`campaign.start` configs should be `strategy-dsl-v2` (three-valued logic; docs/strategy-dsl-contract.md): a new run refuses a `strategy-dsl-v1` document that uses `NOT`, whose warm-up bars would otherwise fire signals (DSL-WARMUP-NOT-001). `strategy.validate`, `strategy.save` and every new run also refuse a number the runner's storage would change, naming its field: write numbers with at most 15 significant digits, and when an axis computes such a value (`min + i * step`), change that axis's `min` or `step` (NUMERIC-JSON-002b). A new run also refuses a dataset whose price changes by a factor of 1.6 or more between two bars before the Test part: a split, a redenominated token, or another coin under the same symbol (docs/market-data-quality-contract.md §8). Import prices adjusted for it, or only the bars on one side.
 - **B7**: `validation.get` and `research.attempt.get` return a validation record, and `evaluation.searchCost` reads one, only if every top-level key of its document is on the Train/Validation allowlist; otherwise the whole answer is refused.
 - **B8**: `evaluation.run` returns an `agent-evaluation-record-v1` reproducibility record without workspace serials, run ids, paths or times, and `report.build` text (`agent-report-v1` JSON or trades CSV) carries none either, so the same evaluation gives byte-identical reports in any workspace. Numbers read from stored documents (records, result artifacts) are parsed with correctly rounded binary64 arithmetic, so they equal what the engine stored.
@@ -814,7 +826,7 @@ Output (`result`) schema:
       "description": "Null when nothing was imported."
     },
     "missing": {
-      "description": "Bars of the range that Binance does not have.",
+      "description": "Bars of the range that Binance does not have. Bars before the listing do not count.",
       "items": {
         "additionalProperties": false,
         "properties": {
@@ -847,7 +859,7 @@ Output (`result`) schema:
       "type": "array"
     },
     "snapshotId": {
-      "description": "Null when the dataset has a gap.",
+      "description": "What a campaign names. Null when the dataset has a gap, or a daily bar of the listing day (2017-08-17), which is not a full day: start one day later.",
       "type": [
         "string",
         "null"
@@ -908,7 +920,7 @@ Output (`result`) schema:
             "type": "integer"
           },
           "campaignEligible": {
-            "description": "Whether a campaign may use it. One from market.fetch is not: a maintainer has to confirm the cost model and the listing date.",
+            "description": "Whether a campaign may use it. One from market.fetch is; one from the app's own download form is not, because nobody confirmed a cost model there. market.fetch for the same days adds one that is.",
             "type": "boolean"
           },
           "datasetHash": {
@@ -1022,7 +1034,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call strategy.validate --data-dir ./workspace --payload '{"strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}'
+alpha-factor-forge-service call strategy.validate --data-dir ./workspace --payload '{"strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.1,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}'
 ```
 
 ### `strategy.save`
@@ -1262,7 +1274,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload '{"name":"agent candidate 1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}'
+alpha-factor-forge-service call strategy.save --data-dir ./workspace --payload '{"name":"agent candidate 1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.1,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}'
 ```
 
 ### `strategy.list`
@@ -2175,7 +2187,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
+alpha-factor-forge-service call campaign.preview --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502942400000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
 ```
 
 ### `campaign.admission`
@@ -2524,9 +2536,11 @@ Input schema:
       "additionalProperties": false,
       "properties": {
         "feePct": {
+          "description": "Percent of the traded value. The maintainer confirmed 0.1 for research on Binance spot data; campaign.start takes no less for it (B5).",
           "type": "number"
         },
         "slipPct": {
+          "description": "The same rule, with 0.02.",
           "type": "number"
         }
       },
@@ -2702,7 +2716,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call discovery.start --data-dir ./workspace --payload '{"bases":[{"axes":[{"key":"fastMA","max":20,"min":5,"step":5}],"id":"ma-cross","presetVersion":"discovery-preset-v1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}],"benchmarkCosts":{"feePct":0.05,"slipPct":0.02},"caps":{"candidates":256},"contracts":{"backtest":"backtest-execution-v1","benchmarks":"benchmark-suite-v1","datasetHash":"dataset-content-v2","embargo":"embargo-derivation-v1","enumeration":"discovery-enumeration-v1","gate":"gate-v2","metrics":"metrics-v2","randomEntry":"random-entry-v2","score":"score-v1","seed":"seed-v1","split":"validation-split-v1","strategyHash":"strategy-v2"},"dataset":{"contentHash":"<datasetHash from dataset.list>","id":1},"embargo":{"holdingAllowanceBars":0},"envelopeVersion":"discovery-config-v1","execution":{"startEquity":10000},"gateConfig":{"maxDrawdown":0.35,"maxMonthlyContribution":0.4,"maxSingleTradeContribution":0.25,"minAvgTradeReturn":0.0,"minRandomEntryPercentile":95.0,"minRollingPositiveRatio":0.55,"minTrades":30,"rollingWindowBars":30},"maxConcurrency":null,"randomEntry":{"runs":200},"rootSeed":1,"scoreConfig":{"caps":{"cagr":1.0,"calmar":5.0,"complexityUnits":40.0,"consistencySigmaScale":10.0,"dataMiningLog10":4.0,"profitFactor":3.0,"sortino":5.0,"turnover":0.1},"weights":{"cagr":1.0,"calmar":1.0,"complexity":0.5,"consistency":1.0,"dataMining":1.0,"profitFactor":1.0,"regime":0.0,"sortino":1.0,"turnover":0.5}}}'
+alpha-factor-forge-service call discovery.start --data-dir ./workspace --payload '{"bases":[{"axes":[{"key":"fastMA","max":20,"min":5,"step":5}],"id":"ma-cross","presetVersion":"discovery-preset-v1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.1,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}],"benchmarkCosts":{"feePct":0.1,"slipPct":0.02},"caps":{"candidates":256},"contracts":{"backtest":"backtest-execution-v1","benchmarks":"benchmark-suite-v1","datasetHash":"dataset-content-v2","embargo":"embargo-derivation-v1","enumeration":"discovery-enumeration-v1","gate":"gate-v2","metrics":"metrics-v2","randomEntry":"random-entry-v2","score":"score-v1","seed":"seed-v1","split":"validation-split-v1","strategyHash":"strategy-v2"},"dataset":{"contentHash":"<datasetHash from dataset.list>","id":1},"embargo":{"holdingAllowanceBars":0},"envelopeVersion":"discovery-config-v1","execution":{"startEquity":10000},"gateConfig":{"maxDrawdown":0.35,"maxMonthlyContribution":0.4,"maxSingleTradeContribution":0.25,"minAvgTradeReturn":0.0,"minRandomEntryPercentile":95.0,"minRollingPositiveRatio":0.55,"minTrades":30,"rollingWindowBars":30},"maxConcurrency":null,"randomEntry":{"runs":200},"rootSeed":1,"scoreConfig":{"caps":{"cagr":1.0,"calmar":5.0,"complexityUnits":40.0,"consistencySigmaScale":10.0,"dataMiningLog10":4.0,"profitFactor":3.0,"sortino":5.0,"turnover":0.1},"weights":{"cagr":1.0,"calmar":1.0,"complexity":0.5,"consistency":1.0,"dataMining":1.0,"profitFactor":1.0,"regime":0.0,"sortino":1.0,"turnover":0.5}}}'
 ```
 
 ### `discovery.pause`
@@ -2890,7 +2904,7 @@ Input schema:
                 "type": "string"
               },
               "listedAtMs": {
-                "description": "Unix milliseconds, UTC.",
+                "description": "As market.instrument.list shows it after the download.",
                 "minimum": 0,
                 "type": "integer"
               },
@@ -3018,7 +3032,7 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502928000000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
+alpha-factor-forge-service call campaign.freeze --data-dir ./workspace --payload '{"declaration":{"contractVersion":"research-campaign-declaration-v1","contracts":{"datasetIdentity":"dataset-content-v2","execution":"backtest-execution-v1","marketSnapshot":"market-snapshot-v1","metrics":"metrics-v2","precision":"research-precision-v1","split":"validation-split-v1","trialLedger":"trial-ledger-v1","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"instruments":[{"datasetHash":"<datasetHash from dataset.list>","delistedAtMs":null,"fromMs":1735689600000,"instrumentId":"crypto:binance:BTCUSDT","interval":"1h","listedAtMs":1502942400000,"samplePolicy":{"foldCount":3,"foldValidationBars":500,"minimumTotalBars":8760,"minimumTrainBars":1000,"rationale":"Why these lengths were chosen, written before any result is seen."},"snapshotId":"<snapshotId from market.snapshot.list>","toMs":1767222000000}],"sampling":{"alphaPpm":50000,"bootstrapSamples":100000,"maxBootstrapSamples":200000,"maxRelativeStandardErrorPpm":200000}}}'
 ```
 
 ### `campaign.start`
@@ -3072,5 +3086,5 @@ Output (`result`) schema:
 Example:
 
 ```bash
-alpha-factor-forge-service call campaign.start --data-dir ./workspace --payload '{"campaignId":"<campaignId from campaign.freeze>","config":{"bases":[{"axes":[{"key":"fastMA","max":20,"min":5,"step":5}],"id":"ma-cross","presetVersion":"discovery-preset-v1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.05,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}],"benchmarkCosts":{"feePct":0.05,"slipPct":0.02},"caps":{"candidates":256},"contracts":{"backtest":"backtest-execution-v1","benchmarks":"benchmark-suite-v1","datasetHash":"dataset-content-v2","embargo":"embargo-derivation-v1","enumeration":"discovery-enumeration-v2","gate":"gate-v2","metrics":"metrics-v2","randomEntry":"random-entry-v2","score":"score-v1","seed":"seed-v1","split":"validation-split-v1","strategyDsl":"strategy-dsl-v1","strategyHash":"strategy-v2","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"dataset":{"contentHash":"<datasetHash from dataset.list>","id":1},"embargo":{"holdingAllowanceBars":0},"envelopeVersion":"discovery-config-v3","execution":{"startEquity":10000},"gateConfig":{"maxDrawdown":0.35,"maxMonthlyContribution":0.4,"maxSingleTradeContribution":0.25,"minAvgTradeReturn":0.0,"minRandomEntryPercentile":95.0,"minRollingPositiveRatio":0.55,"minTrades":30,"rollingWindowBars":30},"maxConcurrency":null,"randomEntry":{"runs":200},"rootSeed":1,"scoreConfig":{"caps":{"cagr":1.0,"calmar":5.0,"complexityUnits":40.0,"consistencySigmaScale":10.0,"dataMiningLog10":4.0,"profitFactor":3.0,"sortino":5.0,"turnover":0.1},"weights":{"cagr":1.0,"calmar":1.0,"complexity":0.5,"consistency":1.0,"dataMining":1.0,"profitFactor":1.0,"regime":0.0,"sortino":1.0,"turnover":0.5}},"walkForward":{"foldCount":3,"foldValidationBars":500,"minimumTrainBars":1000}},"instrumentId":"crypto:binance:BTCUSDT"}'
+alpha-factor-forge-service call campaign.start --data-dir ./workspace --payload '{"campaignId":"<campaignId from campaign.freeze>","config":{"bases":[{"axes":[{"key":"fastMA","max":20,"min":5,"step":5}],"id":"ma-cross","presetVersion":"discovery-preset-v1","strategy":{"bbMult":2,"bbPeriod":20,"direction":"long","emaPeriod":50,"entryCode":"","entryRules":[],"entrySig":"maCrossUp","exitCode":"","exitRules":[],"exitSig":"maCrossDown","fastMA":10,"feePct":0.1,"fillMode":"nextOpen","macdFast":12,"macdSignal":9,"macdSlow":26,"mode":"params","rsiBuy":30,"rsiPeriod":14,"rsiSell":70,"sizePct":100,"slPct":0,"slipPct":0.02,"slowMA":30,"tpPct":0}}],"benchmarkCosts":{"feePct":0.1,"slipPct":0.02},"caps":{"candidates":256},"contracts":{"backtest":"backtest-execution-v1","benchmarks":"benchmark-suite-v1","datasetHash":"dataset-content-v2","embargo":"embargo-derivation-v1","enumeration":"discovery-enumeration-v2","gate":"gate-v2","metrics":"metrics-v2","randomEntry":"random-entry-v2","score":"score-v1","seed":"seed-v1","split":"validation-split-v1","strategyDsl":"strategy-dsl-v1","strategyHash":"strategy-v2","walkForward":"research-walk-forward-v1","walkForwardEvidence":"walk-forward-evidence-v1"},"dataset":{"contentHash":"<datasetHash from dataset.list>","id":1},"embargo":{"holdingAllowanceBars":0},"envelopeVersion":"discovery-config-v3","execution":{"startEquity":10000},"gateConfig":{"maxDrawdown":0.35,"maxMonthlyContribution":0.4,"maxSingleTradeContribution":0.25,"minAvgTradeReturn":0.0,"minRandomEntryPercentile":95.0,"minRollingPositiveRatio":0.55,"minTrades":30,"rollingWindowBars":30},"maxConcurrency":null,"randomEntry":{"runs":200},"rootSeed":1,"scoreConfig":{"caps":{"cagr":1.0,"calmar":5.0,"complexityUnits":40.0,"consistencySigmaScale":10.0,"dataMiningLog10":4.0,"profitFactor":3.0,"sortino":5.0,"turnover":0.1},"weights":{"cagr":1.0,"calmar":1.0,"complexity":0.5,"consistency":1.0,"dataMining":1.0,"profitFactor":1.0,"regime":0.0,"sortino":1.0,"turnover":0.5}},"walkForward":{"foldCount":3,"foldValidationBars":500,"minimumTrainBars":1000}},"instrumentId":"crypto:binance:BTCUSDT"}'
 ```

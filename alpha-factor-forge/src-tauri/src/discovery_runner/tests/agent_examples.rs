@@ -63,8 +63,8 @@ fn every_documented_example_runs() {
     let hash = imported.document["result"]["datasetHash"].as_str().unwrap();
     let mut marks = vec![
         (DATASET_HASH, hash.to_owned()),
-        // The one that market.fetch makes serves no campaign; tests/campaign.rs
-        // has one that does.
+        // The fixture for market.fetch has one day, too little for the example's
+        // sample lengths; tests/agent_market.rs previews one with shorter ones.
         (SNAPSHOT_ID, "a".repeat(64)),
     ];
 
