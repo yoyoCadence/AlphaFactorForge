@@ -10,11 +10,15 @@ FILTERS = ["none", "vol_cap", "vol_dry", "vspike", "vcontract", "fib_shallow", "
 # rules of the Muse simulator, taken over unchanged: never tuned, never selected, reported on every segment
 MUSE = {"muse_rsv5_hold10": ("rsv5", "T10"), "muse_rsv1_rsv80": ("rsv1", "R80"), "muse_rsv5_fib": ("rsv5fib", "T10"), "muse_rsv5_deduction": ("rsv5ded", "R80"), "muse_rsv5_ma60": ("rsv5ma", "T10")}
 
+INDEX = {"US": ["panic80_up200|10", "panic80_up200|20"], "CRYPTO": ["fall_turn|20", "fall_turn|10"], "TW": ["panic80_over|60", "panic80_over|10"]}   # amendment A2.4
+
 def signal(s, name):
     """name = trigger|state|filter|filter2|exit"""
     if name in MUSE:
         k, x = MUSE[name]; r = s.X["rsv"] <= 5
         return {"rsv5": r, "rsv1": s.X["rsv"] <= 1, "rsv5fib": r & s.F["fib618_year"], "rsv5ded": s.X["muse_ded"], "rsv5ma": s.X["muse_ma60"]}[k] & s.valid, x
+    if name == "COMPOSITE":
+        import composite; return composite.score_signal(s), "T20"
     t, st, f, g, x = name.split("|"); q = s.valid & (s.F[t] if t != "always" else True)
     if st == "down": q = q & s.X["down"]
     for k in (f, g):
@@ -124,10 +128,11 @@ def validate(panels, market):
 
 def freeze(market):
     v = pd.read_csv(f"{OUT}/validation_{market}.csv"); c = v[v.passed].copy(); c["trigger"] = c.name.str.split("|").str[0]
-    c = c.sort_values("alpha_t", ascending=False).groupby("trigger").head(1).head(3); f = dict(market=market, candidates=c.name.tolist(), reference=list(MUSE))
+    c = c.sort_values("alpha_t", ascending=False).groupby("trigger").head(1).head(3); f = dict(market=market, candidates=c.name.tolist() + ["COMPOSITE"], reference=list(MUSE), index=INDEX[market])
     if not len(c):                                       # nothing passed: the best failure is still run, as a record, and cannot be promoted
         w = v[~v.name.isin(list(MUSE))].sort_values("alpha_t", ascending=False); f["failed_validation"] = w.name.head(1).tolist()
-    f["sha256"] = {k: hashlib.sha256(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), k), "rb").read()).hexdigest() for k in ("panel.py", "features.py", "engine.py", "study.py", "search.py")}
+    f["sha256"] = {k: hashlib.sha256(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), k), "rb").read()).hexdigest() for k in ("panel.py", "features.py", "engine.py", "study.py", "search.py", "composite.py", "market_level.py", "oos.py")}
+    f["composite"] = json.load(open(f"{OUT}/composite_{market}.json"))
     json.dump(f, open(f"{OUT}/frozen_{market}.json", "w"), indent=1); print(json.dumps(f, indent=1))
 
 if __name__ == "__main__":
