@@ -1,6 +1,6 @@
 """Diagnosis after the out-of-sample run. Nothing here can promote a strategy.
-python3 followup.py ablate|survivors PANELS MARKET SEGMENT[,SEGMENT...]"""
-import sys, json, numpy as np, pandas as pd
+python3 followup.py ablate|survivors|funds PANELS MARKET SEGMENT[,SEGMENT...]"""
+import sys, os, json, numpy as np, pandas as pd
 import engine as E
 from study import Seg, OUT, alpha
 from search import signal, measure, MUSE
@@ -54,5 +54,20 @@ def survivors(panels, market, segs):
             rows.append(dict(market=market, seg=seg, universe=rows[-1]["universe"], name="(hold everything, equal weight)", cagr=q[-1] ** (s.per_year / len(r)) - 1, mdd=float((q / np.maximum.accumulate(q) - 1).min())))
     d = pd.DataFrame(rows); d.to_csv(f"{OUT}/survivors_{market}.csv", index=False, float_format="%.5g"); return d
 
+def funds(panels, market, segs, src="/home/user/eliangcs/pystock-data"):
+    """The archive of small caps also lists some funds and notes. Does taking them out change the answer?"""
+    import glob, tarfile, re
+    f = sorted(glob.glob(f"{os.environ.get('PYSTOCK', src)}/201[567]/*.tar.gz"))[::15]; drop = set(); word = re.compile(r"\b(ETF|ETN|Fund|Funds|Trust|Proshares|Ishares|SPDR|Direxion|Velocityshares|Ipath|Powershares)\b", re.I); keep = re.compile(r"\b(REIT|Realty|Bank|Bancorp|Properties|Residential|Lodging|Hospitality|Financial)\b", re.I)
+    for x in f:
+        with tarfile.open(x) as t:
+            for line in t.extractfile("symbols.txt").read().decode("utf-8", "replace").splitlines() if "symbols.txt" in t.getnames() else ():
+                a = line.split("\t")
+                if len(a) > 1 and word.search(a[1]) and not keep.search(a[1]): drop.add(a[0])
+    s = Seg(panels, "US", "oos_small"); fr = json.load(open(f"{OUT}/frozen_US.json")); k = ~np.isin(s.p["ids"], list(drop)); rows = []
+    for lab in ("all", "without funds and notes"):
+        if lab != "all": s.valid = s.valid & k[None, :]; s.down = s.down & k[None, :]; s._m = {}
+        for n in fr["candidates"] + fr["reference"]: d, _ = measure(s, n); rows.append(dict(universe=lab, names=int(s.valid.any(0).sum()), **{q: d[q] for q in ("name", "trades", "mean", "cagr", "mdd", "alpha_y", "alpha_t")}))
+    d = pd.DataFrame(rows); d.to_csv(f"{OUT}/small_without_funds.csv", index=False, float_format="%.5g"); return d
+
 if __name__ == "__main__":
-    d = {"ablate": ablate, "survivors": survivors}[sys.argv[1]](sys.argv[2], sys.argv[3], sys.argv[4].split(",")); pd.set_option("display.width", 250); pd.set_option("display.max_colwidth", 60); print(d.to_string(index=False, float_format="%.4f"))
+    d = {"ablate": ablate, "survivors": survivors, "funds": funds}[sys.argv[1]](sys.argv[2], sys.argv[3], sys.argv[4].split(",")); pd.set_option("display.width", 250); pd.set_option("display.max_colwidth", 60); print(d.to_string(index=False, float_format="%.4f"))

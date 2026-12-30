@@ -1,4 +1,4 @@
-"""Tables of the report that read the written results.   python3 summary.py families | consistency | years|regimes PANELS MARKET"""
+"""Tables of the report that read the written results.   python3 summary.py families | consistency | years PANELS MARKET | deflated PANELS MARKET"""
 import sys, os, numpy as np, pandas as pd
 from study import Seg, daydiff, hac, OUT, p_two, SEG
 import features as X
@@ -40,4 +40,11 @@ def by_year(panels, market):
     d = pd.DataFrame(rows); d.to_csv(f"{OUT}/summary_years_{market}.csv", index=False, float_format="%.5g"); d["edge"] *= 100
     x = d[(d.split == "year") & (d["pool"] == "all") & d.factor.isin(["rsv_le10", "rsi2_le5", "fib_deep", "ded20"])]; print(market, "10 bars, all names, % edge by year"); print(x.pivot(index="value", columns="factor", values="edge").round(2).T.to_string()); 
     r = d[(d.split == "regime") & (d["pool"] == "down")]; r = r.assign(v=r.edge.map("{:+.2f}".format) + " (" + r.t.map("{:.1f}".format) + ")"); print(r.pivot(index=["factor", "value"], columns="seg", values="v").to_string())
-if __name__ == "__main__": {"families": families, "consistency": consistency, "years": by_year}[sys.argv[1]](*sys.argv[2:])
+def deflated(panels, market):
+    """Deflated Sharpe ratio on Train: is the best of all tries better than the best that luck alone would give?"""
+    import json; from search import measure, dsr
+    s = Seg(panels, market, "train"); srs = np.load(f"{panels}/sr_{market}.npy"); d = pd.read_csv(f"{OUT}/trials_{market}_train.csv.gz"); fr = json.load(open(f"{OUT}/frozen_{market}.json")); best = d[(d.stage > 0) & (d.trades >= 100)].sort_values("sharpe").name.iloc[-1]; rows = []
+    for n in [best] + [c for c in fr["candidates"] if c != "COMPOSITE"]:
+        m, r = measure(s, n); r = r.astype(float); z = (r - r.mean()) / r.std(); rows.append(dict(market=market, name=n, role="best Sharpe of all tries" if n == best else "frozen", tries=len(srs), sharpe=m["sharpe"], deflated_sharpe_probability=dsr(r.mean() / r.std(), len(r), (z ** 3).mean(), (z ** 4).mean(), srs)))
+    q = pd.DataFrame(rows); q.to_csv(f"{OUT}/summary_dsr_{market}.csv", index=False, float_format="%.4g"); print(q.to_string(index=False))
+if __name__ == "__main__": {"deflated": deflated, "families": families, "consistency": consistency, "years": by_year}[sys.argv[1]](*sys.argv[2:])

@@ -1,0 +1,41 @@
+pair,rule,gate_passed,failed_checks,train_trades,train_return,validation_trades,validation_return,validation_buy_and_hold,validation_max_drawdown
+BTCUSDT,rsv5-ma60-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,6,-0.3321,3,0.1583,2.6402,0.1077
+BTCUSDT,ma20-turn-rsv80,False,minTrades avgTradeReturn rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,52,-0.3201,19,-0.0544,2.721,0.1905
+BTCUSDT,deduct20-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,80,-0.7983,25,0.0136,2.8454,0.2012
+BTCUSDT,reclaim20-ma20loss,False,rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,107,7.3894,40,0.6467,2.8454,0.3419
+BTCUSDT,reclaim20-rsv80,False,minTrades benchmarkWins randomEntryPercentile,88,-0.7177,29,0.4474,2.8454,0.2389
+BTCUSDT,deduct20-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,67,0.314,21,0.5595,2.8454,0.2581
+BTCUSDT,rsv10-turn-ma20loss,False,minTrades rollingConsistency maxDrawdown monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,73,4.6511,23,1.6607,2.8454,0.3616
+BTCUSDT,rsv5-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,22,-0.402,7,0.0294,2.4311,0.1838
+BTCUSDT,rsv5-deduct-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,7,-0.1425,2,0.1027,2.8454,0.1251
+BTCUSDT,ma20-turn-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,50,0.2402,17,0.3374,2.721,0.3107
+BTCUSDT,rsv10-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,46,0.4695,10,0.1617,2.4311,0.1838
+BTCUSDT,down40-rsv10-rsv80,False,minTrades avgTradeReturn rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,20,0.9792,0,0.0,3.3606,0.0
+BTCUSDT,rsv10-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,47,2.6847,11,0.6091,2.8454,0.2173
+BTCUSDT,rsv10-turn-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,69,1.1665,21,0.1501,2.3944,0.2745
+BTCUSDT,rsv5-ma60-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins,6,-0.36,3,0.6833,2.6402,0.1081
+BTCUSDT,down40-rsv10-ma20loss,False,minTrades avgTradeReturn rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,18,0.4296,0,0.0,3.3606,0.0
+BTCUSDT,rsv5-deduct-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,7,-0.2013,2,0.0136,2.8454,0.1553
+BTCUSDT,rsv5-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,24,-0.3916,7,0.5678,2.8454,0.1912
+BTCUSDT,rsi2-rsv80,False,minTrades rollingConsistency benchmarkWins randomEntryPercentile,44,-0.192,13,0.7086,2.4311,0.1977
+BTCUSDT,rsi2-ma20loss,False,minTrades tradeConcentration,44,1.0181,13,3.5167,2.8454,0.2039
+ETHUSDT,rsv5-ma60-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,4,-0.5813,2,0.1561,1.0625,0.0532
+ETHUSDT,ma20-turn-rsv80,False,minTrades avgTradeReturn rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,51,-0.7011,20,-0.0444,0.7872,0.3111
+ETHUSDT,deduct20-rsv80,False,tradeConcentration benchmarkWins randomEntryPercentile,79,-0.8409,34,0.487,0.8857,0.1525
+ETHUSDT,reclaim20-ma20loss,False,rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,105,19.5098,35,-0.0323,0.8857,0.3403
+ETHUSDT,reclaim20-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,80,-0.7375,28,0.018,0.8857,0.2859
+ETHUSDT,deduct20-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,67,7.1108,26,0.0036,0.8857,0.3253
+ETHUSDT,rsv10-turn-ma20loss,False,minTrades rollingConsistency maxDrawdown monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,60,-0.7007,26,0.791,0.8857,0.4502
+ETHUSDT,rsv5-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,23,-0.0181,4,0.3243,0.4919,0.0532
+ETHUSDT,rsv5-deduct-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,1,-0.6149,1,0.0212,0.8857,0.0432
+ETHUSDT,ma20-turn-ma20loss,False,minTrades rollingConsistency maxDrawdown monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,49,0.5527,18,0.0766,0.7872,0.4681
+ETHUSDT,rsv10-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,37,-0.6734,11,0.1018,0.4919,0.3161
+ETHUSDT,down40-rsv10-rsv80,False,minTrades avgTradeReturn rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,23,-0.5058,0,0.0,1.3642,0.0
+ETHUSDT,rsv10-ma20loss,False,minTrades rollingConsistency maxDrawdown monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,39,0.0809,11,0.5607,0.8857,0.3559
+ETHUSDT,rsv10-turn-rsv80,False,minTrades maxDrawdown monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,57,-0.921,25,0.1097,0.5488,0.3756
+ETHUSDT,rsv5-ma60-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins,5,-0.1656,2,0.6753,1.0625,0.135
+ETHUSDT,down40-rsv10-ma20loss,False,minTrades avgTradeReturn rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,26,0.0218,0,0.0,1.3642,0.0
+ETHUSDT,rsv5-deduct-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins,1,0.0035,1,0.5163,0.8857,0.135
+ETHUSDT,rsv5-ma20loss,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins,25,1.7217,4,0.8419,0.8857,0.135
+ETHUSDT,rsi2-rsv80,False,minTrades rollingConsistency monthlyConcentration tradeConcentration benchmarkWins randomEntryPercentile,39,-0.3141,16,0.178,0.4919,0.3161
+ETHUSDT,rsi2-ma20loss,False,minTrades rollingConsistency maxDrawdown monthlyConcentration tradeConcentration,39,0.9031,16,1.359,0.8857,0.4277

@@ -224,6 +224,11 @@ State of `main` on 2026-12-30. Keep this section short: replace what is no longe
 
 - **Open decisions** (2026-12-22): 14 questions, answered 2026-12-23: all as recommended (order of work under Next). [Handoff](handoffs/2026-12-22-open-decisions-v1.md).
 
+- **Reversal research** (2026-12-30, the maintainer's request) — [handoff](handoffs/2026-12-30-reversal-factor-research-v1.md), [report](handoffs/research/reversal-v1/REPORT.md).
+  - [x] **RESEARCH-REVERSAL-001** — RSV, moving-average deduction, Fibonacci levels, waves and other rules on US stocks and crypto, delisted names included. Nothing passed out of sample.
+  - [ ] **RESEARCH-REVERSAL-TW-001** — the one out-of-sample run for Taiwan. The four strategies are frozen. It needs the exchange's daily prices for 2020-10 to 2026-11, delisted companies included, and `www.twse.com.tw` is closed to cloud sessions.
+  - [ ] **GATE-PEER-CONTROL-001** — compare a candidate with other instruments on the same day. The random benchmark of Gate v2 moves a candidate's own trades to other times, so it tests timing and not selection. Needs the multi-asset backtest first.
+
 
 
 - [x] **E2E-COLD-NAVIGATION-001 — Diagnose first mock-page navigation near the test deadline (P3)** (2026-10-30): local captured-range verification first annualization case times out at30s, other97 pass; unchanged exact-case trace passes with22.99s navigation/61.97ms fill/no page errors, then unchanged full98 passes/no retries. Frontend/E2E/config blobs are unchanged. Collect Vite readiness/navigation timing evidence in a separate bounded task before choosing a test-harness fix; preserve original deadline/assertions and do not reorder current product work. [Evidence](handoffs/2026-10-30-p13c4b2c4c1-captured-range-v1.md#local-verification).
