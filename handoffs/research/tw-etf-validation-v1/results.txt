@@ -1,0 +1,97 @@
+correlation of 20-day returns (all common days of each pair)
+        0050  0056  00713  00878  0051  0052  0055  0061  00636  00646
+0050   1.00  0.83   0.70   0.51  0.84  0.92  0.70  0.49   0.56   0.65
+0056   0.83  1.00   0.87   0.75  0.91  0.74  0.74  0.38   0.44   0.70
+00713  0.70  0.87   1.00   0.43  0.91  0.57  0.89  0.43   0.42   0.80
+00878  0.51  0.75   0.43   1.00  0.86  0.31  0.58  0.06  -0.02   0.58
+0051   0.84  0.91   0.91   0.86  1.00  0.73  0.77  0.45   0.50   0.73
+0052   0.92  0.74   0.57   0.31  0.73  1.00  0.50  0.50   0.59   0.58
+0055   0.70  0.74   0.89   0.58  0.77  0.50  1.00  0.43   0.46   0.75
+0061   0.49  0.38   0.43   0.06  0.45  0.50  0.43  1.00   0.91   0.41
+00636  0.56  0.44   0.42  -0.02  0.50  0.59  0.46  0.91   1.00   0.42
+00646  0.65  0.70   0.80   0.58  0.73  0.58  0.75  0.41   0.42   1.00
+of daily returns with 0050: {'0050': 1.0, '0056': 0.74, '00713': 0.72, '00878': 0.56, '0051': 0.62, '0052': 0.78, '0055': 0.71, '0061': 0.49, '00636': 0.51, '00646': 0.6}
+first day in the archive: {'0050': '2015-01-06', '0056': '2015-01-06', '00713': '2018-06-04', '00878': '2020-07-21', '0051': '2015-01-06', '0052': '2015-01-06', '0055': '2015-01-06', '0061': '2015-01-06', '00636': '2015-04-02', '00646': '2015-12-15'}
+volatility a year: {'0050': 0.163, '0056': 0.123, '00713': 0.136, '00878': 0.117, '0051': 0.179, '0052': 0.216, '0055': 0.141, '0061': 0.245, '00636': 0.225, '00646': 0.155}
+funds of the app; 006208 follows the index of 0050 and is counted as its copy: mean correlation 0.71, 5 funds count as 1.30
+0050, financials, China, US: mean correlation 0.57, 4 funds count as 1.47
+1 entries a year of 20 sessions, in the market 8%: at most 20% of the windows
+2 entries a year of 20 sessions, in the market 16%: at most 38% of the windows
+3 entries a year of 20 sessions, in the market 24%: at most 53% of the windows
+4 entries a year of 20 sessions, in the market 33%: at most 68% of the windows
+6 entries a year of 20 sessions, in the market 49%: at most 88% of the windows
+2 entries a year of 60 sessions, in the market 49%: at most 69% of the windows
+12 entries a year of 10 sessions, in the market 49%: at most 97% of the windows
+app, 5 folds from 2008.5 to 2023.92: years by fund {'0050': 15.4, '0056': 12.3, '006208': 9.3, '00713': 3.1, '00878': 0.0}, sum 40.1, worth 18.3 years of one fund
+app, 8 folds from 2008.5 to 2023.92: years by fund {'0050': 15.4, '0056': 13.5, '006208': 9.6, '00713': 3.9, '00878': 1.9}, sum 44.3, worth 18.6 years of one fund
+app, 15 folds from 2008.5 to 2023.92: years by fund {'0050': 15.4, '0056': 14.4, '006208': 10.3, '00713': 5.1, '00878': 2.1}, sum 47.3, worth 18.8 years of one fund
+four markets, 5 folds from 2008.5 to 2023.92: years by fund {'0050': 15.4, '0055': 15.4, '0061': 12.3, '00646': 6.2}, sum 49.3, worth 21.7 years of one fund
+four markets, 8 folds from 2008.5 to 2023.92: years by fund {'0050': 15.4, '0055': 15.4, '0061': 11.6, '00646': 5.8}, sum 48.2, worth 21.6 years of one fund
+four markets, 15 folds from 2008.5 to 2023.92: years by fund {'0050': 15.4, '0055': 15.4, '0061': 12.3, '00646': 6.2}, sum 49.3, worth 21.7 years of one fund
+
+true ratio needed to pass 80% of the time, by years outside training and number of candidates tested (Bonferroni, one-sided 5%)
+  4.7 years: 1 tested 1.15  5 tested 1.46  20 tested 1.68  100 tested 1.91
+ 15.4 years: 1 tested 0.63  5 tested 0.81  20 tested 0.93  100 tested 1.05
+ 20.0 years: 1 tested 0.56  5 tested 0.71  20 tested 0.82  100 tested 0.92
+ 30.0 years: 1 tested 0.45  5 tested 0.58  20 tested 0.67  100 tested 0.75
+ 50.0 years: 1 tested 0.35  5 tested 0.45  20 tested 0.52  100 tested 0.58
+
+6 entries a year, 20 sessions each. Passing at 5%: all funds moved together | each fund moved alone | daily gain over the same exposure | daily return against zero | median trades
+today: 0050, last fifth      true ratio 0.0:   4.8% |   4.8% |   4.9% |  16.1% | 25
+today: 0050, last fifth      true ratio 0.5:  18.0% |  18.0% |  19.8% |  48.6% | 25
+today: 0050, last fifth      true ratio 1.0:  43.0% |  43.0% |  46.0% |  86.0% | 25
+0050, 5 folds                true ratio 0.0:   5.0% |   5.0% |   5.1% |  31.1% | 82
+0050, 5 folds                true ratio 0.5:  40.2% |  40.2% |  42.2% |  92.2% | 82
+0050, 5 folds                true ratio 1.0:  86.4% |  86.4% |  87.6% | 100.0% | 82
+5 funds of the app, 5 folds  true ratio 0.0:   3.8% |  10.0% |   4.1% |  37.5% | 214
+5 funds of the app, 5 folds  true ratio 0.5:  49.8% |  67.2% |  51.4% |  95.6% | 214
+5 funds of the app, 5 folds  true ratio 1.0:  95.6% |  98.2% |  95.2% | 100.0% | 214
+5 funds of the app, 8 folds  true ratio 0.0:   5.1% |  11.1% |   4.7% |  37.6% | 236
+5 funds of the app, 8 folds  true ratio 0.5:  55.6% |  70.6% |  55.4% |  94.8% | 236
+5 funds of the app, 8 folds  true ratio 1.0:  94.4% |  99.0% |  94.8% | 100.0% | 236
+4 markets, 5 folds           true ratio 0.0:   5.7% |  10.9% |   5.2% |  43.6% | 263
+4 markets, 5 folds           true ratio 0.5:  60.0% |  74.4% |  61.0% |  98.8% | 263
+4 markets, 5 folds           true ratio 1.0:  98.8% |  99.2% |  98.6% | 100.0% | 263
+4 markets, 8 folds           true ratio 0.0:   4.2% |   9.6% |   4.5% |  42.5% | 257
+4 markets, 8 folds           true ratio 0.5:  58.2% |  71.2% |  58.8% |  98.8% | 257
+4 markets, 8 folds           true ratio 1.0:  99.0% |  99.4% |  98.6% | 100.0% | 257
+
+2 entries a year, 20 sessions each. Passing at 5%: all funds moved together | each fund moved alone | daily gain over the same exposure | daily return against zero | median trades
+today: 0050, last fifth      true ratio 0.0:   5.5% |   5.5% |   5.7% |  11.2% | 9
+today: 0050, last fifth      true ratio 0.5:  26.6% |  26.6% |  26.2% |  46.0% | 9
+today: 0050, last fifth      true ratio 1.0:  62.4% |  62.4% |  64.2% |  81.2% | 9
+0050, 5 folds                true ratio 0.0:   4.8% |   4.8% |   4.7% |  17.4% | 30
+0050, 5 folds                true ratio 0.5:  51.2% |  51.2% |  51.0% |  81.2% | 30
+0050, 5 folds                true ratio 1.0:  95.6% |  95.6% |  95.8% | 100.0% | 30
+5 funds of the app, 5 folds  true ratio 0.0:   5.1% |  11.3% |   5.1% |  21.8% | 78
+5 funds of the app, 5 folds  true ratio 0.5:  69.6% |  83.2% |  71.2% |  92.4% | 78
+5 funds of the app, 5 folds  true ratio 1.0:  99.6% |  99.8% |  99.6% | 100.0% | 78
+5 funds of the app, 8 folds  true ratio 0.0:   5.1% |  11.5% |   5.0% |  21.1% | 86
+5 funds of the app, 8 folds  true ratio 0.5:  67.6% |  84.0% |  69.4% |  93.4% | 86
+5 funds of the app, 8 folds  true ratio 1.0:  99.8% | 100.0% | 100.0% | 100.0% | 86
+4 markets, 5 folds           true ratio 0.0:   4.5% |   9.7% |   4.2% |  23.5% | 95
+4 markets, 5 folds           true ratio 0.5:  76.6% |  87.8% |  77.2% |  97.2% | 96
+4 markets, 5 folds           true ratio 1.0:  99.8% | 100.0% |  99.8% | 100.0% | 96
+4 markets, 8 folds           true ratio 0.0:   5.0% |  10.4% |   5.0% |  21.8% | 93
+4 markets, 8 folds           true ratio 0.5:  72.8% |  84.2% |  72.0% |  95.6% | 93
+4 markets, 8 folds           true ratio 1.0: 100.0% | 100.0% |  99.8% | 100.0% | 93
+
+2 entries a year, 60 sessions each. Passing at 5%: all funds moved together | each fund moved alone | daily gain over the same exposure | daily return against zero | median trades
+today: 0050, last fifth      true ratio 0.0:   5.3% |   5.3% |   5.3% |  17.1% | 8
+today: 0050, last fifth      true ratio 0.5:  17.6% |  17.6% |  20.0% |  52.2% | 8
+today: 0050, last fifth      true ratio 1.0:  42.6% |  42.6% |  45.8% |  86.2% | 8
+0050, 5 folds                true ratio 0.0:   3.9% |   3.9% |   3.9% |  32.2% | 28
+0050, 5 folds                true ratio 0.5:  38.8% |  38.8% |  39.4% |  91.8% | 28
+0050, 5 folds                true ratio 1.0:  84.4% |  84.4% |  86.6% |  99.8% | 28
+5 funds of the app, 5 folds  true ratio 0.0:   6.3% |  11.9% |   6.1% |  37.9% | 74
+5 funds of the app, 5 folds  true ratio 0.5:  48.2% |  65.6% |  49.0% |  96.2% | 74
+5 funds of the app, 5 folds  true ratio 1.0:  94.4% |  98.0% |  95.0% | 100.0% | 74
+5 funds of the app, 8 folds  true ratio 0.0:   4.8% |  11.9% |   5.1% |  38.4% | 81
+5 funds of the app, 8 folds  true ratio 0.5:  51.6% |  66.8% |  50.2% |  97.4% | 81
+5 funds of the app, 8 folds  true ratio 1.0:  91.8% |  97.0% |  93.0% | 100.0% | 81
+4 markets, 5 folds           true ratio 0.0:   5.3% |  10.1% |   5.2% |  43.5% | 91
+4 markets, 5 folds           true ratio 0.5:  56.8% |  71.0% |  57.0% |  98.0% | 91
+4 markets, 5 folds           true ratio 1.0:  97.8% |  99.6% |  98.2% | 100.0% | 91
+4 markets, 8 folds           true ratio 0.0:   4.2% |   8.8% |   4.3% |  42.6% | 89
+4 markets, 8 folds           true ratio 0.5:  52.6% |  68.4% |  52.0% |  98.6% | 89
+4 markets, 8 folds           true ratio 1.0:  97.6% |  99.6% |  97.2% | 100.0% | 89

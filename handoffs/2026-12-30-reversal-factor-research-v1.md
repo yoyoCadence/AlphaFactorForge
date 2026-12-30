@@ -56,3 +56,15 @@ None for this pull request.
 ## Next Suggested Step
 
 RESEARCH-REVERSAL-TW-001 in the Backlog: official Taiwan prices for 2020-10 to 2026-11, then one run of `oos.py`.
+
+## Resolution (added when acted on)
+
+Delivered by [#351](https://github.com/yoyoCadence/AlphaFactorForge/pull/351): head `ccc2b941844a6388c380643c4de1108cdcd57871`, merge `d022ed527744771caa1b83ff444ac6adf2916507`, workflow 52667762750. All 14 jobs passed on that head.
+
+Taiwan, tried on 2026-12-30: `www.twse.com.tw` was opened for the cloud session and answered a handful of requests, then refused
+them all with HTTP 307 and a security page. Nothing was downloaded and it is not worked around. FinMind (`api.finmindtrade.com`)
+lists the delisted companies and marks ex-dividend days so that the same adjustment as in Train applies (`spread` is 0 while the
+close moved). Without an account its limit is counted per address and was used up after four requests. One request a stock gives the
+whole history, so about 1,050 requests are enough with a free token. Two traps for whoever builds the panel: a stock that moved
+from the OTC or the emerging board keeps its older prices under the same code and must count only from the day it was listed on the
+exchange, and days without a price are zeros.
