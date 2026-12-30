@@ -1,0 +1,5 @@
+market,name,role,tries,sharpe,deflated_sharpe_probability
+TW,reclaim20|none|lowvol|mkt_panic|T60,best Sharpe of all tries,5829,1.412,0.006985
+TW,rsv_le1|down|mkt_panic|none|T60,frozen,5829,0.7203,7.051e-05
+TW,rsv_le10|none|fib_touch|mkt_panic|T60,frozen,5829,1.271,0.002383
+TW,w3break|none|mom_pos|none|T10,frozen,5829,0.8221,0.0001298

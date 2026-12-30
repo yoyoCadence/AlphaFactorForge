@@ -1,0 +1,301 @@
+market,seg,factor,pool,split,value,days,edge,t
+TW,train,rsv_le10,all,year,2015,63,-0.0050793,-1.7783
+TW,train,rsv_le10,all,year,2016,231,-0.00059412,-0.30395
+TW,train,rsv_le10,all,year,2017,244,-0.005496,-3.703
+TW,train,rsv_le10,all,year,2018,234,-0.0033987,-1.5211
+TW,train,rsv_le10,all,regime,market above its 200-day mean,572,-0.0041787,-3.3683
+TW,train,rsv_le10,all,regime,market below,200,-0.0010167,-0.54155
+TW,train,rsv_le10,all,regime,panic days,64,0.0026025,0.85433
+TW,train,rsv_le10,all,regime,other days,708,-0.0038985,-3.4468
+TW,train,rsv_le10,down,year,2015,57,-0.0070674,-2.2951
+TW,train,rsv_le10,down,year,2016,189,0.003212,1.3016
+TW,train,rsv_le10,down,year,2017,189,-0.00032974,-0.088527
+TW,train,rsv_le10,down,year,2018,217,0.00030497,0.092434
+TW,train,rsv_le10,down,regime,market above its 200-day mean,471,0.0012671,0.5872
+TW,train,rsv_le10,down,regime,market below,181,-0.0021477,-0.80455
+TW,train,rsv_le10,down,regime,panic days,64,-0.00028503,-0.064822
+TW,train,rsv_le10,down,regime,other days,588,0.00038489,0.20835
+TW,train,rsi2_le5,all,year,2015,54,-0.0013306,-0.31076
+TW,train,rsi2_le5,all,year,2016,202,-0.00010384,-0.060214
+TW,train,rsi2_le5,all,year,2017,226,-0.0032302,-1.9219
+TW,train,rsi2_le5,all,year,2018,213,-0.0042832,-1.2814
+TW,train,rsi2_le5,all,regime,market above its 200-day mean,520,-0.0021801,-1.3767
+TW,train,rsi2_le5,all,regime,market below,175,-0.0034374,-1.6186
+TW,train,rsi2_le5,all,regime,panic days,64,0.0025125,1.1191
+TW,train,rsi2_le5,all,regime,other days,631,-0.0030047,-2.0994
+TW,train,rsi2_le5,down,year,2015,34,-0.0058556,-1.4944
+TW,train,rsi2_le5,down,year,2016,132,0.0078445,2.2801
+TW,train,rsi2_le5,down,year,2017,111,0.0075518,1.4774
+TW,train,rsi2_le5,down,year,2018,179,-0.0027758,-0.73966
+TW,train,rsi2_le5,down,regime,market above its 200-day mean,316,0.0066583,2.2586
+TW,train,rsi2_le5,down,regime,market below,140,-0.0066162,-3.0113
+TW,train,rsi2_le5,down,regime,panic days,63,0.00038905,0.17265
+TW,train,rsi2_le5,down,regime,other days,393,0.0029345,1.1268
+TW,train,ded20,all,year,2015,57,0.0019943,0.60606
+TW,train,ded20,all,year,2016,219,0.0035177,1.9768
+TW,train,ded20,all,year,2017,240,0.0020454,1.2958
+TW,train,ded20,all,year,2018,223,-0.00053528,-0.2484
+TW,train,ded20,all,regime,market above its 200-day mean,560,0.0017648,1.6374
+TW,train,ded20,all,regime,market below,179,0.0014932,0.62653
+TW,train,ded20,all,regime,panic days,44,-0.00085425,-0.13021
+TW,train,ded20,all,regime,other days,695,0.0018606,1.7959
+TW,train,ded20,down,year,2015,34,0.010765,1.6873
+TW,train,ded20,down,year,2016,85,0.0014017,0.40065
+TW,train,ded20,down,year,2017,52,-0.0061908,-0.93744
+TW,train,ded20,down,year,2018,125,0.0020804,0.66226
+TW,train,ded20,down,regime,market above its 200-day mean,194,-0.0025929,-0.93629
+TW,train,ded20,down,regime,market below,102,0.0090814,2.915
+TW,train,ded20,down,regime,panic days,8,,
+TW,train,ded20,down,regime,other days,288,0.0012679,0.51161
+TW,train,ma20_turn,all,year,2015,62,0.006094,1.7522
+TW,train,ma20_turn,all,year,2016,224,0.001568,1.241
+TW,train,ma20_turn,all,year,2017,238,0.0013321,0.89583
+TW,train,ma20_turn,all,year,2018,226,-0.00028269,-0.15215
+TW,train,ma20_turn,all,regime,market above its 200-day mean,563,0.00085387,0.82135
+TW,train,ma20_turn,all,regime,market below,187,0.0026817,1.3713
+TW,train,ma20_turn,all,regime,panic days,50,-0.0021013,-0.42184
+TW,train,ma20_turn,all,regime,other days,700,0.0015532,1.6805
+TW,train,ma20_turn,down,year,2015,37,0.012772,2.1939
+TW,train,ma20_turn,down,year,2016,74,-0.0041319,-1.3817
+TW,train,ma20_turn,down,year,2017,32,0.00059999,0.10465
+TW,train,ma20_turn,down,year,2018,115,-0.000977,-0.34738
+TW,train,ma20_turn,down,regime,market above its 200-day mean,158,-0.00072967,-0.31142
+TW,train,ma20_turn,down,regime,market below,100,0.0018893,0.46731
+TW,train,ma20_turn,down,regime,panic days,15,,
+TW,train,ma20_turn,down,regime,other days,243,0.00088838,0.36691
+TW,train,fib_deep,all,year,2015,65,0.0026112,0.34796
+TW,train,fib_deep,all,year,2016,241,-0.0017846,-0.99995
+TW,train,fib_deep,all,year,2017,246,-0.0049223,-3.2571
+TW,train,fib_deep,all,year,2018,240,-0.0048627,-1.8282
+TW,train,fib_deep,all,regime,market above its 200-day mean,588,-0.0046993,-4.5864
+TW,train,fib_deep,all,regime,market below,204,0.00061221,0.16289
+TW,train,fib_deep,all,regime,panic days,64,-0.0011356,-0.36019
+TW,train,fib_deep,all,regime,other days,728,-0.0035242,-2.7094
+TW,train,fib_deep,down,year,2015,63,0.0025017,0.46109
+TW,train,fib_deep,down,year,2016,217,-0.00012107,-0.031544
+TW,train,fib_deep,down,year,2017,194,0.00077247,0.13539
+TW,train,fib_deep,down,year,2018,236,-0.0040984,-1.1561
+TW,train,fib_deep,down,regime,market above its 200-day mean,516,-0.00099723,-0.34681
+TW,train,fib_deep,down,regime,market below,194,-0.0008838,-0.22331
+TW,train,fib_deep,down,regime,panic days,63,0.0059181,1.3091
+TW,train,fib_deep,down,regime,other days,647,-0.0016366,-0.64909
+TW,train,zz_up,all,year,2015,35,0.002872,0.43998
+TW,train,zz_up,all,year,2016,121,0.0014555,0.50952
+TW,train,zz_up,all,year,2017,167,0.0036443,1.4096
+TW,train,zz_up,all,year,2018,146,-0.006457,-2.6497
+TW,train,zz_up,all,regime,market above its 200-day mean,368,0.00052375,0.28897
+TW,train,zz_up,all,regime,market below,101,-0.0024775,-0.78961
+TW,train,zz_up,all,regime,panic days,12,,
+TW,train,zz_up,all,regime,other days,457,-0.00017214,-0.10919
+TW,train,zz_up,down,year,2015,7,,
+TW,train,zz_up,down,year,2016,19,,
+TW,train,zz_up,down,year,2017,4,,
+TW,train,zz_up,down,year,2018,49,-0.0032236,-0.9279
+TW,train,zz_up,down,regime,market above its 200-day mean,46,-0.0017235,-0.444
+TW,train,zz_up,down,regime,market below,33,-0.00036107,-0.079467
+TW,train,zz_up,down,regime,panic days,2,,
+TW,train,zz_up,down,regime,other days,77,-0.00068252,-0.23372
+TW,train,div_rsi,all,year,2015,45,0.0027193,1.0904
+TW,train,div_rsi,all,year,2016,182,0.0007723,0.58846
+TW,train,div_rsi,all,year,2017,208,-0.0013982,-0.91699
+TW,train,div_rsi,all,year,2018,195,-0.0038566,-2.6562
+TW,train,div_rsi,all,regime,market above its 200-day mean,481,-0.0014633,-1.6091
+TW,train,div_rsi,all,regime,market below,149,-0.00051061,-0.32147
+TW,train,div_rsi,all,regime,panic days,50,0.0018114,0.93301
+TW,train,div_rsi,all,regime,other days,580,-0.0015009,-1.6971
+TW,train,div_rsi,down,year,2015,28,0.0039963,0.47603
+TW,train,div_rsi,down,year,2016,67,-0.00093995,-0.28287
+TW,train,div_rsi,down,year,2017,31,-0.0065746,-1.5895
+TW,train,div_rsi,down,year,2018,109,0.0058995,2.1415
+TW,train,div_rsi,down,regime,market above its 200-day mean,139,0.00075787,0.2959
+TW,train,div_rsi,down,regime,market below,96,0.0039876,1.3147
+TW,train,div_rsi,down,regime,panic days,33,-0.001442,-0.69124
+TW,train,div_rsi,down,regime,other days,202,0.0026522,1.064
+TW,train,vol_cap,all,year,2015,64,0.018186,3.1904
+TW,train,vol_cap,all,year,2016,229,-0.0054802,-2.249
+TW,train,vol_cap,all,year,2017,246,-0.0043497,-2.0629
+TW,train,vol_cap,all,year,2018,239,-0.0030879,-0.99171
+TW,train,vol_cap,all,regime,market above its 200-day mean,578,-0.0044432,-2.9579
+TW,train,vol_cap,all,regime,market below,200,0.0033455,0.87284
+TW,train,vol_cap,all,regime,panic days,64,-0.01024,-3.421
+TW,train,vol_cap,all,regime,other days,714,-0.0017419,-1.0327
+TW,train,vol_cap,down,year,2015,34,0.0082625,0.648
+TW,train,vol_cap,down,year,2016,89,-0.011872,-2.1463
+TW,train,vol_cap,down,year,2017,48,-0.020926,-2.8846
+TW,train,vol_cap,down,year,2018,166,-0.0051965,-1.2452
+TW,train,vol_cap,down,regime,market above its 200-day mean,206,-0.0096594,-2.4359
+TW,train,vol_cap,down,regime,market below,131,-0.0049839,-1.049
+TW,train,vol_cap,down,regime,panic days,54,-0.013584,-3.1763
+TW,train,vol_cap,down,regime,other days,283,-0.0067461,-1.8485
+TW,train,lowvol,all,year,2015,65,-0.0063379,-1.3957
+TW,train,lowvol,all,year,2016,244,0.0023591,1.1688
+TW,train,lowvol,all,year,2017,246,-0.0028956,-1.3147
+TW,train,lowvol,all,year,2018,240,0.0047238,0.89826
+TW,train,lowvol,all,regime,market above its 200-day mean,588,0.0039417,2.0279
+TW,train,lowvol,all,regime,market below,207,-0.0083704,-2.0989
+TW,train,lowvol,all,regime,panic days,64,-0.012366,-2.5634
+TW,train,lowvol,all,regime,other days,731,0.001883,1.0009
+TW,train,lowvol,down,year,2015,65,-0.0087671,-2.1398
+TW,train,lowvol,down,year,2016,242,-0.0013403,-0.46657
+TW,train,lowvol,down,year,2017,231,0.0069275,1.6506
+TW,train,lowvol,down,year,2018,240,0.0043339,1.0566
+TW,train,lowvol,down,regime,market above its 200-day mean,571,0.0062203,2.5935
+TW,train,lowvol,down,regime,market below,207,-0.0087229,-2.8189
+TW,train,lowvol,down,regime,panic days,62,-0.011733,-2.6084
+TW,train,lowvol,down,regime,other days,716,0.0034548,1.6227
+TW,train,mom_neg,all,year,2015,65,0.00065531,0.087595
+TW,train,mom_neg,all,year,2016,244,-0.0015943,-0.79863
+TW,train,mom_neg,all,year,2017,246,-0.0056151,-3.0234
+TW,train,mom_neg,all,year,2018,240,-0.0011427,-0.36402
+TW,train,mom_neg,all,regime,market above its 200-day mean,588,-0.0037513,-2.982
+TW,train,mom_neg,all,regime,market below,207,0.0009846,0.25192
+TW,train,mom_neg,all,regime,panic days,64,0.00024152,0.052606
+TW,train,mom_neg,all,regime,other days,731,-0.0027598,-1.971
+TW,train,mom_neg,down,year,2015,64,0.0062884,0.50277
+TW,train,mom_neg,down,year,2016,244,-0.0023233,-0.59562
+TW,train,mom_neg,down,year,2017,237,-0.0020598,-0.44973
+TW,train,mom_neg,down,year,2018,240,0.0041217,1.3095
+TW,train,mom_neg,down,regime,market above its 200-day mean,579,0.00017217,0.064721
+TW,train,mom_neg,down,regime,market below,206,0.0011501,0.23959
+TW,train,mom_neg,down,regime,panic days,64,-0.0026642,-0.48033
+TW,train,mom_neg,down,regime,other days,721,0.00070334,0.28257
+TW,val,rsv_le10,all,year,2019,237,-0.0023444,-1.1614
+TW,val,rsv_le10,all,year,2020,226,-0.0028892,-0.74083
+TW,val,rsv_le10,all,year,2021,70,-0.013551,-2.3098
+TW,val,rsv_le10,all,regime,market above its 200-day mean,436,-0.007541,-3.8715
+TW,val,rsv_le10,all,regime,market below,97,0.011657,2.6154
+TW,val,rsv_le10,all,regime,panic days,37,0.013409,1.6549
+TW,val,rsv_le10,all,regime,other days,496,-0.0053493,-2.7347
+TW,val,rsv_le10,down,year,2019,186,-0.0013727,-0.59291
+TW,val,rsv_le10,down,year,2020,183,-0.0027601,-0.41172
+TW,val,rsv_le10,down,year,2021,55,-0.0031259,-0.59022
+TW,val,rsv_le10,down,regime,market above its 200-day mean,346,-0.0036703,-1.0428
+TW,val,rsv_le10,down,regime,market below,78,0.0043278,0.6269
+TW,val,rsv_le10,down,regime,panic days,37,0.013839,1.4103
+TW,val,rsv_le10,down,regime,other days,387,-0.0037323,-1.1753
+TW,val,rsi2_le5,all,year,2019,217,-0.0045927,-2.4603
+TW,val,rsi2_le5,all,year,2020,192,-0.0055294,-1.2432
+TW,val,rsi2_le5,all,year,2021,62,-0.0093383,-1.8353
+TW,val,rsi2_le5,all,regime,market above its 200-day mean,391,-0.0084905,-4.1228
+TW,val,rsi2_le5,all,regime,market below,80,0.0085321,1.7363
+TW,val,rsi2_le5,all,regime,panic days,36,0.0053748,0.86784
+TW,val,rsi2_le5,all,regime,other days,435,-0.0065074,-3.1621
+TW,val,rsi2_le5,down,year,2019,114,-0.00064992,-0.23749
+TW,val,rsi2_le5,down,year,2020,126,-0.0037299,-0.62143
+TW,val,rsi2_le5,down,year,2021,40,0.0012141,0.1199
+TW,val,rsi2_le5,down,regime,market above its 200-day mean,223,-0.0037551,-1.0324
+TW,val,rsi2_le5,down,regime,market below,57,0.0059983,0.86861
+TW,val,rsi2_le5,down,regime,panic days,33,0.011007,1.3044
+TW,val,rsi2_le5,down,regime,other days,247,-0.0034767,-1.03
+TW,val,ded20,all,year,2019,236,0.002195,1.5505
+TW,val,ded20,all,year,2020,211,0.00075273,0.24385
+TW,val,ded20,all,year,2021,72,-0.0022813,-0.8414
+TW,val,ded20,all,regime,market above its 200-day mean,431,0.00045034,0.34454
+TW,val,ded20,all,regime,market below,88,0.0036193,0.57876
+TW,val,ded20,all,regime,panic days,24,0.00089985,0.13956
+TW,val,ded20,all,regime,other days,495,0.00099191,0.65045
+TW,val,ded20,down,year,2019,72,0.0010748,0.2286
+TW,val,ded20,down,year,2020,88,-0.0047367,-1.6033
+TW,val,ded20,down,year,2021,42,-0.014231,-1.3554
+TW,val,ded20,down,regime,market above its 200-day mean,156,-0.0063951,-1.6679
+TW,val,ded20,down,regime,market below,46,0.0013153,0.36947
+TW,val,ded20,down,regime,panic days,4,,
+TW,val,ded20,down,regime,other days,198,-0.0043992,-1.3311
+TW,val,ma20_turn,all,year,2019,229,0.00084838,0.61003
+TW,val,ma20_turn,all,year,2020,214,0.0020922,0.72588
+TW,val,ma20_turn,all,year,2021,73,-0.00058528,-0.18233
+TW,val,ma20_turn,all,regime,market above its 200-day mean,425,0.00097813,0.79311
+TW,val,ma20_turn,all,regime,market below,91,0.0020174,0.35403
+TW,val,ma20_turn,all,regime,panic days,25,-0.0023101,-0.75297
+TW,val,ma20_turn,all,regime,other days,491,0.0013382,0.98568
+TW,val,ma20_turn,down,year,2019,58,-0.0012076,-0.44611
+TW,val,ma20_turn,down,year,2020,79,0.0029033,0.72387
+TW,val,ma20_turn,down,year,2021,25,-0.0053239,-0.42294
+TW,val,ma20_turn,down,regime,market above its 200-day mean,118,-0.0012292,-0.30411
+TW,val,ma20_turn,down,regime,market below,44,0.0038926,0.84905
+TW,val,ma20_turn,down,regime,panic days,6,,
+TW,val,ma20_turn,down,regime,other days,156,0.00094216,0.29605
+TW,val,fib_deep,all,year,2019,240,0.0032537,1.3264
+TW,val,fib_deep,all,year,2020,220,-0.0063088,-2.3403
+TW,val,fib_deep,all,year,2021,73,-0.0067359,-1.0165
+TW,val,fib_deep,all,regime,market above its 200-day mean,440,-0.0025995,-1.2289
+TW,val,fib_deep,all,regime,market below,93,0.00048373,0.10733
+TW,val,fib_deep,all,regime,panic days,41,-0.0028296,-0.54718
+TW,val,fib_deep,all,regime,other days,492,-0.0019975,-0.98602
+TW,val,fib_deep,down,year,2019,165,0.015667,2.4464
+TW,val,fib_deep,down,year,2020,187,0.0066176,1.0169
+TW,val,fib_deep,down,year,2021,73,0.0065958,1.3222
+TW,val,fib_deep,down,regime,market above its 200-day mean,353,0.011486,2.5372
+TW,val,fib_deep,down,regime,market below,72,0.0034676,0.44967
+TW,val,fib_deep,down,regime,panic days,41,0.0092724,1.7894
+TW,val,fib_deep,down,regime,other days,384,0.010219,2.3999
+TW,val,zz_up,all,year,2019,140,-3.3043e-05,-0.014657
+TW,val,zz_up,all,year,2020,152,-0.0073604,-2.9324
+TW,val,zz_up,all,year,2021,49,-0.0065338,-1.5102
+TW,val,zz_up,all,regime,market above its 200-day mean,282,-0.0031963,-1.6721
+TW,val,zz_up,all,regime,market below,59,-0.0091901,-2.1181
+TW,val,zz_up,all,regime,panic days,8,,
+TW,val,zz_up,all,regime,other days,333,-0.0044415,-2.53
+TW,val,zz_up,down,year,2019,24,-0.017569,-4.9071
+TW,val,zz_up,down,year,2020,29,-0.0121,-3.0344
+TW,val,zz_up,down,year,2021,4,,
+TW,val,zz_up,down,regime,market above its 200-day mean,27,-0.024892,-3.7084
+TW,val,zz_up,down,regime,market below,30,-0.011402,-3.3798
+TW,val,zz_up,down,regime,panic days,5,,
+TW,val,zz_up,down,regime,other days,52,-0.018356,-3.8173
+TW,val,div_rsi,all,year,2019,203,-0.00084354,-0.42092
+TW,val,div_rsi,all,year,2020,171,0.0010735,0.52252
+TW,val,div_rsi,all,year,2021,59,-0.008842,-1.9496
+TW,val,div_rsi,all,regime,market above its 200-day mean,361,-0.0022864,-1.4334
+TW,val,div_rsi,all,regime,market below,72,0.0043896,1.2695
+TW,val,div_rsi,all,regime,panic days,29,0.011061,1.6468
+TW,val,div_rsi,all,regime,other days,404,-0.0020547,-1.3596
+TW,val,div_rsi,down,year,2019,50,-0.0022819,-0.70818
+TW,val,div_rsi,down,year,2020,75,0.0084372,1.5466
+TW,val,div_rsi,down,year,2021,19,,
+TW,val,div_rsi,down,regime,market above its 200-day mean,103,0.0064128,1.6592
+TW,val,div_rsi,down,regime,market below,41,-0.0055662,-0.95052
+TW,val,div_rsi,down,regime,panic days,14,,
+TW,val,div_rsi,down,regime,other days,130,0.0043108,1.1071
+TW,val,vol_cap,all,year,2019,240,-0.0043157,-2.5999
+TW,val,vol_cap,all,year,2020,244,-0.0012631,-0.42414
+TW,val,vol_cap,all,year,2021,73,0.0091031,1.5155
+TW,val,vol_cap,all,regime,market above its 200-day mean,443,0.00065326,0.31051
+TW,val,vol_cap,all,regime,market below,114,-0.0084985,-3.2025
+TW,val,vol_cap,all,regime,panic days,41,0.0060796,1.0432
+TW,val,vol_cap,all,regime,other days,516,-0.0017998,-0.99063
+TW,val,vol_cap,down,year,2019,48,0.0034644,0.63249
+TW,val,vol_cap,down,year,2020,99,-0.012765,-1.4026
+TW,val,vol_cap,down,year,2021,17,,
+TW,val,vol_cap,down,regime,market above its 200-day mean,96,-0.010686,-1.0447
+TW,val,vol_cap,down,regime,market below,68,-0.003801,-0.81288
+TW,val,vol_cap,down,regime,panic days,29,-0.0061928,-1.0553
+TW,val,vol_cap,down,regime,other days,135,-0.0081833,-1.1533
+TW,val,lowvol,all,year,2019,240,-0.0049014,-1.31
+TW,val,lowvol,all,year,2020,245,-0.0069038,-1.7786
+TW,val,lowvol,all,year,2021,73,-0.010653,-1.7103
+TW,val,lowvol,all,regime,market above its 200-day mean,443,-0.0032255,-1.3169
+TW,val,lowvol,all,regime,market below,115,-0.019275,-3.492
+TW,val,lowvol,all,regime,panic days,41,-0.014968,-1.1135
+TW,val,lowvol,all,regime,other days,517,-0.0058642,-2.6956
+TW,val,lowvol,down,year,2019,233,-0.0059736,-1.7913
+TW,val,lowvol,down,year,2020,245,-0.0013572,-0.31175
+TW,val,lowvol,down,year,2021,73,-0.00092739,-0.1699
+TW,val,lowvol,down,regime,market above its 200-day mean,436,0.00026992,0.1038
+TW,val,lowvol,down,regime,market below,115,-0.016607,-3.363
+TW,val,lowvol,down,regime,panic days,41,-0.016993,-1.5911
+TW,val,lowvol,down,regime,other days,510,-0.0021477,-0.92428
+TW,val,mom_neg,all,year,2019,240,-0.00099733,-0.68053
+TW,val,mom_neg,all,year,2020,245,-0.010654,-3.5219
+TW,val,mom_neg,all,year,2021,73,-0.017222,-2.9295
+TW,val,mom_neg,all,regime,market above its 200-day mean,443,-0.006996,-4.034
+TW,val,mom_neg,all,regime,market below,115,-0.0087606,-1.436
+TW,val,mom_neg,all,regime,panic days,41,-0.0092231,-1.9646
+TW,val,mom_neg,all,regime,other days,517,-0.0072119,-3.7289
+TW,val,mom_neg,down,year,2019,199,-0.0070006,-1.6688
+TW,val,mom_neg,down,year,2020,236,-0.00436,-0.92215
+TW,val,mom_neg,down,year,2021,73,-0.014505,-2.8565
+TW,val,mom_neg,down,regime,market above its 200-day mean,421,-0.0077131,-2.4679
+TW,val,mom_neg,down,regime,market below,87,-0.002687,-0.36843
+TW,val,mom_neg,down,regime,panic days,41,-0.012087,-3.3985
+TW,val,mom_neg,down,regime,other days,467,-0.0063928,-2.0904

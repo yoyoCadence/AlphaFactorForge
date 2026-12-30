@@ -1,0 +1,91 @@
+market,seg,strategy,variant,signals,mean,full_minus_variant,lo,hi,part_helps
+CRYPTO,train,always|down|ded60|none|T5,(full),424,-0.0061983,,,,
+CRYPTO,train,always|down|ded60|none|T5,without state down,966,-0.0064944,0.00029616,-0.01046,0.01712,not shown
+CRYPTO,train,always|down|ded60|none|T5,without filter ded60,9716,0.0056411,-0.011839,-0.033649,0.016108,not shown
+CRYPTO,train,always|down|ded60|none|T5,exit T10 instead of T5,424,0.020567,-0.026765,-0.04996,0.00097996,not shown
+CRYPTO,train,ded20|none|lowvol|none|TR,(full),629,0.13664,,,,
+CRYPTO,train,ded20|none|lowvol|none|TR,without trigger ded20,12247,0.092903,0.043741,-0.0094182,0.10217,not shown
+CRYPTO,train,ded20|none|lowvol|none|TR,without filter lowvol,1083,0.13322,0.0034242,-0.029146,0.034718,not shown
+CRYPTO,train,ded20|none|lowvol|none|TR,exit T20 instead of TR,629,0.073017,0.063627,0.016569,0.11078,yes
+CRYPTO,train,div_rsi|none|mkt_panic|none|T10s,(full),286,0.033689,,,,
+CRYPTO,train,div_rsi|none|mkt_panic|none|T10s,without trigger div_rsi,6889,-0.012509,0.046198,0.011841,0.092855,yes
+CRYPTO,train,div_rsi|none|mkt_panic|none|T10s,without filter mkt_panic,700,0.032604,0.0010847,-0.024097,0.032116,not shown
+CRYPTO,train,div_rsi|none|mkt_panic|none|T10s,without stop,286,0.037024,-0.0033351,-0.0079643,0.0013549,not shown
+CRYPTO,train,div_rsi|none|mkt_panic|none|T10s,exit T10 instead of T10s,286,0.037024,-0.0033351,-0.0079643,0.0013549,not shown
+CRYPTO,train,muse_rsv5_hold10,(full),502,0.014176,,,,
+CRYPTO,train,muse_rsv5_hold10,without RSV (any day),23956,0.014587,-0.00041096,-0.022975,0.021883,not shown
+CRYPTO,train,muse_rsv5_hold10,exit RSV>=80,502,0.011379,0.0027973,-0.042931,0.049208,not shown
+CRYPTO,train,muse_rsv1_rsv80,(full),45,-0.0070992,,,,
+CRYPTO,train,muse_rsv1_rsv80,without RSV (any day),23956,0.0023262,-0.0094254,-0.088642,0.063871,not shown
+CRYPTO,train,muse_rsv1_rsv80,RSV<=5,502,0.011379,-0.018478,-0.085021,0.046914,not shown
+CRYPTO,train,muse_rsv1_rsv80,exit after 10 bars,45,-0.014369,0.00727,-0.065354,0.074904,not shown
+CRYPTO,train,muse_rsv5_fib,(full),32,-0.0080835,,,,
+CRYPTO,train,muse_rsv5_fib,without Fibonacci,502,0.014176,-0.02226,-0.091484,0.035319,not shown
+CRYPTO,train,muse_rsv5_fib,without RSV,2051,-0.0096258,0.0015422,-0.072814,0.064242,not shown
+CRYPTO,train,muse_rsv5_deduction,(full),80,0.052148,,,,
+CRYPTO,train,muse_rsv5_deduction,without deduction,502,0.011379,0.040769,-0.023769,0.097761,not shown
+CRYPTO,train,muse_rsv5_deduction,without RSV,12604,0.0042526,0.047895,-0.0063186,0.096534,not shown
+CRYPTO,train,muse_rsv5_deduction,exit after 10 bars,80,0.080985,-0.028837,-0.078448,0.017129,not shown
+CRYPTO,train,muse_rsv5_ma60,(full),90,0.037129,,,,
+CRYPTO,train,muse_rsv5_ma60,without MA60,502,0.014176,0.022953,-0.022401,0.078106,not shown
+CRYPTO,train,muse_rsv5_ma60,without RSV,12500,0.026675,0.010454,-0.025293,0.054475,not shown
+CRYPTO,val,always|down|ded60|none|T5,(full),657,0.027737,,,,
+CRYPTO,val,always|down|ded60|none|T5,without state down,1150,0.011918,0.01582,-0.001115,0.038815,not shown
+CRYPTO,val,always|down|ded60|none|T5,without filter ded60,21982,-0.006707,0.034444,-0.0045133,0.069277,not shown
+CRYPTO,val,always|down|ded60|none|T5,exit T10 instead of T5,657,0.023472,0.0042653,-0.03732,0.049191,not shown
+CRYPTO,val,ded20|none|lowvol|none|TR,(full),1161,0.07027,,,,
+CRYPTO,val,ded20|none|lowvol|none|TR,without trigger ded20,20659,0.072609,-0.0023388,-0.076463,0.071807,not shown
+CRYPTO,val,ded20|none|lowvol|none|TR,without filter lowvol,2104,0.03444,0.03583,-0.013758,0.086629,not shown
+CRYPTO,val,ded20|none|lowvol|none|TR,exit T20 instead of TR,1161,0.00081655,0.069454,-0.023202,0.18803,not shown
+CRYPTO,val,div_rsi|none|mkt_panic|none|T10s,(full),701,-0.020123,,,,
+CRYPTO,val,div_rsi|none|mkt_panic|none|T10s,without trigger div_rsi,14902,-0.0036814,-0.016442,-0.036897,0.0051727,not shown
+CRYPTO,val,div_rsi|none|mkt_panic|none|T10s,without filter mkt_panic,1353,-0.03172,0.011596,-0.027777,0.055252,not shown
+CRYPTO,val,div_rsi|none|mkt_panic|none|T10s,without stop,701,-0.021347,0.0012235,-0.0014064,0.0053792,not shown
+CRYPTO,val,div_rsi|none|mkt_panic|none|T10s,exit T10 instead of T10s,701,-0.021347,0.0012235,-0.0014064,0.0053792,not shown
+CRYPTO,val,muse_rsv5_hold10,(full),1469,-0.0058184,,,,
+CRYPTO,val,muse_rsv5_hold10,without RSV (any day),40948,0.0024064,-0.0082248,-0.052183,0.034593,not shown
+CRYPTO,val,muse_rsv5_hold10,exit RSV>=80,1469,-0.034799,0.028981,-0.024492,0.094487,not shown
+CRYPTO,val,muse_rsv1_rsv80,(full),156,0.0072485,,,,
+CRYPTO,val,muse_rsv1_rsv80,without RSV (any day),40948,-0.01826,0.025508,-0.067801,0.090209,not shown
+CRYPTO,val,muse_rsv1_rsv80,RSV<=5,1469,-0.034799,0.042047,-0.032898,0.09762,not shown
+CRYPTO,val,muse_rsv1_rsv80,exit after 10 bars,156,-0.0078109,0.015059,-0.042755,0.058958,not shown
+CRYPTO,val,muse_rsv5_fib,(full),48,-0.014489,,,,
+CRYPTO,val,muse_rsv5_fib,without Fibonacci,1469,-0.0058184,-0.0086709,-0.056549,0.043932,not shown
+CRYPTO,val,muse_rsv5_fib,without RSV,1930,-0.0098982,-0.004591,-0.05857,0.0463,not shown
+CRYPTO,val,muse_rsv5_deduction,(full),301,-0.076452,,,,
+CRYPTO,val,muse_rsv5_deduction,without deduction,1469,-0.034799,-0.041653,-0.074352,0.021225,not shown
+CRYPTO,val,muse_rsv5_deduction,without RSV,18592,-0.0045174,-0.071934,-0.14937,0.02485,not shown
+CRYPTO,val,muse_rsv5_deduction,exit after 10 bars,301,-0.025056,-0.051396,-0.12656,0.038381,not shown
+CRYPTO,val,muse_rsv5_ma60,(full),245,-0.04385,,,,
+CRYPTO,val,muse_rsv5_ma60,without MA60,1469,-0.0058184,-0.038031,-0.090128,0.020947,not shown
+CRYPTO,val,muse_rsv5_ma60,without RSV,18274,0.033999,-0.077849,-0.12777,-0.01941,hurts
+CRYPTO,oos,always|down|ded60|none|T5,(full),783,-0.0060488,,,,
+CRYPTO,oos,always|down|ded60|none|T5,without state down,2641,-0.0089555,0.0029067,-0.014904,0.022183,not shown
+CRYPTO,oos,always|down|ded60|none|T5,without filter ded60,28021,-0.0056228,-0.00042601,-0.023803,0.024233,not shown
+CRYPTO,oos,always|down|ded60|none|T5,exit T10 instead of T5,783,-0.012424,0.0063752,-0.01873,0.031565,not shown
+CRYPTO,oos,ded20|none|lowvol|none|TR,(full),2071,0.017286,,,,
+CRYPTO,oos,ded20|none|lowvol|none|TR,without trigger ded20,39232,0.0043674,0.012918,-0.019815,0.04654,not shown
+CRYPTO,oos,ded20|none|lowvol|none|TR,without filter lowvol,3881,-0.0072277,0.024513,0.0048328,0.046403,yes
+CRYPTO,oos,ded20|none|lowvol|none|TR,exit T20 instead of TR,2071,0.0087148,0.008571,-0.017644,0.037267,not shown
+CRYPTO,oos,div_rsi|none|mkt_panic|none|T10s,(full),1032,-0.011606,,,,
+CRYPTO,oos,div_rsi|none|mkt_panic|none|T10s,without trigger div_rsi,27039,-0.011322,-0.00028388,-0.02224,0.021139,not shown
+CRYPTO,oos,div_rsi|none|mkt_panic|none|T10s,without filter mkt_panic,2463,0.0031555,-0.014762,-0.037965,0.0076867,not shown
+CRYPTO,oos,div_rsi|none|mkt_panic|none|T10s,without stop,1032,-0.0099719,-0.0016344,-0.0039837,0.0003429,not shown
+CRYPTO,oos,div_rsi|none|mkt_panic|none|T10s,exit T10 instead of T10s,1032,-0.0099719,-0.0016344,-0.0039837,0.0003429,not shown
+CRYPTO,oos,muse_rsv5_hold10,(full),2621,-0.0061638,,,,
+CRYPTO,oos,muse_rsv5_hold10,without RSV (any day),77761,-0.00647,0.00030618,-0.02173,0.02064,not shown
+CRYPTO,oos,muse_rsv5_hold10,exit RSV>=80,2621,-0.022595,0.016431,-0.00062373,0.035213,not shown
+CRYPTO,oos,muse_rsv1_rsv80,(full),244,-0.038948,,,,
+CRYPTO,oos,muse_rsv1_rsv80,without RSV (any day),77761,-0.011366,-0.027582,-0.074349,0.019769,not shown
+CRYPTO,oos,muse_rsv1_rsv80,RSV<=5,2621,-0.022595,-0.016353,-0.048814,0.018403,not shown
+CRYPTO,oos,muse_rsv1_rsv80,exit after 10 bars,244,-0.027315,-0.011633,-0.04248,0.018366,not shown
+CRYPTO,oos,muse_rsv5_fib,(full),183,0.0025602,,,,
+CRYPTO,oos,muse_rsv5_fib,without Fibonacci,2621,-0.0061638,0.0087241,-0.020197,0.040742,not shown
+CRYPTO,oos,muse_rsv5_fib,without RSV,6504,-0.013001,0.015561,-0.019136,0.053443,not shown
+CRYPTO,oos,muse_rsv5_deduction,(full),597,-0.056775,,,,
+CRYPTO,oos,muse_rsv5_deduction,without deduction,2621,-0.022595,-0.03418,-0.072946,0.0071086,not shown
+CRYPTO,oos,muse_rsv5_deduction,without RSV,35103,-0.012507,-0.044268,-0.081801,-0.0040685,hurts
+CRYPTO,oos,muse_rsv5_deduction,exit after 10 bars,597,-0.014129,-0.042646,-0.069109,-0.015669,hurts
+CRYPTO,oos,muse_rsv5_ma60,(full),696,-0.0090174,,,,
+CRYPTO,oos,muse_rsv5_ma60,without MA60,2621,-0.0061638,-0.0028536,-0.031391,0.023572,not shown
+CRYPTO,oos,muse_rsv5_ma60,without RSV,35646,-0.002855,-0.0061624,-0.040266,0.025249,not shown

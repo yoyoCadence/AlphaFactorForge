@@ -1,0 +1,45 @@
+{
+ "market": "US",
+ "candidates": [
+  "div_rsi|none|vol_cap|none|T60s",
+  "COMPOSITE"
+ ],
+ "reference": [
+  "muse_rsv5_hold10",
+  "muse_rsv1_rsv80",
+  "muse_rsv5_fib",
+  "muse_rsv5_deduction",
+  "muse_rsv5_ma60"
+ ],
+ "index": [
+  "panic80_up200|10",
+  "panic80_up200|20"
+ ],
+ "sha256": {
+  "panel.py": "5eee9c748c68f4a31f12a29d248cfa0737c8bf3a56f21fe8f228c8b176ad3bc4",
+  "features.py": "883552c629d9256c8692be5ea768cb04f4c388e3756a79d8b9ac2568bc041367",
+  "engine.py": "d3acff2433a55c084bc0d6715a0fa98115fe9f5d9ecbd3746f64a6b1999dcae1",
+  "study.py": "351fe7ad50713f79eeb7a3c46e06e55d526046953001cc539caba954bf1b19af",
+  "search.py": "2b69201f4e9b27b5f0c35b69815e08298652ea2621f335199d70682bc8dd58b8",
+  "composite.py": "3f6d9c5d46b50f0b09fdf35946ed22dc71f861987d51d2aeb4365637f7183d63",
+  "market_level.py": "2525a7450a8bfd922c063e4a27edf27185ed914091ce920b86d889cd5d7e8311",
+  "oos.py": "36dafc7bf3637bcbded9fb26c741864bd71c98a18b34ed36300a8efc05a043ac"
+ },
+ "composite": {
+  "kd_cross": {
+   "weight": -0.005466,
+   "t": -2.17,
+   "days": 679
+  },
+  "reclaim20": {
+   "weight": -0.003626,
+   "t": -2.65,
+   "days": 1086
+  },
+  "vol_cap": {
+   "weight": 0.010749,
+   "t": 3.22,
+   "days": 1302
+  }
+ }
+}

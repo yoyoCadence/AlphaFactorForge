@@ -1,0 +1,5 @@
+market,name,role,tries,sharpe,deflated_sharpe_probability
+CRYPTO,ded20|none|lowvol|none|TR,best Sharpe of all tries,4313,1.801,0.534
+CRYPTO,always|down|ded60|none|T5,frozen,4313,0.5689,0.02102
+CRYPTO,ded20|none|lowvol|none|TR,best Sharpe of all tries,4313,1.801,0.534
+CRYPTO,div_rsi|none|mkt_panic|none|T10s,frozen,4313,1.119,0.1446

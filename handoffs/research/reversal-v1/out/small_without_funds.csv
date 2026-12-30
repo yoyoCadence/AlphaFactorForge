@@ -1,0 +1,15 @@
+universe,names,name,trades,mean,cagr,mdd,alpha_y,alpha_t
+all,3908,div_rsi|none|vol_cap|none|T60s,258,-0.0026234,-0.026052,-0.24384,-0.093423,-1.08
+all,3908,COMPOSITE,500,0.0067468,0.062086,-0.26397,-0.0089997,-0.065134
+all,3908,muse_rsv5_hold10,940,-0.0072396,-0.17141,-0.3772,-0.24854,-2.478
+all,3908,muse_rsv1_rsv80,674,-0.00090195,-0.04195,-0.3983,-0.1008,-0.74658
+all,3908,muse_rsv5_fib,922,-0.0019763,-0.055697,-0.31834,-0.1135,-1.4871
+all,3908,muse_rsv5_deduction,677,0.0019895,0.020417,-0.27017,-0.035598,-0.36277
+all,3908,muse_rsv5_ma60,902,-0.0039608,-0.099825,-0.34546,-0.15394,-1.8178
+without funds and notes,3502,div_rsi|none|vol_cap|none|T60s,243,0.022508,0.12777,-0.19452,0.049154,0.49892
+without funds and notes,3502,COMPOSITE,500,0.012863,0.14595,-0.26743,0.063278,0.4422
+without funds and notes,3502,muse_rsv5_hold10,942,-0.00093993,-0.03997,-0.30956,-0.10836,-1.1547
+without funds and notes,3502,muse_rsv1_rsv80,627,0.00049662,-0.014996,-0.37128,-0.072554,-0.48532
+without funds and notes,3502,muse_rsv5_fib,911,0.00032082,-0.004248,-0.2511,-0.070278,-1.0615
+without funds and notes,3502,muse_rsv5_deduction,648,-0.0035884,-0.07405,-0.43775,-0.14111,-1.4224
+without funds and notes,3502,muse_rsv5_ma60,887,-0.00083092,-0.031708,-0.35109,-0.093216,-1.0141

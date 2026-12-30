@@ -1,0 +1,15 @@
+market,seg,universe,name,trades,mean,win,cagr,mdd,sharpe,alpha_y,alpha_t
+US,oos,names of that day,div_rsi|none|vol_cap|none|T60s,668,0.026193,0.46407,0.10096,-0.31332,0.5814,-0.0051043,-0.12415
+US,oos,names of that day,muse_rsv5_hold10,3090,0.0039769,0.53204,0.071985,-0.37966,0.42304,-0.037919,-0.78509
+US,oos,names of that day,muse_rsv1_rsv80,1911,0.0044078,0.65149,0.037575,-0.51209,0.2774,-0.067499,-1.1253
+US,oos,names of that day,muse_rsv5_fib,2506,0.00089005,0.50479,0.0039131,-0.40035,0.1096,-0.079346,-1.7553
+US,oos,names of that day,muse_rsv5_deduction,2002,0.0030977,0.64535,0.02643,-0.45828,0.23383,-0.067551,-1.2534
+US,oos,names of that day,muse_rsv5_ma60,2468,0.0033469,0.53444,0.050037,-0.27068,0.40139,-0.0084057,-0.18854
+US,oos,names of that day,"(hold everything, equal weight)",,,,0.12185,-0.40014,,,
+US,oos,only names still in the universe at the end,div_rsi|none|vol_cap|none|T60s,621,0.026416,0.48148,0.10403,-0.26451,0.6679,0.0077273,0.23755
+US,oos,only names still in the universe at the end,muse_rsv5_hold10,3064,0.0025938,0.52252,0.040538,-0.36922,0.29672,-0.064932,-1.5585
+US,oos,only names still in the universe at the end,muse_rsv1_rsv80,1863,0.0049535,0.64627,0.050723,-0.46203,0.34207,-0.049337,-0.9466
+US,oos,only names still in the universe at the end,muse_rsv5_fib,2407,0.0006386,0.50769,2.1846e-05,-0.3606,0.083611,-0.0806,-1.8861
+US,oos,only names still in the universe at the end,muse_rsv5_deduction,1971,0.0057346,0.65601,0.07103,-0.37718,0.47939,-0.019491,-0.43027
+US,oos,only names still in the universe at the end,muse_rsv5_ma60,2387,0.0021781,0.52493,0.027733,-0.31668,0.26159,-0.028599,-0.66478
+US,oos,only names still in the universe at the end,"(hold everything, equal weight)",,,,0.14229,-0.3864,,,

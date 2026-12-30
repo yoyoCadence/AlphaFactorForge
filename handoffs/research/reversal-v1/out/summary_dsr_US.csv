@@ -1,0 +1,3 @@
+market,name,role,tries,sharpe,deflated_sharpe_probability
+US,rsv_le1|none|fib_shallow|vol_dry|T60s,best Sharpe of all tries,6539,1.394,0.8757
+US,div_rsi|none|vol_cap|none|T60s,frozen,6539,0.7533,0.2291

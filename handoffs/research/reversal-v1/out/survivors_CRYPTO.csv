@@ -1,0 +1,19 @@
+market,seg,universe,name,trades,mean,win,cagr,mdd,sharpe,alpha_y,alpha_t
+CRYPTO,oos,names of that day,always|down|ded60|none|T5,311,0.0054985,0.41158,0.015387,-0.38557,0.17368,-0.021092,-0.21098
+CRYPTO,oos,names of that day,ded20|none|lowvol|none|TR,344,0.013834,0.35465,-0.028131,-0.75789,0.17465,-0.20873,-1.061
+CRYPTO,oos,names of that day,div_rsi|none|mkt_panic|none|T10s,561,-0.0081824,0.42959,-0.18441,-0.63566,-0.26579,-0.32655,-1.7477
+CRYPTO,oos,names of that day,muse_rsv5_hold10,796,-0.0093396,0.44598,-0.27871,-0.78988,-0.3202,-0.49091,-2.3492
+CRYPTO,oos,names of that day,muse_rsv1_rsv80,186,-0.024612,0.48925,-0.14097,-0.52947,-0.35883,-0.242,-1.8377
+CRYPTO,oos,names of that day,muse_rsv5_fib,164,0.0041694,0.47561,1.0878e-05,-0.32582,0.09892,-0.054651,-0.63514
+CRYPTO,oos,names of that day,muse_rsv5_deduction,316,-0.027654,0.52848,-0.24994,-0.75386,-0.55106,-0.43269,-2.9682
+CRYPTO,oos,names of that day,muse_rsv5_ma60,386,-0.0091857,0.4456,-0.12887,-0.53044,-0.24817,-0.21932,-1.5533
+CRYPTO,oos,names of that day,"(hold everything, equal weight)",,,,-0.285,-0.91285,,,
+CRYPTO,oos,only names still in the universe at the end,always|down|ded60|none|T5,168,0.0067728,0.39286,0.0186,-0.20976,0.20472,-0.0033329,-0.055765
+CRYPTO,oos,only names still in the universe at the end,ded20|none|lowvol|none|TR,315,0.032472,0.3746,0.097709,-0.70576,0.43343,-0.082493,-0.43046
+CRYPTO,oos,only names still in the universe at the end,div_rsi|none|mkt_panic|none|T10s,439,-0.0031464,0.43508,-0.085433,-0.53024,-0.093271,-0.19161,-1.3316
+CRYPTO,oos,only names still in the universe at the end,muse_rsv5_hold10,543,0.0052679,0.46041,-0.0091279,-0.5773,0.19517,-0.15325,-0.91664
+CRYPTO,oos,only names still in the universe at the end,muse_rsv1_rsv80,96,-0.01063,0.47917,-0.042507,-0.39685,-0.10293,-0.10309,-1.0933
+CRYPTO,oos,only names still in the universe at the end,muse_rsv5_fib,95,0.012836,0.47368,0.021513,-0.2517,0.23053,-0.0065619,-0.10342
+CRYPTO,oos,only names still in the universe at the end,muse_rsv5_deduction,186,0.011435,0.59677,0.020348,-0.50076,0.21021,-0.065818,-0.5195
+CRYPTO,oos,only names still in the universe at the end,muse_rsv5_ma60,190,0.01682,0.49474,0.067247,-0.31441,0.42203,0.022401,0.26832
+CRYPTO,oos,only names still in the universe at the end,"(hold everything, equal weight)",,,,0.074163,-0.78266,,,
