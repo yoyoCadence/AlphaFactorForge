@@ -1,0 +1,106 @@
+market,seg,strategy,variant,signals,mean,full_minus_variant,lo,hi,part_helps
+US,train,div_rsi|none|vol_cap|none|T60s,(full),1277,0.031362,,,,
+US,train,div_rsi|none|vol_cap|none|T60s,without trigger div_rsi,26996,0.022746,0.0086165,-0.0012343,0.018557,not shown
+US,train,div_rsi|none|vol_cap|none|T60s,without filter vol_cap,30236,0.021946,0.0094165,-0.0020011,0.020688,not shown
+US,train,div_rsi|none|vol_cap|none|T60s,without stop,1277,0.040881,-0.0095185,-0.019436,-0.0005423,hurts
+US,train,div_rsi|none|vol_cap|none|T60s,exit T20 instead of T60s,1277,0.012528,0.018834,0.0029485,0.033432,yes
+US,train,muse_rsv5_hold10,(full),57212,0.007089,,,,
+US,train,muse_rsv5_hold10,without RSV (any day),1005169,0.0025929,0.0044961,-0.0039845,0.014106,not shown
+US,train,muse_rsv5_hold10,exit RSV>=80,57212,0.010887,-0.0037977,-0.009997,0.0026182,not shown
+US,train,muse_rsv1_rsv80,(full),18527,0.010604,,,,
+US,train,muse_rsv1_rsv80,without RSV (any day),1005169,0.0031998,0.0074041,-0.0016367,0.016898,not shown
+US,train,muse_rsv1_rsv80,RSV<=5,57212,0.010887,-0.00028276,-0.0046375,0.003894,not shown
+US,train,muse_rsv1_rsv80,exit after 10 bars,18527,0.0055635,0.0050404,-0.0028619,0.012605,not shown
+US,train,muse_rsv5_fib,(full),10794,0.0052784,,,,
+US,train,muse_rsv5_fib,without Fibonacci,57212,0.007089,-0.0018105,-0.011881,0.0074214,not shown
+US,train,muse_rsv5_fib,without RSV,168766,0.0018433,0.0034351,-0.0018131,0.0088228,not shown
+US,train,muse_rsv5_deduction,(full),9281,0.0090005,,,,
+US,train,muse_rsv5_deduction,without deduction,57212,0.010887,-0.0018861,-0.008903,0.0048734,not shown
+US,train,muse_rsv5_deduction,without RSV,569313,0.0018902,0.0071103,0.0016688,0.011967,yes
+US,train,muse_rsv5_deduction,exit after 10 bars,9281,0.0088862,0.00011434,-0.0048374,0.0048144,not shown
+US,train,muse_rsv5_ma60,(full),12190,0.0079645,,,,
+US,train,muse_rsv5_ma60,without MA60,57212,0.007089,0.00087553,-0.01032,0.010669,not shown
+US,train,muse_rsv5_ma60,without RSV,595572,0.0018093,0.0061552,0.00076082,0.011686,yes
+US,val,div_rsi|none|vol_cap|none|T60s,(full),709,0.032843,,,,
+US,val,div_rsi|none|vol_cap|none|T60s,without trigger div_rsi,13931,0.031057,0.0017853,-0.010866,0.013398,not shown
+US,val,div_rsi|none|vol_cap|none|T60s,without filter vol_cap,14787,0.018855,0.013988,0.00042995,0.026623,yes
+US,val,div_rsi|none|vol_cap|none|T60s,without stop,709,0.042933,-0.01009,-0.018699,-0.0030177,hurts
+US,val,div_rsi|none|vol_cap|none|T60s,exit T20 instead of T60s,709,0.01509,0.017753,0.004711,0.03042,yes
+US,val,muse_rsv5_hold10,(full),22293,0.0086778,,,,
+US,val,muse_rsv5_hold10,without RSV (any day),506287,0.0039249,0.0047529,0.00051009,0.0092565,yes
+US,val,muse_rsv5_hold10,exit RSV>=80,22293,0.012211,-0.0035328,-0.0056571,-0.0014751,hurts
+US,val,muse_rsv1_rsv80,(full),4782,0.015661,,,,
+US,val,muse_rsv1_rsv80,without RSV (any day),506287,0.0037237,0.011938,0.0070885,0.016626,yes
+US,val,muse_rsv1_rsv80,RSV<=5,22293,0.012211,0.0034508,0.00047837,0.0060265,yes
+US,val,muse_rsv1_rsv80,exit after 10 bars,4782,0.013906,0.0017558,-0.002616,0.0060307,not shown
+US,val,muse_rsv5_fib,(full),5170,0.0069456,,,,
+US,val,muse_rsv5_fib,without Fibonacci,22293,0.0086778,-0.0017322,-0.0042531,0.00063832,not shown
+US,val,muse_rsv5_fib,without RSV,97393,0.0044362,0.0025095,-0.0021545,0.0072953,not shown
+US,val,muse_rsv5_deduction,(full),3509,0.007246,,,,
+US,val,muse_rsv5_deduction,without deduction,22293,0.012211,-0.0049646,-0.0090293,-0.00092026,hurts
+US,val,muse_rsv5_deduction,without RSV,293611,0.0014145,0.0058315,0.0023001,0.0092569,yes
+US,val,muse_rsv5_deduction,exit after 10 bars,3509,0.0035055,0.0037404,0.0009764,0.0069405,yes
+US,val,muse_rsv5_ma60,(full),4456,0.0044663,,,,
+US,val,muse_rsv5_ma60,without MA60,22293,0.0086778,-0.0042115,-0.0094811,0.00077339,not shown
+US,val,muse_rsv5_ma60,without RSV,306226,0.0021479,0.0023184,-0.0016244,0.006001,not shown
+US,oos,div_rsi|none|vol_cap|none|T60s,(full),1301,0.04193,,,,
+US,oos,div_rsi|none|vol_cap|none|T60s,without trigger div_rsi,26480,0.030416,0.011513,0.0010302,0.021423,yes
+US,oos,div_rsi|none|vol_cap|none|T60s,without filter vol_cap,26879,0.022285,0.019644,0.00047236,0.040103,yes
+US,oos,div_rsi|none|vol_cap|none|T60s,without stop,1301,0.055906,-0.013976,-0.028036,-0.0018569,hurts
+US,oos,div_rsi|none|vol_cap|none|T60s,exit T20 instead of T60s,1301,0.016422,0.025508,0.007528,0.043897,yes
+US,oos,muse_rsv5_hold10,(full),47310,0.0013769,,,,
+US,oos,muse_rsv5_hold10,without RSV (any day),882225,0.0031445,-0.0017676,-0.0099634,0.004766,not shown
+US,oos,muse_rsv5_hold10,exit RSV>=80,47310,0.0073301,-0.0059532,-0.0099877,-0.0015608,hurts
+US,oos,muse_rsv1_rsv80,(full),9938,0.0052449,,,,
+US,oos,muse_rsv1_rsv80,without RSV (any day),882225,0.0042127,0.0010322,-0.016112,0.012262,not shown
+US,oos,muse_rsv1_rsv80,RSV<=5,47310,0.0073301,-0.0020852,-0.010035,0.0035328,not shown
+US,oos,muse_rsv1_rsv80,exit after 10 bars,9938,-0.00086231,0.0061072,0.0014283,0.010529,yes
+US,oos,muse_rsv5_fib,(full),10006,-0.0012357,,,,
+US,oos,muse_rsv5_fib,without Fibonacci,47310,0.0013769,-0.0026126,-0.0060774,0.00066396,not shown
+US,oos,muse_rsv5_fib,without RSV,158254,0.0011626,-0.0023983,-0.012492,0.0050971,not shown
+US,oos,muse_rsv5_deduction,(full),7701,0.0069933,,,,
+US,oos,muse_rsv5_deduction,without deduction,47310,0.0073301,-0.00033678,-0.0056922,0.0063844,not shown
+US,oos,muse_rsv5_deduction,without RSV,484838,0.0025056,0.0044878,-0.0020765,0.010055,not shown
+US,oos,muse_rsv5_deduction,exit after 10 bars,7701,0.0047939,0.0021994,-0.0019463,0.0063183,not shown
+US,oos,muse_rsv5_ma60,(full),9555,0.0018786,,,,
+US,oos,muse_rsv5_ma60,without MA60,47310,0.0013769,0.00050173,-0.0052638,0.0074478,not shown
+US,oos,muse_rsv5_ma60,without RSV,500251,0.0014317,0.00044691,-0.0048057,0.0059513,not shown
+US,oos_old,muse_rsv5_hold10,(full),281663,0.0041677,,,,
+US,oos_old,muse_rsv5_hold10,without RSV (any day),1378828,0.0026655,0.0015022,-0.00054093,0.0037462,not shown
+US,oos_old,muse_rsv5_hold10,exit RSV>=80,281663,0.0055995,-0.0014318,-0.0036706,0.00073948,not shown
+US,oos_old,muse_rsv1_rsv80,(full),252207,0.0055557,,,,
+US,oos_old,muse_rsv1_rsv80,without RSV (any day),1378828,0.0022352,0.0033205,0.00104,0.0056811,yes
+US,oos_old,muse_rsv1_rsv80,RSV<=5,281663,0.0055995,-4.3732e-05,-0.00018319,9.108e-05,not shown
+US,oos_old,muse_rsv1_rsv80,exit after 10 bars,252207,0.004118,0.0014378,-0.00077352,0.0037213,not shown
+US,oos_old,muse_rsv5_fib,(full),54710,0.0026761,,,,
+US,oos_old,muse_rsv5_fib,without Fibonacci,281663,0.0041677,-0.0014916,-0.0040867,0.00085352,not shown
+US,oos_old,muse_rsv5_fib,without RSV,236359,0.002277,0.00039913,-0.0011128,0.0019732,not shown
+US,oos_old,muse_rsv5_deduction,(full),70768,0.0045663,,,,
+US,oos_old,muse_rsv5_deduction,without deduction,281663,0.0055995,-0.0010332,-0.0034893,0.0014072,not shown
+US,oos_old,muse_rsv5_deduction,without RSV,759946,0.0012516,0.0033146,0.00090459,0.0054933,yes
+US,oos_old,muse_rsv5_deduction,exit after 10 bars,70768,0.0043432,0.00022307,-0.0013432,0.0017379,not shown
+US,oos_old,muse_rsv5_ma60,(full),84193,0.0053576,,,,
+US,oos_old,muse_rsv5_ma60,without MA60,281663,0.0041677,0.0011898,-0.002764,0.0048307,not shown
+US,oos_old,muse_rsv5_ma60,without RSV,789966,0.0024319,0.0029257,0.0011033,0.0046916,yes
+US,oos_small,div_rsi|none|vol_cap|none|T60s,(full),2671,0.008209,,,,
+US,oos_small,div_rsi|none|vol_cap|none|T60s,without trigger div_rsi,58258,0.0070319,0.0011772,-0.014381,0.016441,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,without filter vol_cap,41095,-0.00017317,0.0083822,-0.0078535,0.026861,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,without stop,2671,0.011215,-0.003006,-0.01622,0.0099791,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,exit T20 instead of T60s,2671,0.01026,-0.0020511,-0.020986,0.015426,not shown
+US,oos_small,muse_rsv5_hold10,(full),64515,0.0066024,,,,
+US,oos_small,muse_rsv5_hold10,without RSV (any day),1296567,-0.00021703,0.0068194,0.00019198,0.014336,yes
+US,oos_small,muse_rsv5_hold10,exit RSV>=80,64515,0.0065972,5.1407e-06,-0.0051277,0.0055195,not shown
+US,oos_small,muse_rsv1_rsv80,(full),13581,0.0089825,,,,
+US,oos_small,muse_rsv1_rsv80,without RSV (any day),1296567,0.0010018,0.0079807,-0.0011195,0.017021,not shown
+US,oos_small,muse_rsv1_rsv80,RSV<=5,64515,0.0065972,0.0023853,-0.0004261,0.0051318,not shown
+US,oos_small,muse_rsv1_rsv80,exit after 10 bars,13581,0.0074363,0.0015462,-0.0042078,0.0068631,not shown
+US,oos_small,muse_rsv5_fib,(full),12059,0.004302,,,,
+US,oos_small,muse_rsv5_fib,without Fibonacci,64515,0.0066024,-0.0023003,-0.0078841,0.0024736,not shown
+US,oos_small,muse_rsv5_fib,without RSV,238691,-0.001132,0.0054341,2.621e-05,0.011218,yes
+US,oos_small,muse_rsv5_deduction,(full),9803,0.0050399,,,,
+US,oos_small,muse_rsv5_deduction,without deduction,64515,0.0065972,-0.0015574,-0.009861,0.0062493,not shown
+US,oos_small,muse_rsv5_deduction,without RSV,676695,0.00046979,0.0045701,-0.00014446,0.0095007,not shown
+US,oos_small,muse_rsv5_deduction,exit after 10 bars,9803,0.0024942,0.0025457,-0.0039375,0.0084152,not shown
+US,oos_small,muse_rsv5_ma60,(full),11462,0.0028024,,,,
+US,oos_small,muse_rsv5_ma60,without MA60,64515,0.0066024,-0.0038,-0.013318,0.0041368,not shown
+US,oos_small,muse_rsv5_ma60,without RSV,698683,-0.00072995,0.0035323,-0.00076148,0.0083736,not shown
