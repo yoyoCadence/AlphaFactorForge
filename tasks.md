@@ -365,7 +365,7 @@ Engineering:
 - [x] **SEC-NPM-DEV-001** — full `npm audit` reports one high advisory (`source-map-js` 1.2.1 through `vite → postcss`, GHSA-68fv-2mgg-jv7q); the production audit is 0. Triage by hand per `docs/security-audit-npm.md`; this is the case SEC-NPM-AUDIT-SCHEDULE-001 describes.
   - 2026-12-22: by then there were 5 findings, one of them critical (`vite`). Fixed with patch upgrades of `vite`, `vitest`, `source-map-js` and `semver`; both audits report 0. [Record](docs/security-audit-npm.md#remediation-status--2026-12-22-sec-npm-dev-001-complete). Delivered by [#304](https://github.com/yoyoCadence/AlphaFactorForge/pull/304) (head `273d339`/merge `2b2fb08`, workflow 51067359203, all exact-head jobs successful; the Codex review had no findings).
 - [x] **DOC-TASKS-ARCHIVE-001 (decision)** — this file is about 367 KB with 88 snapshot bullets; move Done and historical snapshot entries to `docs/history/` and require review follow-ups to enter Backlog in the same PR.
-  - 2026-12-30: done. The board went from 592 KB to 110 KB, and its first section says what is true now. [Handoff](handoffs/2026-12-30-tasks-archive-v1.md). Delivery pending.
+  - 2026-12-30: done. The board went from 592 KB to 110 KB, and its first section says what is true now. [Handoff](handoffs/2026-12-30-tasks-archive-v1.md). Delivered by [#350](https://github.com/yoyoCadence/AlphaFactorForge/pull/350) (head `8c0c5a8`/merge `7e7799f`, workflow 52654397204, all exact-head jobs successful; the Codex review had no findings).
 
 ### PR #1–#130 backward acceptance follow-ups (2026-10-04)
 
