@@ -1,0 +1,370 @@
+### measure.py corr
+correlation of 20-day returns (all common days of each pair)
+        0050  0056  00713  00878  0051  0052  0055  0061  00636  00646
+0050   1.00  0.83   0.70   0.51  0.84  0.92  0.70  0.49   0.56   0.65
+0056   0.83  1.00   0.87   0.75  0.91  0.74  0.74  0.38   0.44   0.70
+00713  0.70  0.87   1.00   0.43  0.91  0.57  0.89  0.43   0.42   0.80
+00878  0.51  0.75   0.43   1.00  0.86  0.31  0.58  0.06  -0.02   0.58
+0051   0.84  0.91   0.91   0.86  1.00  0.73  0.77  0.45   0.50   0.73
+0052   0.92  0.74   0.57   0.31  0.73  1.00  0.50  0.50   0.59   0.58
+0055   0.70  0.74   0.89   0.58  0.77  0.50  1.00  0.43   0.46   0.75
+0061   0.49  0.38   0.43   0.06  0.45  0.50  0.43  1.00   0.91   0.41
+00636  0.56  0.44   0.42  -0.02  0.50  0.59  0.46  0.91   1.00   0.42
+00646  0.65  0.70   0.80   0.58  0.73  0.58  0.75  0.41   0.42   1.00
+of daily returns with 0050: {'0050': 1.0, '0056': 0.74, '00713': 0.72, '00878': 0.56, '0051': 0.62, '0052': 0.78, '0055': 0.71, '0061': 0.49, '00636': 0.51, '00646': 0.6}
+first day in the archive: {'0050': '2015-01-06', '0056': '2015-01-06', '00713': '2018-06-04', '00878': '2020-07-21', '0051': '2015-01-06', '0052': '2015-01-06', '0055': '2015-01-06', '0061': '2015-01-06', '00636': '2015-04-02', '00646': '2015-12-15'}
+volatility a year: {'0050': 0.163, '0056': 0.123, '00713': 0.136, '00878': 0.117, '0051': 0.179, '0052': 0.216, '0055': 0.141, '0061': 0.245, '00636': 0.225, '00646': 0.155}
+funds of the app; 006208 follows the index of 0050 and is counted as its copy: mean correlation 0.71, 5 funds count as 1.30
+0050, financials, China, US: mean correlation 0.57, 4 funds count as 1.47
+0050, 0056, China, US: mean correlation 0.58, 4 funds count as 1.46
+
+### measure.py roll
+1 entries a year of 20 sessions, in the market 8%: at most 20% of the windows
+2 entries a year of 20 sessions, in the market 16%: at most 38% of the windows
+3 entries a year of 20 sessions, in the market 24%: at most 53% of the windows
+4 entries a year of 20 sessions, in the market 33%: at most 68% of the windows
+6 entries a year of 20 sessions, in the market 49%: at most 88% of the windows
+2 entries a year of 60 sessions, in the market 49%: at most 69% of the windows
+12 entries a year of 10 sessions, in the market 49%: at most 97% of the windows
+
+### measure.py sim 0
+0050, from 2004.5 to 2023.92, each a year after its listing: years by fund [19.4], worth 19.4 years of one fund
+five funds of the app, from 2004.5 to 2023.92, each a year after its listing: years by fund [19.4, 14.9, 10.4, 5.2, 2.4], worth 22.9 years of one fund
+0050 and 0056, from 2004.5 to 2023.92, each a year after its listing: years by fund [19.4, 14.9], worth 20.8 years of one fund
+0050, 0056, China, US, from 2004.5 to 2023.92, each a year after its listing: years by fund [19.4, 14.9, 13.3, 7.0], worth 25.5 years of one fund
+
+ratio needed to pass 80% of the time, by years and number of candidates (Bonferroni, one-sided 5%)
+  3.0 years: 1 tested 1.44  5 tested 1.83  20 tested 2.11  33 tested 2.20  100 tested 2.39
+  4.7 years: 1 tested 1.15  5 tested 1.46  20 tested 1.68  33 tested 1.76  100 tested 1.91
+ 15.4 years: 1 tested 0.63  5 tested 0.81  20 tested 0.93  33 tested 0.97  100 tested 1.05
+ 19.4 years: 1 tested 0.56  5 tested 0.72  20 tested 0.83  33 tested 0.86  100 tested 0.94
+ 24.0 years: 1 tested 0.51  5 tested 0.65  20 tested 0.74  33 tested 0.78  100 tested 0.84
+ 30.0 years: 1 tested 0.45  5 tested 0.58  20 tested 0.67  33 tested 0.69  100 tested 0.75
+
+hidden last 3 years: chance of a gain above zero by ratio {0: 0.5, 0.5: 0.81, 1.0: 0.96}
+
+### measure.py sim a
+
+6 entries a year, 20 sessions each. Passing at 5%: all funds moved together | each fund moved alone | daily gain over the same exposure | daily return against zero | median trades
+today: 0050, last fifth      true ratio 0.0:   4.8% |   4.8% |   4.9% |  16.1% | 25
+today: 0050, last fifth      true ratio 0.5:  26.0% |  26.0% |  27.6% |  41.8% | 25
+today: 0050, last fifth      true ratio 1.0:  70.8% |  70.8% |  71.8% |  73.4% | 25
+0050, 5 folds                true ratio 0.0:   5.0% |   5.0% |   5.1% |  31.1% | 82
+0050, 5 folds                true ratio 0.5:  60.0% |  60.0% |  61.2% |  85.8% | 82
+0050, 5 folds                true ratio 1.0:  99.8% |  99.8% |  99.4% |  99.8% | 82
+5 funds of the app, 5 folds  true ratio 0.0:   3.8% |  10.0% |   4.1% |  37.5% | 214
+5 funds of the app, 5 folds  true ratio 0.5:  74.8% |  85.6% |  74.6% |  89.0% | 214
+5 funds of the app, 5 folds  true ratio 1.0: 100.0% | 100.0% |  99.8% | 100.0% | 214
+5 funds of the app, 8 folds  true ratio 0.0:   5.1% |  11.1% |   4.7% |  37.6% | 236
+5 funds of the app, 8 folds  true ratio 0.5:  77.0% |  87.4% |  77.4% |  88.4% | 236
+5 funds of the app, 8 folds  true ratio 1.0: 100.0% | 100.0% | 100.0% |  99.8% | 236
+4 markets, 5 folds           true ratio 0.0:   5.7% |  10.9% |   5.2% |  43.6% | 263
+4 markets, 5 folds           true ratio 0.5:  86.2% |  94.0% |  85.6% |  94.6% | 263
+4 markets, 5 folds           true ratio 1.0: 100.0% | 100.0% | 100.0% | 100.0% | 263
+4 markets, 8 folds           true ratio 0.0:   4.2% |   9.6% |   4.5% |  42.5% | 257
+4 markets, 8 folds           true ratio 0.5:  82.0% |  90.4% |  83.2% |  94.8% | 257
+4 markets, 8 folds           true ratio 1.0:  99.8% | 100.0% |  99.8% | 100.0% | 257
+
+### measure.py sim b
+
+2 entries a year, 20 sessions each. Passing at 5%: all funds moved together | each fund moved alone | daily gain over the same exposure | daily return against zero | median trades
+today: 0050, last fifth      true ratio 0.0:   5.5% |   5.5% |   5.7% |  11.2% | 9
+today: 0050, last fifth      true ratio 0.5:  28.6% |  28.6% |  30.4% |  43.2% | 9
+today: 0050, last fifth      true ratio 1.0:  68.0% |  68.0% |  70.8% |  77.4% | 9
+0050, 5 folds                true ratio 0.0:   4.8% |   4.8% |   4.7% |  17.4% | 30
+0050, 5 folds                true ratio 0.5:  58.0% |  58.0% |  57.0% |  77.4% | 30
+0050, 5 folds                true ratio 1.0:  97.8% |  97.8% |  98.0% |  99.6% | 30
+5 funds of the app, 5 folds  true ratio 0.0:   5.1% |  11.3% |   5.1% |  21.8% | 78
+5 funds of the app, 5 folds  true ratio 0.5:  76.4% |  86.4% |  77.2% |  89.4% | 78
+5 funds of the app, 5 folds  true ratio 1.0:  99.6% | 100.0% |  99.8% | 100.0% | 78
+5 funds of the app, 8 folds  true ratio 0.0:   5.1% |  11.5% |   5.0% |  21.1% | 86
+5 funds of the app, 8 folds  true ratio 0.5:  75.0% |  88.2% |  77.0% |  89.6% | 86
+5 funds of the app, 8 folds  true ratio 1.0: 100.0% | 100.0% | 100.0% | 100.0% | 86
+4 markets, 5 folds           true ratio 0.0:   4.5% |   9.7% |   4.2% |  23.5% | 95
+4 markets, 5 folds           true ratio 0.5:  83.0% |  91.0% |  84.4% |  96.0% | 96
+4 markets, 5 folds           true ratio 1.0: 100.0% | 100.0% | 100.0% | 100.0% | 96
+4 markets, 8 folds           true ratio 0.0:   5.0% |  10.4% |   5.0% |  21.8% | 93
+4 markets, 8 folds           true ratio 0.5:  78.8% |  88.8% |  79.6% |  93.0% | 93
+4 markets, 8 folds           true ratio 1.0: 100.0% | 100.0% | 100.0% | 100.0% | 93
+
+### measure.py sim c
+
+2 entries a year, 60 sessions each. Passing at 5%: all funds moved together | each fund moved alone | daily gain over the same exposure | daily return against zero | median trades
+today: 0050, last fifth      true ratio 0.0:   5.3% |   5.3% |   5.3% |  17.1% | 8
+today: 0050, last fifth      true ratio 0.5:  27.4% |  27.4% |  29.8% |  41.4% | 8
+today: 0050, last fifth      true ratio 1.0:  62.2% |  62.2% |  67.6% |  72.8% | 8
+0050, 5 folds                true ratio 0.0:   3.9% |   3.9% |   3.9% |  32.2% | 28
+0050, 5 folds                true ratio 0.5:  60.0% |  60.0% |  60.8% |  81.6% | 28
+0050, 5 folds                true ratio 1.0:  97.4% |  97.4% |  97.4% |  99.2% | 28
+5 funds of the app, 5 folds  true ratio 0.0:   6.3% |  11.9% |   6.1% |  37.9% | 74
+5 funds of the app, 5 folds  true ratio 0.5:  77.0% |  86.2% |  75.8% |  89.6% | 74
+5 funds of the app, 5 folds  true ratio 1.0: 100.0% | 100.0% | 100.0% |  99.6% | 74
+5 funds of the app, 8 folds  true ratio 0.0:   4.8% |  11.9% |   5.1% |  38.4% | 81
+5 funds of the app, 8 folds  true ratio 0.5:  73.6% |  83.6% |  73.8% |  91.2% | 81
+5 funds of the app, 8 folds  true ratio 1.0:  99.6% | 100.0% |  99.8% |  99.8% | 81
+4 markets, 5 folds           true ratio 0.0:   5.3% |  10.1% |   5.2% |  43.5% | 91
+4 markets, 5 folds           true ratio 0.5:  82.6% |  90.2% |  83.0% |  93.6% | 91
+4 markets, 5 folds           true ratio 1.0: 100.0% | 100.0% | 100.0% | 100.0% | 91
+4 markets, 8 folds           true ratio 0.0:   4.2% |   8.8% |   4.3% |  42.6% | 89
+4 markets, 8 folds           true ratio 0.5:  78.8% |  89.0% |  80.4% |  95.2% | 89
+4 markets, 8 folds           true ratio 1.0: 100.0% | 100.0% | 100.0% | 100.0% | 89
+
+### gate.py today
+* only against buy and hold; the real criterion also wants three technical strategies beaten
+                                  minTrades | avgTradeReturn | rollingConsistency | maxDrawdown | monthlyConcentration | tradeConcentration | benchmarkWins* | randomEntry | all | all without minTrades
+ 2 a year x 20 sessions, ratio 0.0:    0% |   68% |    0% |  100% |   12% |    1% |   19% |   10% |    0% |    0%
+ 2 a year x 20 sessions, ratio 0.5:    0% |   94% |    0% |  100% |   41% |    7% |   33% |   42% |    0% |    0%
+ 2 a year x 20 sessions, ratio 1.0:    0% |   99% |    0% |  100% |   73% |   22% |   48% |   80% |    0% |    0%
+ 2 a year x 20 sessions, ratio 2.0:    0% |  100% |    0% |  100% |   98% |   60% |   79% |  100% |    0% |    0%
+ 2 a year x 60 sessions, ratio 0.0:    0% |   80% |    0% |   93% |   17% |    2% |   23% |   10% |    0% |    0%
+ 2 a year x 60 sessions, ratio 0.5:    0% |   94% |    0% |   98% |   40% |    6% |   52% |   37% |    0% |    0%
+ 2 a year x 60 sessions, ratio 1.0:    0% |   99% |    2% |   99% |   64% |   15% |   78% |   76% |    0% |    1%
+ 2 a year x 60 sessions, ratio 2.0:    0% |  100% |   21% |  100% |   93% |   38% |   99% |  100% |    0% |   12%
+ 6 a year x 20 sessions, ratio 0.0:    0% |   80% |   14% |   93% |   33% |   13% |   25% |   19% |    0% |    2%
+ 6 a year x 20 sessions, ratio 0.5:    0% |   96% |   34% |   98% |   64% |   33% |   53% |   55% |    0% |   12%
+ 6 a year x 20 sessions, ratio 1.0:    0% |   99% |   62% |  100% |   87% |   61% |   80% |   89% |    0% |   41%
+ 6 a year x 20 sessions, ratio 2.0:    0% |  100% |   97% |  100% |  100% |   94% |   99% |  100% |    0% |   91%
+12 a year x 10 sessions, ratio 0.0:  100% |   80% |   37% |   92% |   38% |   21% |   24% |   40% |    5% |    5%
+12 a year x 10 sessions, ratio 0.5:  100% |   95% |   65% |   98% |   69% |   51% |   54% |   80% |   26% |   26%
+12 a year x 10 sessions, ratio 1.0:  100% |   99% |   87% |   99% |   89% |   77% |   79% |   97% |   59% |   59%
+12 a year x 10 sessions, ratio 2.0:  100% |  100% |   99% |  100% |  100% |   98% |   99% |  100% |   96% |   96%
+
+### gate.py new one
+one = 0050, five = the funds of the app, four = 0050, 0056, 0061, 00646. Share of rules that meet: 30 separate events | 5% | 5%/5 | 5%/20 | 3 of 5 parts | 4 of 5 parts | no part over half | Sharpe of buy and hold | costs doubled | drawdown 35% | trade share 25% | everything with 5% | with 5%/5 | with 5%/20
+one 2 a year x 20, ratio 0.00:  100% |    5% |    1% |    0% |   46% |   14% |    5% |   12% |   55% |   85% |   14% |    3% |    1% |    0%
+one 2 a year x 20, ratio 0.50:  100% |   69% |   44% |   24% |   96% |   78% |   58% |   77% |   98% |   97% |   82% |   61% |   42% |   24%
+one 2 a year x 20, ratio 0.75:  100% |   93% |   82% |   68% |  100% |   94% |   83% |   95% |  100% |   99% |   95% |   89% |   80% |   67%
+one 2 a year x 20, ratio 1.00:  100% |   99% |   96% |   91% |  100% |   99% |   94% |   98% |  100% |   99% |   99% |   97% |   96% |   91%
+one 2 a year x 60, ratio 0.00:  100% |    5% |    1% |    0% |   50% |   17% |    7% |   22% |   84% |   52% |   34% |    4% |    1% |    0%
+one 2 a year x 60, ratio 0.50:  100% |   71% |   44% |   27% |   97% |   80% |   64% |   90% |  100% |   76% |   87% |   55% |   37% |   24%
+one 2 a year x 60, ratio 0.75:  100% |   96% |   83% |   69% |  100% |   96% |   89% |   99% |  100% |   82% |   97% |   78% |   70% |   60%
+one 2 a year x 60, ratio 1.00:  100% |  100% |   98% |   94% |  100% |   99% |   98% |  100% |  100% |   88% |   99% |   88% |   86% |   84%
+one 6 a year x 20, ratio 0.00:  100% |    6% |    1% |    0% |   50% |   20% |   10% |   23% |   61% |   55% |   50% |    5% |    1% |    0%
+one 6 a year x 20, ratio 0.50:  100% |   70% |   47% |   29% |   96% |   84% |   68% |   89% |   96% |   80% |   95% |   59% |   42% |   28%
+one 6 a year x 20, ratio 0.75:  100% |   94% |   84% |   68% |  100% |   96% |   90% |   99% |  100% |   86% |   99% |   82% |   75% |   63%
+one 6 a year x 20, ratio 1.00:  100% |  100% |   97% |   93% |  100% |   99% |   97% |  100% |  100% |   90% |  100% |   90% |   88% |   85%
+
+### gate.py new five
+one = 0050, five = the funds of the app, four = 0050, 0056, 0061, 00646. Share of rules that meet: 30 separate events | 5% | 5%/5 | 5%/20 | 3 of 5 parts | 4 of 5 parts | no part over half | Sharpe of buy and hold | costs doubled | drawdown 35% | trade share 25% | everything with 5% | with 5%/5 | with 5%/20
+five 2 a year x 20, ratio 0.00:  100% |    6% |    1% |    0% |   52% |   19% |    7% |   12% |   60% |   93% |   56% |    4% |    1% |    0%
+five 2 a year x 20, ratio 0.50:  100% |   80% |   57% |   38% |   99% |   89% |   72% |   82% |   99% |   99% |   98% |   74% |   56% |   38%
+five 2 a year x 20, ratio 0.75:  100% |   98% |   92% |   81% |  100% |   98% |   91% |   97% |  100% |   99% |  100% |   96% |   91% |   81%
+five 2 a year x 20, ratio 1.00:  100% |  100% |   99% |   97% |  100% |  100% |   99% |   99% |  100% |   99% |  100% |   99% |   98% |   97%
+five 2 a year x 60, ratio 0.00:  100% |    4% |    1% |    0% |   49% |   17% |    8% |   18% |   88% |   70% |   79% |    4% |    1% |    0%
+five 2 a year x 60, ratio 0.50:  100% |   78% |   52% |   35% |   99% |   89% |   71% |   92% |  100% |   88% |   99% |   72% |   50% |   34%
+five 2 a year x 60, ratio 0.75:  100% |   97% |   90% |   79% |  100% |   98% |   93% |  100% |  100% |   92% |  100% |   90% |   85% |   75%
+five 2 a year x 60, ratio 1.00:  100% |  100% |   99% |   97% |  100% |  100% |   99% |  100% |  100% |   95% |  100% |   94% |   94% |   92%
+five 6 a year x 20, ratio 0.00:  100% |    4% |    0% |    0% |   49% |   18% |    7% |   20% |   60% |   66% |   79% |    3% |    0% |    0%
+five 6 a year x 20, ratio 0.50:  100% |   80% |   56% |   36% |   98% |   87% |   72% |   94% |   97% |   88% |   99% |   72% |   52% |   34%
+five 6 a year x 20, ratio 0.75:  100% |   98% |   92% |   81% |  100% |   98% |   94% |   99% |  100% |   92% |  100% |   90% |   85% |   76%
+five 6 a year x 20, ratio 1.00:  100% |  100% |   99% |   98% |  100% |  100% |   99% |  100% |  100% |   95% |  100% |   94% |   94% |   93%
+
+### gate.py new four
+one = 0050, five = the funds of the app, four = 0050, 0056, 0061, 00646. Share of rules that meet: 30 separate events | 5% | 5%/5 | 5%/20 | 3 of 5 parts | 4 of 5 parts | no part over half | Sharpe of buy and hold | costs doubled | drawdown 35% | trade share 25% | everything with 5% | with 5%/5 | with 5%/20
+four 2 a year x 20, ratio 0.00:  100% |    4% |    1% |    0% |   50% |   17% |    7% |   11% |   60% |   92% |   54% |    3% |    1% |    0%
+four 2 a year x 20, ratio 0.50:  100% |   81% |   60% |   42% |   98% |   86% |   70% |   83% |   99% |   99% |   99% |   76% |   58% |   41%
+four 2 a year x 20, ratio 0.75:  100% |   98% |   92% |   84% |  100% |   98% |   92% |   96% |  100% |   99% |  100% |   95% |   91% |   84%
+four 2 a year x 20, ratio 1.00:  100% |  100% |  100% |   98% |  100% |  100% |   98% |  100% |  100% |  100% |  100% |   99% |   99% |   98%
+four 2 a year x 60, ratio 0.00:  100% |    5% |    2% |    0% |   48% |   18% |    7% |   21% |   86% |   69% |   74% |    5% |    2% |    0%
+four 2 a year x 60, ratio 0.50:  100% |   80% |   58% |   39% |   98% |   88% |   74% |   93% |  100% |   90% |   99% |   74% |   55% |   37%
+four 2 a year x 60, ratio 0.75:  100% |   98% |   92% |   83% |  100% |   98% |   94% |  100% |  100% |   92% |  100% |   90% |   86% |   78%
+four 2 a year x 60, ratio 1.00:  100% |  100% |  100% |   98% |  100% |  100% |   99% |  100% |  100% |   94% |  100% |   94% |   94% |   92%
+four 6 a year x 20, ratio 0.00:  100% |    6% |    1% |    0% |   52% |   22% |   10% |   23% |   64% |   76% |   82% |    6% |    1% |    0%
+four 6 a year x 20, ratio 0.50:  100% |   85% |   62% |   44% |   99% |   92% |   78% |   94% |   99% |   92% |  100% |   80% |   60% |   43%
+four 6 a year x 20, ratio 0.75:  100% |   99% |   94% |   88% |  100% |   99% |   96% |  100% |  100% |   96% |  100% |   95% |   91% |   86%
+four 6 a year x 20, ratio 1.00:  100% |  100% |  100% |   99% |  100% |  100% |   99% |  100% |  100% |   98% |  100% |   98% |   98% |   97%
+
+### gate.py count
+no skill, false alarms at 5% and at 0.25% by number of entries of 20 sessions: at random | in the wildest tenth
+  5 entries: 5.2% and 0.27% | 5.2% and 0.27%
+ 10 entries: 5.2% and 0.18% | 4.5% and 0.12%
+ 20 entries: 5.7% and 0.30% | 4.7% and 0.25%
+ 30 entries: 5.2% and 0.27% | 5.3% and 0.35%
+ 60 entries: 5.0% and 0.27% | 5.1% and 0.15%
+
+### gate.py select
+one of m candidates has skill: chance that a test passes AND names it
+ m, ratio | fixed, only the folds' 15.4 years, 5%/m | fixed, all 20.4 years, 5%/m | chosen again in every fold, 5% (skilled one chosen in 3 or more folds) | best of all years, no correction
+  1, 0.0 (false alarms) |    5% |    5% |    5% |    5%
+  1, 0.5 |   63% |   73% |   63% |   73%
+  1, 1.0 |   99% |  100% |   99% |  100%
+  5, 0.0 (false alarms) |    5% |    5% |    5% |   23%
+  5, 0.5 |   36% |   47% |   38% |   70%
+  5, 1.0 |   94% |   99% |   95% |  100%
+ 20, 0.0 (false alarms) |    5% |    5% |    5% |   64%
+ 20, 0.5 |   20% |   29% |   21% |   61%
+ 20, 1.0 |   87% |   96% |   87% |   99%
+100, 0.0 (false alarms) |    5% |    5% |    5% |   99%
+100, 0.5 |    9% |   16% |   10% |   41%
+100, 1.0 |   74% |   89% |   72% |   97%
+
+### gate.py volatile
+no skill, one fund. Passing at 5%: random entry of gate-v2 | sum of gains moved in time | the same, divided by its own spread | daily gain, plain t | daily gain, block bootstrap
+calm prices, random entries                        20 sessions, 15.4 years:  5.2% |  4.6% |  4.8% |  5.1% |  4.2%
+calm prices, random entries                        60 sessions, 15.4 years:  6.2% |  5.8% |  5.9% |  6.2% |  5.8%
+calm prices, random entries                        20 sessions,  4.7 years:  5.2% |  5.5% |  5.5% |  5.1% |  4.8%
+volatility in waves, random entries                20 sessions, 15.4 years:  5.6% |  5.6% |  5.7% |  5.8% |  5.2%
+volatility in waves, random entries                60 sessions, 15.4 years:  6.2% |  5.8% |  5.6% |  6.3% |  5.8%
+volatility in waves, random entries                20 sessions,  4.7 years:  5.2% |  5.1% |  4.5% |  5.1% |  4.2%
+volatility in waves, entries in the wildest tenth  20 sessions, 15.4 years: 13.5% | 12.2% |  4.6% |  4.9% |  3.9%
+volatility in waves, entries in the wildest tenth  60 sessions, 15.4 years:  8.9% |  7.4% |  3.6% |  3.8% |  3.6%
+volatility in waves, entries in the wildest tenth  20 sessions,  4.7 years: 12.9% | 12.5% |  5.7% |  5.1% |  3.7%
+the same, stronger waves                           20 sessions, 15.4 years: 15.8% | 14.9% |  5.2% |  4.8% |  3.6%
+the same, stronger waves                           60 sessions, 15.4 years: 10.2% |  9.0% |  4.2% |  4.1% |  3.7%
+the same, stronger waves                           20 sessions,  4.7 years: 16.1% | 14.6% |  6.1% |  5.2% |  3.2%
+
+### review.py shift
+no skill, no costs, 15 years. Passing at 5%: turned inside 5 folds | inside 15 folds | random-entry-v2 | the same on the last 4.7 years only | daily timing gain, block bootstrap || trades | runs with entries in 10 or more, 8 or more of the 15 years
+hold  5, after wild days:  12.2% |   7.8% |  15.9% |  12.7% |   3.1% || 119 |  76.8% |  96.1%
+hold  5, at random      :   4.3% |   4.5% |   4.7% |   4.1% |   3.2% || 119 | 100.0% | 100.0%
+hold 20, after wild days:  10.4% |   7.0% |  14.2% |  10.5% |   3.3% || 36 |  73.8% |  95.7%
+hold 20, at random      :   5.3% |   5.1% |   5.1% |   5.3% |   4.0% || 36 | 100.0% | 100.0%
+
+### review.py levels
+3645 bars, 5000 runs, passing at 5% | 2.5% | 1.25% | 0.625% | 0.3125%. `t`: mean divided by its block spread, compared with the normal curve. Entries at random, 40 x 20 sessions
+normal returns                 ratio 0.0 bootstrap:   4.02% |   1.70% |   0.82% |   0.32% |   0.18%
+normal returns                 ratio 0.0 t        :   4.52% |   2.08% |   0.96% |   0.50% |   0.24%
+normal returns                 ratio 0.7 bootstrap:  83.02% |  72.66% |  60.42% |  48.16% |  36.82%
+normal returns                 ratio 0.7 t        :  84.48% |  75.32% |  65.12% |  53.94% |  44.28%
+normal returns                 ratio 1.0 bootstrap:  98.34% |  95.66% |  92.16% |  86.32% |  78.36%
+normal returns                 ratio 1.0 t        :  98.66% |  96.92% |  93.88% |  89.68% |  84.24%
+volatility in waves, fat tails ratio 0.0 bootstrap:   3.60% |   1.40% |   0.50% |   0.14% |   0.08%
+volatility in waves, fat tails ratio 0.0 t        :   4.60% |   1.98% |   0.92% |   0.34% |   0.14%
+volatility in waves, fat tails ratio 0.7 bootstrap:  87.86% |  80.42% |  71.70% |  61.94% |  50.82%
+volatility in waves, fat tails ratio 0.7 t        :  89.20% |  83.22% |  75.86% |  68.26% |  59.90%
+volatility in waves, fat tails ratio 1.0 bootstrap:  97.08% |  95.04% |  92.54% |  88.90% |  84.08%
+volatility in waves, fat tails ratio 1.0 t        :  97.44% |  95.82% |  94.00% |  91.66% |  88.28%
+
+### review.py calibrate 3645 wild
+3645 bars, no skill, 20000 runs of 3199 resamples, blocks of 15. False alarms at 5% | 2.5% | 1.25% | 0.625% | 0.3125%; the upper 95% Wilson bound divided by the level behind each
+hold  5, after wild days:  2.805% (0.61) |  0.765% (0.36) |  0.195% (0.21) |  0.045% (0.14) |  0.000% (0.06)
+hold 20, after wild days:  2.940% (0.64) |  0.885% (0.41) |  0.260% (0.27) |  0.065% (0.18) |  0.005% (0.09)
+hold 60, after wild days:  3.425% (0.74) |  1.205% (0.55) |  0.420% (0.42) |  0.115% (0.28) |  0.025% (0.19)
+
+### review.py calibrate 3645 random
+3645 bars, no skill, 20000 runs of 3199 resamples, blocks of 15. False alarms at 5% | 2.5% | 1.25% | 0.625% | 0.3125%; the upper 95% Wilson bound divided by the level behind each
+hold  5, at random      :  3.590% (0.77) |  1.320% (0.60) |  0.500% (0.49) |  0.115% (0.28) |  0.020% (0.16)
+hold 20, at random      :  3.515% (0.76) |  1.470% (0.66) |  0.605% (0.58) |  0.215% (0.46) |  0.090% (0.46)
+hold 60, at random      :  3.650% (0.78) |  1.610% (0.72) |  0.615% (0.59) |  0.220% (0.47) |  0.065% (0.36)
+
+### review.py calibrate 2940 wild
+2940 bars, no skill, 20000 runs of 3199 resamples, blocks of 14. False alarms at 5% | 2.5% | 1.25% | 0.625% | 0.3125%; the upper 95% Wilson bound divided by the level behind each
+hold  5, after wild days:  2.630% (0.57) |  0.760% (0.36) |  0.175% (0.19) |  0.055% (0.16) |  0.010% (0.12)
+hold 20, after wild days:  2.745% (0.60) |  0.865% (0.40) |  0.200% (0.22) |  0.060% (0.17) |  0.010% (0.12)
+hold 60, after wild days:  3.145% (0.68) |  1.085% (0.50) |  0.350% (0.35) |  0.140% (0.32) |  0.040% (0.25)
+
+### review.py calibrate 2940 random
+2940 bars, no skill, 20000 runs of 3199 resamples, blocks of 14. False alarms at 5% | 2.5% | 1.25% | 0.625% | 0.3125%; the upper 95% Wilson bound divided by the level behind each
+hold  5, at random      :  3.515% (0.76) |  1.135% (0.52) |  0.335% (0.34) |  0.115% (0.28) |  0.035% (0.23)
+hold 20, at random      :  3.775% (0.81) |  1.510% (0.68) |  0.585% (0.56) |  0.245% (0.52) |  0.090% (0.46)
+hold 60, at random      :  3.855% (0.83) |  1.635% (0.73) |  0.770% (0.72) |  0.370% (0.74) |  0.145% (0.67)
+
+### review.py runs
+runs needed so that a test with this true rate is accepted 90% of the time (upper 95% Wilson bound at most 1.2 times the level)
+level 5%: true rate equal to the level 5,634 runs | true rate 0.9 of it 2,464 runs
+level 2.5%: true rate equal to the level 11,703 runs | true rate 0.9 of it 5,111 runs
+level 1.25%: true rate equal to the level 23,164 runs | true rate 0.9 of it 10,111 runs
+level 0.625%: true rate equal to the level 48,145 runs | true rate 0.9 of it 20,011 runs
+level 0.3125%: true rate equal to the level 95,313 runs | true rate 0.9 of it 41,591 runs
+
+### review.py choose
+chance to pass AND to end with a rule that has skill (false alarms where nobody has skill)
+K candidates, correlation of their gains, who has skill | A: fixed, 19 years, level/K | B: fixed, 19 years, largest gain of all with its true correlation | C: chosen every year, 15 years, whole level | D: as C, level/K | C and chosen in 3 of the last 6 folds | C passes, but the final rule has no skill | the same after `3 of the last 6`
+level 2.5%
+  5, 0.0, one  0.0:   2.5% |   2.5% |   2.3% |   0.4% |   2.3% |   0.0% |   0.0%
+  5, 0.0, one  0.5:  33.8% |  34.0% |  28.8% |  14.4% |  28.7% |   0.9% |   0.9%
+  5, 0.0, one  0.7:  67.8% |  68.0% |  60.0% |  40.6% |  59.9% |   0.4% |   0.4%
+  5, 0.0, one  1.0:  96.0% |  96.1% |  92.6% |  83.2% |  92.5% |   0.1% |   0.1%
+  5, 0.7, one  0.0:   1.7% |   2.5% |   2.5% |   0.5% |   2.4% |   0.0% |   0.0%
+  5, 0.7, one  0.5:  34.1% |  39.3% |  43.0% |  22.1% |  42.9% |   0.1% |   0.1%
+  5, 0.7, one  0.7:  68.4% |  73.0% |  75.5% |  53.6% |  75.5% |   0.0% |   0.0%
+  5, 0.7, one  1.0:  96.4% |  97.4% |  97.2% |  90.1% |  97.2% |   0.0% |   0.0%
+  5, 0.7, half 0.5:  46.6% |  52.5% |  48.0% |  25.5% |  44.8% |   0.0% |   0.0%
+  5, 0.7, half 0.7:  79.4% |  83.6% |  77.1% |  55.0% |  70.6% |   0.0% |   0.0%
+  5, 0.7, half 1.0:  98.7% |  99.1% |  97.1% |  90.1% |  87.5% |   0.0% |   0.0%
+ 20, 0.0, one  0.0:   2.5% |   2.5% |   2.5% |   0.1% |   2.4% |   0.0% |   0.0%
+ 20, 0.0, one  0.5:  19.3% |  19.6% |  16.0% |   3.8% |  15.9% |   1.5% |   1.5%
+ 20, 0.0, one  0.7:  50.9% |  51.3% |  43.5% |  17.4% |  43.3% |   1.0% |   0.9%
+ 20, 0.0, one  1.0:  90.9% |  91.1% |  85.3% |  61.4% |  85.1% |   0.2% |   0.2%
+ 20, 0.7, one  0.0:   1.2% |   2.4% |   2.3% |   0.1% |   2.0% |   0.0% |   0.0%
+ 20, 0.7, one  0.5:  20.2% |  27.8% |  36.4% |   9.3% |  36.3% |   0.2% |   0.1%
+ 20, 0.7, one  0.7:  51.1% |  61.1% |  72.3% |  33.2% |  72.3% |   0.0% |   0.0%
+ 20, 0.7, one  1.0:  90.7% |  94.3% |  96.8% |  79.2% |  96.8% |   0.0% |   0.0%
+ 20, 0.7, half 0.5:  49.5% |  60.8% |  48.8% |  13.6% |  38.7% |   0.0% |   0.0%
+ 20, 0.7, half 0.7:  83.4% |  89.6% |  77.3% |  38.0% |  58.5% |   0.0% |   0.0%
+ 20, 0.7, half 1.0:  99.3% |  99.7% |  97.2% |  80.0% |  70.3% |   0.0% |   0.0%
+ 60, 0.0, one  0.0:   2.4% |   2.5% |   2.4% |   0.1% |   2.4% |   0.0% |   0.0%
+ 60, 0.0, one  0.5:  12.0% |  12.2% |   9.5% |   1.1% |   9.4% |   1.9% |   1.9%
+ 60, 0.0, one  0.7:  38.2% |  38.4% |  31.3% |   7.6% |  31.1% |   1.3% |   1.2%
+ 60, 0.0, one  1.0:  84.4% |  84.5% |  76.4% |  42.1% |  76.1% |   0.4% |   0.3%
+ 60, 0.7, one  0.0:   0.9% |   2.6% |   2.5% |   0.0% |   2.0% |   0.0% |   0.0%
+ 60, 0.7, one  0.5:  12.2% |  21.2% |  29.8% |   4.0% |  29.6% |   0.3% |   0.2%
+ 60, 0.7, one  0.7:  38.9% |  53.1% |  67.9% |  20.3% |  67.9% |   0.0% |   0.0%
+ 60, 0.7, one  1.0:  84.5% |  91.7% |  96.6% |  68.2% |  96.6% |   0.0% |   0.0%
+ 60, 0.7, half 0.5:  48.2% |  63.6% |  48.9% |   8.1% |  34.6% |   0.0% |   0.0%
+ 60, 0.7, half 0.7:  82.5% |  90.9% |  77.1% |  26.3% |  51.7% |   0.0% |   0.0%
+ 60, 0.7, half 1.0:  99.2% |  99.8% |  97.3% |  70.6% |  62.0% |   0.0% |   0.0%
+level 1.25%
+  5, 0.0, one  0.0:   1.3% |   1.3% |   1.3% |   0.2% |   1.2% |   0.0% |   0.0%
+  5, 0.0, one  0.5:  26.4% |  26.4% |  22.1% |  10.6% |  22.1% |   0.5% |   0.5%
+  5, 0.0, one  0.7:  59.2% |  59.2% |  51.5% |  33.1% |  51.4% |   0.3% |   0.2%
+  5, 0.0, one  1.0:  94.0% |  94.0% |  89.5% |  78.4% |  89.5% |   0.1% |   0.0%
+  5, 0.7, one  0.0:   0.9% |   1.3% |   1.3% |   0.2% |   1.2% |   0.0% |   0.0%
+  5, 0.7, one  0.5:  26.4% |  30.0% |  33.0% |  16.3% |  33.0% |   0.0% |   0.0%
+  5, 0.7, one  0.7:  59.0% |  63.0% |  65.8% |  43.6% |  65.7% |   0.0% |   0.0%
+  5, 0.7, one  1.0:  94.0% |  95.1% |  94.8% |  85.3% |  94.8% |   0.0% |   0.0%
+  5, 0.7, half 0.5:  36.2% |  40.6% |  36.1% |  18.1% |  33.8% |   0.0% |   0.0%
+  5, 0.7, half 0.7:  72.1% |  75.8% |  67.7% |  46.0% |  62.6% |   0.0% |   0.0%
+  5, 0.7, half 1.0:  97.5% |  98.1% |  94.9% |  85.7% |  85.9% |   0.0% |   0.0%
+ 20, 0.0, one  0.0:   1.3% |   1.3% |   1.2% |   0.1% |   1.2% |   0.0% |   0.0%
+ 20, 0.0, one  0.5:  14.6% |  14.7% |  11.8% |   2.7% |  11.8% |   0.8% |   0.8%
+ 20, 0.0, one  0.7:  43.1% |  43.4% |  36.1% |  13.7% |  36.0% |   0.5% |   0.5%
+ 20, 0.0, one  1.0:  87.1% |  87.3% |  80.5% |  55.0% |  80.3% |   0.1% |   0.1%
+ 20, 0.7, one  0.0:   0.8% |   1.4% |   1.3% |   0.1% |   1.2% |   0.0% |   0.0%
+ 20, 0.7, one  0.5:  14.8% |  20.4% |  27.3% |   6.5% |  27.2% |   0.1% |   0.1%
+ 20, 0.7, one  0.7:  42.8% |  51.3% |  61.9% |  26.4% |  61.9% |   0.0% |   0.0%
+ 20, 0.7, one  1.0:  87.0% |  91.0% |  94.5% |  73.2% |  94.5% |   0.0% |   0.0%
+ 20, 0.7, half 0.5:  41.0% |  50.2% |  38.0% |   9.8% |  30.7% |   0.0% |   0.0%
+ 20, 0.7, half 0.7:  77.0% |  83.6% |  67.8% |  30.1% |  52.1% |   0.0% |   0.0%
+ 20, 0.7, half 1.0:  98.7% |  99.3% |  94.9% |  74.2% |  69.2% |   0.0% |   0.0%
+ 60, 0.0, one  0.0:   1.2% |   1.2% |   1.2% |   0.0% |   1.1% |   0.0% |   0.0%
+ 60, 0.0, one  0.5:   8.8% |   8.7% |   7.2% |   0.8% |   7.1% |   1.1% |   1.0%
+ 60, 0.0, one  0.7:  32.2% |  32.1% |  26.0% |   6.0% |  25.9% |   0.6% |   0.6%
+ 60, 0.0, one  1.0:  79.8% |  79.8% |  70.8% |  36.7% |  70.6% |   0.2% |   0.2%
+ 60, 0.7, one  0.0:   0.5% |   1.3% |   1.2% |   0.0% |   1.0% |   0.0% |   0.0%
+ 60, 0.7, one  0.5:   8.6% |  14.1% |  21.8% |   2.7% |  21.7% |   0.2% |   0.2%
+ 60, 0.7, one  0.7:  31.3% |  42.5% |  58.0% |  15.5% |  58.0% |   0.0% |   0.0%
+ 60, 0.7, one  1.0:  79.4% |  86.6% |  93.8% |  61.0% |  93.8% |   0.0% |   0.0%
+ 60, 0.7, half 0.5:  39.8% |  52.9% |  38.2% |   5.6% |  27.8% |   0.0% |   0.0%
+ 60, 0.7, half 0.7:  76.6% |  85.6% |  68.0% |  20.3% |  46.7% |   0.0% |   0.0%
+ 60, 0.7, half 1.0:  98.7% |  99.5% |  94.7% |  63.5% |  60.6% |   0.0% |   0.0%
+
+### review.py gate 20
+0050 and 0056, 2009 to 2023, entries of 20 sessions
+30 events | 8 folds with entries | main 1.25% | 55% of the folds | 55% of the folds with entries | no fold over half | average trade | drawdown 35% | month 40% | trade 25% | random entry 95% | Sharpe of buy and hold | Sharpe of all four | return of buy and hold || events, main, folds with entries, half, average, drawdown, month, trade | + random entry | + Sharpe of all four: `timing skill` | + return of buy and hold: `can replace it`
+2 a year, ratio 0.0: 100.0% | 100.0% |   0.7% |  26.6% |  35.8% |  12.7% |  87.9% |  94.2% |  44.9% |  44.8% |  13.1% |  11.8% |   8.9% |   3.1% ||   0.6% |   0.5% |   0.5% |   0.0%
+2 a year, ratio 0.5: 100.0% | 100.0% |  42.2% |  91.9% |  95.4% |  84.9% |  99.9% |  96.9% |  95.4% |  96.3% |  84.0% |  75.1% |  71.0% |  11.8% ||  41.9% |  41.8% |  40.7% |   7.1%
+2 a year, ratio 0.7: 100.0% | 100.0% |  73.9% |  98.2% |  98.9% |  95.5% | 100.0% |  97.0% |  98.3% |  98.1% |  94.9% |  91.5% |  89.2% |  20.1% ||  73.6% |  73.6% |  72.5% |  16.5%
+2 a year, ratio 1.0: 100.0% | 100.0% |  93.9% |  99.8% | 100.0% |  99.0% | 100.0% |  97.5% |  99.5% |  99.3% |  98.8% |  98.5% |  97.8% |  37.0% ||  92.9% |  92.8% |  92.5% |  34.5%
+6 a year, ratio 0.0: 100.0% | 100.0% |   1.2% |  33.3% |  33.3% |  14.1% |  98.2% |  77.5% |  80.5% |  80.6% |  35.0% |  19.5% |  14.8% |   6.1% ||   1.1% |   1.1% |   1.1% |   0.7%
+6 a year, ratio 0.5: 100.0% | 100.0% |  52.6% |  95.6% |  95.6% |  89.5% | 100.0% |  86.1% |  98.3% |  98.0% |  95.1% |  89.8% |  84.3% |  43.8% ||  49.7% |  49.7% |  49.5% |  30.7%
+6 a year, ratio 0.7: 100.0% | 100.0% |  80.7% |  99.3% |  99.3% |  97.8% | 100.0% |  87.5% |  99.2% |  98.9% |  98.7% |  98.3% |  96.3% |  69.7% ||  75.5% |  75.5% |  75.1% |  58.5%
+6 a year, ratio 1.0: 100.0% | 100.0% |  96.7% | 100.0% | 100.0% |  99.8% | 100.0% |  89.1% |  99.5% |  99.3% |  99.5% |  99.9% |  99.5% |  93.1% ||  88.1% |  88.1% |  88.1% |  83.1%
+
+### review.py gate 60
+0050 and 0056, 2009 to 2023, entries of 60 sessions
+30 events | 8 folds with entries | main 1.25% | 55% of the folds | 55% of the folds with entries | no fold over half | average trade | drawdown 35% | month 40% | trade 25% | random entry 95% | Sharpe of buy and hold | Sharpe of all four | return of buy and hold || events, main, folds with entries, half, average, drawdown, month, trade | + random entry | + Sharpe of all four: `timing skill` | + return of buy and hold: `can replace it`
+2 a year, ratio 0.0: 100.0% | 100.0% |   0.6% |  32.3% |  35.9% |  14.3% |  96.2% |  73.5% |  68.7% |  69.8% |   9.4% |  20.5% |  15.3% |   6.0% ||   0.6% |   0.6% |   0.6% |   0.3%
+2 a year, ratio 0.5: 100.0% | 100.0% |  51.1% |  94.5% |  95.0% |  86.3% |  99.9% |  84.0% |  94.0% |  94.1% |  79.9% |  86.9% |  82.9% |  46.8% ||  47.7% |  47.7% |  47.5% |  31.9%
+2 a year, ratio 0.7: 100.0% | 100.0% |  77.8% |  99.1% |  99.1% |  96.1% | 100.0% |  85.9% |  96.4% |  96.7% |  92.6% |  97.1% |  93.9% |  71.1% ||  71.7% |  71.7% |  71.5% |  57.9%
+2 a year, ratio 1.0: 100.0% | 100.0% |  94.7% | 100.0% | 100.0% |  99.2% | 100.0% |  87.1% |  97.9% |  97.9% |  97.7% |  99.5% |  98.6% |  92.3% ||  85.5% |  85.5% |  85.5% |  80.4%
+3 a year, ratio 0.0: 100.0% | 100.0% |   1.0% |  34.3% |  34.3% |  15.3% |  98.9% |  64.9% |  81.5% |  81.7% |  16.3% |  29.1% |  22.3% |  11.1% ||   0.8% |   0.8% |   0.8% |   0.7%
+3 a year, ratio 0.5: 100.0% | 100.0% |  53.6% |  96.1% |  96.1% |  89.1% |  99.9% |  74.7% |  95.1% |  95.1% |  87.3% |  94.6% |  89.6% |  77.3% ||  45.9% |  45.9% |  45.5% |  44.3%
+3 a year, ratio 0.7: 100.0% | 100.0% |  79.5% |  99.4% |  99.4% |  96.9% | 100.0% |  76.5% |  96.5% |  96.1% |  96.3% |  99.1% |  97.3% |  92.9% ||  65.4% |  65.4% |  65.4% |  64.7%
+3 a year, ratio 1.0: 100.0% | 100.0% |  95.7% | 100.0% | 100.0% |  99.3% | 100.0% |  79.0% |  97.7% |  97.5% |  99.0% |  99.9% |  99.2% |  99.3% ||  77.2% |  77.2% |  77.1% |  77.1%
+
+### review.py adjust
+2370 days with a payout of 4.5% a year. Days with another answer than the series as it was on the day: RSV below 10 | above the 60-day mean | RSI below 30 | below the band | close above 60
+today's series            : 0 | 0 | 0 | 0 | 738
+anchored at the first day : 0 | 0 | 0 | 0 | 56
+raw prices                : 25 | 133 | 54 | 15 | 0
