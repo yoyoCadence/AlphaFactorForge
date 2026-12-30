@@ -38,6 +38,7 @@ pub mod split;
 pub mod train_context;
 pub mod types;
 pub mod walk_forward;
+pub mod yearly_validation;
 
 #[cfg(test)]
 mod backtest_parity_tests;
