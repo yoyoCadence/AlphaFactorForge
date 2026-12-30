@@ -10,6 +10,7 @@ the Gate and real data belong to slices V2 to V5.
 | Independent reference | `alpha-factor-forge/scripts/author-yearly-validation-fixture.py`, `fixtures/rs-core/yearly-validation-v1.json` |
 | Acceptance simulation | `alpha-factor-forge/src-tauri/src/discovery_core/yearly_acceptance.rs` |
 | Frozen conditions | `alpha-factor-forge/fixtures/research/yearly-acceptance-v1.json` |
+| Report of the official run | `alpha-factor-forge/fixtures/research/yearly-acceptance-v1-output.json` |
 | Runner | `alpha-factor-forge/src-tauri/examples/yearly_acceptance.rs` |
 
 ## 1. Inputs
@@ -96,9 +97,59 @@ all days meet. A position is held for 5, 20 or 60 sessions.
 Python with 20,000 simulations gave the same rates with both numbers: at 1.25%, 0.51% and 0.53% with random entries held for 20 sessions,
 0.20% and 0.22% after wild days held for 5.
 
-**Result.** Not run yet.
+**Result (2026-12-30): accepted.** All 24 cells and both controls meet the frozen conditions. The run used the build of commit
+`bb4f06a`, which froze them. The [full report](../alpha-factor-forge/fixtures/research/yearly-acceptance-v1-output.json) is what the
+runner printed.
 
-**Reproduce** (about 4 hours on 4 processors; `--cell ID` runs one):
+Rate of passes without skill, with its upper 95% Wilson bound in brackets. "Worst" is the largest bound over its share. The limit is 1.2.
+
+| Entries | Sessions | at 1.25% | at 0.625% | at 0.3125% | Worst |
+| --- | --- | --- | --- | --- | --- |
+| at random, held 5 | 2,940 | 0.415% (0.457%) | 0.114% (0.137%) | 0.032% (0.045%) | 0.37 |
+| at random, held 20 | 2,940 | 0.465% (0.509%) | 0.164% (0.191%) | 0.046% (0.061%) | 0.41 |
+| at random, held 60 | 2,940 | 0.729% (0.784%) | 0.303% (0.339%) | 0.134% (0.159%) | 0.63 |
+| after wild days, held 5 | 2,940 | 0.151% (0.177%) | 0.029% (0.042%) | 0.002% (0.007%) | 0.14 |
+| after wild days, held 20 | 2,940 | 0.208% (0.238%) | 0.050% (0.066%) | 0.012% (0.021%) | 0.19 |
+| after wild days, held 60 | 2,940 | 0.295% (0.331%) | 0.082% (0.102%) | 0.021% (0.032%) | 0.26 |
+| at random, held 5 | 3,645 | 0.434% (0.477%) | 0.144% (0.170%) | 0.035% (0.049%) | 0.38 |
+| at random, held 20 | 3,645 | 0.470% (0.514%) | 0.161% (0.188%) | 0.058% (0.075%) | 0.41 |
+| at random, held 60 | 3,645 | 0.726% (0.781%) | 0.315% (0.352%) | 0.137% (0.162%) | 0.62 |
+| after wild days, held 5 | 3,645 | 0.190% (0.219%) | 0.047% (0.063%) | 0.009% (0.017%) | 0.18 |
+| after wild days, held 20 | 3,645 | 0.221% (0.252%) | 0.060% (0.077%) | 0.012% (0.021%) | 0.20 |
+| after wild days, held 60 | 3,645 | 0.300% (0.336%) | 0.092% (0.113%) | 0.025% (0.037%) | 0.27 |
+| at random, chosen yearly | 2,940 | 0.685% (0.738%) | 0.276% (0.311%) | 0.115% (0.138%) | 0.59 |
+| after wild days, chosen yearly | 2,940 | 0.330% (0.368%) | 0.102% (0.124%) | 0.036% (0.050%) | 0.29 |
+| at random, chosen yearly | 3,645 | 0.806% (0.863%) | 0.357% (0.396%) | 0.152% (0.178%) | 0.69 |
+| after wild days, chosen yearly | 3,645 | 0.369% (0.409%) | 0.132% (0.157%) | 0.041% (0.056%) | 0.33 |
+| after falls, held 5 | 2,940 | 0.917% (0.978%) | 0.328% (0.365%) | 0.121% (0.145%) | 0.78 |
+| after falls, held 20 | 2,940 | 0.734% (0.789%) | 0.263% (0.297%) | 0.072% (0.091%) | 0.63 |
+| after falls, held 60 | 2,940 | 0.965% (1.028%) | 0.425% (0.467%) | 0.194% (0.223%) | 0.82 |
+| after falls, held 5 | 3,645 | 0.985% (1.048%) | 0.397% (0.438%) | 0.127% (0.151%) | 0.84 |
+| after falls, held 20 | 3,645 | 0.780% (0.837%) | 0.303% (0.339%) | 0.117% (0.140%) | 0.67 |
+| after falls, held 60 | 3,645 | 0.882% (0.942%) | 0.370% (0.410%) | 0.170% (0.198%) | 0.75 |
+| after falls, chosen yearly | 2,940 | 1.021% (1.085%) | 0.453% (0.497%) | 0.201% (0.231%) | 0.87 |
+| after falls, chosen yearly | 3,645 | 1.060% (1.125%) | 0.465% (0.509%) | 0.202% (0.232%) | 0.90 |
+
+| Control | at 1.25% | at 0.625% | at 0.3125% |
+| --- | --- | --- | --- |
+| A rule with a ratio of 1.0 passes (lower bound; required) | 93.0% (92.2%; 80%) | 88.0% (87.0%; 40%) | 81.4% (80.1%; 20%) |
+| The best rule picked afterwards passes (lower bound; required) | 13.4% (12.4%; 5%) | 5.7% (5.0%; 2.5%) | 2.7% (2.2%; 1.25%) |
+
+What it shows:
+
+- **The hardest case is the one the research looks for.** At 1.25%, entries after falls, in the market where falls bring
+  wilder days, pass 1.3 to 2.3 times as often as entries at random in the plain one. They come closest to the limit when a rule is chosen every year, and stay below it.
+- **The test is strict in calmer cases.** Entries after wild days pass at a third of the share or less. That costs power, not safety.
+- **Picking afterwards passes 9 to 11 times too often**, so the simulation does see selection.
+- **The power control is not the power of a campaign.** It leaves out costs and the other criteria of the rules. The
+  [plan](plans/tw-etf-validation-v1.md) has the estimates for the whole set in §5.
+
+**Checked with a second implementation.** `compare.py` in the [folder of the plan](../handoffs/research/tw-etf-validation-v1/README.md)
+runs the three cells with entries after falls and 3,645 sessions again in Python, with its own code and random numbers, 100,000
+simulations each. All nine rates agree within 1.1 standard errors. An earlier pilot had a stricter definition of a fall (one standard
+deviation instead of 0.7) and gave lower rates, 0.45% instead of 0.78% for 20 sessions. So the rate depends on the entry rule.
+
+**Reproduce** (about 5.5 hours on 4 processors; `--cell ID` runs one):
 
 ```bash
 cd alpha-factor-forge/src-tauri

@@ -3,6 +3,8 @@ use serde_json::{json, Value};
 use super::*;
 
 const DECLARATION: &str = include_str!("../../../../fixtures/research/yearly-acceptance-v1.json");
+/// The runner's output for it.
+const REPORT: &str = include_str!("../../../../fixtures/research/yearly-acceptance-v1-output.json");
 
 /// The frozen declaration with one cheap cell and few resamples.
 fn small(cell: Value) -> AcceptanceDeclaration {
@@ -178,4 +180,54 @@ fn the_verdict_follows_the_wilson_bound() {
         assert_eq!(report.levels[level].accepted, Some(false));
     }
     assert!(cell_report(&declaration, cell, &Tally::default()).is_err());
+}
+
+/// The committed report has every declared cell, and each verdict follows from
+/// its number of passes.
+#[test]
+fn the_committed_report_follows_from_its_counts() {
+    let declaration = AcceptanceDeclaration::parse(DECLARATION).unwrap();
+    let report: Value = serde_json::from_str(REPORT).unwrap();
+    let cells = report["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), declaration.cells.len());
+    for (cell, reported) in declaration.cells.iter().zip(cells) {
+        let levels = reported["levels"].as_array().unwrap();
+        let tally = Tally {
+            simulations: reported["simulations"].as_u64().unwrap(),
+            passed: levels
+                .iter()
+                .map(|level| level["passed"].as_u64().unwrap())
+                .collect(),
+            ..Tally::default()
+        };
+        let again = json!(cell_report(&declaration, cell, &tally).unwrap());
+        for field in ["id", "core", "simulations", "levels", "accepted"] {
+            assert_eq!(reported[field], again[field], "{} {field}", cell.id);
+        }
+        assert_eq!(again["accepted"], json!(true), "{}", cell.id);
+    }
+    assert_eq!(report["accepted"], json!(true));
+}
+
+/// The first simulation of every cell, as in the official run. If this changes,
+/// the committed report no longer belongs to the code and must be made again.
+#[test]
+fn the_simulations_are_those_of_the_committed_report() {
+    let declaration = AcceptanceDeclaration::parse(DECLARATION).unwrap();
+    let mut total = Tally {
+        passed: vec![0; declaration.levels_ppm.len()],
+        ..Tally::default()
+    };
+    for cell in &declaration.cells {
+        total.add(&simulate_cell(&declaration, cell, 0..1).unwrap());
+    }
+    let expected = Tally {
+        simulations: 26,
+        passed: vec![1, 1, 0],
+        events: 960,
+        held: 29_657,
+        empty_folds: 0,
+        changed_folds: 26,
+    };
+    assert_eq!(total, expected);
 }

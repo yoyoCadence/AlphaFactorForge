@@ -33,3 +33,11 @@ Then `levels`, `calibrate 3645 wild` (also `random`, and `2940`), `runs`, `choos
 - `gate.py`: "ratio" is the skill after costs, so 0 means timing that only pays its costs. The first draft of the proposal recommended moving the positions in time; `volatile` shows why that was withdrawn. `new` holds the rules of the second draft, `review.py gate` the settled ones.
 - `review.py`: prices with GARCH(0.10, 0.89) and t(5) tails, as the review asked. `calibrate` is a trial run in Python, not the acceptance of the statistics.
 - No strategy is chosen here and no price after 2021-04-30 is read.
+
+`compare.py` is a second implementation of three cells of the [acceptance of the yearly validation](../../../docs/yearly-validation-core-v1.md#6-acceptance), which it reads from the committed report.
+
+```bash
+python3 -I compare.py 5
+```
+
+Then `20` and `60`, about ten minutes each.
