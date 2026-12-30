@@ -64,6 +64,6 @@ All jobs passed on that head; Codex did not review it: over its usage limit.
 - Item 1 (D1): the maintainer accepted it. Done in S4, see [the handoff](2026-12-29-copy-before-upgrade-v1.md).
 - Items 3 and 5: another session recorded answers of the maintainer from 2026-12-27 in
   [#326](https://github.com/yoyoCadence/AlphaFactorForge/pull/326) (R1) and
-  [#345](https://github.com/yoyoCadence/AlphaFactorForge/pull/345) (costs and listing dates). Both are open.
+  [#345](https://github.com/yoyoCadence/AlphaFactorForge/pull/345) (costs and listing dates, merged 2026-12-30).
 - Item 6: Codex works again (seen first on #345, 2026-12-27). It has not read #327 to #344; #331, #332 and #338 matter most.
 - Items 2 and 4 are open.
