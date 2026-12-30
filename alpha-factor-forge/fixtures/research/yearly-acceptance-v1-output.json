@@ -1,0 +1,1019 @@
+{
+  "accepted": true,
+  "cells": [
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-random-5-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 415,
+          "ratePpm": 4150,
+          "wilsonLowerPpm": 3770,
+          "wilsonUpperPpm": 4568
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 114,
+          "ratePpm": 1140,
+          "wilsonLowerPpm": 949,
+          "wilsonUpperPpm": 1370
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 32,
+          "ratePpm": 320,
+          "wilsonLowerPpm": 226,
+          "wilsonUpperPpm": 452
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 28.70917,
+      "meanShareHeld": 0.05658874489795919,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-random-20-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 465,
+          "ratePpm": 4650,
+          "wilsonLowerPpm": 4246,
+          "wilsonUpperPpm": 5092
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 164,
+          "ratePpm": 1640,
+          "wilsonLowerPpm": 1407,
+          "wilsonUpperPpm": 1911
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 46,
+          "ratePpm": 460,
+          "wilsonLowerPpm": 344,
+          "wilsonUpperPpm": 614
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 28.4766,
+      "meanShareHeld": 0.19310310204081632,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-random-60-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 729,
+          "ratePpm": 7290,
+          "wilsonLowerPpm": 6781,
+          "wilsonUpperPpm": 7837
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 303,
+          "ratePpm": 3030,
+          "wilsonLowerPpm": 2707,
+          "wilsonUpperPpm": 3391
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 134,
+          "ratePpm": 1340,
+          "wilsonLowerPpm": 1131,
+          "wilsonUpperPpm": 1587
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 20.60616,
+      "meanShareHeld": 0.4163263605442177,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-wild-days-5-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 151,
+          "ratePpm": 1510,
+          "wilsonLowerPpm": 1287,
+          "wilsonUpperPpm": 1771
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 29,
+          "ratePpm": 290,
+          "wilsonLowerPpm": 201,
+          "wilsonUpperPpm": 417
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 2,
+          "ratePpm": 20,
+          "wilsonLowerPpm": 5,
+          "wilsonUpperPpm": 73
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 22.62984,
+      "meanShareHeld": 0.12406074489795918,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-wild-days-20-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 208,
+          "ratePpm": 2080,
+          "wilsonLowerPpm": 1816,
+          "wilsonUpperPpm": 2383
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 50,
+          "ratePpm": 500,
+          "wilsonLowerPpm": 379,
+          "wilsonUpperPpm": 660
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 12,
+          "ratePpm": 120,
+          "wilsonLowerPpm": 68,
+          "wilsonUpperPpm": 210
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 24.69459,
+      "meanShareHeld": 0.16744362925170067,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-wild-days-60-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 295,
+          "ratePpm": 2950,
+          "wilsonLowerPpm": 2632,
+          "wilsonUpperPpm": 3306
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 82,
+          "ratePpm": 820,
+          "wilsonLowerPpm": 660,
+          "wilsonUpperPpm": 1018
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 21,
+          "ratePpm": 210,
+          "wilsonLowerPpm": 137,
+          "wilsonUpperPpm": 322
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 12.62883,
+      "meanShareHeld": 0.2551748299319728,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-random-5-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 434,
+          "ratePpm": 4340,
+          "wilsonLowerPpm": 3951,
+          "wilsonUpperPpm": 4767
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 144,
+          "ratePpm": 1440,
+          "wilsonLowerPpm": 1223,
+          "wilsonUpperPpm": 1695
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 35,
+          "ratePpm": 350,
+          "wilsonLowerPpm": 251,
+          "wilsonUpperPpm": 487
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 35.54149,
+      "meanShareHeld": 0.05653297942386831,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-random-20-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 470,
+          "ratePpm": 4700,
+          "wilsonLowerPpm": 4294,
+          "wilsonUpperPpm": 5144
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 161,
+          "ratePpm": 1610,
+          "wilsonLowerPpm": 1379,
+          "wilsonUpperPpm": 1879
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 58,
+          "ratePpm": 580,
+          "wilsonLowerPpm": 448,
+          "wilsonUpperPpm": 750
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 35.31271,
+      "meanShareHeld": 0.19325128120713306,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-random-60-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 726,
+          "ratePpm": 7260,
+          "wilsonLowerPpm": 6752,
+          "wilsonUpperPpm": 7806
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 315,
+          "ratePpm": 3150,
+          "wilsonLowerPpm": 2821,
+          "wilsonUpperPpm": 3517
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 137,
+          "ratePpm": 1370,
+          "wilsonLowerPpm": 1159,
+          "wilsonUpperPpm": 1620
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 25.52751,
+      "meanShareHeld": 0.4168427791495199,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-wild-days-5-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 190,
+          "ratePpm": 1900,
+          "wilsonLowerPpm": 1648,
+          "wilsonUpperPpm": 2190
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 47,
+          "ratePpm": 470,
+          "wilsonLowerPpm": 353,
+          "wilsonUpperPpm": 625
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 9,
+          "ratePpm": 90,
+          "wilsonLowerPpm": 47,
+          "wilsonUpperPpm": 172
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 28.07315,
+      "meanShareHeld": 0.12418670781893004,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-wild-days-20-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 221,
+          "ratePpm": 2210,
+          "wilsonLowerPpm": 1937,
+          "wilsonUpperPpm": 2521
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 60,
+          "ratePpm": 600,
+          "wilsonLowerPpm": 466,
+          "wilsonUpperPpm": 773
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 12,
+          "ratePpm": 120,
+          "wilsonLowerPpm": 68,
+          "wilsonUpperPpm": 210
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 30.59269,
+      "meanShareHeld": 0.16742796159122084,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-wild-days-60-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 300,
+          "ratePpm": 3000,
+          "wilsonLowerPpm": 2679,
+          "wilsonUpperPpm": 3359
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 92,
+          "ratePpm": 920,
+          "wilsonLowerPpm": 750,
+          "wilsonUpperPpm": 1129
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 25,
+          "ratePpm": 250,
+          "wilsonLowerPpm": 169,
+          "wilsonUpperPpm": 370
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 15.6548,
+      "meanShareHeld": 0.2556307572016461,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "yearly-random-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 685,
+          "ratePpm": 6850,
+          "wilsonLowerPpm": 6357,
+          "wilsonUpperPpm": 7381
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 276,
+          "ratePpm": 2760,
+          "wilsonLowerPpm": 2453,
+          "wilsonUpperPpm": 3105
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 115,
+          "ratePpm": 1150,
+          "wilsonLowerPpm": 958,
+          "wilsonUpperPpm": 1381
+        }
+      ],
+      "meanChangedFolds": 3.31501,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 44.3956,
+      "meanShareHeld": 0.30773571088435375,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "yearly-after-wild-days-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 330,
+          "ratePpm": 3300,
+          "wilsonLowerPpm": 2963,
+          "wilsonUpperPpm": 3676
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 102,
+          "ratePpm": 1020,
+          "wilsonLowerPpm": 840,
+          "wilsonUpperPpm": 1238
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 36,
+          "ratePpm": 360,
+          "wilsonLowerPpm": 260,
+          "wilsonUpperPpm": 499
+        }
+      ],
+      "meanChangedFolds": 3.21471,
+      "meanEmptyFolds": 0.09385,
+      "meanEvents": 39.65284,
+      "meanShareHeld": 0.2602897380952381,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "yearly-random-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 806,
+          "ratePpm": 8060,
+          "wilsonLowerPpm": 7524,
+          "wilsonUpperPpm": 8634
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 357,
+          "ratePpm": 3570,
+          "wilsonLowerPpm": 3218,
+          "wilsonUpperPpm": 3960
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 152,
+          "ratePpm": 1520,
+          "wilsonLowerPpm": 1296,
+          "wilsonUpperPpm": 1782
+        }
+      ],
+      "meanChangedFolds": 3.98536,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 55.00183,
+      "meanShareHeld": 0.3083171824417009,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "yearly-after-wild-days-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 369,
+          "ratePpm": 3690,
+          "wilsonLowerPpm": 3332,
+          "wilsonUpperPpm": 4086
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 132,
+          "ratePpm": 1320,
+          "wilsonLowerPpm": 1113,
+          "wilsonUpperPpm": 1566
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 41,
+          "ratePpm": 410,
+          "wilsonLowerPpm": 302,
+          "wilsonUpperPpm": 557
+        }
+      ],
+      "meanChangedFolds": 3.82171,
+      "meanEmptyFolds": 0.09615,
+      "meanEvents": 48.41857,
+      "meanShareHeld": 0.25778890534979426,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-falls-5-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 917,
+          "ratePpm": 9170,
+          "wilsonLowerPpm": 8597,
+          "wilsonUpperPpm": 9780
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 328,
+          "ratePpm": 3280,
+          "wilsonLowerPpm": 2944,
+          "wilsonUpperPpm": 3654
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 121,
+          "ratePpm": 1210,
+          "wilsonLowerPpm": 1012,
+          "wilsonUpperPpm": 1446
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 38.89441,
+      "meanShareHeld": 0.15549752040816325,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-falls-20-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 734,
+          "ratePpm": 7340,
+          "wilsonLowerPpm": 6829,
+          "wilsonUpperPpm": 7889
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 263,
+          "ratePpm": 2630,
+          "wilsonLowerPpm": 2331,
+          "wilsonUpperPpm": 2968
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 72,
+          "ratePpm": 720,
+          "wilsonLowerPpm": 571,
+          "wilsonUpperPpm": 907
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 40.44889,
+      "meanShareHeld": 0.27427985714285713,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-falls-60-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 965,
+          "ratePpm": 9650,
+          "wilsonLowerPpm": 9062,
+          "wilsonUpperPpm": 10276
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 425,
+          "ratePpm": 4250,
+          "wilsonLowerPpm": 3865,
+          "wilsonUpperPpm": 4673
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 194,
+          "ratePpm": 1940,
+          "wilsonLowerPpm": 1685,
+          "wilsonUpperPpm": 2233
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 24.53522,
+      "meanShareHeld": 0.49575818707482994,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-falls-5-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 985,
+          "ratePpm": 9850,
+          "wilsonLowerPpm": 9256,
+          "wilsonUpperPpm": 10482
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 397,
+          "ratePpm": 3970,
+          "wilsonLowerPpm": 3598,
+          "wilsonUpperPpm": 4380
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 127,
+          "ratePpm": 1270,
+          "wilsonLowerPpm": 1067,
+          "wilsonUpperPpm": 1511
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 48.20206,
+      "meanShareHeld": 0.15554534979423867,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-falls-20-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 780,
+          "ratePpm": 7800,
+          "wilsonLowerPpm": 7273,
+          "wilsonUpperPpm": 8365
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 303,
+          "ratePpm": 3030,
+          "wilsonLowerPpm": 2707,
+          "wilsonUpperPpm": 3391
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 117,
+          "ratePpm": 1170,
+          "wilsonLowerPpm": 976,
+          "wilsonUpperPpm": 1402
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 50.14184,
+      "meanShareHeld": 0.27440690809327845,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "fixed-after-falls-60-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 882,
+          "ratePpm": 8820,
+          "wilsonLowerPpm": 8259,
+          "wilsonUpperPpm": 9419
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 370,
+          "ratePpm": 3700,
+          "wilsonLowerPpm": 3342,
+          "wilsonUpperPpm": 4096
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 170,
+          "ratePpm": 1700,
+          "wilsonLowerPpm": 1463,
+          "wilsonUpperPpm": 1976
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 30.40079,
+      "meanShareHeld": 0.4964005404663923,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "yearly-after-falls-n2940",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 1021,
+          "ratePpm": 10210,
+          "wilsonLowerPpm": 9605,
+          "wilsonUpperPpm": 10853
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 453,
+          "ratePpm": 4530,
+          "wilsonLowerPpm": 4132,
+          "wilsonUpperPpm": 4966
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 201,
+          "ratePpm": 2010,
+          "wilsonLowerPpm": 1750,
+          "wilsonUpperPpm": 2308
+        }
+      ],
+      "meanChangedFolds": 3.06412,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 54.5256,
+      "meanShareHeld": 0.39443555612244896,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "yearly-after-falls-n3645",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 15000,
+          "levelPpm": 12500,
+          "passed": 1060,
+          "ratePpm": 10600,
+          "wilsonLowerPpm": 9983,
+          "wilsonUpperPpm": 11254
+        },
+        {
+          "accepted": true,
+          "boundPpm": 7500,
+          "levelPpm": 6250,
+          "passed": 465,
+          "ratePpm": 4650,
+          "wilsonLowerPpm": 4246,
+          "wilsonUpperPpm": 5092
+        },
+        {
+          "accepted": true,
+          "boundPpm": 3750,
+          "levelPpm": 3125,
+          "passed": 202,
+          "ratePpm": 2020,
+          "wilsonLowerPpm": 1760,
+          "wilsonUpperPpm": 2319
+        }
+      ],
+      "meanChangedFolds": 3.70289,
+      "meanEmptyFolds": 0.00003,
+      "meanEvents": 67.41554,
+      "meanShareHeld": 0.3956204691358025,
+      "simulations": 100000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "control-skill",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 800000,
+          "levelPpm": 12500,
+          "passed": 3721,
+          "ratePpm": 930250,
+          "wilsonLowerPpm": 921936,
+          "wilsonUpperPpm": 937739
+        },
+        {
+          "accepted": true,
+          "boundPpm": 400000,
+          "levelPpm": 6250,
+          "passed": 3521,
+          "ratePpm": 880250,
+          "wilsonLowerPpm": 869821,
+          "wilsonUpperPpm": 889949
+        },
+        {
+          "accepted": true,
+          "boundPpm": 200000,
+          "levelPpm": 3125,
+          "passed": 3254,
+          "ratePpm": 813500,
+          "wilsonLowerPpm": 801130,
+          "wilsonUpperPpm": 825269
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 35.29925,
+      "meanShareHeld": 0.1931875171467764,
+      "simulations": 4000
+    },
+    {
+      "accepted": true,
+      "core": "yearly-validation-core-v1",
+      "id": "control-hindsight",
+      "levels": [
+        {
+          "accepted": true,
+          "boundPpm": 50000,
+          "levelPpm": 12500,
+          "passed": 536,
+          "ratePpm": 134000,
+          "wilsonLowerPpm": 123793,
+          "wilsonUpperPpm": 144909
+        },
+        {
+          "accepted": true,
+          "boundPpm": 25000,
+          "levelPpm": 6250,
+          "passed": 229,
+          "ratePpm": 57250,
+          "wilsonLowerPpm": 50466,
+          "wilsonUpperPpm": 64884
+        },
+        {
+          "accepted": true,
+          "boundPpm": 12500,
+          "levelPpm": 3125,
+          "passed": 108,
+          "ratePpm": 27000,
+          "wilsonLowerPpm": 22412,
+          "wilsonUpperPpm": 32495
+        }
+      ],
+      "meanChangedFolds": 0.0,
+      "meanEmptyFolds": 0.0,
+      "meanEvents": 54.93075,
+      "meanShareHeld": 0.31411989026063103,
+      "simulations": 4000
+    }
+  ]
+}

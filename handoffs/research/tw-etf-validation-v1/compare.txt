@@ -1,0 +1,21 @@
+### compare.py 5, 20, 60
+held 5: in the market 0.159, official 0.156
+  at 1.2500%: 0.993%, official 0.985%, 0.2 standard errors apart
+  at 0.6250%: 0.392%, official 0.397%, 0.2 standard errors apart
+  at 0.3125%: 0.127%, official 0.127%, 0.0 standard errors apart
+held 20: in the market 0.279, official 0.274
+  at 1.2500%: 0.771%, official 0.780%, 0.2 standard errors apart
+  at 0.6250%: 0.283%, official 0.303%, 0.8 standard errors apart
+  at 0.3125%: 0.104%, official 0.117%, 0.9 standard errors apart
+held 60: in the market 0.500, official 0.496
+  at 1.2500%: 0.912%, official 0.882%, 0.7 standard errors apart
+  at 0.6250%: 0.400%, official 0.370%, 1.1 standard errors apart
+  at 0.3125%: 0.187%, official 0.170%, 0.9 standard errors apart
+
+### compare.py HOLD FALL, not part of the acceptance
+held 5, fall 0.35: in the market 0.287 | at 1.2500%: 1.069% (0.91) | at 0.6250%: 0.460% (0.81) | at 0.3125%: 0.185% (0.68)
+held 20, fall 0.35: in the market 0.461 | at 1.2500%: 0.933% (0.80) | at 0.6250%: 0.386% (0.68) | at 0.3125%: 0.169% (0.63)
+held 60, fall 0.35: in the market 0.704 | at 1.2500%: 1.145% (0.97) | at 0.6250%: 0.538% (0.94) | at 0.3125%: 0.256% (0.93)
+held 5, fall 0.00: in the market 0.477 | at 1.2500%: 0.971% (0.83) | at 0.6250%: 0.418% (0.74) | at 0.3125%: 0.191% (0.70)
+held 20, fall 0.00: in the market 0.677 | at 1.2500%: 1.048% (0.89) | at 0.6250%: 0.477% (0.83) | at 0.3125%: 0.237% (0.86)
+held 60, fall 0.00: in the market 0.860 | at 1.2500%: 1.300% (1.10) | at 0.6250%: 0.590% (1.02) | at 0.3125%: 0.262% (0.95)
