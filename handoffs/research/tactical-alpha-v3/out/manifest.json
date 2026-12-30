@@ -1,0 +1,62 @@
+{
+  "v2_seed": {
+    "membership_US.csv": "5b67454016151969cde06d318e61c361c406d0e3b2f4f392b81e63eb8f714dae",
+    "membership_CRYPTO.csv": "07a044025fb4d92a54721197a70b71fc6cffbee7f6f6e2979f23e4a5995caeee"
+  },
+  "sec": {
+    "url": "https://www.sec.gov/Archives/edgar/data/1100663/000207169126004226/primary_doc.xml",
+    "report_date": "2025-12-31",
+    "filing_date": "2026-02-25",
+    "sha256": "e5d84c84001477ac92697682042bb08dce02857bf59227f18a85c98698c943a5"
+  },
+  "tw_delist_probe": {
+    "url": "https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockDelisting&start_date=2020-01-01&end_date=2026-11-30",
+    "sha256": "e868a68c650298d7ac5f9bbdee6feb61045f30fbba45caddfd4a0d77fd60eabd",
+    "rows": 137
+  },
+  "tw_official_url": "https://www.twse.com.tw/exchangeReport/MI_INDEX?response=json&date=YYYYMMDD&type=ALLBUT0999",
+  "venue_api": "https://data-api.binance.vision/api/v3/klines",
+  "venue_archive": "https://data.binance.vision/data/spot/monthly/klines/",
+  "cmc_api": "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/historical",
+  "benchmarks": {
+    "data/us/bench_SPY.csv": "59655fbce6c200e7879f809000058f5887ba0037bee8170b7c6397953a632347",
+    "data/us/bench_QQQ.csv": "fb9f139f4f335c75051e204646477b7cdecedbfc9af386f36ca1ff0491d0532c",
+    "data/us/bench_IWM.csv": "bb4e910d3d2447f36efd7cbcebbfafd9e6f720224e8cf3362fe22c7232d70d32",
+    "data/twadj/0050.csv": "8dcae310ac06fea441a968b204d0eca63414341e675b7f082bc153a059eea6b4"
+  },
+  "fetch_date": "2026-12-22",
+  "source_note": "External downloaded raw quotes deliberately omitted. Normalized hashes, endpoint ranges and ID checks aid audit; current data may be revised.",
+  "crypto": {
+    "meta_rows": 110,
+    "valid_file_count": 110
+  },
+  "venue": {
+    "meta_rows": 189,
+    "valid_file_count": 152
+  },
+  "us": {
+    "meta_rows": 170,
+    "valid_file_count": 97
+  },
+  "tw": {
+    "meta_rows": 462,
+    "valid_file_count": 462
+  },
+  "twadj": {
+    "meta_rows": 293,
+    "valid_file_count": 292
+  },
+  "tw_calendar": {
+    "official_sessions": 462,
+    "benchmark_sessions": 457,
+    "missing_benchmark_sessions": [],
+    "start": "2025-01-02",
+    "end": "2026-11-30"
+  },
+  "tw_delist_candidates": [
+    {
+      "id": "2867",
+      "date": "2026-09-01"
+    }
+  ]
+}

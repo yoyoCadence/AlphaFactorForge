@@ -1,0 +1,80 @@
+id,status,historical_anchor_verified,route,ticker,reason
+00164V103,missing,False,,,no name/price verified match
+00165C104,missing,False,,,AMC: no matching required price anchor
+00175J107,ok,True,cusip,POWW,
+00181T107,ok,True,cusip,GOLD,
+00739L101,missing,False,,,no name/price verified match
+00770F104,missing,False,,,no name/price verified match
+00847G705,missing,False,,,AGEN: no matching required price anchor
+00847L100,missing,False,,,no name/price verified match
+01167P101,missing,False,,,no name/price verified match
+021369103,missing,False,,,no name/price verified match
+029683109,missing,False,,,no name/price verified match
+03783T103,missing,False,,,no name/price verified match
+03836A101,missing,False,,,no name/price verified match
+039380407,missing,False,,,no name/price verified match
+048269203,missing,False,,,no name/price verified match
+04965G109,missing,False,,,no name/price verified match
+05350V106,missing,False,,,no name/price verified match
+05351X101,missing,False,,,no name/price verified match
+14070T102,missing,False,,,no name/price verified match
+15673X101,missing,False,,,no name/price verified match
+165167735,missing,False,,,no name/price verified match
+22207T101,missing,False,,,no name/price verified match
+231082801,missing,False,,,no name/price verified match
+23131L107,missing,False,,,no name/price verified match
+232109108,missing,False,,,no name/price verified match
+25456K101,missing,False,,,no name/price verified match
+262077100,missing,False,,,no name/price verified match
+268158201,missing,False,,,no name/price verified match
+28623U101,missing,False,,,no name/price verified match
+29272C103,missing,False,,,WATT: no matching required price anchor
+29283F103,missing,False,,,no name/price verified match
+337655104,missing,False,,,no name/price verified match
+34630N106,missing,False,,,no name/price verified match
+34962G109,missing,False,,,no name/price verified match
+350392106,missing,False,,,no name/price verified match
+35803L108,missing,False,,,no name/price verified match
+384313508,missing,False,,,EAF: no matching required price anchor
+390607109,missing,False,,,no name/price verified match
+391416104,missing,False,,,no name/price verified match
+398231100,missing,False,,,no name/price verified match
+40624Q203,missing,False,,,HALLQ: 'adjclose'
+444097109,missing,False,,,HPP: no matching required price anchor
+45175G108,missing,False,,,no name/price verified match
+45773Y105,missing,False,,,no name/price verified match
+45845P108,missing,False,,,no name/price verified match
+46116X101,missing,False,,,no name/price verified match
+488360207,missing,False,,,no name/price verified match
+529043101,missing,False,,,no name/price verified match
+57165B106,missing,False,,,no name/price verified match
+62914B100,missing,False,,,no name/price verified match
+637870106,missing,False,,,no name/price verified match
+674215207,ok,True,cusip,CHRD,
+680033107,ok,True,cusip,ONB,
+68404L102,missing,False,,,OPCH: no matching required price anchor
+69329Y104,missing,False,,,no name/price verified match
+70213Q108,missing,False,,,no name/price verified match
+70434P103,missing,False,,,no name/price verified match
+73754Y100,missing,False,,,no name/price verified match
+743187106,missing,False,,,no name/price verified match
+761299106,missing,False,,,no name/price verified match
+76133Q102,missing,False,,,no name/price verified match
+77634L105,missing,False,,,no name/price verified match
+77936F103,missing,False,,,no name/price verified match
+78413T103,missing,False,,,no name/price verified match
+806882106,missing,False,,,no name/price verified match
+808644108,missing,False,,,no name/price verified match
+811904101,missing,False,,,no name/price verified match
+816120307,missing,False,,,no name/price verified match
+82710M100,missing,False,,,no name/price verified match
+83001A102,missing,False,,,FUN: no matching required price anchor
+86800U104,missing,False,,,SMCI: no matching required price anchor
+87266J104,missing,False,,,no name/price verified match
+87424L108,missing,False,,,no name/price verified match
+88422P109,ok,True,cusip,TCBX,
+91829F104,missing,False,,,no name/price verified match
+92556D106,missing,False,,,no name/price verified match
+926613100,missing,False,,,no name/price verified match
+92823T108,missing,False,,,VHC: no matching required price anchor
+98985X100,missing,False,,,no name/price verified match
