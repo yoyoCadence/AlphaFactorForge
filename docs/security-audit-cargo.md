@@ -44,9 +44,11 @@ bars, save three strategies, evaluate each.
 | Date | Crate | Update | Used by | Does it matter here? |
 | --- | --- | --- | --- | --- |
 | 2026-12-29 | `zbus` (RUSTSEC-2026-0724) | 5.18.0 → 5.19.1 | `tauri-plugin-single-instance`, on Linux only | Hardly. A program on the same desktop could cut the app off from D-Bus, which it uses only to notice a second start. |
+| 2026-12-30 | `zbus` (RUSTSEC-2026-0740), `zvariant` (RUSTSEC-2026-0741) | 5.19.1 → 5.19.2, 5.15.1 → 5.15.2 | the same, on Linux only | Hardly, for the same reason. |
 
-`zbus` brings one new crate, `zcheapstr`, by the same author. `cargo update` also moved ten unrelated crates to older
-`windows-sys`, `getrandom` and `proc-macro-crate` versions; those lines were put back, so Windows builds do not change.
+The first update brings one new crate, `zcheapstr`, by the author of `zbus`. Both times `cargo update` also moved ten
+unrelated crates to older `windows-sys`, `getrandom` and `proc-macro-crate` versions; those lines were put back, so Windows
+builds do not change.
 
 ## Warnings that stay
 
