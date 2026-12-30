@@ -4,7 +4,7 @@ Date: 2026-12-30
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `a576747`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #349
 
 ## Summary
 
@@ -79,4 +79,5 @@ Run a real campaign on the BTC and ETH data, with a hypothesis from the maintain
 
 ## Resolution (added when acted on)
 
-<pending>
+Delivered by [#349](https://github.com/yoyoCadence/AlphaFactorForge/pull/349): head `91f41b22474824f17788f2e5612682a8802a0f97`, merge `886ea118560dda9b6d94ddfc7493e5d873016730`, workflow 52652718904.
+All jobs passed on that head; the Codex review of the first head had no findings, and only documents changed after it.
