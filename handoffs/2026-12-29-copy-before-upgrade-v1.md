@@ -4,7 +4,7 @@ Date: 2026-12-29
 Repo: yoyoCadence/AlphaFactorForge
 Branch: claude/upbeat-cerf-velmjv
 Baseline: `main` @ `00c8647`
-Status: implemented and verified locally; delivery pending
+Status: delivered by #346
 
 ## Summary
 
@@ -43,7 +43,6 @@ Status: implemented and verified locally; delivery pending
   system calls shows the order: copy, rename, folder entries, and only then the upgrade. The 35 tests of these modules ran
   again after that.
 - 2 million candles (215 MB): the first start takes about 4 seconds longer, once.
-
 - The pull request also updates `zbus` from 5.18.0 to 5.19.1: an advisory of 2026-12-26 failed the audit job of every pull
   request. Linux desktop only, see [the audit](../docs/security-audit-cargo.md).
 
@@ -63,4 +62,5 @@ Status: implemented and verified locally; delivery pending
 
 ## Resolution
 
-<pending>
+Delivered by [#346](https://github.com/yoyoCadence/AlphaFactorForge/pull/346): head `288f5c05c5b963acef0c06441d8a88d3d73df066`, merge `0d5fe2c03b9fe80056be025df8c916e4a9ee6c29`, workflow 52471096602.
+All jobs passed on that head; Codex reviewed the first head and found one problem, fixed in the second commit.
