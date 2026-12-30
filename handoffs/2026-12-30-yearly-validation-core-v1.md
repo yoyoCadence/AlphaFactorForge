@@ -50,7 +50,8 @@ Status: accepted on simulated data. Waits for the independent review; not to be 
 - **The result holds for these models.** They have waves of volatility, fat tails and falls that bring wilder days. They have no crisis
   that lasts for years and no change of regime.
 - **The rate depends on the entry rule.** The frozen cells cover one definition of a fall for a single rule and five for the yearly choice,
-  0.33 to 0.92 standard deviations of 20 sessions. A looser one is not covered.
+  0.33 to 0.92 standard deviations of 20 sessions. Looser ones were tried afterwards with
+  `compare.py`: the margin shrinks with the time in the market, to 1.10 times the share for a rule that holds 86% of all sessions.
 - **The test is strict.** Most rules without skill pass far below the share, and rules with skill pay for that with power.
 - A formal test uses 19,999 resamples, the acceptance 3,199. Two pilots gave the same rates with both.
 

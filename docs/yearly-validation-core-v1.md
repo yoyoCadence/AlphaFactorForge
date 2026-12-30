@@ -149,6 +149,18 @@ runs the three cells with entries after falls and 3,645 sessions again in Python
 simulations each. All nine rates agree within 1.1 standard errors. An earlier pilot had a stricter definition of a fall (one standard
 deviation instead of 0.7) and gave lower rates, 0.45% instead of 0.78% for 20 sessions. So the rate depends on the entry rule.
 
+**Looser definitions of a fall**, tried afterwards with `compare.py`. They are not part of the acceptance and changed nothing in it. Rate at
+1.25%, with the upper bound over the share in brackets, 3,645 sessions:
+
+| Fall over 20 sessions | held 5 | held 20 | held 60 |
+| --- | --- | --- | --- |
+| 0.70 standard deviations (frozen) | 0.99% (0.84) | 0.78% (0.67) | 0.88% (0.75) |
+| 0.35 | 1.07% (0.91) | 0.93% (0.80) | 1.15% (0.97) |
+| any fall | 0.97% (0.83) | 1.05% (0.89) | 1.30% (1.10) |
+
+The margin shrinks for rules that are in the market most of the time. The last one holds 86% of all sessions and is still within 1.2. A
+strategy with more than about 70% of its time in the market deserves a simulation of its own before a share is spent on it.
+
 **Reproduce** (about 5.5 hours on 4 processors; `--cell ID` runs one):
 
 ```bash
