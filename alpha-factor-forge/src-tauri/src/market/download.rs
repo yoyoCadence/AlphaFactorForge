@@ -46,6 +46,10 @@ pub struct MissingBars {
 pub struct DownloadResult {
     /// `None` when nothing was imported.
     pub dataset_id: Option<i64>,
+    /// The snapshot of this download, for the agent's answer. The dataset can
+    /// have others, and a newer one is not always the better one.
+    #[serde(skip)]
+    pub snapshot_id: Option<String>,
     pub bars: usize,
     pub missing: Vec<MissingBars>,
     /// Units whose checksum or content was refused.
@@ -60,8 +64,17 @@ impl From<IngestReport> for DownloadResult {
             .as_array()
             .map(Vec::as_slice)
             .unwrap_or_default();
+        let snapshot_id = match &report.outcome {
+            IngestOutcome::Snapshot(row) => Some(row.snapshot_id.clone()),
+            IngestOutcome::RangeIncomplete {
+                snapshot: Some(row),
+                ..
+            } => Some(row.snapshot_id.clone()),
+            _ => None,
+        };
         Self {
             dataset_id: report.dataset_id,
+            snapshot_id,
             bars: report.bars,
             missing: events
                 .iter()
@@ -122,15 +135,17 @@ impl Downloads {
     }
 
     /// `None` when it was cancelled. The files it had by then stay stored, so
-    /// the next download of the same range continues from there.
+    /// the next download of the same range continues from there. Without a
+    /// `cost_profile` the snapshot is degraded and serves no campaign.
     pub fn run(
         &self,
         db: &Mutex<Connection>,
         data_dir: &Path,
         fetcher: &dyn HttpFetcher,
         request: &DownloadRequest,
+        cost_profile: Option<&str>,
     ) -> AppResult<Option<DownloadResult>> {
-        let options = options(request)?;
+        let options = options(request, cost_profile)?;
         {
             let mut running = self.running();
             if running.is_some() {
@@ -163,7 +178,7 @@ impl Downloads {
     }
 }
 
-fn options(request: &DownloadRequest) -> AppResult<FetchOptions> {
+fn options(request: &DownloadRequest, cost_profile: Option<&str>) -> AppResult<FetchOptions> {
     let date = |value: &str| fetch::parse_date(value).map_err(AppError::Other);
     Ok(FetchOptions {
         instrument_id: request.instrument_id.clone(),
@@ -173,8 +188,7 @@ fn options(request: &DownloadRequest) -> AppResult<FetchOptions> {
             .succ_opt()
             .ok_or_else(|| AppError::Other(format!("{} has no next day", request.to)))?,
         allow_rest: true,
-        // Nobody confirmed a cost model here, which keeps the snapshot degraded.
-        cost_profile_version: None,
+        cost_profile_version: cost_profile.map(str::to_owned),
     })
 }
 
@@ -261,6 +275,7 @@ mod tests {
                 &dir,
                 &published_day(),
                 &request("2024-07-15", "2024-07-16"),
+                None,
             )
             .unwrap()
             .unwrap();
@@ -291,13 +306,16 @@ mod tests {
         let downloads = Downloads::default();
         let day = request("2024-07-15", "2024-07-15");
         let damaged = published_day().with(DAY_ZIP, b"not the published bytes");
-        let result = downloads.run(&db, &dir, &damaged, &day).unwrap().unwrap();
+        let result = downloads
+            .run(&db, &dir, &damaged, &day, None)
+            .unwrap()
+            .unwrap();
         assert_eq!(
             (result.dataset_id, result.bars, result.refused),
             (None, 0, vec!["daily:2024-07-15".to_string()])
         );
         let result = downloads
-            .run(&db, &dir, &published_day(), &day)
+            .run(&db, &dir, &published_day(), &day, None)
             .unwrap()
             .unwrap();
         assert_eq!((result.bars, result.missing), (24, vec![]));
@@ -323,7 +341,7 @@ mod tests {
         let free = |_: &str| assert!(db.try_lock().is_ok(), "this includes the REST request");
         let range = request("2024-07-15", "2024-07-16");
         let result = Downloads::default()
-            .run(&db, &dir, &During(fetcher, &free), &range)
+            .run(&db, &dir, &During(fetcher, &free), &range, None)
             .unwrap()
             .unwrap();
         assert_eq!((result.dataset_id, result.conflict), (None, true));
@@ -343,7 +361,7 @@ mod tests {
         };
         let day = request("2024-07-15", "2024-07-15");
         downloads
-            .run(&db, &dir, &During(published_day(), &during), &day)
+            .run(&db, &dir, &During(published_day(), &during), &day, None)
             .unwrap();
         let seen: Vec<_> = seen
             .into_inner()
@@ -370,7 +388,7 @@ mod tests {
             if url == DAY_ZIP {
                 assert!(
                     downloads
-                        .run(&db, &dir, &FakeFetcher::new(), &range)
+                        .run(&db, &dir, &FakeFetcher::new(), &range, None)
                         .is_err(),
                     "one at a time"
                 );
@@ -378,14 +396,17 @@ mod tests {
             }
         };
         let fetcher = During(published_day(), &cancel_after_the_file);
-        assert_eq!(downloads.run(&db, &dir, &fetcher, &range).unwrap(), None);
+        assert_eq!(
+            downloads.run(&db, &dir, &fetcher, &range, None).unwrap(),
+            None
+        );
         assert_eq!(fetcher.0.requested().last().unwrap(), DAY_ZIP);
         assert_eq!(downloads.progress(), None);
 
         let again = published_day();
         assert_eq!(
             downloads
-                .run(&db, &dir, &again, &range)
+                .run(&db, &dir, &again, &range, None)
                 .unwrap()
                 .unwrap()
                 .bars,
@@ -409,7 +430,10 @@ mod tests {
             }
         };
         let fetcher = During(published_day(), &cancel_during_the_file);
-        assert_eq!(downloads.run(&db, &dir, &fetcher, &day).unwrap(), None);
+        assert_eq!(
+            downloads.run(&db, &dir, &fetcher, &day, None).unwrap(),
+            None
+        );
         assert_eq!(fetcher.0.requested().last().unwrap(), DAY_ZIP);
         let datasets: i64 = db
             .lock()
@@ -419,7 +443,10 @@ mod tests {
         assert_eq!(datasets, 0);
 
         let again = published_day();
-        let result = downloads.run(&db, &dir, &again, &day).unwrap().unwrap();
+        let result = downloads
+            .run(&db, &dir, &again, &day, None)
+            .unwrap()
+            .unwrap();
         assert_eq!((result.dataset_id, result.bars), (Some(1), 24));
         assert!(!again.requested().iter().any(|url| url == DAY_ZIP));
     }
@@ -435,13 +462,19 @@ mod tests {
         let fetcher = published_day().failing(DAY_ZIP, error);
         let day = request("2024-07-15", "2024-07-15");
         assert!(downloads
-            .run(&db, &dir, &fetcher, &day)
+            .run(&db, &dir, &fetcher, &day, None)
             .unwrap_err()
             .to_string()
             .contains("451"));
         assert_eq!(downloads.progress(), None);
         assert!(downloads
-            .run(&db, &dir, &fetcher, &request("2024-7-15", "2024-07-15"))
+            .run(
+                &db,
+                &dir,
+                &fetcher,
+                &request("2024-7-15", "2024-07-15"),
+                None
+            )
             .is_err());
     }
 }

@@ -26,6 +26,15 @@ pub const MAX_SETTINGS_BYTES: u64 = 32 * 1024;
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024;
 const EVIDENCE_KEY: &str = "listingRegistration";
 
+/// The registrations that the maintainer confirmed and committed, with the
+/// announcement they quote (docs/research-costs-v1.md).
+const CONFIRMED: [&str; 2] = [
+    include_str!("../../../fixtures/binance/listing-btcusdt-settings-v1.json"),
+    include_str!("../../../fixtures/binance/listing-ethusdt-settings-v1.json"),
+];
+const CONFIRMED_SOURCE: &[u8] =
+    include_bytes!("../../../fixtures/binance/listing-usdt-announcement-excerpt.txt");
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     pub settings: PathBuf,
@@ -286,7 +295,10 @@ fn load_evidence(settings_path: &Path, now_ms: i64) -> AppResult<ListingEvidence
             .unwrap_or(Path::new("."))
             .join(raw_path)
     };
-    let raw = read_bounded(&raw_path, MAX_SOURCE_BYTES)?;
+    evidence_from(settings, read_bounded(&raw_path, MAX_SOURCE_BYTES)?, now_ms)
+}
+
+fn evidence_from(settings: Settings, raw: Vec<u8>, now_ms: i64) -> AppResult<ListingEvidence> {
     let evidence = ListingEvidence {
         version: settings.version,
         instrument_id: settings.instrument_id,
@@ -390,6 +402,29 @@ fn register_evidence(
     };
     tx.commit()?;
     Ok(receipt)
+}
+
+/// Give `instrument_id` the listing date that the maintainer confirmed, if the
+/// workspace has none yet. A date that is already registered stays.
+pub fn register_confirmed(
+    conn: &Connection,
+    epoch: Option<i64>,
+    instrument_id: &str,
+    now_ms: i64,
+) -> AppResult<()> {
+    if registry::latest_instrument(conn, instrument_id)?
+        .is_some_and(|row| row.listed_from.is_some())
+    {
+        return Ok(());
+    }
+    for text in CONFIRMED {
+        let settings: Settings = serde_json::from_str(text)?;
+        if settings.instrument_id == instrument_id {
+            let evidence = evidence_from(settings, CONFIRMED_SOURCE.to_vec(), now_ms)?;
+            register_evidence(conn, epoch, &evidence, now_ms)?;
+        }
+    }
+    Ok(())
 }
 
 pub fn run(data_dir: &Path, options: &Options) -> AppResult<Receipt> {

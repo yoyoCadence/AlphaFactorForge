@@ -1,15 +1,17 @@
-//! AGENT-API-3b, the part that needs no operator settings: which instruments
-//! can be downloaded, the download itself, and the snapshots it left.
+//! AGENT-API-3b: which instruments can be downloaded, the download itself, and
+//! the snapshots it left.
 //!
 //! The download is the app's own (`market::download`). An agent cannot name a
-//! cost model or a listing date here: those are the maintainer's to confirm,
-//! so these snapshots stay degraded and serve no campaign.
+//! cost model or a listing date here. Both come from what the maintainer
+//! confirmed and committed (docs/research-costs-v1.md), so a campaign may use
+//! the snapshots.
 
 use std::io::Write;
 use std::path::Path;
 use std::sync::{mpsc, Mutex};
 
 use alpha_factor_forge::discovery_core::market_foundation::{interval_ms, INTERVAL_MS};
+use chrono::Utc;
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -18,13 +20,24 @@ use super::agent_cli::{
     Entry, Kind, Scope, DEFAULT_RESULT_PAGE, MAX_RESULT_PAGE,
 };
 use super::commands::{CommandError, ErrorCode};
+use crate::market::crypto_listing;
 use crate::market::download::{DownloadRequest, Downloads};
 use crate::market::http::{status_is_retryable, FetchError, HttpFetcher, BINANCE_REST_HOST};
-use crate::market::snapshot::{dataset_market_status, list_snapshots, DatasetMarketStatus};
+use crate::market::snapshot::list_snapshots;
 use crate::market::sources::binance;
 use crate::market::{fetch, registry};
 
 pub const FETCH: &str = "market.fetch";
+
+/// A commission and a slippage in percent of the traded value, as the engine
+/// charges them. The name comes from the cost catalog
+/// (docs/plans/research-original-cost-catalog-v1.md) and carries no numbers.
+const COST_PROFILE: &str = "crypto-spot-commission-slippage-v1";
+
+/// What the maintainer confirmed for research on Binance spot data. A campaign
+/// that an agent starts may assume higher costs, not lower ones.
+pub(super) const CONFIRMED_FEE_PCT: f64 = 0.1;
+pub(super) const CONFIRMED_SLIP_PCT: f64 = 0.02;
 
 pub(super) fn entries() -> [Entry; 3] {
     let intervals = INTERVAL_MS.map(|(name, _)| name);
@@ -87,8 +100,8 @@ pub(super) fn entries() -> [Entry; 3] {
             output_schema: object(
                 json!({
                     "dataset": { "anyOf": [dataset_schema(), { "type": "null" }], "description": "Null when nothing was imported." },
-                    "snapshotId": { "type": ["string", "null"], "description": "Null when the dataset has a gap." },
-                    "missing": { "type": "array", "description": "Bars of the range that Binance does not have.", "items": object(
+                    "snapshotId": { "type": ["string", "null"], "description": "What a campaign names. Null when the dataset has a gap, or a daily bar of the listing day (2017-08-17), which is not a full day: start one day later." },
+                    "missing": { "type": "array", "description": "Bars of the range that Binance does not have. Bars before the listing do not count.", "items": object(
                         json!({ "firstMs": time, "lastMs": time, "bars": { "type": "integer" } }),
                         &["firstMs", "lastMs", "bars"],
                     ) },
@@ -126,7 +139,7 @@ pub(super) fn entries() -> [Entry; 3] {
                             "datasetHash": { "type": "string" },
                             "asOfMs": time,
                             "status": { "type": "string", "description": "`degraded`: something was not confirmed, for example the cost model." },
-                            "campaignEligible": { "type": "boolean", "description": "Whether a campaign may use it. One from market.fetch is not: a maintainer has to confirm the cost model and the listing date." },
+                            "campaignEligible": { "type": "boolean", "description": "Whether a campaign may use it. One from market.fetch is; one from the app's own download form is not, because nobody confirmed a cost model there. market.fetch for the same days adds one that is." },
                         }),
                         &["snapshotId", "instrumentId", "interval", "datasetId", "datasetHash", "asOfMs", "status", "campaignEligible"],
                     ) },
@@ -218,12 +231,21 @@ impl HttpFetcher for Watched<'_> {
 
 pub(super) fn fetch(
     db: &Mutex<Connection>,
+    epoch: i64,
     data_dir: &Path,
     fetcher: &dyn HttpFetcher,
     payload: &Value,
     progress: &mut dyn Write,
 ) -> Result<Value, CommandError> {
     let request = checked(db, payload)?;
+    {
+        let conn = db
+            .lock()
+            .map_err(|_| CommandError::busy("db lock poisoned"))?;
+        let now = Utc::now().timestamp_millis();
+        crypto_listing::register_confirmed(&conn, Some(epoch), &request.instrument_id, now)
+            .map_err(CommandError::from)?;
+    }
     let (asked, files) = mpsc::channel();
     // `progress` stays on this thread; the retrieval may run on any.
     let (outcome, failure) = std::thread::scope(|scope| {
@@ -233,7 +255,8 @@ pub(super) fn fetch(
                 asked,
                 failure: Mutex::new(None),
             };
-            let outcome = Downloads::default().run(db, data_dir, &watched, &request);
+            let outcome =
+                Downloads::default().run(db, data_dir, &watched, &request, Some(COST_PROFILE));
             (outcome, watched.failure.into_inner().ok().flatten())
         });
         for url in files {
@@ -251,19 +274,13 @@ pub(super) fn fetch(
     let conn = db
         .lock()
         .map_err(|_| CommandError::busy("db lock poisoned"))?;
-    let (dataset, snapshot_id) = match result.dataset_id {
-        None => (Value::Null, None),
-        Some(id) => (
-            dataset_json(&find_dataset(&conn, id)?),
-            match dataset_market_status(&conn, id).map_err(CommandError::from)? {
-                DatasetMarketStatus::Registered(snapshot) => Some(snapshot.snapshot_id),
-                DatasetMarketStatus::Legacy => None,
-            },
-        ),
+    let dataset = match result.dataset_id {
+        None => Value::Null,
+        Some(id) => dataset_json(&find_dataset(&conn, id)?),
     };
     Ok(json!({
         "dataset": dataset,
-        "snapshotId": snapshot_id,
+        "snapshotId": result.snapshot_id,
         "missing": result.missing,
         "refused": result.refused,
         "conflict": result.conflict,
