@@ -46,14 +46,20 @@ def dca(curve, dates):
     """The same amount every month: end value over money paid in, minus 1."""
     m = pd.Series(np.arange(len(dates))).groupby(dates.astype("datetime64[M]").astype(int)).first().to_numpy(); return float((curve[-1] / curve[m]).mean() - 1)
 
+def switch(on, c, o, a, b, cb, cs):
+    """Daily returns of holding the index while `on`: decided at the close of t, traded at o[t+1] (o = c: at that close)."""
+    w = np.append(0.0, on[a:b]); old = np.append(0.0, w[:-1]); r = np.zeros(b - a + 1); k = np.arange(a + 1, b + 1)      # w: held after the fill of the day
+    r[1:] = (1 + old[1:] * (o[k] / c[k - 1] - 1)) * (1 - np.where(w[1:] > old[1:], cb, np.where(w[1:] < old[1:], cs, 0.0))) * (1 + w[1:] * (c[k] / o[k] - 1)) - 1
+    return r
+
 def references(s):
     """Buy and hold, moving average 200, RSI2 dips on the index, and an equal-weight universe; same period and costs."""
     c = s.p["mkt"]; cb, cs = E.COST[s.market]; a, b = s.a, s.b; y = s.per_year; dates = s.dates[a:b + 1]; out = {}
     def add(n, r):
         q = np.cumprod(1 + r); out[n] = dict(total=q[-1] - 1, cagr=q[-1] ** (y / len(r)) - 1, sharpe=r.mean() / r.std() * np.sqrt(y) if r.std() > 0 else 0, mdd=float((q / np.maximum.accumulate(q) - 1).min()), dca=dca(q, dates))
     bh = s.mret.copy(); bh[0] = -cb; add("buy_and_hold", bh)
-    def timed(on):                                       # decided at the close of t, held from the close of t+1
-        w = np.zeros(b - a + 1); w[2:] = on[a:b - 1]; ch = np.abs(np.diff(np.append(0, w))); return w * s.mret - ch * (cb + cs) / 2
+    o = c if s.cfg["fill"] == "close" else s.p["mkto"]; ts = 0.001425 + 0.001 + 0.001 if s.market == "TW" else cs      # as in market_level: an ETF pays 0.1% tax
+    timed = lambda on: switch(on, c, o, a, b, cb, ts)
     add("ma200", timed(s.F["mkt_up200"][:, 0].astype(float)))
     r2 = X.rsi(c[:, None], 2)[:, 0]; h = np.zeros(len(c)); on = 0
     for t in range(len(c)): on = 1 if r2[t] <= 10 else 0 if r2[t] >= 70 else on; h[t] = on

@@ -82,25 +82,25 @@ US,oos_old,muse_rsv5_deduction,exit after 10 bars,70768,0.0043432,0.00022307,-0.
 US,oos_old,muse_rsv5_ma60,(full),84193,0.0053576,,,,
 US,oos_old,muse_rsv5_ma60,without MA60,281663,0.0041677,0.0011898,-0.002764,0.0048307,not shown
 US,oos_old,muse_rsv5_ma60,without RSV,789966,0.0024319,0.0029257,0.0011033,0.0046916,yes
-US,oos_small,div_rsi|none|vol_cap|none|T60s,(full),2671,0.008209,,,,
-US,oos_small,div_rsi|none|vol_cap|none|T60s,without trigger div_rsi,58258,0.0070319,0.0011772,-0.014381,0.016441,not shown
-US,oos_small,div_rsi|none|vol_cap|none|T60s,without filter vol_cap,41095,-0.00017317,0.0083822,-0.0078535,0.026861,not shown
-US,oos_small,div_rsi|none|vol_cap|none|T60s,without stop,2671,0.011215,-0.003006,-0.01622,0.0099791,not shown
-US,oos_small,div_rsi|none|vol_cap|none|T60s,exit T20 instead of T60s,2671,0.01026,-0.0020511,-0.020986,0.015426,not shown
-US,oos_small,muse_rsv5_hold10,(full),64515,0.0066024,,,,
-US,oos_small,muse_rsv5_hold10,without RSV (any day),1296567,-0.00021703,0.0068194,0.00019198,0.014336,yes
-US,oos_small,muse_rsv5_hold10,exit RSV>=80,64515,0.0065972,5.1407e-06,-0.0051277,0.0055195,not shown
-US,oos_small,muse_rsv1_rsv80,(full),13581,0.0089825,,,,
-US,oos_small,muse_rsv1_rsv80,without RSV (any day),1296567,0.0010018,0.0079807,-0.0011195,0.017021,not shown
-US,oos_small,muse_rsv1_rsv80,RSV<=5,64515,0.0065972,0.0023853,-0.0004261,0.0051318,not shown
-US,oos_small,muse_rsv1_rsv80,exit after 10 bars,13581,0.0074363,0.0015462,-0.0042078,0.0068631,not shown
-US,oos_small,muse_rsv5_fib,(full),12059,0.004302,,,,
-US,oos_small,muse_rsv5_fib,without Fibonacci,64515,0.0066024,-0.0023003,-0.0078841,0.0024736,not shown
-US,oos_small,muse_rsv5_fib,without RSV,238691,-0.001132,0.0054341,2.621e-05,0.011218,yes
-US,oos_small,muse_rsv5_deduction,(full),9803,0.0050399,,,,
-US,oos_small,muse_rsv5_deduction,without deduction,64515,0.0065972,-0.0015574,-0.009861,0.0062493,not shown
-US,oos_small,muse_rsv5_deduction,without RSV,676695,0.00046979,0.0045701,-0.00014446,0.0095007,not shown
-US,oos_small,muse_rsv5_deduction,exit after 10 bars,9803,0.0024942,0.0025457,-0.0039375,0.0084152,not shown
-US,oos_small,muse_rsv5_ma60,(full),11462,0.0028024,,,,
-US,oos_small,muse_rsv5_ma60,without MA60,64515,0.0066024,-0.0038,-0.013318,0.0041368,not shown
-US,oos_small,muse_rsv5_ma60,without RSV,698683,-0.00072995,0.0035323,-0.00076148,0.0083736,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,(full),2835,0.0086735,,,,
+US,oos_small,div_rsi|none|vol_cap|none|T60s,without trigger div_rsi,61490,0.0083934,0.00028015,-0.015588,0.01562,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,without filter vol_cap,43524,0.00095021,0.0077233,-0.0086911,0.026419,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,without stop,2835,0.012431,-0.0037574,-0.017223,0.0096054,not shown
+US,oos_small,div_rsi|none|vol_cap|none|T60s,exit T20 instead of T60s,2835,0.010575,-0.0019015,-0.021047,0.015663,not shown
+US,oos_small,muse_rsv5_hold10,(full),67940,0.0067395,,,,
+US,oos_small,muse_rsv5_hold10,without RSV (any day),1375815,1.4175e-05,0.0067253,3.2137e-05,0.014285,yes
+US,oos_small,muse_rsv5_hold10,exit RSV>=80,67940,0.0067677,-2.8191e-05,-0.0051105,0.0054034,not shown
+US,oos_small,muse_rsv1_rsv80,(full),14258,0.0090911,,,,
+US,oos_small,muse_rsv1_rsv80,without RSV (any day),1375815,0.0011386,0.0079525,-0.0011113,0.016935,not shown
+US,oos_small,muse_rsv1_rsv80,RSV<=5,67940,0.0067677,0.0023234,-0.00048315,0.0050466,not shown
+US,oos_small,muse_rsv1_rsv80,exit after 10 bars,14258,0.0074562,0.0016348,-0.0040186,0.0068761,not shown
+US,oos_small,muse_rsv5_fib,(full),12774,0.0045816,,,,
+US,oos_small,muse_rsv5_fib,without Fibonacci,67940,0.0067395,-0.0021578,-0.0076209,0.0025052,not shown
+US,oos_small,muse_rsv5_fib,without RSV,251851,-0.0007429,0.0053245,-0.00020744,0.011228,not shown
+US,oos_small,muse_rsv5_deduction,(full),10408,0.0052561,,,,
+US,oos_small,muse_rsv5_deduction,without deduction,67940,0.0067677,-0.0015116,-0.0098494,0.0063133,not shown
+US,oos_small,muse_rsv5_deduction,without RSV,720951,0.00060189,0.0046542,-1.12e-05,0.0095115,not shown
+US,oos_small,muse_rsv5_deduction,exit after 10 bars,10408,0.0028209,0.0024352,-0.0039732,0.0082533,not shown
+US,oos_small,muse_rsv5_ma60,(full),12188,0.0028784,,,,
+US,oos_small,muse_rsv5_ma60,without MA60,67940,0.0067395,-0.0038611,-0.013321,0.0040456,not shown
+US,oos_small,muse_rsv5_ma60,without RSV,745889,-0.00052441,0.0034028,-0.001078,0.008413,not shown

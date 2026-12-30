@@ -34,9 +34,12 @@ out-of-sample results `3035235`). Do not edit them.
 ## Verification
 
 - `test_research.py`: a turning point is known only on the bar that confirms it; deleting the future changes nothing in 35
-  factors on four panels; the engine equals a slow reference; a planted effect is found.
+  factors on five panels; the engine equals a slow reference; a planted effect is found; the index benchmarks fill like the strategies.
 - `crosscheck.py`: 24 of 24 cases equal to the TypeScript engine, largest difference 7e-16.
-- The frozen files' hashes match the code in this pull request.
+- The frozen files' hashes match the code of `f712ccf`. Since then only the index benchmarks in `oos.py` changed.
+- The review of #351 found two errors: the small-cap universe left out companies that joined the S&P 500 later, and the index
+  benchmarks of crypto and Taiwan filled a day's session later than the strategies. Both are fixed and rerun with the same frozen
+  strategies. No verdict changed; before and after are in section 9 of the report.
 - `download_binance.py` was run for six pairs and gave the same files and rows as the data used.
 
 ## Risks

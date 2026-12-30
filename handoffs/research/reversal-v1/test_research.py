@@ -1,4 +1,4 @@
-"""python3 test_research.py PANEL_DIR  -- checks that must hold before any result is read."""
+"""python3 test_research.py PANEL_DIR [PANEL ...]  -- checks that must hold before any result is read."""
 import sys, numpy as np
 import engine as E, features as X
 rng = np.random.default_rng(7)
@@ -14,7 +14,7 @@ def cut(p, n): return {k: (x if k == "ids" else x[:n]) for k, x in p.items()}
 
 def test_causality(d):
     """A factor computed with the future deleted equals the factor computed with the future present."""
-    for m in ("US_F", "US_B", "CRYPTO", "TW"):
+    for m in (sys.argv[2:] or ("US_F", "US_B", "CRYPTO", "TW", "SMALL")):
         T, N = np.load(f"{d}/{m}.npz")["c"].shape
         p = load(d, m, cols=np.sort(rng.choice(N, 150, replace=False)))
         F, H = X.build(p, m == "CRYPTO", m == "US_B")
@@ -23,10 +23,11 @@ def test_causality(d):
             for full, part in ((F, f), (H, h)):
                 for k in part: assert np.array_equal(full[k][:t0][-40:], part[k][-40:], equal_nan=part[k].dtype.kind == "f"), (m, k, t0)
         # split and dividend factors rescale a whole history: the factors must not care
-        s = rng.uniform(.2, 5, p["c"].shape[1]); q = dict(p)
+        # (powers of two multiply without rounding, so not one cell may differ)
+        s = rng.choice([.125, .25, .5, 2., 4., 8.], p["c"].shape[1]); q = dict(p)
         for k in "ohlc": q[k] = p[k] * s
         g, _ = X.build(q, m == "CRYPTO", m == "US_B")
-        bad = {k: int((F[k] != g[k]).sum()) for k in F if (F[k] != g[k]).sum() > 1e-5 * F[k].size}
+        bad = {k: int((F[k] != g[k]).sum()) for k in F if (F[k] != g[k]).any()}
         assert not bad, (m, F["zz_up"].size, bad)
         print("  causal and scale-free:", m, len(F), "factors")
 
@@ -67,6 +68,19 @@ def test_engine():
         assert abs(1 + tr[:, 5].sum() - eq[-1]) < 1e-9, (tr[:, 5].sum(), eq[-1], done)
     print("  engine equals the slow reference; the account adds up")
 
+def test_switch():
+    """The index benchmarks trade like the strategies: decided at the close of t, filled at o[t+1], in cash and shares."""
+    from oos import switch
+    for trial in range(20):
+        T = 60; c = 100 * np.exp(np.cumsum(rng.normal(0, .03, T))); o = c if trial % 2 else c * np.exp(rng.normal(0, .02, T)); on = (rng.random(T) < .5).astype(float)
+        cash, q, eq = 1.0, 0.0, [1.0]; a, b = 5, 55
+        for t in range(a + 1, b + 1):
+            if on[t - 1] and not q: q, cash = cash * (1 - .002) / o[t], 0.0
+            elif not on[t - 1] and q: cash, q = q * o[t] * (1 - .003), 0.0
+            eq.append(cash + q * c[t])
+        assert np.abs(np.cumprod(1 + switch(on, c, o, a, b, .002, .003)) - eq).max() < 1e-12
+    print("  index benchmarks fill like the strategies")
+
 def test_zigzag():
     c = np.array([100, 90, 80, 70, 75, 80, 85, 80, 74, 78, 84, 90, 96.])[:, None]
     P, typ, up, dn = X.zigzag(c, np.full(c.shape, .10))
@@ -84,4 +98,4 @@ def test_planted():
     print("  planted edge measured, noise near zero")
 
 if __name__ == "__main__":
-    test_zigzag(); test_engine(); test_planted(); test_causality(sys.argv[1]); print("all passed")
+    test_zigzag(); test_switch(); test_engine(); test_planted(); test_causality(sys.argv[1]); print("all passed")
